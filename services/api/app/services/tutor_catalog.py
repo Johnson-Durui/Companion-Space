@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import re
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,11 +35,38 @@ from app.services.tutorpack import (
 
 type StyleId = Literal["guided", "direct", "analogy", "exam", "rigorous"]
 type TutorThemeId = Literal[
-    "default", "xuechuan", "shenyan", "lanyue", "chutang", "qingheng", "lanyin", "neutral"
+    "default",
+    "xuechuan",
+    "shenyan",
+    "lanyue",
+    "chutang",
+    "qingheng",
+    "lanyin",
+    "lingyao",
+    "xiaxingye",
+    "guqingyan",
+    "tangling",
+    "lumian",
+    "sufeiyu",
+    "neutral",
 ]
 _VALID_THEMES: frozenset[str] = frozenset({
-    "default", "xuechuan", "shenyan", "lanyue", "chutang", "qingheng", "lanyin", "neutral"
+    "default",
+    "xuechuan",
+    "shenyan",
+    "lanyue",
+    "chutang",
+    "qingheng",
+    "lanyin",
+    "lingyao",
+    "xiaxingye",
+    "guqingyan",
+    "tangling",
+    "lumian",
+    "sufeiyu",
+    "neutral",
 })
+_MANIFEST_NUM_RE = re.compile(r"^(\d+)-")
 ShortLine = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 _FALLBACK_ORDER = (
     "tutor-chutang",
@@ -47,6 +75,12 @@ _FALLBACK_ORDER = (
     "tutor-shenyan",
     "tutor-lanyue",
     "tutor-lanyin",
+    "tutor-lingyao",
+    "tutor-xiaxingye",
+    "tutor-guqingyan",
+    "tutor-tangling",
+    "tutor-lumian",
+    "tutor-sufeiyu",
 )
 _ALLOWED_ASSET_SUFFIXES = IMAGE_SUFFIXES | VIDEO_SUFFIXES
 
@@ -164,6 +198,11 @@ def _guess_asset_media_type(path: Path) -> str:
     return guessed or "application/octet-stream"
 
 
+def _manifest_sort_key(path: Path) -> tuple[int, str]:
+    match = _MANIFEST_NUM_RE.match(path.stem)
+    return (int(match.group(1)) if match else 9999, path.name)
+
+
 class TutorCatalog:
     def __init__(self, repository: SQLiteRepository) -> None:
         self.repository = repository
@@ -171,7 +210,7 @@ class TutorCatalog:
     def _builtin_manifests(self) -> dict[str, dict]:
         root = self.repository.settings.repo_root
         manifests: dict[str, dict] = {}
-        for path in sorted((root / "content/characters").glob("*.json")):
+        for path in sorted((root / "content/characters").glob("*.json"), key=_manifest_sort_key):
             try:
                 raw = json.loads(path.read_text(encoding="utf-8-sig"))
                 if isinstance(raw, dict) and isinstance(raw.get("id"), str):
@@ -334,7 +373,7 @@ class TutorCatalog:
     def seed(self) -> None:
         root = self.repository.settings.repo_root
         characters: list[Character] = []
-        for path in sorted((root / "content/characters").glob("*.json")):
+        for path in sorted((root / "content/characters").glob("*.json"), key=_manifest_sort_key):
             raw = json.loads(path.read_text(encoding="utf-8-sig"))
             parsed = self._normalize_recipe(raw)
             if parsed is not None:
@@ -354,12 +393,19 @@ class TutorCatalog:
     def list_characters(self) -> list[Character]:
         with self.repository.connection() as conn:
             rows = conn.execute("SELECT recipe_json FROM character_packs ORDER BY rowid").fetchall()
-        result: list[Character] = []
+        builtin_order = {char_id: idx for idx, char_id in enumerate(self._builtin_manifests().keys())}
+        builtins: list[tuple[int, Character]] = []
+        customs: list[Character] = []
         for row in rows:
             character = self._normalize_recipe(json.loads(row["recipe_json"]))
-            if character is not None:
-                result.append(character)
-        return result
+            if character is None:
+                continue
+            if character.id in builtin_order:
+                builtins.append((builtin_order[character.id], character))
+            else:
+                customs.append(character)
+        builtins.sort(key=lambda pair: pair[0])
+        return [char for _, char in builtins] + customs
 
     def get_character(self, character_id: str) -> Character | None:
         with self.repository.connection() as conn:

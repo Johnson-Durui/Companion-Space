@@ -61,8 +61,8 @@ function blendHex(fgHex: string, fgAlpha: number, bgHex: string): string {
 const STAGE_CARD_BG = "#171B22";
 
 describe("tutor theme WCAG contrast and distinguishability", () => {
-  it("keeps white-on-accent, accent-strong-on-soft, and accent-on-dark >= 4.5:1 across all 8 themes", () => {
-    expect(TUTOR_THEME_IDS).toHaveLength(8);
+  it("keeps white-on-accent, accent-strong-on-soft, and accent-on-dark >= 4.5:1 across all 14 themes", () => {
+    expect(TUTOR_THEME_IDS).toHaveLength(14);
     for (const id of TUTOR_THEME_IDS) {
       const theme = TUTOR_THEMES[id];
       expect(theme.onAccent).toBe("#FFFFFF");
@@ -72,8 +72,8 @@ describe("tutor theme WCAG contrast and distinguishability", () => {
     }
   });
 
-  it("keeps all 6 built-in tutor accents pairwise OKLab distance >= 0.07", () => {
-    expect(BUILTIN_TUTOR_THEME_IDS).toHaveLength(6);
+  it("keeps all 12 built-in tutor accents pairwise OKLab distance >= 0.07", () => {
+    expect(BUILTIN_TUTOR_THEME_IDS).toHaveLength(12);
     for (let i = 0; i < BUILTIN_TUTOR_THEME_IDS.length; i++) {
       for (let j = i + 1; j < BUILTIN_TUTOR_THEME_IDS.length; j++) {
         const a = BUILTIN_TUTOR_THEME_IDS[i];

@@ -427,5 +427,432 @@
         1628
       ]
     }
+  },
+  {
+    "num": "07",
+    "slug": "lingyao",
+    "id": "tutor-lingyao",
+    "name": "凌曜",
+    "role": "理科竞赛学神 · 桀骜嘴硬护短",
+    "subj": "he",
+    "obj": "him",
+    "poss": "his",
+    "self": "himself",
+    "handSide": "at the viewer's left",
+    "ownHand": "the character's own right hand (at the viewer's left)",
+    "who": "a youthful anime young man with tousled platinum-silver wolf-cut short hair with one crimson-red front streak and golden-amber eyes, wearing an open charcoal-and-crimson athletic stand-collar jacket over a white tee",
+    "style": "2D-animated, high-detail contemporary anime film illustration with crisp cel-painterly shading and warm sunset rim lighting",
+    "room": "a sunset rooftop clubroom study with wooden shelves and a brass armillary sphere at the left and a glowing twilight window at the right",
+    "locks": "The vivid crimson-red streak in his front fringe lock at the viewer's left stays crisp above his brow with both golden-amber irises fully visible, the small black-and-silver hoop earring stays on his earlobe at the viewer's right, the silver diamond pendant stays centered at his collarbone, and the warm sunset rim light stays as in Picture 1",
+    "manner": "His upper body moves with spirited youthful energy, slight confident leans, expressive head tilts and natural silver hair sway.",
+    "glance": "the glowing sunset window at the right edge of the frame",
+    "fidget": "He tilts his head slightly with a confident smirk, lifts one eyebrow as his silver fringe and crimson lock sway lightly, gives a quick assured nod to himself, then looks warmly back at the viewer.",
+    "greet": "He leans slightly forward with a bright, spirited smirk, raises one hand briskly into the frame at the viewer's left at collar height in a crisp two-finger salute wave from the wrist as his silver hair sways lightly, then lowers the hand smoothly out of the bottom of the frame.",
+    "greetHands": "one",
+    "farewell": "He raises one open hand into the frame at the viewer's left at shoulder height, gives a relaxed confident wave from the wrist with a warm protective smile and one clear nod, then lowers the hand smoothly out of the bottom of the frame.",
+    "farewellHands": "one",
+    "celebrate": "His golden-amber eyes light up with proud delight; he leans in slightly, raises both hands into the lower part of the frame and claps three crisp energetic times with a bright grin, gives an approving nod, then lowers both hands smoothly out of the bottom of the frame.",
+    "praise": "A proud, clearly pleased smile breaks across his face; he raises one hand briskly into the frame at the viewer's left at lower-chest height in a sharp thumbs-up, gives one crisp approving nod as his hair bounces lightly, then lowers the hand smoothly out of the bottom of the frame.",
+    "encourage": {
+      "text": "He leans slightly toward the viewer with bright steady eyes, raises one hand into the frame at the viewer's left at lower-chest height as a firm fist and gives one crisp confident pump with a supportive grin and nod, then lowers the hand smoothly out of the bottom of the frame.",
+      "hands": "fist"
+    },
+    "voice": "a youthful 18-year-old young man with a crisp, spirited, slightly teasing anime voice and a brisk confident pace",
+    "introLine": "我是凌曜，题里的坑我带你绕开。",
+    "dna": "An 18-year-old youthful adult anime competition mentor with sharp handsome features, fair skin and upturned golden-amber eyes. Tousled platinum-silver wolf-cut short hair with airy separated locks and one vivid crimson-red streak in the front fringe at the viewer's left, both irises fully visible. One small black-and-silver hoop stud earring at the viewer's right. Open charcoal-black athletic stand-collar jacket with crimson-red piping over a clean white crew-neck tee and a silver diamond pendant on a thin black cord at the collarbone. High-detail contemporary 2D anime film illustration with crisp cel-painterly shading.",
+    "light": "warm golden-rose sunset light from the window at the viewer's right",
+    "imgLocks": "the single crimson-red streak in the front fringe at the viewer's left, the single black-and-silver earring at the viewer's right, the silver diamond pendant at the collarbone, the crimson piping on the charcoal stand-collar jacket",
+    "ownSides": "The crimson-red fringe streak is on the character's own right side; the earring is on the character's own left ear.",
+    "closedSmile": false,
+    "skipTod": [
+      "tod_evening"
+    ],
+    "checklist": [
+      "冷铂银狼尾短发蓬松，一缕绯红色挑染固定在**画面左侧**前发，双瞳完整露出",
+      "耀金琥珀色少年猫系眼",
+      "黑银圆环耳钉只有一枚，在**画面右侧**耳垂",
+      "炭黑配绯红滚边敞开立领夹克 + 纯白圆领内搭 + 锁骨正中银色菱形吊坠",
+      "动作有少年锐气与轻快偏头，发丝有自然微摆，绝不死板站桩",
+      "左侧木架与天体环、右侧晚霞窗景不动"
+    ],
+    "headBox": [
+      0.14,
+      0.07,
+      0.84,
+      0.44
+    ],
+    "landmarks": {
+      "crownY": 0.08,
+      "eyeY": 0.3,
+      "chinY": 0.415
+    },
+    "crops": {
+      "avatar_1x1": [
+        18,
+        96,
+        1062,
+        1140
+      ],
+      "card_3x4": [
+        0,
+        20,
+        1080,
+        1460
+      ]
+    }
+  },
+  {
+    "num": "08",
+    "slug": "xiaxingye",
+    "id": "tutor-xiaxingye",
+    "name": "夏星野",
+    "role": "双语运动学长 · 阳光犬系元气",
+    "subj": "he",
+    "obj": "him",
+    "poss": "his",
+    "self": "himself",
+    "handSide": "at the viewer's left",
+    "ownHand": "the character's own right hand (at the viewer's left)",
+    "who": "a cheerful youthful anime young man with fluffy caramel-orange wavy hair, a bouncy crown ahoge and sky-turquoise eyes, wearing a cream hoodie under a warm-apricot knit vest with tangerine headphones around his neck",
+    "style": "2D-animated, luminous Japanese youth anime film illustration with warm line art and sunny cel-painterly shading",
+    "room": "a sunlit summer study corner with green potted plants at the left and a bright blue-sky window with sunlit foliage at the right",
+    "locks": "The single bouncy ahoge hair strand at his crown, the small bright-yellow lightning hairpin at the viewer's right, and the tangerine-and-white headphones resting around his neck keep their exact shapes and positions, and both sky-turquoise irises stay bright and fully visible",
+    "manner": "All of his movements are lively, warm and buoyant, with expressive upper-body leans, cheerful head tilts and a springy bounce in his fluffy hair and ahoge.",
+    "glance": "the sunlit summer foliage in the window at the right edge of the frame",
+    "fidget": "He tilts his head cheerfully to one side with a sunny grin so his crown ahoge springs lightly, gives an upbeat little nod with sparkling eyes, then straightens and beams warmly at the viewer.",
+    "greet": "His face lights up with a radiant smile; leaning slightly forward, he raises one open hand high into the frame at the viewer's left at shoulder height and waves enthusiastically twice from the wrist as his ahoge bounces, then lowers the hand smoothly out of the bottom of the frame.",
+    "greetHands": "one",
+    "farewell": "He raises one open hand into the frame at the viewer's left at shoulder height, waves warmly three times with a bright encouraging smile and a cheerful nod, then lowers the hand smoothly out of the bottom of the frame.",
+    "farewellHands": "one",
+    "celebrate": "His eyes curve into joyful crescents; he leans in happily, raises both hands into the lower part of the frame and claps four brisk, enthusiastic times as his fluffy hair bounces, then lowers both hands smoothly out of the bottom of the frame.",
+    "encourage": {
+      "text": "He leans forward with sparkling eyes, raises one hand into the frame at the viewer's left at lower-chest height as a lively fist and gives it two upbeat encouraging shakes with a sunny grin, then lowers the hand smoothly out of the bottom of the frame.",
+      "hands": "fist"
+    },
+    "voice": "a cheerful 18-year-old young man with a bright, sunny, energetic anime voice and a lively warm pace",
+    "introLine": "我是夏星野，今天也元气满满开冲！",
+    "dna": "An 18-year-old cheerful youthful adult anime bilingual mentor with warm sun-kissed cheeks and wide sparkling sky-turquoise eyes. Fluffy wavy warm caramel-orange short hair with one bouncy upward-curving ahoge at the crown and one bright-yellow lightning hairpin clipped at the viewer's right. Cream-white pullover hoodie with sky-blue inner hood lining under a warm-apricot V-neck cable-knit vest, with tangerine-and-white lightweight headphones resting around the neck. Luminous Japanese youth anime film illustration with warm line art.",
+    "light": "fresh bright summer daylight from the window at the viewer's right",
+    "imgLocks": "the single bouncy ahoge at the crown, the single bright-yellow lightning hairpin at the viewer's right, the tangerine-and-white headphones around the neck, the warm-apricot knit vest over the cream hoodie",
+    "ownSides": "The yellow lightning hairpin is on the character's own left side of the hair.",
+    "closedSmile": false,
+    "skipTod": [],
+    "checklist": [
+      "暖焦糖橘棕蓬松微卷短发，头顶一根上翘呆毛清楚",
+      "黄色小闪电发卡只有一枚，在**画面右侧**鬓边",
+      "晴空翠绿色大眼睛清亮有神",
+      "奶油白连帽卫衣 + 暖杏色针织学院背心 + 脖子挂亮橙白耳机",
+      "左侧绿植书架、右侧蓝天绿叶阳光窗不动"
+    ],
+    "headBox": [
+      0.17,
+      0.05,
+      0.83,
+      0.45
+    ],
+    "landmarks": {
+      "crownY": 0.06,
+      "eyeY": 0.295,
+      "chinY": 0.43
+    },
+    "crops": {
+      "avatar_1x1": [
+        18,
+        84,
+        1062,
+        1128
+      ],
+      "card_3x4": [
+        0,
+        12,
+        1080,
+        1452
+      ]
+    }
+  },
+  {
+    "num": "09",
+    "slug": "guqingyan",
+    "id": "tutor-guqingyan",
+    "name": "顾清晏",
+    "role": "首席学生会长 · 清冷腹黑温柔",
+    "subj": "he",
+    "obj": "him",
+    "poss": "his",
+    "self": "himself",
+    "handSide": "at the viewer's left",
+    "ownHand": "the character's own right hand (at the viewer's left)",
+    "who": "a refined youthful anime young man with silky midnight-sapphire parted short hair, amethyst-violet eyes and thin champagne-gold half-rim glasses, wearing a moon-white stand-collar shirt, burgundy ribbon tie and dusk-navy waistcoat",
+    "style": "2D-animated, exquisite bishonen anime illustration with fine silver-ink contours and pearlescent cel-painterly shading",
+    "room": "a glasshouse-style student council reading room with dark mahogany shelves at the left and a luminous arched conservatory window at the right",
+    "locks": "His thin champagne-gold half-rim glasses stay crystal-clear with both amethyst-violet irises fully visible, the delicate gold eyeglass chain hangs calmly at the viewer's right cheek, and the burgundy velvet bow tie with its gold astrolabe pin stays centered at his collar",
+    "manner": "All of his movements are poised, fluid and graceful, with gentle upper-body leans, subtle knowing head tilts and a delicate sway in his sapphire locks and gold eyeglass chain.",
+    "glance": "the arched conservatory window at the right edge of the frame",
+    "fidget": "He inclines his head a few degrees with a faint knowing smile as his thin gold eyeglass chain sways gently, blinks once with calm warmth, gives a subtle assured nod, then brings his gaze back to the viewer.",
+    "greet": "He inclines his head and shoulders in an elegant welcoming nod, raising one hand gracefully into the frame at the viewer's left at lower-chest height with an open palm and a warm knowing closed smile, then lowers the hand smoothly out of the bottom of the frame.",
+    "greetHands": "one",
+    "farewell": "He gives a gentle composed bow of the head and raises one hand into the frame at the viewer's left at collar height in a graceful parting wave with relaxed fingers and a serene smile, then lowers the hand smoothly out of the bottom of the frame.",
+    "farewellHands": "one",
+    "celebrate": "His amethyst eyes warm with genuine delight; he raises both hands gracefully into the lower part of the frame and applauds softly three times with a pleased closed smile and an approving nod, then lowers both hands smoothly out of the bottom of the frame.",
+    "praise": "His eyes warm with quiet pride and his closed smile deepens; he raises one hand cleanly into the frame at the viewer's left at lower-chest height in an assured thumbs-up, inclines his head once in approval, then lowers the hand smoothly out of the bottom of the frame.",
+    "encourage": {
+      "text": "He leans very slightly toward the viewer, holds the viewer's gaze with calm unwavering confidence, and gives one warm, deliberate nod with a reassuring closed smile.",
+      "hands": "none"
+    },
+    "voice": "a refined 19-year-old young man with a clear, gentle, composed anime voice and an unhurried melodious pace",
+    "introLine": "我是顾清晏，陪你把全局脉络理清。",
+    "dna": "A 19-year-old refined youthful adult anime student-council mentor with elegant features, fair skin and clear amethyst-violet eyes behind ultra-thin champagne-gold half-rim glasses with glare-free lenses; one delicate gold eyeglass chain hangs from the temple at the viewer's right. Silky midnight-sapphire blue short hair in a neat 70-30 side part. Moon-white pleated stand-collar shirt, burgundy velvet ribbon bow tie with one small gold astrolabe pin at the center, tailored dusk-navy waistcoat with fine gold piping. Exquisite bishonen 2D anime illustration.",
+    "light": "luminous pale-blue morning daylight from the arched glasshouse window at the viewer's right",
+    "imgLocks": "the thin champagne-gold half-rim glasses with clear lenses, the single gold eyeglass chain at the viewer's right, the burgundy velvet bow tie with its gold astrolabe pin, the dusk-navy waistcoat",
+    "ownSides": "The gold eyeglass chain hangs on the character's own left side.",
+    "closedSmile": true,
+    "skipTod": [],
+    "checklist": [
+      "深夜海蓝色偏分短发顺滑，不遮挡眼睛",
+      "紫罗兰冰晶色眼睛清晰可见，香槟金半框眼镜镜片无白光反光",
+      "金色细眼镜链只有一条，在**画面右侧**脸颊边",
+      "月白立领衬衫 + 酒红丝绒领结（正中金色星盘扣）+ 深雾蓝镶金边马甲",
+      "笑不露齿，清贵从容，左侧书橱与右侧玻璃花窗不动"
+    ],
+    "headBox": [
+      0.19,
+      0.08,
+      0.81,
+      0.45
+    ],
+    "landmarks": {
+      "crownY": 0.09,
+      "eyeY": 0.3,
+      "chinY": 0.435
+    },
+    "crops": {
+      "avatar_1x1": [
+        32,
+        112,
+        1048,
+        1128
+      ],
+      "card_3x4": [
+        0,
+        24,
+        1080,
+        1464
+      ]
+    }
+  },
+  {
+    "num": "10",
+    "slug": "tangling",
+    "id": "tutor-tangling",
+    "name": "唐零",
+    "role": "理科极客助教 · 傲娇双马尾排雷",
+    "subj": "she",
+    "obj": "her",
+    "poss": "her",
+    "self": "herself",
+    "handSide": "at the viewer's left",
+    "ownHand": "the character's own right hand (at the viewer's left)",
+    "who": "a lively youthful anime young woman with milky ash-silver high twin-tails, one mint-cyan front streak and berry-violet eyes, wearing an oversized charcoal-and-white techwear jacket with white-and-mint headphones around her neck",
+    "style": "2D-animated, vibrant modern Japanese anime studio illustration with crisp expressive linework and teal-and-amber lighting",
+    "room": "a cozy twilight maker studio with a warm lavender globe lamp at the left and a twilight window with a warm amber lamp at the right",
+    "locks": "Both bouncy ash-silver high twin-tails with their black-and-mint cube hair ties stay symmetrical, the single mint-cyan streak stays in her front lock at the viewer's left, the tiny mint geometric bolt badge stays on her chest at the viewer's right, and the white-and-mint headphones rest calmly around her neck",
+    "manner": "All of her movements are brisk, spirited and expressive, with lively head tilts, playful shoulder shifts and a light springy bounce in both high twin-tails.",
+    "glance": "the warm amber lamp by the twilight window at the right edge of the frame",
+    "fidget": "She tilts her head briskly to one side with a witty cat-like grin so both high twin-tails bounce lightly, lifts one eyebrow in playful confidence, blinks brightly, then straightens and looks at the viewer.",
+    "greet": "She leans slightly forward with sparkling eyes, raises one hand briskly into the frame at the viewer's left at shoulder height and gives two quick, spirited waves from the wrist with a bright playful grin as her twin-tails sway, then lowers the hand smoothly out of the bottom of the frame.",
+    "greetHands": "one",
+    "farewell": "She raises one open hand into the frame at the viewer's left at collar height, waves briskly twice with a warm satisfied smile and a crisp nod as her twin-tails bounce softly, then lowers the hand smoothly out of the bottom of the frame.",
+    "farewellHands": "one",
+    "celebrate": "Her berry-violet eyes sparkle with triumph; she leans in happily, raises both hands into the lower part of the frame and claps quickly and brightly several times as both twin-tails bounce with joy, then lowers both hands smoothly out of the bottom of the frame.",
+    "encourage": {
+      "text": "She leans slightly forward, raises one hand into the frame at the viewer's left at lower-chest height as a spirited small fist and gives a crisp encouraging pump with a bright supportive grin and nod, then lowers the hand smoothly out of the bottom of the frame.",
+      "hands": "fist"
+    },
+    "voice": "a lively 18-year-old young woman with a crisp, bright, playfully teasing anime voice and a brisk energetic pace",
+    "introLine": "我是唐零，所有难点包在我身上！",
+    "dna": "An 18-year-old lively youthful adult anime STEM and coding mentor with soft peach blush and large sparkling berry-violet upturned eyes. Milky ash-silver hair in two bouncy high twin-tails tied symmetrically with small black-and-mint cube hair ties; airy bangs with one vivid mint-cyan streak in the front lock at the viewer's left. Oversized slate-charcoal and off-white color-blocked techwear half-zip hooded jacket with mint trim, one tiny mint geometric lightning-bolt badge on the chest at the viewer's right, and sleek white-and-mint headphones around the neck. Vibrant modern 2D anime illustration.",
+    "light": "soft lavender ambient light and warm amber lamp rim light from the viewer's right",
+    "imgLocks": "both high ash-silver twin-tails with black-and-mint cube ties, the single mint-cyan front streak at the viewer's left, the tiny mint lightning-bolt badge on the chest at the viewer's right, the white-and-mint headphones around the neck",
+    "ownSides": "The mint-cyan fringe streak is on the character's own right side; the chest lightning badge is on the character's own left chest; the two twin-tails are symmetrical.",
+    "closedSmile": false,
+    "skipTod": [
+      "tod_night"
+    ],
+    "checklist": [
+      "亚麻银高扎双马尾左右对称，带黑青小方块发饰，随动作自然轻弹",
+      "一缕薄荷青挑染固定在**画面左侧**刘海上",
+      "莓果紫粉色猫系大眼清亮",
+      "薄荷青几何闪电小徽标在**画面右侧**胸前（无任何英文字母）",
+      "黑灰白拼色机能卫衣 + 脖子挂白青配色耳机",
+      "左侧氛围灯置物架、右侧暮色窗与暖琥珀台灯不动"
+    ],
+    "headBox": [
+      0.1,
+      0.12,
+      0.9,
+      0.5
+    ],
+    "landmarks": {
+      "crownY": 0.13,
+      "eyeY": 0.355,
+      "chinY": 0.475
+    },
+    "crops": {
+      "avatar_1x1": [
+        0,
+        200,
+        1080,
+        1280
+      ],
+      "card_3x4": [
+        0,
+        64,
+        1080,
+        1504
+      ]
+    }
+  },
+  {
+    "num": "11",
+    "slug": "lumian",
+    "id": "tutor-lumian",
+    "name": "鹿眠",
+    "role": "治愈系邻座伴学 · 温软慢速陪跑",
+    "subj": "she",
+    "obj": "her",
+    "poss": "her",
+    "self": "herself",
+    "handSide": "at the viewer's right",
+    "ownHand": "the character's own left hand (at the viewer's right)",
+    "who": "a gentle youthful anime young woman with cloud-soft milk-tea caramel wavy hair, a cream-yellow daisy hairpin and honey-amber eyes, wearing a cream-oatmeal cable-knit sweater with a caramel gingham collar ribbon",
+    "style": "2D-animated, heartwarming hand-painted healing anime illustration with warm-sepia line art and soft golden watercolor shading",
+    "room": "a sunlit wooden attic study nook with dried flowers in a ceramic jar at the left and a golden-autumn slanted wooden window at the right",
+    "locks": "The single cream-yellow five-petal daisy hairpin clipped at the viewer's left, her soft side braids, and the warm caramel gingham ribbon bow centered at her neckline keep their exact shapes and stay fixed in place, with both dewy honey-amber irises clearly visible",
+    "manner": "All of her movements are soft, unhurried and cozy, with gentle reassuring leans, warm head tilts and a soft cloud-like sway in her wavy caramel curls and collar ribbon.",
+    "glance": "the golden autumn sunlight in the wooden window at the right edge of the frame",
+    "fidget": "She tilts her head gently a few degrees with a cozy heartwarming smile as her soft caramel curls sway lightly, blinks slowly with warm patience, gives a tiny reassuring nod, then looks tenderly back at the viewer.",
+    "greet": "She leans slightly forward with a warm beaming smile, raises one hand softly into the frame at the viewer's right at collar height with the palm open toward the viewer and waves gently twice from the wrist, tilting her head warmly, then lowers the hand smoothly out of the bottom of the frame.",
+    "greetHands": "one",
+    "farewell": "She raises one hand gently into the frame at the viewer's right at collar height, waves slowly and softly three times from the wrist while smiling warmly with softly curved eyes, then lowers the hand smoothly out of the bottom of the frame.",
+    "farewellHands": "one",
+    "celebrate": "Her face glows with gentle joy; she raises both hands softly into the lower part of the frame and claps lightly and warmly several times with happily curved eyes and a sweet nod, then lowers both hands smoothly out of the bottom of the frame.",
+    "encourage": {
+      "text": "She leans gently toward the viewer, raises one hand into the frame at the viewer's right at lower-chest height as a soft small fist and gives one gentle warm cheer shake with an encouraging smile and nod, then lowers the hand smoothly out of the bottom of the frame.",
+      "hands": "fist"
+    },
+    "voice": "a gentle 18-year-old young woman with a soft, soothing, naturally smiling anime voice and a warm unhurried pace",
+    "introLine": "我是鹿眠，按你舒服的节奏，慢慢来。",
+    "dna": "An 18-year-old gentle youthful adult anime study companion with warm rosy cheeks and large dewy honey-amber eyes. Cloud-soft warm milk-tea caramel wavy shoulder-length hair with soft side braids and airy bangs, adorned with one cream-yellow five-petal daisy hairpin at the viewer's left. Cozy cream-oatmeal chunky cable-knit capelet collar sweater over a soft ivory collar, tied at the center neckline with one warm caramel gingham ribbon bow. Heartwarming hand-painted healing 2D anime illustration.",
+    "light": "soft warm golden-autumn sunlight from the slanted wooden window at the viewer's right",
+    "imgLocks": "the single cream-yellow daisy hairpin at the viewer's left, the warm caramel gingham ribbon bow at the collar center, the cream-oatmeal cable-knit capelet sweater",
+    "ownSides": "The cream-yellow daisy hairpin is on the character's own right side of the hair.",
+    "closedSmile": false,
+    "skipTod": [],
+    "checklist": [
+      "暖焦糖奶茶色蓬松微卷发，质感松软温暖",
+      "奶油黄五瓣小雏菊发夹只有一枚，固定在**画面左侧**发间",
+      "暖蜂蜜琥珀色圆眼水润柔和",
+      "奶油燕麦色绞花针织毛衣 + 领口正中焦糖格纹蝴蝶结",
+      "单手动作统一从**画面右侧**抬起（避开左侧雏菊发夹）",
+      "左侧干花陶罐书架、右侧秋日暖阳斜木窗不动"
+    ],
+    "headBox": [
+      0.15,
+      0.09,
+      0.85,
+      0.48
+    ],
+    "landmarks": {
+      "crownY": 0.1,
+      "eyeY": 0.32,
+      "chinY": 0.45
+    },
+    "crops": {
+      "avatar_1x1": [
+        16,
+        140,
+        1064,
+        1188
+      ],
+      "card_3x4": [
+        0,
+        36,
+        1080,
+        1476
+      ]
+    }
+  },
+  {
+    "num": "12",
+    "slug": "sufeiyu",
+    "id": "tutor-sufeiyu",
+    "name": "苏绯羽",
+    "role": "高效冲刺学姐 · 飒爽酒红高马尾",
+    "subj": "she",
+    "obj": "her",
+    "poss": "her",
+    "self": "herself",
+    "handSide": "at the viewer's left",
+    "ownHand": "the character's own right hand (at the viewer's left)",
+    "who": "a confident youthful anime young woman with a glossy deep garnet-crimson high ponytail and clear jade-emerald eyes, wearing a tailored ivory-and-navy stand-collar jacket over a midnight-navy mock-neck top",
+    "style": "2D-animated, polished modern anime illustration with crisp dark-burgundy ink lines and vibrant golden-hour cel-painterly shading",
+    "room": "a sunlit late-afternoon academy council study with dark timber shelves at the left and a tall golden-amber sunset window at the right",
+    "locks": "Her sleek garnet-crimson high ponytail with its silver-white wing clasp stays visibly cascading behind her shoulder at the viewer's left, the small platinum diamond earring stays at the viewer's right, and the small gold wing brooch stays pinned on her ivory lapel at the viewer's right",
+    "manner": "All of her movements are crisp, poised and spirited, with confident upper-body presence, decisive nods and a graceful energetic swing in her high crimson ponytail.",
+    "glance": "the golden-amber sunset window at the right edge of the frame",
+    "fidget": "She lifts her chin slightly with a poised encouraging smile, tilts her head a few degrees so her high crimson ponytail swings lightly behind her shoulder, gives one crisp confident nod, then looks steadily back at the viewer.",
+    "greet": "She smiles brightly with poised confidence, raises one open hand cleanly into the frame at the viewer's left at shoulder height in a crisp welcoming wave from the wrist with an encouraging nod as her high ponytail sways lightly, then lowers the hand smoothly out of the bottom of the frame.",
+    "greetHands": "one",
+    "farewell": "She raises one open hand into the frame at the viewer's left at collar height, gives two poised friendly waves with a warm proud smile and a clear nod, then lowers the hand smoothly out of the bottom of the frame.",
+    "farewellHands": "one",
+    "celebrate": "A radiant, proud smile lights up her face; she raises both hands into the lower part of the frame and claps three crisp celebratory times as her crimson ponytail sways happily, gives a firm approving nod, then lowers both hands smoothly out of the bottom of the frame.",
+    "praise": "Her jade-emerald eyes shine with clear approval; she raises one hand briskly into the frame at the viewer's left at lower-chest height in a crisp thumbs-up, gives a decisive encouraging nod, then lowers the hand smoothly out of the bottom of the frame.",
+    "encourage": {
+      "text": "She leans slightly forward with bright determined eyes, raises one hand into the frame at the viewer's left at lower-chest height as a firm fist and gives one crisp motivating pump with a radiant confident smile, then lowers the hand smoothly out of the bottom of the frame.",
+      "hands": "fist"
+    },
+    "voice": "a confident 19-year-old young woman with a clear, spirited, poised anime senior-sister voice and a brisk rhythmic pace",
+    "introLine": "我是苏绯羽，带你干净利落拿满分！",
+    "dna": "A 19-year-old confident youthful adult anime sprint-coach mentor with refined features, fair skin and vivid jade-emerald eyes; one small platinum diamond-drop earring at the viewer's right. Glossy deep garnet-crimson hair in an energetic high ponytail secured with a silver-white wing clasp, cascading behind the shoulder at the viewer's left, with swept airy bangs fully revealing both irises. Tailored ivory-white stand-collar jacket with midnight-navy trim worn open over a sleek midnight-navy sleeveless mock-neck knit top, with one small gold wing brooch on the lapel at the viewer's right. Polished modern 2D anime illustration.",
+    "light": "crisp warm golden-amber late-afternoon sunlight from the tall window at the viewer's right",
+    "imgLocks": "the high garnet-crimson ponytail behind the shoulder at the viewer's left with its silver-white wing clasp, the small platinum earring at the viewer's right, the small gold wing brooch on the lapel at the viewer's right",
+    "ownSides": "The ponytail cascades over the character's own right shoulder; the platinum earring and the gold wing brooch are on her own left side.",
+    "closedSmile": false,
+    "skipTod": [
+      "tod_evening"
+    ],
+    "checklist": [
+      "深石榴酒红色高马尾束得利落，马尾垂在**画面左侧**肩后，白金羽翼发扣清楚",
+      "冰翡绿色瑞凤眼清亮有神",
+      "白金小菱形耳坠与金色小羽翼衣领胸针都在**画面右侧**",
+      "象牙白镶藏青边敞开立领外套 + 深藏青高领无袖内搭",
+      "单手动作统一从**画面左侧**抬起（不遮挡右侧耳坠与胸针）",
+      "左侧深木书架、右侧金色夕阳落地窗不动"
+    ],
+    "headBox": [
+      0.14,
+      0.03,
+      0.82,
+      0.48
+    ],
+    "landmarks": {
+      "crownY": 0.04,
+      "eyeY": 0.335,
+      "chinY": 0.46
+    },
+    "crops": {
+      "avatar_1x1": [
+        16,
+        120,
+        1064,
+        1168
+      ],
+      "card_3x4": [
+        0,
+        16,
+        1080,
+        1456
+      ]
+    }
   }
 ]

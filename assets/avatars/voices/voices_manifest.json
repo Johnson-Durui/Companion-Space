@@ -58,5 +58,65 @@
     "prompt_lang": "zh",
     "duration_sec": 6.99,
     "rms_dbfs": -15.2
+  },
+  {
+    "id": "tutor-lingyao",
+    "slug": "lingyao",
+    "name": "凌曜",
+    "ref_audio_24k": "assets/avatars/voices/lingyao-ref-24k.wav",
+    "prompt_text": "我是凌曜，题里的坑我带你绕开。",
+    "prompt_lang": "zh",
+    "duration_sec": 3.55,
+    "rms_dbfs": -15.0
+  },
+  {
+    "id": "tutor-xiaxingye",
+    "slug": "xiaxingye",
+    "name": "夏星野",
+    "ref_audio_24k": "assets/avatars/voices/xiaxingye-ref-24k.wav",
+    "prompt_text": "我是夏星野，今天也元气满满开冲！",
+    "prompt_lang": "zh",
+    "duration_sec": 3.82,
+    "rms_dbfs": -15.0
+  },
+  {
+    "id": "tutor-guqingyan",
+    "slug": "guqingyan",
+    "name": "顾清晏",
+    "ref_audio_24k": "assets/avatars/voices/guqingyan-ref-24k.wav",
+    "prompt_text": "我是顾清晏，陪你把全局脉络理清。",
+    "prompt_lang": "zh",
+    "duration_sec": 3.86,
+    "rms_dbfs": -15.0
+  },
+  {
+    "id": "tutor-tangling",
+    "slug": "tangling",
+    "name": "唐零",
+    "ref_audio_24k": "assets/avatars/voices/tangling-ref-24k.wav",
+    "prompt_text": "我是唐零，所有难点包在我身上！",
+    "prompt_lang": "zh",
+    "duration_sec": 3.55,
+    "rms_dbfs": -15.0
+  },
+  {
+    "id": "tutor-lumian",
+    "slug": "lumian",
+    "name": "鹿眠",
+    "ref_audio_24k": "assets/avatars/voices/lumian-ref-24k.wav",
+    "prompt_text": "我是鹿眠，按你舒服的节奏，慢慢来。",
+    "prompt_lang": "zh",
+    "duration_sec": 3.94,
+    "rms_dbfs": -15.0
+  },
+  {
+    "id": "tutor-sufeiyu",
+    "slug": "sufeiyu",
+    "name": "苏绯羽",
+    "ref_audio_24k": "assets/avatars/voices/sufeiyu-ref-24k.wav",
+    "prompt_text": "我是苏绯羽，带你干净利落拿满分！",
+    "prompt_lang": "zh",
+    "duration_sec": 3.55,
+    "rms_dbfs": -15.0
   }
 ]

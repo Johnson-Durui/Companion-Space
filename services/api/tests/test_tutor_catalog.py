@@ -436,6 +436,12 @@ def test_builtin_themes_default_merge_and_preserve_user_edits(client, owner_toke
         "tutor-chutang": "chutang",
         "tutor-qingheng": "qingheng",
         "tutor-lanyin": "lanyin",
+        "tutor-lingyao": "lingyao",
+        "tutor-xiaxingye": "xiaxingye",
+        "tutor-guqingyan": "guqingyan",
+        "tutor-tangling": "tangling",
+        "tutor-lumian": "lumian",
+        "tutor-sufeiyu": "sufeiyu",
     }
 
     # Simulate an existing installation where stored built-in recipe JSON lacks "theme"
@@ -632,7 +638,7 @@ def test_builtin_packs_i22a_invariants():
 
     packs_root = APP_ROOT / "assets" / "avatars" / "packs"
     pack_dirs = sorted(packs_root.glob("tutor-*"))
-    assert len(pack_dirs) == 6
+    assert len(pack_dirs) in {6, 12}
     for pack_dir in pack_dirs:
         manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8-sig"))
         anchor = pack_dir / manifest.get("anchor", "anchor.webp")

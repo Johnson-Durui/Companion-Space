@@ -6,6 +6,12 @@ export type TutorThemeId =
   | "chutang"
   | "qingheng"
   | "lanyin"
+  | "lingyao"
+  | "xiaxingye"
+  | "guqingyan"
+  | "tangling"
+  | "lumian"
+  | "sufeiyu"
   | "neutral";
 
 export interface TutorThemePalette {
@@ -17,6 +23,7 @@ export interface TutorThemePalette {
   accentSoft: string;
   accentOnDark: string;
   onAccent: string;
+  themeColor: string;
 }
 
 export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
@@ -29,6 +36,7 @@ export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
     accentSoft: "#E3F1EE",
     accentOnDark: "#8FD9CC",
     onAccent: "#FFFFFF",
+    themeColor: "#EFF5F3",
   },
   xuechuan: {
     id: "xuechuan",
@@ -39,6 +47,7 @@ export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
     accentSoft: "#E7ECFB",
     accentOnDark: "#A9BCF7",
     onAccent: "#FFFFFF",
+    themeColor: "#EFF3FC",
   },
   shenyan: {
     id: "shenyan",
@@ -49,6 +58,7 @@ export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
     accentSoft: "#E9EDF2",
     accentOnDark: "#B4C2D6",
     onAccent: "#FFFFFF",
+    themeColor: "#F0F2F5",
   },
   lanyue: {
     id: "lanyue",
@@ -59,6 +69,7 @@ export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
     accentSoft: "#F1EAFA",
     accentOnDark: "#D0B5F2",
     onAccent: "#FFFFFF",
+    themeColor: "#F5F0FC",
   },
   chutang: {
     id: "chutang",
@@ -69,6 +80,7 @@ export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
     accentSoft: "#FBE9F0",
     accentOnDark: "#F3A9C4",
     onAccent: "#FFFFFF",
+    themeColor: "#FCF1F5",
   },
   qingheng: {
     id: "qingheng",
@@ -79,6 +91,7 @@ export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
     accentSoft: "#F0F2DF",
     accentOnDark: "#C6D48A",
     onAccent: "#FFFFFF",
+    themeColor: "#F4F5EB",
   },
   lanyin: {
     id: "lanyin",
@@ -89,6 +102,73 @@ export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
     accentSoft: "#E3F1F8",
     accentOnDark: "#8FCBEA",
     onAccent: "#FFFFFF",
+    themeColor: "#EEF5FA",
+  },
+  lingyao: {
+    id: "lingyao",
+    tutorId: "tutor-lingyao",
+    label: "凌曜（绯曜红）",
+    accent: "#CD2B28",
+    accentStrong: "#A3201D",
+    accentSoft: "#FDEAE9",
+    accentOnDark: "#F8A19D",
+    onAccent: "#FFFFFF",
+    themeColor: "#FDF1F0",
+  },
+  xiaxingye: {
+    id: "xiaxingye",
+    tutorId: "tutor-xiaxingye",
+    label: "夏星野（晴阳橘）",
+    accent: "#A85800",
+    accentStrong: "#854400",
+    accentSoft: "#FDF0DE",
+    accentOnDark: "#F6BC73",
+    onAccent: "#FFFFFF",
+    themeColor: "#FCF4E8",
+  },
+  guqingyan: {
+    id: "guqingyan",
+    tutorId: "tutor-guqingyan",
+    label: "顾清晏（夜海群青）",
+    accent: "#3A4699",
+    accentStrong: "#2B357A",
+    accentSoft: "#EAECF8",
+    accentOnDark: "#AEB7F5",
+    onAccent: "#FFFFFF",
+    themeColor: "#F0F1FA",
+  },
+  tangling: {
+    id: "tangling",
+    tutorId: "tutor-tangling",
+    label: "唐零（薄荷极客青）",
+    accent: "#0E7C6B",
+    accentStrong: "#096053",
+    accentSoft: "#E1F4F0",
+    accentOnDark: "#7EE0CF",
+    onAccent: "#FFFFFF",
+    themeColor: "#ECF8F5",
+  },
+  lumian: {
+    id: "lumian",
+    tutorId: "tutor-lumian",
+    label: "鹿眠（焦糖奶茶）",
+    accent: "#7D5636",
+    accentStrong: "#614127",
+    accentSoft: "#F4EEE9",
+    accentOnDark: "#DAB99E",
+    onAccent: "#FFFFFF",
+    themeColor: "#F8F4F0",
+  },
+  sufeiyu: {
+    id: "sufeiyu",
+    tutorId: "tutor-sufeiyu",
+    label: "苏绯羽（绯羽酒红）",
+    accent: "#8E204D",
+    accentStrong: "#6F163B",
+    accentSoft: "#F8E7EE",
+    accentOnDark: "#EDA0BE",
+    onAccent: "#FFFFFF",
+    themeColor: "#FBF0F4",
   },
   neutral: {
     id: "neutral",
@@ -99,6 +179,7 @@ export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
     accentSoft: "#ECEEF1",
     accentOnDark: "#BFC6D0",
     onAccent: "#FFFFFF",
+    themeColor: "#F2F3F5",
   },
 };
 
@@ -110,6 +191,12 @@ export const TUTOR_THEME_IDS: TutorThemeId[] = [
   "chutang",
   "qingheng",
   "lanyin",
+  "lingyao",
+  "xiaxingye",
+  "guqingyan",
+  "tangling",
+  "lumian",
+  "sufeiyu",
   "neutral",
 ];
 
@@ -120,6 +207,12 @@ export const BUILTIN_TUTOR_THEME_IDS: TutorThemeId[] = [
   "chutang",
   "qingheng",
   "lanyin",
+  "lingyao",
+  "xiaxingye",
+  "guqingyan",
+  "tangling",
+  "lumian",
+  "sufeiyu",
 ];
 
 export interface SurfacePalette {
@@ -220,4 +313,8 @@ export function applyTutorTheme(themeId: TutorThemeId, tutorId?: string, root?: 
   target.style.setProperty("--theme-accent-soft", palette.accentSoft);
   target.style.setProperty("--accent-on-dark", palette.accentOnDark);
   target.style.setProperty("--on-accent", palette.onAccent);
+  if (typeof document !== "undefined" && !document.querySelector('[data-surface="stage"]')) {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) meta.content = palette.themeColor;
+  }
 }

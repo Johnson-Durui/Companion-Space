@@ -159,6 +159,66 @@
   --on-accent: #FFFFFF;
 }
 
+:is([data-theme="lingyao"], [data-tutor="tutor-lingyao"]) {
+  --accent: #CD2B28;
+  --accent-strong: #A3201D;
+  --accent-soft: #FDEAE9;
+  --theme-accent-strong: #A3201D;
+  --theme-accent-soft: #FDEAE9;
+  --accent-on-dark: #F8A19D;
+  --on-accent: #FFFFFF;
+}
+
+:is([data-theme="xiaxingye"], [data-tutor="tutor-xiaxingye"]) {
+  --accent: #A85800;
+  --accent-strong: #854400;
+  --accent-soft: #FDF0DE;
+  --theme-accent-strong: #854400;
+  --theme-accent-soft: #FDF0DE;
+  --accent-on-dark: #F6BC73;
+  --on-accent: #FFFFFF;
+}
+
+:is([data-theme="guqingyan"], [data-tutor="tutor-guqingyan"]) {
+  --accent: #3A4699;
+  --accent-strong: #2B357A;
+  --accent-soft: #EAECF8;
+  --theme-accent-strong: #2B357A;
+  --theme-accent-soft: #EAECF8;
+  --accent-on-dark: #AEB7F5;
+  --on-accent: #FFFFFF;
+}
+
+:is([data-theme="tangling"], [data-tutor="tutor-tangling"]) {
+  --accent: #0E7C6B;
+  --accent-strong: #096053;
+  --accent-soft: #E1F4F0;
+  --theme-accent-strong: #096053;
+  --theme-accent-soft: #E1F4F0;
+  --accent-on-dark: #7EE0CF;
+  --on-accent: #FFFFFF;
+}
+
+:is([data-theme="lumian"], [data-tutor="tutor-lumian"]) {
+  --accent: #7D5636;
+  --accent-strong: #614127;
+  --accent-soft: #F4EEE9;
+  --theme-accent-strong: #614127;
+  --theme-accent-soft: #F4EEE9;
+  --accent-on-dark: #DAB99E;
+  --on-accent: #FFFFFF;
+}
+
+:is([data-theme="sufeiyu"], [data-tutor="tutor-sufeiyu"]) {
+  --accent: #8E204D;
+  --accent-strong: #6F163B;
+  --accent-soft: #F8E7EE;
+  --theme-accent-strong: #6F163B;
+  --theme-accent-soft: #F8E7EE;
+  --accent-on-dark: #EDA0BE;
+  --on-accent: #FFFFFF;
+}
+
 :is([data-theme="neutral"], [data-tutor="neutral"]) {
   --accent: #5B6472;
   --accent-strong: #474F5B;

@@ -1,10 +1,10 @@
 // generate-prompts.mjs
-// 生成六位老师的图片提示词（OpenAI Images 2.6）与视频提示词（MiniMax H3-Base，首尾帧模式 FL2VA）。
+// 生成全部内置老师（01–12）的图片提示词（OpenAI Images 2.6）与短剧级连贯动作视频提示词（MiniMax H3-Base，首尾帧模式 FL2VA）。
 //
-// 用法（在素材包根目录执行）：
-//   node 03-给Codex/generate-prompts.mjs .
+// 用法：
+//   node tools/tutorpack/generate-prompts.mjs <输出目录>
 //
-// 改提示词时请改这里的"角色数据"和"模板"，再重新运行；不要手改生成出来的文件。
+// 改提示词时请改 tutors-data.json 和本文件的模板，再重新运行；不要手改生成出来的文件。
 //
 // 视频提示词遵循 MiniMax 官方的《Video Prompt Writing Guide (T2VA / I2VA / FL2VA / L2VA)》：
 //   第一行是固定的首尾帧对齐句，空一行，然后是三个字段；正文用英文，台词放在 <d>[Chinese] …</d> 里；
@@ -61,34 +61,34 @@ const SLOTS = [
   // ── 第一批（P0）──
   { id: "idle_breathe", zh: "待机呼吸（重做）", kind: "loop", frames: 158, batch: "P0", mouth: "closed",
     when: "没在讲、没在听的所有空档。出现次数最多的一段。",
-    check: "全程闭嘴；只有呼吸和两次眨眼；不点头、不挥手、不露牙；结尾和开头一模一样。",
-    action: (t) => `${t.Subj} sits calmly and simply breathes: ${t.poss} shoulders and chest rise and fall slowly two times, ${t.subj} blinks softly twice at an easy pace, and ${t.poss} head drifts by a tiny amount and settles again. ${t.Poss} eyes stay warmly on the viewer the whole time. ${arms(t)} Loose hair ends and fabric move only slightly with the breathing.` },
+    check: "全程闭嘴；自然呼吸起伏与轻柔偏头微动；发梢轻摆；结尾和开头一模一样。",
+    action: (t) => `${t.Subj} sits with natural anime ease and breathes smoothly: ${t.poss} shoulders and chest rise and settle gently twice, ${t.poss} head tilts two or three degrees with a warm relaxed presence and returns smoothly to center, and ${t.subj} blinks softly twice while keeping bright attentive eyes on the viewer. ${arms(t)} Loose hair locks and hair ornaments sway lightly and naturally with the gentle breathing motion.` },
   { id: "idle_glance", zh: "待机 · 看一眼别处", kind: "loop", frames: 158, batch: "P0", mouth: "closed",
     when: "待机时每隔十几秒穿插一次，打破\"一直盯着你\"的感觉。",
-    check: "眼睛先动、头只跟着微转；看的是画面右侧；看完回到正面；全程闭嘴。",
-    action: (t) => `After one calm breath, ${t.poss} eyes drift toward ${t.glance} and ${t.poss} head follows by a few degrees; ${t.subj} rests ${t.poss} gaze there for a moment with a small private smile, blinks once, then brings ${t.poss} eyes and head smoothly back to the viewer. ${arms(t)}` },
+    check: "眼睛先动、头和肩轻轻跟着微转；看的是画面右侧；看完回到正面；全程闭嘴。",
+    action: (t) => `After one calm breath, ${t.poss} eyes drift first toward ${t.glance} and ${t.poss} head and shoulders follow smoothly by a few degrees as loose hair strands sway lightly; ${t.subj} rests ${t.poss} gaze there for a moment with a small private smile, blinks once, then brings ${t.poss} eyes and head smoothly back to the viewer. ${arms(t)}` },
   { id: "listen_nod", zh: "倾听点头（重做）", kind: "loop", frames: 124, batch: "P0", mouth: "closed",
     when: "学生在说话或打字的时候。",
-    check: "两次小而清楚的点头；眼睛一直看着你；闭嘴；不是只眨一下眼。",
-    action: (t) => `${t.Subj} leans forward very slightly and listens attentively with ${t.poss} eyes on the viewer; ${t.subj} gives two small, clear nods with a short pause between them, blinks once, and eases back upright. ${arms(t)}` },
+    check: "上身自然微前倾，两次清晰有弹性的点头；眼睛一直看着你；闭嘴。",
+    action: (t) => `Listening closely with bright engaged eyes on the viewer, ${t.subj} leans ${t.poss} upper torso slightly forward with attentive eyebrows, gives two clear, lively encouraging nods with a natural beat between them as loose hair sways softly, blinks once warmly, and eases smoothly back upright. ${arms(t)}` },
   { id: "wait_gentle", zh: "耐心等你回答", kind: "loop", frames: 158, batch: "P0", mouth: "closed",
     when: "老师提问之后、等学生作答的时候。",
-    check: "不催、不盯：中间有一次垂眼再抬眼；表情是鼓励；闭嘴。",
-    action: (t) => `${t.Subj} waits patiently, giving the viewer time to think: ${t.subj} breathes slowly, blinks softly and looks at the viewer with a gentle, encouraging smile; then ${t.poss} gaze lowers for a moment, and ${t.subj} looks up at the viewer again with the same calm smile. ${arms(t)}` },
+    check: "不催、不盯：呼吸松弛，中间有一次垂眼再柔和抬眼微笑；闭嘴。",
+    action: (t) => `${t.Subj} waits patiently, giving the viewer comfortable space to think: ${t.subj} breathes smoothly, tilts ${t.poss} head a couple of degrees with a gentle encouraging smile and blinks softly; then ${t.poss} gaze lowers for a quiet beat before lifting warmly back to the viewer with the same calm smile. ${arms(t)}` },
   { id: "speak_calm", zh: "平静讲解（默认讲话）", kind: "loop", frames: 124, batch: "P0", mouth: "speak", sound: "speak",
     line: "先看已知条件，再一步步往下推。",
     when: "老师出声时最常用的一段。",
-    check: "嘴小幅开合、不露一口大牙；头和眉毛有自然微动；画面里没有手；说完嘴闭上。",
-    action: (t, s) => `${t.Subj} speaks to the viewer while sitting almost still, with small natural movements of the head and eyebrows that follow the words. ${say(t, s.line)} ${arms(t)}` },
+    check: "上身微倾、偏头与挑眉随节奏自然联动；嘴小幅开合；发丝微动；说完嘴闭上。",
+    action: (t, s) => `Speaking warmly to the viewer with natural anime conversational rhythm, ${t.subj} leans slightly in, shifts shoulder weight gently, tilts ${t.poss} head a few degrees in time with the phrasing, and lifts ${t.poss} eyebrows expressively on key words while loose hair locks sway softly. ${say(t, s.line)} ${arms(t)}` },
   { id: "speak_explain_a", zh: "讲解 · 单手示意（重做）", kind: "loop", frames: 124, batch: "P0", mouth: "speak", sound: "speak",
     line: "这里是关键，抓住它就顺了。",
     when: "讲到要点时，与\"平静讲解\"轮换。",
-    check: "只有一只手，掌心向上，在胸口偏下；五根手指正常；嘴型不夸张；说完手收回画外。",
-    action: (t, s) => `${t.Subj} speaks to the viewer and, as ${t.subj} begins, raises one hand into the frame ${t.handSide} at lower-chest height with the palm open and turned upward; the hand moves gently once or twice to underline the point. ${say(t, s.line)} As the last word ends, the hand lowers out of the bottom of the frame. ${HANDS.one}` },
+    check: "上身微倾配合单手摊掌轻托两拍；五根手指正常；嘴型自然；说完手顺滑收回画外。",
+    action: (t, s) => `Leaning slightly forward with lively anime expressiveness, ${t.subj} speaks to the viewer, tilts ${t.poss} head a few degrees, and raises one hand smoothly into the frame ${t.handSide} at lower-chest height with the palm open and turned upward, making two rhythmic wrist beats to highlight the key point as loose hair sways lightly. ${say(t, s.line)} As the last word ends, the hand lowers smoothly out of the bottom of the frame and ${t.poss} torso eases back. ${HANDS.one}` },
   { id: "prepare_notes", zh: "备课中", kind: "loop", frames: 192, batch: "P0", mouth: "closed",
     when: "候课界面显示\"正在备课\"的那一分钟。",
-    check: "垂眼往画面下方看，像在看桌上的东西；肩膀有规律的小动作；最后抬头看你、微笑；画面里没有手和纸笔。",
-    action: (t) => `${t.Subj} lowers ${t.poss} eyes and inclines ${t.poss} head slightly, looking down past the bottom edge of the frame in quiet concentration; one shoulder and upper arm shift in small, regular movements; ${t.subj} pauses, gives a tiny nod, looks down a moment longer, then lifts ${t.poss} head, looks at the viewer and smiles.` },
+    check: "垂眼往画面下方看；肩膀有规律的小动作；最后抬头看你、微笑；画面里没有手和纸笔。",
+    action: (t) => `${t.Subj} lowers ${t.poss} eyes and inclines ${t.poss} head slightly, looking down past the bottom edge of the frame in quiet concentration as loose hair locks settle forward; one shoulder and upper arm shift in small, regular movements; ${t.subj} pauses, gives a tiny nod, looks down a moment longer, then lifts ${t.poss} head smoothly, looks at the viewer and smiles warmly.` },
   { id: "greet_wave", zh: "上课问候", kind: "oneshot", frames: 124, batch: "P0", mouth: "smile",
     when: "点\"开始上课\"的一刻；老师页里选中这位老师时。",
     check: "动作符合这位老师的气质；手指正常；做完手收回画外。",
@@ -101,85 +101,83 @@ const SLOTS = [
   // ── 第二批（P1）──
   { id: "idle_fidget", zh: "待机 · 个人小习惯", kind: "loop", frames: 158, batch: "P1", mouth: "closed",
     when: "待机时偶尔出现，大约一分钟一次。",
-    check: "是这位老师独有的小习惯；幅度小；闭嘴；没有手。",
+    check: "是这位老师独有的小习惯；鲜活自然；闭嘴；没有手。",
     action: (t) => `${t.fidget} ${arms(t)}` },
   { id: "listen_tilt", zh: "倾听 · 歪头", kind: "loop", frames: 124, batch: "P1", mouth: "closed",
     when: "倾听时与\"点头\"轮换。",
-    check: "歪头、微微挑眉、一次点头；闭嘴。",
-    action: (t) => `${t.Subj} tilts ${t.poss} head a few degrees to one side and raises ${t.poss} eyebrows slightly, listening closely; ${t.subj} gives one small encouraging nod, then straightens ${t.poss} head again. ${arms(t)}` },
+    check: "灵动歪头、微挑眉、发梢轻晃、一次鼓励点头；闭嘴。",
+    action: (t) => `${t.Subj} tilts ${t.poss} head five degrees to one side as loose hair strands sway softly, raises ${t.poss} eyebrows with engaged interest while listening closely, gives one clear encouraging nod, then straightens ${t.poss} head smoothly again. ${arms(t)}` },
   { id: "think_gaze", zh: "思考 · 抬眼", kind: "loop", frames: 124, batch: "P1", mouth: "closed",
     when: "状态显示\"在想\"的时候。",
-    check: "眼睛看向画面左上；没有手；最后像是想到了，微笑看回你。",
-    action: (t) => `${t.Subj} looks up toward the upper left of the frame, thinking: ${t.poss} eyebrows draw together slightly and ${t.poss} head tilts a few degrees; ${t.subj} blinks slowly once, then ${t.poss} eyes return to the viewer and a small smile appears, as the idea arrives. ${arms(t)}` },
+    check: "眼睛看向画面左上并轻偏头；最后像是想到了，眼睛点亮微笑看回你。",
+    action: (t) => `${t.Subj} glances thoughtfully up toward the upper left of the frame: ${t.poss} eyebrows draw together slightly and ${t.poss} head tilts a few degrees with a light hair sway; ${t.subj} blinks slowly once, then ${t.poss} eyes brighten and return smoothly to the viewer with a warm knowing smile as the idea arrives. ${arms(t)}` },
   { id: "think_chin", zh: "思考 · 托腮（重做）", kind: "loop", frames: 141, batch: "P1", mouth: "closed",
     when: "\"在想\"时与\"抬眼\"轮换。",
-    check: "食指轻点下巴旁；五指正常；手从画面下方进来、原路收回。",
-    action: (t) => `${t.Subj} raises one hand into the frame ${t.handSide} and rests the index fingertip lightly beside ${t.poss} chin, tilting ${t.poss} head a few degrees; ${t.poss} eyes look up for a moment in thought and then return to the viewer with a small smile; the hand lowers smoothly out of the bottom of the frame. ${HANDS.one}` },
+    check: "食指轻点下巴旁并轻偏头；五指正常；手从画面下方顺滑进来、原路收回。",
+    action: (t) => `${t.Subj} raises one hand smoothly into the frame ${t.handSide} and rests the index fingertip lightly beside ${t.poss} chin, tilting ${t.poss} head five degrees as loose hair shifts softly; ${t.poss} eyes glance up toward the upper left in lively contemplation, blink once, and then brighten back on the viewer with a warm smile as the hand lowers smoothly out of the bottom of the frame. ${HANDS.one}` },
   { id: "read_answer", zh: "看你的答案", kind: "loop", frames: 124, batch: "P1", mouth: "closed",
     when: "学生提交答案后、判定出来之前。",
-    check: "垂眼；目光从左到右移动两次；点一下头；抬眼看你。",
-    action: (t) => `${t.Subj} lowers ${t.poss} eyes and inclines ${t.poss} head slightly, looking down past the bottom edge of the frame and reading with care: ${t.poss} eyes travel from left to right twice, ${t.subj} gives one small thoughtful nod, then looks back up at the viewer. ${arms(t)}` },
+    check: "微前倾垂眼；目光从左到右移动两次；点一下头；抬眼看你。",
+    action: (t) => `${t.Subj} leans slightly in, lowers ${t.poss} eyes and inclines ${t.poss} head gently, looking down past the bottom edge of the frame and reading with attentive care: ${t.poss} eyes travel smoothly from left to right twice, ${t.subj} gives one thoughtful approving nod, then lifts ${t.poss} gaze warmly back to the viewer. ${arms(t)}` },
   { id: "speak_explain_b", zh: "讲解 · 列举三点（重做）", kind: "loop", frames: 141, batch: "P1", mouth: "speak", sound: "speak",
     line: "第一步，第二步，第三步，按顺序来。",
     when: "讲步骤或并列内容的时候。",
-    check: "一只手在胸前点三下；五指正常；嘴型不夸张。",
-    action: (t, s) => `${t.Subj} speaks to the viewer and raises one open hand into the frame ${t.handSide} at lower-chest height, tapping the air three times in a row, as if setting three points side by side. ${say(t, s.line)} As the last word ends, the hand lowers out of the bottom of the frame. ${HANDS.one}` },
+    check: "上身与头部随节拍微动，单手在胸前清晰点按三下；五指正常；嘴型自然。",
+    action: (t, s) => `With animated upper-body energy and expressive head tilts that follow the cadence, ${t.subj} speaks to the viewer and raises one open hand smoothly into the frame ${t.handSide} at lower-chest height, tapping the air three clear times in a rhythmic progression to set three steps side by side as loose hair sways gently. ${say(t, s.line)} As the last word ends, the hand lowers smoothly out of the bottom of the frame. ${HANDS.one}` },
   { id: "speak_board", zh: "讲解 · 带着看白板", kind: "loop", frames: 141, batch: "P1", mouth: "speak", sound: "speak",
     line: "看这里，这一行就是那个关系。",
     when: "板书正在出现，或老师正指着板书讲的时候。",
-    check: "眼睛和头转向画面右侧（转头很小）；画面右侧的一只手掌心朝右；说完看回你。",
-    action: (t, s) => `${t.Subj} speaks while guiding attention toward the right side: ${t.poss} eyes and head turn a few degrees toward the right edge of the frame, and one open hand rises into the frame at the viewer's right at lower-chest height, the palm turned toward that side. ${say(t, s.line)} As the last word ends, ${t.subj} looks back at the viewer and the hand lowers out of the bottom of the frame. ${HANDS.one}` },
+    check: "眼神先行，头肩微转向画面右侧；画面右侧一只手掌心朝右引导；说完先看回你再收手。",
+    action: (t, s) => `${t.Subj} speaks while guiding attention toward the right side: ${t.poss} eyes shift first and ${t.poss} head and shoulders turn smoothly a few degrees toward the right edge of the frame, while one open hand rises cleanly into the frame at the viewer's right at lower-chest height with the palm turned toward that side. ${say(t, s.line)} As the last word ends, ${t.subj} brings ${t.poss} gaze warmly back to the viewer and lowers the hand smoothly out of the bottom of the frame. ${HANDS.one}` },
   { id: "board_point", zh: "指白板（重做）", kind: "oneshot", frames: 124, batch: "P1", mouth: "smile",
     when: "老师没在出声时，指向板书的某一处。",
-    check: "食指指向画面右侧；转头幅度小；手指正常；做完看回你。",
-    action: (t) => `${t.Poss} eyes and head turn a few degrees toward the right edge of the frame; ${t.subj} raises one hand into the frame at the viewer's right at lower-chest height and points with the index finger toward the right edge, holds the gesture for a moment with an inviting smile, then lowers the hand out of the bottom of the frame and looks back at the viewer. ${HANDS.one}` },
+    check: "眼神先看右，食指指向画面右侧；转头幅度优雅；手指正常；做完看回你。",
+    action: (t) => `${t.Poss} eyes shift first toward the right edge of the frame and ${t.poss} head and shoulders follow smoothly by a few degrees with a light hair sway; ${t.subj} raises one hand cleanly into the frame at the viewer's right at lower-chest height and points with the index finger toward the right edge, holds the inviting gesture for a clear beat with a warm smile, then brings ${t.poss} eyes back to the viewer and lowers the hand smoothly out of the bottom of the frame. ${HANDS.one}` },
   { id: "board_glance", zh: "看一眼白板", kind: "oneshot", frames: 124, batch: "P1", mouth: "closed",
     when: "老师没在出声时，白板上写出了新内容。",
-    check: "只动眼睛和头；没有手；一次小点头。",
-    action: (t) => `${t.Poss} eyes move toward the right edge of the frame and ${t.poss} head follows by a few degrees; ${t.subj} gives one small nod toward that side, holds the look for a moment, then looks back at the viewer. ${arms(t)}` },
+    check: "眼睛先动带动头微转；一次确认小点头；随后柔和转回正面。",
+    action: (t) => `${t.Poss} eyes move toward the right edge of the frame and ${t.poss} head follows smoothly by a few degrees as loose hair sways lightly; ${t.subj} gives one clear confirming nod toward that side, holds the attentive look for a moment, then turns smoothly back to the viewer. ${arms(t)}` },
   { id: "react_praise", zh: "答对 · 点赞（可重做）", kind: "oneshot", frames: 124, batch: "P1", mouth: "smile",
     when: "学生答对。",
-    check: "竖大拇指清楚；笑得开心但符合人设。",
-    action: (t) => `${t.praise ?? `${t.Poss} eyes curve into a happy smile; ${t.subj} raises one hand into the frame ${t.handSide} at lower-chest height in a clear thumbs-up, gives one glad nod, then lowers the hand out of the bottom of the frame as the smile softens.`} ${HANDS.thumb}` },
+    check: "眼睛点亮，竖大拇指干脆清楚；笑得开心且符合人设。",
+    action: (t) => `${t.praise ?? `${t.Poss} eyes light up and curve into a delighted smile while ${t.poss} shoulders lift slightly with happy energy; ${t.subj} raises one hand briskly into the frame ${t.handSide} at lower-chest height in a crisp thumbs-up, gives an enthusiastic approving nod as ${t.poss} hair bounces lightly, then lowers the hand smoothly out of the bottom of the frame as the warm smile settles.`} ${HANDS.thumb}` },
   { id: "react_clap", zh: "答对 · 鼓掌", kind: "oneshot", frames: 124, batch: "P1", mouth: "smile", sound: "claps",
     when: "答对时与\"点赞\"轮换。",
-    check: "两只手，轻拍三下；十根手指正常；拍完收回。",
-    action: (t) => `${t.clapFace ?? `${t.Poss} eyes curve with delight`}; ${t.subj} raises both hands into the lower part of the frame and claps lightly three times, then lowers both hands out of the bottom of the frame. ${HANDS.two}` },
+    check: "两只手，轻拍三下；十根手指正常；拍完顺滑收回。",
+    action: (t) => `${t.clapFace ?? `${t.Poss} eyes curve brightly with delight and ${t.subj} leans slightly in`}; ${t.subj} raises both hands into the lower part of the frame and claps lightly three crisp times with an approving nod, then lowers both hands smoothly out of the bottom of the frame. ${HANDS.two}` },
   { id: "react_comfort", zh: "答错 · 安抚（可重做）", kind: "oneshot", frames: 124, batch: "P1", mouth: "smile",
     when: "学生答错，或点了\"没听懂\"。",
-    check: "身体微微前倾，慢慢点一次头，一只手掌心向上；神情是关心，不是失望。",
-    action: (t) => `${t.Poss} expression softens into a caring, reassuring look; ${t.subj} leans forward very slightly, nods slowly once and raises one hand into the frame ${t.handSide} at lower-chest height with the palm open and turned upward in a calm, offering gesture, then lowers the hand out of the bottom of the frame. ${HANDS.one}` },
+    check: "身体柔和前倾，慢点一次头，单手掌心向上安抚；神情是温暖包容。",
+    action: (t) => `${t.Poss} expression softens into a warm, patient reassuring look; ${t.subj} leans ${t.poss} upper body gently forward, tilts ${t.poss} head slightly with one slow comforting nod, and raises one open palm-up hand into the frame ${t.handSide} at lower-chest height in a calm supportive gesture, then eases back upright and lowers the hand smoothly out of the bottom of the frame. ${HANDS.one}` },
   { id: "react_encourage", zh: "加油", kind: "oneshot", frames: 124, batch: "P1", mouth: "smile",
     when: "学生准备再试一次之前。",
-    check: "活泼的老师是小拳头轻轻一握；稳重的老师是看着你、笃定地点一下头。",
+    check: "活泼的老师是小拳头充满活力地一握；稳重的老师是看着你、笃定地点一下头。",
     action: (t) => (t.encourage
       ? `${t.encourage.text} ${handsLine(t, t.encourage.hands)}`
-      : `${t.Subj} raises one hand into the frame ${t.handSide} at lower-chest height as a small closed fist and gives it one short, firm pump with a determined, encouraging smile and a nod, then lowers the hand out of the bottom of the frame. ${HANDS.fist}`) },
+      : `${t.Subj} leans slightly forward, raises one hand into the frame ${t.handSide} at lower-chest height as a small closed fist and gives it one crisp, firm pump with a determined, encouraging smile and a nod, then lowers the hand smoothly out of the bottom of the frame. ${HANDS.fist}`) },
   { id: "react_celebrate", zh: "下课庆祝", kind: "oneshot", frames: 141, batch: "P1", mouth: "smile", sound: "claps",
     when: "课后小结出现的时候。",
     check: "比点赞更开心；仍然符合这位老师的气质；双手正常。",
     action: (t) => `${t.celebrate} ${HANDS.two}` },
   { id: "hint_finger", zh: "给个提示", kind: "oneshot", frames: 124, batch: "P1", mouth: "smile",
     when: "学生点\"给点提示\"。",
-    check: "食指轻点太阳穴/眉梢外侧（灵光一闪），轻微歪头、眼神看着你、会意闭嘴微笑；手指正常。",
-    action: (t) => (t.handSide.endsWith("right")
-      ? `She raises her own left hand gently into the frame on the screen-right arched-window side, well inside the right border of the picture, and touches her index fingertip lightly beside her temple below her horn, giving one gentle tap in a knowing hint gesture as she tilts her head a few degrees with a warm closed-lip smile while keeping her eyes warmly on the viewer; her right arm on the purple-hair-ornament side stays relaxed at her side, and both pearl-white horns and the collar teardrop pendant remain clearly visible; she holds the knowing smile for a moment, then lowers her left hand smoothly out of the bottom of the frame. ${HANDS.one}`
-      : `${t.Subj} raises one hand into the frame at the viewer's left and touches the index fingertip lightly beside ${t.poss} temple, giving one gentle tap in a knowing hint gesture as ${t.subj} tilts ${t.poss} head a few degrees with a warm closed-lip smile while keeping ${t.poss} eyes warmly on the viewer; ${t.subj} holds the knowing smile for a moment, then lowers the hand smoothly out of the bottom of the frame. ${HANDS.one}`) },
+    check: "食指轻点太阳穴/眉梢外侧（灵光一闪），灵动歪头、眼神看着你、会意闭嘴微笑；手指正常。",
+    action: (t) => `${t.Subj} raises one hand smoothly into the frame ${t.handSide} and touches the index fingertip lightly beside ${t.poss} temple, giving one gentle tap in a lively knowing hint gesture while tilting ${t.poss} head a few degrees with a warm closed-lip smile and keeping bright eyes on the viewer; ${t.subj} holds the knowing smile for a moment as loose hair sways softly, then lowers the hand smoothly out of the bottom of the frame. ${HANDS.one}` },
   { id: "nod_yes", zh: "嗯，收到", kind: "oneshot", frames: 124, batch: "P1", mouth: "closed",
     when: "学生发来一句话、或做了确认的时候。",
-    check: "一次干脆的点头；点头前后是安静的呼吸，没有别的动作。",
-    action: (t) => `${t.Subj} holds the viewer's gaze for one calm breath, gives one clear, confirming nod with a brief warm smile and a soft blink, and rests still again, breathing quietly. ${arms(t)}` },
+    check: "一次干脆有弹性的点头；点头前后是自然松弛的呼吸。",
+    action: (t) => `${t.Subj} holds the viewer's gaze for one calm breath, leans in by a tiny amount and gives one clear, confirming nod with a warm smile, soft hair bounce and gentle blink, then settles smoothly upright again. ${arms(t)}` },
 
   // ── 第三批（P2）──
   { id: "react_surprise", zh: "惊喜", kind: "oneshot", frames: 124, batch: "P2", mouth: "smile",
     when: "学生答得很快，或连续答对。",
-    check: "眼睛先睁大，再笑开；没有手。",
-    action: (t) => `${t.surprise ?? `${t.Poss} eyes widen and ${t.poss} eyebrows lift in pleasant surprise, and ${t.poss} head draws back by a tiny amount; then ${t.poss} smile deepens and ${t.subj} gives one small nod.`} ${arms(t)}` },
+    check: "眼睛先睁大、上身微后仰半寸，再笑开点头；没有手。",
+    action: (t) => `${t.surprise ?? `${t.Poss} eyes widen brightly and ${t.poss} eyebrows lift in pleasant surprise as ${t.poss} head and shoulders draw back slightly with a light hair bounce; then ${t.poss} smile deepens warmly and ${t.subj} gives one glad approving nod.`} ${arms(t)}` },
   { id: "intro_voice", zh: "自我介绍（带声音，试验）", kind: "oneshot", frames: 192, batch: "P2", mouth: "speak", sound: "intro", audio: true, lead: 1.2,
     line: (t) => t.introLine,
-    when: "试验用：老师页里选中这位老师时播放。默认不进产品（见手册\"决定 3\"）。",
-    check: "口型和声音对得上；声音符合人设；只说这一句；说完微笑。",
-    action: (t, s) => `${t.Subj} inclines ${t.poss} head in a brief greeting, then looks at the viewer and introduces ${t.self}. ${say(t, s.line(t))} After the last word ${t.subj} smiles warmly at the viewer. ${arms(t)}` },
+    when: "老师页展示与试音；亦用于本地提取 24kHz 原声参考音频。",
+    check: "口型和声音自然同步；上身与偏头鲜活符合人设；只说这一句；说完微笑收稳。",
+    action: (t, s) => `${t.Subj} inclines ${t.poss} head in a warm welcoming greeting as loose hair sways lightly, leans gently toward the camera with bright eyes, and introduces ${t.self} with natural anime charm. ${say(t, s.line(t))} After the last word ${t.subj} smiles warmly at the viewer and settles smoothly back. ${arms(t)}` },
 ];
 
 const MOUTH = {
@@ -194,6 +192,10 @@ const lineOf = (t, s) => (typeof s.line === "function" ? s.line(t) : s.line);
 
 // 针对单角色局部补拍的精准覆写（确保仅改动对应槽位哈希，零影响其余已过审槽位）。
 const SLOT_OVERRIDES = {
+  "lanyue:hint_finger": {
+    action: () =>
+      `She raises her own left hand gently into the frame on the screen-right arched-window side, well inside the right border of the picture, and touches her index fingertip lightly beside her temple below her horn, giving one gentle tap in a knowing hint gesture as she tilts her head a few degrees with a warm closed-lip smile while keeping her eyes warmly on the viewer; her right arm on the purple-hair-ornament side stays relaxed at her side, and both pearl-white horns and the collar teardrop pendant remain clearly visible; she holds the knowing smile for a moment, then lowers her left hand smoothly out of the bottom of the frame. ${HANDS.one}`,
+  },
   "lanyue:speak_explain_b": {
     action: (t, s) =>
       `She speaks to the viewer while sitting front-facing. Her own left forearm, on the screen-right arched-window side, rises gently into the right half of the frame at lower-chest height, near two-thirds of the picture width with an open strip of space between the hand and the right frame edge. Only her left hand appears; her right arm on the purple-hair-ornament side stays relaxed at her side. With her left hand held low at chest height and the five relaxed fingers angled gently downward and inward toward the center, she makes three small, measured downward wrist beats in a row to mark three steps side by side. The collar teardrop pendant stays clearly visible above and to the left of her hand. ${say(t, s.line)} As the last word ends, her lips close softly and her left hand lowers smoothly out of the bottom of the frame. ${HANDS.one}`,
@@ -377,7 +379,9 @@ for (const t of TUTORS) {
   writeFileSync(join(IMG_DIR, `${t.num}-${t.name}-图片提示词.md`), im, "utf8");
 }
 
-writeFileSync(join(VID_DIR, "jobs.json"), JSON.stringify(videoJobs, null, 2) + "\n", "utf8");
+const jobsPayload = JSON.stringify(videoJobs, null, 2) + "\n";
+writeFileSync(join(outRoot, "jobs.json"), jobsPayload, "utf8");
+writeFileSync(join(VID_DIR, "jobs.json"), jobsPayload, "utf8");
 writeFileSync(join(IMG_DIR, "image-jobs.json"), JSON.stringify(imageJobs, null, 2) + "\n", "utf8");
 
 // ───────────────────────────── 自检 ─────────────────────────────
