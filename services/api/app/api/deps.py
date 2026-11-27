@@ -16,6 +16,7 @@ from app.llm.gateway import LLMGateway
 from app.services.browser_session import OWNER_COOKIE_NAME, require_cookie_csrf
 from app.services.characters import CharacterService
 from app.services.jobs import JobRunner
+from app.services.mobile_access import MobileAccessService
 from app.services.provider_registry import ProviderRegistryService
 from app.services.repository import SQLiteRepository
 from app.services.settings_store import get_setting
@@ -42,6 +43,7 @@ class ServiceContainer:
     gateway: LLMGateway
     jobs: JobRunner
     local_stt: LocalSpeechRecognizer
+    mobile_access: MobileAccessService
     sidecars: SidecarSessionRegistry = field(default_factory=SidecarSessionRegistry)
     settings_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     preparing_lessons: set[str] = field(default_factory=set)
@@ -81,6 +83,7 @@ def build_container(settings: Settings, gateway_factory: GatewayFactory = LLMGat
         gateway=gateway,
         jobs=jobs,
         local_stt=LocalSpeechRecognizer(settings.model_cache_dir),
+        mobile_access=MobileAccessService(settings),
         preparing_lessons=preparing_lessons,
     )
 

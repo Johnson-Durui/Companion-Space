@@ -69,6 +69,11 @@ if (-not $SkipWebBuild) {
 if (-not (Test-Path -LiteralPath (Join-Path $root 'apps\web\dist\index.html') -PathType Leaf)) {
     throw 'apps/web/dist/index.html is missing. Build the web app or omit -SkipWebBuild.'
 }
+foreach ($pwaAsset in @('manifest.webmanifest', 'sw.js', 'icons\icon-192.png', 'icons\icon-512.png', 'icons\icon-maskable-512.png')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $root "apps\web\dist\$pwaAsset") -PathType Leaf)) {
+        throw "PWA asset missing from web dist: apps/web/dist/$pwaAsset. Rebuild the web app."
+    }
+}
 
 $archivePath = Join-Path $cache $pythonArchive
 Invoke-WebRequest -Uri $pythonUrl -OutFile $archivePath -UseBasicParsing
@@ -162,6 +167,10 @@ $portableStart = @'
 [CmdletBinding()]
 param(
     [ValidateRange(1, 65535)][int]$Port = 8000,
+    [Alias('Lan')][switch]$Mobile,
+    [string]$LanHost = '',
+    [string]$TlsCert = '',
+    [string]$TlsKey = '',
     [switch]$NoBrowser
 )
 
@@ -169,7 +178,24 @@ $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $python = Join-Path $PSScriptRoot 'runtime\python.exe'
 $data = if ($env:COMPANION_DATA_DIR) { $env:COMPANION_DATA_DIR } else { Join-Path $PSScriptRoot 'data' }
-$url = "http://127.0.0.1:$Port"
+$lanMode = $Mobile.IsPresent -or ($env:COMPANION_LAN_ACCESS -match '^(?i:1|true|yes|on)$')
+$tlsCertPath = $TlsCert.Trim()
+$tlsKeyPath = $TlsKey.Trim()
+if ([bool]$tlsCertPath -xor [bool]$tlsKeyPath) {
+    throw 'Provide both -TlsCert and -TlsKey together to enable HTTPS.'
+}
+$useTls = [bool]($tlsCertPath -and $tlsKeyPath)
+if ($useTls) {
+    if (-not (Test-Path -LiteralPath $tlsCertPath -PathType Leaf)) {
+        throw "TLS certificate file not found: $tlsCertPath"
+    }
+    if (-not (Test-Path -LiteralPath $tlsKeyPath -PathType Leaf)) {
+        throw "TLS private key file not found: $tlsKeyPath"
+    }
+}
+$bindHost = if ($lanMode) { '0.0.0.0' } else { '127.0.0.1' }
+$scheme = if ($useTls) { 'https' } else { 'http' }
+$url = "${scheme}://127.0.0.1:$Port"
 
 New-Item -ItemType Directory -Path $data -Force | Out-Null
 $portCheck = @"
@@ -178,31 +204,70 @@ import sys
 
 with socket.socket() as listener:
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-    listener.bind(('127.0.0.1', int(sys.argv[1])))
+    listener.bind((sys.argv[1], int(sys.argv[2])))
 "@
-& $python -c $portCheck $Port
-if ($LASTEXITCODE -ne 0) { throw "Cannot bind loopback port $Port. Close the other app or choose a different port." }
+& $python -c $portCheck $bindHost $Port
+if ($LASTEXITCODE -ne 0) {
+    if ($lanMode) { throw "Cannot bind LAN port $Port. Close the other app or choose a different port." }
+    throw "Cannot bind loopback port $Port. Close the other app or choose a different port."
+}
 
 $env:APP_ENV = 'production'
 $env:APP_BASE_URL = $url
 $env:API_BASE_URL = $url
 $env:COMPANION_DATA_DIR = $data
+$env:COMPANION_PORT = "$Port"
+if ($lanMode) { $env:COMPANION_LAN_ACCESS = '1' }
+if ($LanHost.Trim()) { $env:COMPANION_LAN_HOST = $LanHost.Trim() }
+if ($useTls) { $env:COMPANION_TLS_ENABLED = '1' }
 $env:PYTHONPATH = Join-Path $PSScriptRoot 'services\api'
+
+$healthPoll = @"
+import json
+import ssl
+import sys
+import time
+from urllib.error import URLError
+from urllib.request import HTTPSHandler, ProxyHandler, build_opener
+
+address = sys.argv[1]
+handlers = [ProxyHandler({})]
+if address.startswith('https://'):
+    handlers.append(HTTPSHandler(context=ssl._create_unverified_context()))
+opener = build_opener(*handlers)
+deadline = time.monotonic() + 30
+while time.monotonic() < deadline:
+    try:
+        with opener.open(f'{address}/healthz', timeout=1) as response:
+            if response.status == 200:
+                payload = json.loads(response.read().decode('utf-8'))
+                if isinstance(payload, dict) and payload.get('ok'):
+                    raise SystemExit(0)
+    except (URLError, OSError, ValueError):
+        pass
+    time.sleep(0.25)
+raise SystemExit(1)
+"@
 
 $browserJob = $null
 if (-not $NoBrowser) {
-    $browserJob = Start-Job -ArgumentList $url -ScriptBlock {
-        param($address)
-        for ($attempt = 0; $attempt -lt 120; $attempt++) {
-            try {
-                $health = Invoke-RestMethod -Uri "$address/healthz" -TimeoutSec 1
-                if ($health.ok) { Start-Process "$address/welcome"; return }
-            } catch { Start-Sleep -Milliseconds 250 }
+    $browserJob = Start-Job -ArgumentList $url, $python, $healthPoll -ScriptBlock {
+        param($address, $py, $script)
+        & $py -c $script $address
+        if ($LASTEXITCODE -eq 0) {
+            Start-Process "$address/welcome"
         }
     }
 }
+$uvicornArgs = @('-m', 'uvicorn', 'app.main:app', '--host', $bindHost, '--port', "$Port", '--no-proxy-headers')
+if ($useTls) {
+    $uvicornArgs += @('--ssl-certfile', $tlsCertPath, '--ssl-keyfile', $tlsKeyPath)
+}
+if ($lanMode) {
+    Write-Host "[Companion Space] Mobile LAN mode enabled on ${bindHost}:${Port} (connect phone on the same Wi-Fi; allow TCP ${Port} in firewall)."
+}
 try {
-    & $python -m uvicorn app.main:app --host 127.0.0.1 --port $Port --no-proxy-headers
+    & $python @uvicornArgs
     exit $LASTEXITCODE
 } finally {
     if ($browserJob) {
@@ -216,8 +281,25 @@ $portableStart | Set-Content -LiteralPath (Join-Path $stage 'start.ps1') -Encodi
     '@echo off'
     'setlocal'
     'cd /d "%~dp0"'
-    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0start.ps1" %*'
-    'if errorlevel 1 pause'
+    'set "PS_ARGS="'
+    ':parse_args'
+    'if "%~1"=="" goto run_ps'
+    'if /i "%~1"=="--mobile" set "PS_ARGS=%PS_ARGS% -Mobile" & goto next_arg'
+    'if /i "%~1"=="--lan" set "PS_ARGS=%PS_ARGS% -Lan" & goto next_arg'
+    'if /i "%~1"=="--port" set "PS_ARGS=%PS_ARGS% -Port" & goto next_arg'
+    'if /i "%~1"=="--no-browser" set "PS_ARGS=%PS_ARGS% -NoBrowser" & goto next_arg'
+    'if /i "%~1"=="--lan-host" set "PS_ARGS=%PS_ARGS% -LanHost" & goto next_arg'
+    'if /i "%~1"=="--tls-cert" set "PS_ARGS=%PS_ARGS% -TlsCert" & goto next_arg'
+    'if /i "%~1"=="--tls-key" set "PS_ARGS=%PS_ARGS% -TlsKey" & goto next_arg'
+    'set "PS_ARGS=%PS_ARGS% %1"'
+    ':next_arg'
+    'shift'
+    'goto parse_args'
+    ':run_ps'
+    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0start.ps1"%PS_ARGS%'
+    'set "result=%errorlevel%"'
+    'if not "%result%"=="0" pause'
+    'exit /b %result%'
 ) | Set-Content -LiteralPath (Join-Path $stage 'start.bat') -Encoding ascii
 
 if (Test-Path -LiteralPath $artifactDirectory) { Remove-Item -LiteralPath $artifactDirectory -Recurse -Force }

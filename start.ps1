@@ -2,6 +2,10 @@
 param(
     [ValidateSet('default', 'cn')][string]$Mirror = 'default',
     [ValidateRange(1, 65535)][int]$Port = 8000,
+    [Alias('Lan')][switch]$Mobile,
+    [string]$LanHost = '',
+    [string]$TlsCert = '',
+    [string]$TlsKey = '',
     [switch]$NoBrowser,
     [switch]$Reinstall
 )
@@ -88,6 +92,23 @@ if (-not (Test-Path -LiteralPath 'apps/web/dist/index.html' -PathType Leaf)) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
+$lanMode = $Mobile.IsPresent -or ($env:COMPANION_LAN_ACCESS -match '^(?i:1|true|yes|on)$')
+$tlsCertPath = $TlsCert.Trim()
+$tlsKeyPath = $TlsKey.Trim()
+if ([bool]$tlsCertPath -xor [bool]$tlsKeyPath) {
+    throw 'Provide both -TlsCert and -TlsKey together to enable HTTPS.'
+}
+$useTls = [bool]($tlsCertPath -and $tlsKeyPath)
+if ($useTls) {
+    if (-not (Test-Path -LiteralPath $tlsCertPath -PathType Leaf)) {
+        throw "TLS certificate file not found: $tlsCertPath"
+    }
+    if (-not (Test-Path -LiteralPath $tlsKeyPath -PathType Leaf)) {
+        throw "TLS private key file not found: $tlsKeyPath"
+    }
+}
+
+$bindHost = if ($lanMode) { '0.0.0.0' } else { '127.0.0.1' }
 $portCheck = @'
 import socket
 import sys
@@ -98,27 +119,46 @@ with socket.socket() as listener:
     else:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
-        listener.bind(('127.0.0.1', int(sys.argv[1])))
+        listener.bind((sys.argv[1], int(sys.argv[2])))
         listener.listen(1)
     except OSError:
         raise SystemExit(1) from None
 '@
-& $python -c $portCheck $Port
+& $python -c $portCheck $bindHost $Port
 if ($LASTEXITCODE -ne 0) {
+    if ($lanMode) {
+        throw "Cannot bind LAN port $Port. Close the other app or choose a different port."
+    }
     throw "Cannot bind loopback port $Port. Close the other app or choose a different port."
 }
 
 $env:PYTHONPATH = Join-Path $PSScriptRoot 'services/api'
-$url = "http://127.0.0.1:$Port"
+$env:COMPANION_PORT = "$Port"
+if ($lanMode) {
+    $env:COMPANION_LAN_ACCESS = '1'
+}
+if ($LanHost.Trim()) {
+    $env:COMPANION_LAN_HOST = $LanHost.Trim()
+}
+if ($useTls) {
+    $env:COMPANION_TLS_ENABLED = '1'
+}
+
+$scheme = if ($useTls) { 'https' } else { 'http' }
+$url = "${scheme}://127.0.0.1:$Port"
 $healthPoll = @'
 import json
+import ssl
 import sys
 import time
 from urllib.error import URLError
-from urllib.request import ProxyHandler, build_opener
+from urllib.request import HTTPSHandler, ProxyHandler, build_opener
 
 address = sys.argv[1]
-opener = build_opener(ProxyHandler({}))
+handlers = [ProxyHandler({})]
+if address.startswith('https://'):
+    handlers.append(HTTPSHandler(context=ssl._create_unverified_context()))
+opener = build_opener(*handlers)
 deadline = time.monotonic() + 30
 while time.monotonic() < deadline:
     try:
@@ -142,8 +182,15 @@ if (-not $NoBrowser) {
         }
     }
 }
+$uvicornArgs = @('-m', 'uvicorn', 'app.main:app', '--host', $bindHost, '--port', "$Port", '--no-proxy-headers')
+if ($useTls) {
+    $uvicornArgs += @('--ssl-certfile', $tlsCertPath, '--ssl-keyfile', $tlsKeyPath)
+}
+if ($lanMode) {
+    Write-Host "[Companion Space] Mobile LAN mode enabled on ${bindHost}:${Port} (connect phone on the same Wi-Fi; allow TCP ${Port} in firewall)."
+}
 try {
-    & $python -m uvicorn app.main:app --host 127.0.0.1 --port $Port --no-proxy-headers
+    & $python @uvicornArgs
     exit $LASTEXITCODE
 } finally {
     if ($browserJob) {

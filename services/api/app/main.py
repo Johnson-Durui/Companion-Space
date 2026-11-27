@@ -47,6 +47,7 @@ _VAULT_ERRORS = {
     VaultDependencyError: (503, "vault_dependency_error", "Credential encryption is unavailable"),
 }
 _HASHED_ASSET = re.compile(r"^assets/.+-[A-Za-z0-9_-]{8,}\.[^/]+$")
+_PWA_ICON_ASSET = re.compile(r"^(?:icons/[^/]+\.(?:png|svg|webp)|apple-touch-icon\.png|favicon\.svg)$")
 
 
 def _error(status: int, code: str, message: str, *, headers=None, **extra) -> JSONResponse:
@@ -115,7 +116,28 @@ def _serve_web(app: FastAPI, root: Path) -> None:
     def web(path: str):
         file = (dist / path).resolve()
         if file.is_relative_to(dist) and file.is_file():
-            cache = "public, max-age=31536000, immutable" if _HASHED_ASSET.fullmatch(path) else "no-cache"
+            normalized = path.lstrip("/")
+            if normalized == "sw.js":
+                return FileResponse(
+                    file,
+                    media_type="application/javascript",
+                    headers={
+                        "Cache-Control": "no-cache, no-store, must-revalidate",
+                        "Service-Worker-Allowed": "/",
+                    },
+                )
+            if normalized.endswith(".webmanifest"):
+                return FileResponse(
+                    file,
+                    media_type="application/manifest+json",
+                    headers={"Cache-Control": "no-cache"},
+                )
+            if _HASHED_ASSET.fullmatch(normalized):
+                cache = "public, max-age=31536000, immutable"
+            elif _PWA_ICON_ASSET.fullmatch(normalized):
+                cache = "public, max-age=86400"
+            else:
+                cache = "no-cache"
             return FileResponse(file, headers={"Cache-Control": cache})
         index = (dist / "index.html").resolve()
         if (
@@ -143,6 +165,14 @@ def create_app(gateway_factory: GatewayFactory | None = None, *, settings: Setti
         container = await asyncio.to_thread(container_factory)
         try:
             await container.jobs.start()
+            if container.mobile_access.enabled:
+                base_url, pair_pin, _ = container.mobile_access.ensure_startup_pairing_info()
+                if base_url and pair_pin:
+                    print(
+                        f"[Companion Space Mobile LAN] Open {base_url} on your phone | Pairing PIN: {pair_pin} "
+                        "(or scan QR in Desktop Settings > Mobile)",
+                        flush=True,
+                    )
             yield
         finally:
             await container.aclose()

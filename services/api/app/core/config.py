@@ -30,6 +30,24 @@ class Settings(BaseSettings):
     app_base_url: str = "http://127.0.0.1:8000"
     api_base_url: str = "http://127.0.0.1:8000"
     allowed_origins: str = ""
+    lan_access_enabled: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("COMPANION_LAN_ACCESS", "lan_access_enabled"),
+    )
+    lan_host_override: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("COMPANION_LAN_HOST", "lan_host_override"),
+    )
+    server_port: int = Field(
+        default=8000,
+        ge=1,
+        le=65535,
+        validation_alias=AliasChoices("COMPANION_PORT", "server_port"),
+    )
+    tls_enabled: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("COMPANION_TLS_ENABLED", "tls_enabled"),
+    )
 
     object_storage_path: str = Field(
         default="./storage",

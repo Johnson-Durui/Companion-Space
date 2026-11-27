@@ -239,16 +239,24 @@ class VaultService:
         self,
         *,
         ttl_seconds: int | None = None,
+        session_prefix: str = "",
     ) -> str:
         with self._mutex:
             self._require_key()
             token = secrets.token_urlsafe(32)
             self.repository.put_owner_session(
-                session_id=str(uuid4()),
+                session_id=f"{session_prefix}{uuid4()}",
                 token=token,
                 ttl_seconds=ttl_seconds,
             )
             return token
+
+    def count_mobile_owner_sessions(self) -> int:
+        return self.repository.count_mobile_owner_sessions()
+
+    def revoke_mobile_owner_sessions(self) -> int:
+        with self._mutex:
+            return self.repository.revoke_mobile_owner_sessions()
 
     def protect_browser_token(self, token: str) -> str:
         with self._mutex:

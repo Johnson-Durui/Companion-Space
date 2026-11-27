@@ -8,6 +8,7 @@ from app.api.routes.history import router as history_router
 from app.api.routes.learner import router as learner_router
 from app.api.routes.lessons import router as lessons_router
 from app.api.routes.memory import router as memory_router
+from app.api.routes.mobile_access import router as mobile_access_router
 from app.api.routes.notes import router as notes_router
 from app.api.routes.review import router as review_router
 from app.api.routes.practice import router as practice_router
@@ -35,6 +36,7 @@ router.include_router(review_router)
 router.include_router(practice_router)
 router.include_router(progress_router)
 router.include_router(memory_router)
+router.include_router(mobile_access_router)
 router.include_router(notes_router)
 router.include_router(solve_router)
 router.include_router(voice_router)

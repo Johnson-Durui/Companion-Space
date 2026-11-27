@@ -139,3 +139,17 @@ class OwnerSessionMixin:
         with self.connection() as conn:
             conn.execute("DELETE FROM realtime_tickets")
             conn.execute("DELETE FROM owner_sessions")
+
+    def count_mobile_owner_sessions(self) -> int:
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM owner_sessions WHERE id LIKE 'mobile:%' AND expires_at > ?",
+                (_to_db(utcnow()),),
+            ).fetchone()
+        return int(row[0]) if row else 0
+
+    def revoke_mobile_owner_sessions(self) -> int:
+        with self.connection() as conn:
+            conn.execute("DELETE FROM realtime_tickets WHERE owner_session_id LIKE 'mobile:%'")
+            cursor = conn.execute("DELETE FROM owner_sessions WHERE id LIKE 'mobile:%'")
+        return cursor.rowcount
