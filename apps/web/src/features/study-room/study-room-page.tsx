@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import { ApiError, errorCodeOf, publicMessage } from "../../app/api";
+import { ApiError, errorCodeOf, fetchCharacters, fetchSettings, publicMessage } from "../../app/api";
 import { Button } from "../../ui/button";
 import {
   Check,
@@ -142,13 +142,16 @@ export function StudyRoomPage({
   useEffect(() => {
     if (tutorAvatarUrl || typeof fetch !== "function") return;
     let cancelled = false;
-    fetch("/api/v2/tutors", { credentials: "include", cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { active_tutor_id?: string; items?: Array<{ id?: string; name?: string; appearance?: { src?: string } }> } | null) => {
-        if (cancelled || !data?.items?.length) return;
+    Promise.all([
+      fetchSettings().catch(() => null),
+      fetchCharacters().catch(() => []),
+    ])
+      .then(([settings, characters]) => {
+        if (cancelled || !characters.length) return;
+        const preferredId = settings?.default_character_id;
         const active =
-          data.items.find((item) => item.id === data.active_tutor_id)
-          ?? data.items[0];
+          characters.find((item) => item.id === preferredId)
+          ?? characters[0];
         if (active?.appearance?.src) {
           setLiveTutor({
             id: active.id ?? tutorId,
