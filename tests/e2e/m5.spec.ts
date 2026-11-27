@@ -36,7 +36,7 @@ test("classroom timeline survives reload and reaches an honest recap", async ({ 
   await page.screenshot({ path: resolve(screenshots, "recap-desktop.png"), fullPage: true });
   await page.getByRole("link", { name: t.history.replay }).click();
   await page.getByRole("slider").press("End");
-  await expect(page.getByText("先确认已知条件。", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("三步推导示例", { exact: true }).first()).toBeVisible();
   const notes = page.waitForEvent("download");
   await page.getByRole("button", { name: t.history.exportBoard }).click();
   expect((await notes).suggestedFilename()).toMatch(/\.md$/);

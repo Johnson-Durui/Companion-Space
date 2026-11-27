@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="zh-CN" data-audience="teen" data-surface="evening" data-tutor="tutor-xuechuan">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视觉蓝图 · 陪伴自习室</title>
+<!--
+  G4a 静态视觉样稿：陪伴自习室（g4-study-room）
+  设计原则：温暖夜晚观测书房氛围、雪川老师陪坐身旁、番茄钟圆环与「雪川的星轨」专注成长物同屏演变、
+  今晚目标与任务清单、CC0 环境白噪音选择器（番茄钟仅记专注统计不刷经验）。
+-->
+<style>
+  /* === 1. Base Semantic Tokens (aligned with apps/web/src/styles/theme.css) === */
+  :root {
+    color-scheme: dark;
+    --surface-page: #111520;
+    --surface-card: #1A2030;
+    --surface-sunken: #121724;
+    --surface-overlay: #232B40;
+    --text-primary: #F3F5FA;
+    --text-secondary: #B0BBD0;
+    --text-tertiary: #8794AC;
+    --border-subtle: rgb(255 255 255 / 0.11);
+    --border-default: rgb(255 255 255 / 0.20);
+
+    --accent: #3F66D8;
+    --accent-strong: #A9BCF7;
+    --accent-soft: rgb(169 188 247 / 0.16);
+    --accent-on-dark: #A9BCF7;
+    --on-accent: #FFFFFF;
+
+    --ok: #5FCB93;
+    --ok-soft: rgb(95 203 147 / 0.16);
+    --warn: #E8B84A;
+
+    /* Warm Evening Sanctuary Tokens */
+    --night-sky-top: #0E1320;
+    --night-sky-bot: #191C2B;
+    --lamp-amber: #F5B864;
+    --lamp-amber-soft: rgb(245 184 100 / 0.18);
+    --lamp-amber-glow: rgb(245 184 100 / 0.24);
+    --star-orbit: #9BB8FF;
+    --star-gold: #F8CE78;
+    --ring-track: rgb(255 255 255 / 0.10);
+    --glass-dark: rgb(24 30 45 / 0.78);
+
+    --font-sans: "Geist Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --radius-xl: 26px;
+    --radius-pill: 999px;
+
+    --elev-1: 0 4px 16px rgb(0 0 0 / 0.24);
+    --elev-2: 0 18px 44px rgb(0 0 0 / 0.42);
+    --dur-instant: 80ms;
+    --dur-fast: 140ms;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  /* === 2. Audience Theme Palettes ([data-audience="primary|teen|adult"]) === */
+  [data-audience="primary"] {
+    --radius-card: 26px;
+    --lamp-amber: #F7C26B;
+  }
+  [data-audience="teen"] {
+    --radius-card: 22px;
+  }
+  [data-audience="adult"] {
+    --radius-card: 14px;
+  }
+
+  /* === 3. Tutor Accent Tokens (xuechuan on dark sanctuary) === */
+  [data-tutor="tutor-xuechuan"] {
+    --accent: #5C83F0;
+    --accent-strong: #A9BCF7;
+    --accent-soft: rgb(169 188 247 / 0.18);
+    --accent-on-dark: #A9BCF7;
+    --on-accent: #FFFFFF;
+  }
+
+  /* === 4. Layout & Components (pure var(--*) references) === */
+  * { box-sizing: border-box; margin: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--text-primary);
+    background: linear-gradient(165deg, var(--night-sky-top) 0%, var(--night-sky-bot) 100%);
+    min-height: 100dvh;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  .evening-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .evening-backdrop svg { width: 100%; height: 100%; display: block; }
+
+  button, a { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-decoration: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent-on-dark); outline-offset: 2px; }
+  .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* Sanctuary Header */
+  .topbar {
+    position: relative;
+    z-index: 10;
+    height: 62px;
+    padding: 0 max(24px, calc((100% - 1280px) / 2));
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: color-mix(in srgb, var(--surface-page) 74%, transparent);
+    backdrop-filter: blur(14px);
+  }
+  .back-btn {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .back-btn:hover { background: var(--surface-overlay); color: var(--text-primary); }
+  .room-title { font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .evening-pill {
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--lamp-amber-soft);
+    color: var(--lamp-amber);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .spacer { flex: 1; }
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 13px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+  }
+  .dot-ok { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+
+  /* Main 3-Column Evening Desk Grid */
+  main {
+    position: relative;
+    z-index: 1;
+    width: min(100% - 48px, 1280px);
+    margin: 0 auto;
+    padding: 24px 0 40px;
+    display: grid;
+    grid-template-columns: 296px minmax(0, 1.05fr) 340px;
+    gap: 22px;
+    align-items: stretch;
+  }
+
+  .glass-panel {
+    border-radius: var(--radius-card);
+    background: var(--glass-dark);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-2);
+  }
+
+  /* Column 1: Seated Tutor Companion Frame */
+  .tutor-seat {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .seat-portrait {
+    position: relative;
+    flex: 1;
+    min-height: 410px;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--lamp-amber) 32%, var(--border-subtle));
+    box-shadow: 0 0 36px color-mix(in srgb, var(--lamp-amber) 14%, transparent);
+  }
+  .seat-portrait img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    filter: brightness(0.92) contrast(1.03);
+  }
+  .seat-portrait::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 44%;
+    background: linear-gradient(0deg, color-mix(in srgb, var(--night-sky-top) 92%, transparent), transparent);
+  }
+  .seat-badge {
+    position: absolute;
+    z-index: 2;
+    top: 12px;
+    left: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--night-sky-top) 72%, transparent);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--lamp-amber);
+  }
+  .seat-whisper .seat-badge {
+    position: static;
+    margin-bottom: 8px;
+  }
+  .seat-whisper {
+    position: absolute;
+    z-index: 2;
+    inset: auto 14px 14px 14px;
+  }
+  .seat-whisper strong { display: block; font-size: 0.875rem; color: var(--lamp-amber); margin-bottom: 3px; }
+  .seat-whisper p { font-size: 0.875rem; line-height: 1.5; color: var(--text-primary); }
+
+  .report-btn {
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--border-default);
+    background: var(--surface-overlay);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .report-btn:hover { border-color: var(--lamp-amber); color: var(--lamp-amber); }
+
+  /* Column 2: Hero Pomodoro Ring + Focus Growth Object (雪川的星轨) */
+  .center-sanctuary {
+    padding: 26px 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    text-align: center;
+  }
+  .session-mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 14px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-on-dark);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  /* Sculptural Pomodoro Timer Ring */
+  .timer-stage {
+    position: relative;
+    width: 264px;
+    height: 264px;
+    display: grid;
+    place-items: center;
+  }
+  .timer-stage svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .timer-readout {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .timer-digits {
+    font-family: var(--font-mono);
+    font-size: 3.125rem;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+  .timer-sub { font-size: 0.8125rem; color: var(--text-secondary); }
+  .timer-break-hint {
+    margin-top: 4px;
+    font-size: 0.72rem;
+    color: var(--lamp-amber);
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--lamp-amber-soft);
+  }
+
+  .timer-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .btn-amber {
+    height: 46px;
+    padding: 0 26px;
+    border-radius: var(--radius-pill);
+    background: var(--lamp-amber);
+    color: var(--night-sky-top);
+    font-size: 0.9375rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 8px 24px var(--lamp-amber-glow);
+  }
+  .btn-circle {
+    height: 46px;
+    padding: 0 18px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-default);
+    background: var(--surface-overlay);
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .btn-circle:hover { color: var(--text-primary); }
+
+  /* Focus Growth Object: 雪川的星轨 (Evolving Celestial Orbit) */
+  .orbit-card {
+    width: 100%;
+    padding: 16px 18px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--surface-sunken) 85%, transparent);
+    border: 1px solid var(--border-subtle);
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+    text-align: left;
+  }
+  .orbit-art {
+    width: 112px;
+    height: 90px;
+    border-radius: 14px;
+    background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 26%, transparent), var(--night-sky-top));
+    border: 1px solid var(--border-subtle);
+    display: grid;
+    place-items: center;
+  }
+  .orbit-art svg { width: 104px; height: 84px; }
+  .orbit-info small { font-size: 0.72rem; color: var(--accent-on-dark); font-weight: 700; }
+  .orbit-info strong { display: block; font-size: 0.975rem; margin-top: 2px; }
+  .orbit-info p { font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
+
+  /* Column 3: Goal, Task Checklist & Ambient Audio */
+  .right-col {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 18px;
+  }
+  .side-box {
+    padding: 18px 20px;
+    display: grid;
+    gap: 12px;
+  }
+  .side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    letter-spacing: 0.04em;
+  }
+  .goal-quote {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--lamp-amber-soft);
+    border-inline-start: 3px solid var(--lamp-amber);
+    font-size: 0.875rem;
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  /* Task Checklist */
+  .task-list { display: grid; gap: 9px; }
+  .task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-sunken);
+    border: 1px solid transparent;
+    font-size: 0.84rem;
+  }
+  .task-item.active {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent-on-dark) 45%, transparent);
+  }
+  .task-item.done { opacity: 0.65; }
+  .task-item.done span { text-decoration: line-through; }
+  .chk {
+    width: 19px;
+    height: 19px;
+    border-radius: 6px;
+    border: 1.8px solid var(--border-default);
+    display: grid;
+    place-items: center;
+    flex: none;
+    margin-top: 2px;
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+  .task-item.done .chk { background: var(--ok); border-color: var(--ok); color: var(--night-sky-top); }
+  .task-item.active .chk { border-color: var(--accent-on-dark); }
+  .add-task {
+    height: 36px;
+    border-radius: 10px;
+    border: 1px dashed var(--border-default);
+    color: var(--text-tertiary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .add-task:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+
+  /* Ambient Audio Selector (CC0) */
+  .sound-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .sound-tile {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-sunken);
+    border: 1px solid var(--border-subtle);
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .sound-tile.playing {
+    background: var(--lamp-amber-soft);
+    border-color: var(--lamp-amber);
+    color: var(--lamp-amber);
+  }
+  .eq-bars { display: inline-flex; align-items: end; gap: 2px; height: 12px; }
+  .eq-bars i { width: 2.5px; border-radius: 2px; background: var(--lamp-amber); }
+  .eq-bars i:nth-child(1) { height: 5px; }
+  .eq-bars i:nth-child(2) { height: 12px; }
+  .eq-bars i:nth-child(3) { height: 8px; }
+
+  .vol-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+  }
+  .vol-bar {
+    flex: 1;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--ring-track);
+    overflow: hidden;
+  }
+  .vol-bar i { display: block; width: 58%; height: 100%; border-radius: var(--radius-pill); background: var(--lamp-amber); }
+
+  @media (max-width: 1100px) {
+    main { grid-template-columns: 1fr; }
+    .tutor-seat { padding: 16px; }
+    .seat-portrait {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 108px minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+      padding: 12px;
+      background: var(--surface-sunken);
+      box-shadow: none;
+    }
+    .seat-portrait::after { display: none; }
+    .seat-portrait img {
+      position: static;
+      width: 108px;
+      height: 136px;
+      border-radius: 12px;
+      object-fit: cover;
+      object-position: center 20%;
+    }
+    .seat-badge { position: static; margin-bottom: 6px; }
+    .seat-whisper { position: static; }
+  }
+
+  @media (max-width: 767px) {
+    .topbar { padding: 0 14px; height: 56px; gap: 8px; }
+    .status-chip, .evening-pill { display: none; }
+    main { width: calc(100% - 22px); padding: 14px 0 36px; gap: 16px; }
+    .center-sanctuary { padding: 20px 16px; }
+    .timer-stage { width: 216px; height: 216px; }
+    .timer-digits { font-size: 2.5rem; }
+    .orbit-card { grid-template-columns: 1fr; text-align: center; }
+    .orbit-art { margin: 0 auto; }
+    .side-box { padding: 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <!-- Warm Evening Observatory Backdrop -->
+  <div class="evening-backdrop" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <radialGradient id="lampGlow" cx="0.22" cy="0.24" r="0.48">
+          <stop offset="0%" stop-color="var(--lamp-amber-glow)"/>
+          <stop offset="100%" stop-color="var(--night-sky-top)" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="starMist" cx="0.72" cy="0.18" r="0.45">
+          <stop offset="0%" stop-color="var(--accent-soft)"/>
+          <stop offset="100%" stop-color="var(--night-sky-top)" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="1440" height="900" fill="url(#lampGlow)"/>
+      <rect width="1440" height="900" fill="url(#starMist)"/>
+      <!-- Subtle Evening Window Mullions & Stars -->
+      <g stroke="var(--star-orbit)" stroke-width="2" opacity="0.10" fill="none">
+        <rect x="980" y="34" width="380" height="440" rx="180"/>
+        <line x1="1170" y1="34" x2="1170" y2="474"/>
+        <line x1="980" y1="254" x2="1360" y2="254"/>
+      </g>
+      <g fill="var(--star-gold)" opacity="0.45">
+        <circle cx="1060" cy="118" r="2.2"/>
+        <circle cx="1240" cy="96" r="1.8"/>
+        <circle cx="1302" cy="182" r="2.4"/>
+        <circle cx="1118" cy="210" r="1.5"/>
+        <circle cx="520" cy="92" r="1.8"/>
+        <circle cx="660" cy="148" r="1.4"/>
+      </g>
+    </svg>
+  </div>
+
+  <header class="topbar">
+    <a class="back-btn" href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回今天</a>
+    <div class="room-title">
+      <span>陪伴自习室</span>
+      <span class="evening-pill">☾ 晚间书桌 · 第 2 个番茄</span>
+    </div>
+    <div class="spacer"></div>
+    <span class="status-chip"><i class="dot-ok" aria-hidden="true"></i>专注模式 · 本次已静坐 42 分钟</span>
+  </header>
+
+  <main>
+    <!-- Column 1: Tutor Seated Beside You -->
+    <section class="glass-panel tutor-seat" aria-label="雪川老师陪坐">
+      <div class="seat-portrait">
+        <img src="../../../../assets/avatars/portraits/xuechuan.webp" alt="雪川老师在暖光书桌旁安静陪伴自习">
+        <div class="seat-whisper">
+          <span class="seat-badge">● 雪川正在陪你自习</span>
+          <strong>雪川 · 轻声陪伴</strong>
+          <p>“不用赶进度，这 25 分钟我们只把这 3 道导数题理清楚。到点我会喊你起来活动肩膀。”</p>
+        </div>
+      </div>
+      <button class="report-btn" type="button">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        番茄结束时向老师汇报
+      </button>
+    </section>
+
+    <!-- Column 2: Sculptural Pomodoro Ring + Focus Growth Object (雪川的星轨) -->
+    <section class="glass-panel center-sanctuary" aria-label="番茄钟与专注成长物">
+      <span class="session-mode">专注时段 · 25 分钟学习 / 5 分钟伸展</span>
+
+      <div class="timer-stage" role="timer" aria-label="剩余 18 分 24 秒">
+        <svg viewBox="0 0 264 264" aria-hidden="true">
+          <defs>
+            <linearGradient id="pomoArc" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="var(--lamp-amber)"/>
+              <stop offset="100%" stop-color="var(--star-orbit)"/>
+            </linearGradient>
+          </defs>
+          <!-- Outer decorative ticks -->
+          <circle cx="132" cy="132" r="122" fill="none" stroke="var(--ring-track)" stroke-width="2" stroke-dasharray="3 11"/>
+          <!-- Track -->
+          <circle cx="132" cy="132" r="106" fill="none" stroke="var(--ring-track)" stroke-width="12"/>
+          <!-- Active Progress Arc (~74% remaining / elapsed glow) -->
+          <circle cx="132" cy="132" r="106" fill="none" stroke="url(#pomoArc)" stroke-width="12" stroke-linecap="round"
+            stroke-dasharray="666" stroke-dashoffset="176" transform="rotate(-90 132 132)"/>
+          <!-- Glowing Head Dot -->
+          <circle cx="26" cy="138" r="7" fill="var(--lamp-amber)"/>
+        </svg>
+        <div class="timer-readout">
+          <span class="timer-digits">18:24</span>
+          <span class="timer-sub">剩余专注 · 第 2 / 3 轮</span>
+        </div>
+      </div>
+      <span class="timer-break-hint">到点后：雪川带你做 2 分钟眼保健操与肩颈伸展</span>
+
+      <div class="timer-controls">
+        <button class="btn-amber" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></svg>
+          暂停番茄
+        </button>
+        <button class="btn-circle" type="button">提前打卡汇报</button>
+      </div>
+
+      <!-- Focus Growth Object: 雪川的星轨 -->
+      <div class="orbit-card">
+        <div class="orbit-art" aria-hidden="true">
+          <svg viewBox="0 0 110 88">
+            <ellipse cx="55" cy="44" rx="44" ry="18" fill="none" stroke="var(--star-orbit)" stroke-width="1.6" opacity="0.65" transform="rotate(-18 55 44)"/>
+            <ellipse cx="55" cy="44" rx="30" ry="12" fill="none" stroke="var(--lamp-amber)" stroke-width="1.4" opacity="0.7" transform="rotate(24 55 44)"/>
+            <!-- Constellation connecting 3 lit stars -->
+            <polyline points="22,52 55,44 82,28" fill="none" stroke="var(--star-gold)" stroke-width="1.5" stroke-dasharray="3 2"/>
+            <circle cx="55" cy="44" r="6" fill="var(--star-gold)"/>
+            <circle cx="22" cy="52" r="4" fill="var(--star-orbit)"/>
+            <circle cx="82" cy="28" r="4.5" fill="var(--lamp-amber)"/>
+            <circle cx="86" cy="58" r="3" fill="none" stroke="var(--text-tertiary)" stroke-width="1.5" stroke-dasharray="2 2"/>
+          </svg>
+        </div>
+        <div class="orbit-info">
+          <small>专注成长物 · 阶段 3 / 5</small>
+          <strong>雪川的星轨 ·「双星连轨」</strong>
+          <p>本轮番茄结束后，第 4 颗星节点将自动点亮。专注钟仅计入专注统计，不刷经验值。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Column 3: Goal, Checklist & Ambient Audio -->
+    <aside class="right-col">
+      <section class="glass-panel side-box">
+        <div class="side-head">
+          <span>开工约定目标</span>
+          <span style="color: var(--lamp-amber);">已说给老师听</span>
+        </div>
+        <div class="goal-quote">完成 3 道含参最值变式题，把易错步骤整理进错题本。</div>
+      </section>
+
+      <section class="glass-panel side-box" aria-label="自习任务清单">
+        <div class="side-head">
+          <span>今晚任务清单</span>
+          <span>已完成 2 / 4</span>
+        </div>
+        <div class="task-list">
+          <div class="task-item done"><span class="chk">✓</span><span>复习今日 6 张 FSRS 闪卡</span></div>
+          <div class="task-item done"><span class="chk">✓</span><span>重做作业第 2 题并口述错因</span></div>
+          <div class="task-item active"><span class="chk"></span><span>限时完成 3 道含参区间最值变式</span></div>
+          <div class="task-item"><span class="chk"></span><span>整理配方法符号避坑小纸条</span></div>
+        </div>
+        <button class="add-task" type="button">＋ 添加今晚小任务</button>
+      </section>
+
+      <section class="glass-panel side-box" aria-label="环境白噪音">
+        <div class="side-head">
+          <span>环境白噪音（CC0 本地声源）</span>
+          <span style="color: var(--ok);">播放中</span>
+        </div>
+        <div class="sound-grid">
+          <button class="sound-tile playing" type="button">
+            <span>微雨窗檐</span>
+            <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+          </button>
+          <button class="sound-tile" type="button"><span>图书馆翻书</span></button>
+          <button class="sound-tile" type="button"><span>壁炉暖火</span></button>
+          <button class="sound-tile" type="button"><span>夏夜风声</span></button>
+        </div>
+        <div class="vol-row">
+          <svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          <div class="vol-bar"><i></i></div>
+          <span>58%</span>
+        </div>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>

@@ -52,12 +52,19 @@ export function toVideoAvatarConfig(
     }
   }
 
+  const puppetRaw = (video as { puppet?: { manifest_url?: string | null } } | undefined)?.puppet;
+  const preferredTier = (video?.preferred_tier ?? "static") as VideoAvatarTier;
+  const puppetManifestUrl =
+    puppetRaw?.manifest_url ||
+    (preferredTier === "puppet" ? `/static/avatars/packs/${character.id}/puppet.json` : undefined);
+
   return {
     characterId: character.id,
     name: character.name,
     aspectRatio: video?.aspect_ratio === "3:4" ? "3:4" : "9:16",
-    preferredTier: (video?.preferred_tier ?? "static") as VideoAvatarTier,
+    preferredTier,
     anchorImage: video?.anchor_image || character.appearance.src,
+    puppet: puppetManifestUrl ? { manifestUrl: puppetManifestUrl } : undefined,
     loopPack: {
       crossfadeMs: loopPackRaw?.crossfade_ms ?? 180,
       canvas: loopPackRaw?.canvas

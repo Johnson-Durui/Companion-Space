@@ -8,6 +8,12 @@ export interface WeeklyMinutesEntry {
   minutes: number;
 }
 
+export interface BackendStreakSummary {
+  daily_streak: number;
+  weekly_streak: number;
+  freeze_cards: number;
+}
+
 function isoDateOffset(base: Date, deltaDays: number): string {
   const copy = new Date(base.getFullYear(), base.getMonth(), base.getDate() + deltaDays);
   const y = copy.getFullYear();
@@ -39,6 +45,9 @@ export function StudyCalendar({
   activeDaysLabel,
   emptyLabel,
   today = new Date(),
+  backendStreak = null,
+  weeklyStreakLabel,
+  freezeCardsLabel,
 }: {
   trend: StudyDayEntry[];
   label: string;
@@ -46,6 +55,9 @@ export function StudyCalendar({
   activeDaysLabel: string;
   emptyLabel: string;
   today?: Date;
+  backendStreak?: BackendStreakSummary | null;
+  weeklyStreakLabel?: string;
+  freezeCardsLabel?: string;
 }) {
   const byDay = new Map(trend.map((entry) => [entry.day.slice(0, 10), entry.evidence_count]));
   const totalDays = 56;
@@ -55,9 +67,19 @@ export function StudyCalendar({
     return { day, count, col: Math.floor(idx / 7), row: idx % 7 };
   });
   const activeCount = cells.filter((c) => c.count > 0).length;
-  const streak = computeStreakDays(trend, today);
+  const streak =
+    backendStreak && typeof backendStreak.daily_streak === "number"
+      ? backendStreak.daily_streak
+      : computeStreakDays(trend, today);
 
-  if (activeCount === 0) {
+  const hasBackendSummary = Boolean(
+    backendStreak &&
+      (backendStreak.daily_streak > 0 ||
+        backendStreak.weekly_streak > 0 ||
+        backendStreak.freeze_cards > 0),
+  );
+
+  if (activeCount === 0 && !hasBackendSummary) {
     return <p className="text-ui text-fg-secondary">{emptyLabel}</p>;
   }
 
@@ -66,11 +88,39 @@ export function StudyCalendar({
   const svgWidth = 8 * cellSize + 7 * gap;
   const svgHeight = 7 * cellSize + 6 * gap;
 
+  const formattedFreeze = backendStreak
+    ? (freezeCardsLabel ?? "保护卡 {count}").replace("{count}", String(backendStreak.freeze_cards))
+    : null;
+  const formattedWeekly =
+    backendStreak && backendStreak.weekly_streak > 0
+      ? (weeklyStreakLabel ?? "连续 {weeks} 周").replace(
+          "{weeks}",
+          String(backendStreak.weekly_streak),
+        )
+      : null;
+
   return (
-    <div className="grid gap-3" data-testid="study-calendar">
+    <div
+      className="grid gap-3"
+      data-testid="study-calendar"
+      data-streak-source={backendStreak ? "backend" : "local"}
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-secondary">
         <span>{activeDaysLabel.replace("{count}", String(activeCount))}</span>
-        <span>{streakLabel.replace("{days}", String(streak))}</span>
+        <span data-testid="study-calendar-streak">
+          {streakLabel.replace("{days}", String(streak))}
+        </span>
+        {formattedWeekly ? (
+          <span data-testid="study-calendar-weekly-streak">{formattedWeekly}</span>
+        ) : null}
+        {formattedFreeze ? (
+          <span
+            data-testid="study-calendar-freeze"
+            className="inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent-strong"
+          >
+            {formattedFreeze}
+          </span>
+        ) : null}
       </div>
       <div className="overflow-x-auto">
         <svg

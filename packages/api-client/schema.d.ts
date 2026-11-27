@@ -138,6 +138,297 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/compete/ai-league": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ai Weekly League */
+        get: operations["get_ai_weekly_league_api_v2_compete_ai_league_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/ai-sparring/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Ai Sparring Match */
+        post: operations["create_ai_sparring_match_api_v2_compete_ai_sparring_match_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Challenges */
+        get: operations["get_challenges_api_v2_compete_challenges_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/challenges/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Export Challenge */
+        post: operations["post_export_challenge_api_v2_compete_challenges_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/challenges/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Import Challenge */
+        post: operations["post_import_challenge_api_v2_compete_challenges_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/coop-goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Coop Goals */
+        get: operations["get_coop_goals_api_v2_compete_coop_goals_get"];
+        put?: never;
+        /** Post Coop Goal */
+        post: operations["post_coop_goal_api_v2_compete_coop_goals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/coop-goals/{goal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Coop Goal */
+        delete: operations["remove_coop_goal_api_v2_compete_coop_goals__goal_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/coop-goals/{goal_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Coop Goal Progress */
+        post: operations["post_coop_goal_progress_api_v2_compete_coop_goals__goal_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/ghost-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ghost Runs */
+        get: operations["get_ghost_runs_api_v2_compete_ghost_runs_get"];
+        put?: never;
+        /** Create Ghost Run */
+        post: operations["create_ghost_run_api_v2_compete_ghost_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/ghost-runs/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ghost Replay */
+        get: operations["get_ghost_replay_api_v2_compete_ghost_runs_replay_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Lan Room */
+        post: operations["create_lan_room_api_v2_compete_rooms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/rooms/{room_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Lan Room Answer */
+        post: operations["submit_lan_room_answer_api_v2_compete_rooms__room_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/rooms/{room_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close Lan Room */
+        post: operations["close_lan_room_api_v2_compete_rooms__room_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/rooms/{room_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join Lan Room */
+        post: operations["join_lan_room_api_v2_compete_rooms__room_id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/rooms/{room_id}/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advance Lan Room */
+        post: operations["advance_lan_room_api_v2_compete_rooms__room_id__next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/rooms/{room_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Lan Room */
+        post: operations["start_lan_room_api_v2_compete_rooms__room_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/compete/rooms/{room_id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lan Room State */
+        get: operations["get_lan_room_state_api_v2_compete_rooms__room_id__state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/courses": {
         parameters: {
             query?: never;
@@ -187,6 +478,23 @@ export interface paths {
         post?: never;
         /** Delete Course */
         delete: operations["delete_course_api_v2_courses__course_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/analysis-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analysis Report */
+        get: operations["get_analysis_report_api_v2_courses__course_id__analysis_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -260,6 +568,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/courses/{course_id}/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Course Calendar Ics */
+        get: operations["export_course_calendar_ics_api_v2_courses__course_id__calendar_ics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/courses/{course_id}/enrollment": {
         parameters: {
             query?: never;
@@ -295,6 +620,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/courses/{course_id}/feedback-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Course Feedback Cards */
+        get: operations["get_course_feedback_cards_api_v2_courses__course_id__feedback_cards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/courses/{course_id}/history": {
         parameters: {
             query?: never;
@@ -306,6 +648,58 @@ export interface paths {
         get: operations["course_history_api_v2_courses__course_id__history_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/homework": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Course Homework */
+        get: operations["get_course_homework_api_v2_courses__course_id__homework_get"];
+        put?: never;
+        /** Post Course Homework */
+        post: operations["post_course_homework_api_v2_courses__course_id__homework_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/homework/{homework_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Course Homework */
+        patch: operations["patch_course_homework_api_v2_courses__course_id__homework__homework_id__patch"];
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/import-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Questions */
+        post: operations["import_questions_api_v2_courses__course_id__import_questions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -742,6 +1136,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/courses/{course_id}/oral-bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Course Oral Bank */
+        get: operations["list_course_oral_bank_api_v2_courses__course_id__oral_bank_get"];
+        put?: never;
+        /** Import Course Oral Bank */
+        post: operations["import_course_oral_bank_api_v2_courses__course_id__oral_bank_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/paper-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Course Paper Reviews */
+        get: operations["get_course_paper_reviews_api_v2_courses__course_id__paper_reviews_get"];
+        put?: never;
+        /** Upload Paper Review */
+        post: operations["upload_paper_review_api_v2_courses__course_id__paper_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/paper-reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Paper Review Detail */
+        get: operations["get_paper_review_detail_api_v2_courses__course_id__paper_reviews__review_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/paper-reviews/{review_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Confirm Course Paper Review */
+        patch: operations["confirm_course_paper_review_api_v2_courses__course_id__paper_reviews__review_id__confirm_patch"];
+        trace?: never;
+    };
     "/api/v2/courses/{course_id}/placement": {
         parameters: {
             query?: never;
@@ -862,6 +1326,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/courses/{course_id}/practice-summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Practice Summaries */
+        get: operations["get_practice_summaries_api_v2_courses__course_id__practice_summaries_get"];
+        put?: never;
+        /** Create Practice Summary */
+        post: operations["create_practice_summary_api_v2_courses__course_id__practice_summaries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/courses/{course_id}/progress": {
         parameters: {
             query?: never;
@@ -890,6 +1372,41 @@ export interface paths {
         put?: never;
         /** Submit Reader Quick Check */
         post: operations["submit_reader_quick_check_api_v2_courses__course_id__reader_quiz__item_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Course Reports */
+        get: operations["get_course_reports_api_v2_courses__course_id__reports_get"];
+        put?: never;
+        /** Post Course Report */
+        post: operations["post_course_report_api_v2_courses__course_id__reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reschedule Course */
+        post: operations["reschedule_course_api_v2_courses__course_id__reschedule_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1033,6 +1550,452 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/courses/{course_id}/specialties/case-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Case Template */
+        post: operations["post_case_template_api_v2_courses__course_id__specialties_case_template_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/dictation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dictation Sessions */
+        get: operations["get_dictation_sessions_api_v2_courses__course_id__specialties_dictation_get"];
+        put?: never;
+        /** Create Dictation */
+        post: operations["create_dictation_api_v2_courses__course_id__specialties_dictation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/dictation/{sid}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grade Dictation */
+        post: operations["grade_dictation_api_v2_courses__course_id__specialties_dictation__sid__grade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/error-book-print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Error Book Print */
+        get: operations["get_error_book_print_api_v2_courses__course_id__specialties_error_book_print_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/homework-check/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Homework Check */
+        post: operations["post_homework_check_api_v2_courses__course_id__specialties_homework_check_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/homework-check/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Homework Revise */
+        post: operations["post_homework_revise_api_v2_courses__course_id__specialties_homework_check_revise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/homework-check/teach-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Homework Teach Back */
+        post: operations["post_homework_teach_back_api_v2_courses__course_id__specialties_homework_check_teach_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/listening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Listening Drills */
+        get: operations["get_listening_drills_api_v2_courses__course_id__specialties_listening_get"];
+        put?: never;
+        /** Post Listening Create */
+        post: operations["post_listening_create_api_v2_courses__course_id__specialties_listening_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/listening/{did}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Listening Progress */
+        patch: operations["patch_listening_progress_api_v2_courses__course_id__specialties_listening__did__progress_patch"];
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/oral-exam": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Oral Exam Sessions */
+        get: operations["get_oral_exam_sessions_api_v2_courses__course_id__specialties_oral_exam_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/oral-exam/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Oral Exam Start */
+        post: operations["post_oral_exam_start_api_v2_courses__course_id__specialties_oral_exam_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/oral-exam/{sid}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Oral Exam Finish */
+        post: operations["post_oral_exam_finish_api_v2_courses__course_id__specialties_oral_exam__sid__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/oral-exam/{sid}/turn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Oral Exam Turn */
+        post: operations["post_oral_exam_turn_api_v2_courses__course_id__specialties_oral_exam__sid__turn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/recitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recitation Results */
+        get: operations["get_recitation_results_api_v2_courses__course_id__specialties_recitation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/recitation/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Recitation Evaluate */
+        post: operations["post_recitation_evaluate_api_v2_courses__course_id__specialties_recitation_evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/recitation/model-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recitation Model Status */
+        get: operations["recitation_model_status_api_v2_courses__course_id__specialties_recitation_model_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/recitation/{rid}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Recitation Confirm */
+        patch: operations["patch_recitation_confirm_api_v2_courses__course_id__specialties_recitation__rid__confirm_patch"];
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/retake-advisor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Retake Advisor */
+        post: operations["post_retake_advisor_api_v2_courses__course_id__specialties_retake_advisor_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/rubric-grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rubric Grades */
+        get: operations["get_rubric_grades_api_v2_courses__course_id__specialties_rubric_grade_get"];
+        put?: never;
+        /** Post Rubric Grade */
+        post: operations["post_rubric_grade_api_v2_courses__course_id__specialties_rubric_grade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/source-cloze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Source Cloze */
+        post: operations["post_source_cloze_api_v2_courses__course_id__specialties_source_cloze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/syllabus-diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Syllabus Diffs */
+        get: operations["get_syllabus_diffs_api_v2_courses__course_id__specialties_syllabus_diff_get"];
+        put?: never;
+        /** Post Syllabus Diff */
+        post: operations["post_syllabus_diff_api_v2_courses__course_id__specialties_syllabus_diff_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialties/syllabus-diff/{did}/apply-weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Syllabus Apply Weights */
+        post: operations["post_syllabus_apply_weights_api_v2_courses__course_id__specialties_syllabus_diff__did__apply_weights_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/sprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Course Sprint */
+        get: operations["get_course_sprint_api_v2_courses__course_id__sprint_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/sprint/toggle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Toggle Course Sprint */
+        post: operations["toggle_course_sprint_api_v2_courses__course_id__sprint_toggle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/version-gate/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Version Gate Check */
+        post: operations["run_version_gate_check_api_v2_courses__course_id__version_gate_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/version-gate/reverify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Version Gate Reverify */
+        post: operations["run_version_gate_reverify_api_v2_courses__course_id__version_gate_reverify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/diagnostics/chat": {
         parameters: {
             query?: never;
@@ -1044,6 +2007,24 @@ export interface paths {
         put?: never;
         /** Diagnostic Chat */
         post: operations["diagnostic_chat_api_v2_diagnostics_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/focus/camera-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Camera Consent */
+        get: operations["read_camera_consent_api_v2_focus_camera_consent_get"];
+        /** Write Camera Consent */
+        put: operations["write_camera_consent_api_v2_focus_camera_consent_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1170,6 +2151,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/lessons/{lesson_id}/feedback-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Lesson Feedback Card */
+        get: operations["read_lesson_feedback_card_api_v2_lessons__lesson_id__feedback_card_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/lessons/{lesson_id}/recap-summary": {
         parameters: {
             query?: never;
@@ -1253,6 +2251,74 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v2/parent/change-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Parent Change Log */
+        get: operations["read_parent_change_log_api_v2_parent_change_log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/parent/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Parent Overview */
+        get: operations["read_parent_overview_api_v2_parent_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/parent/praise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Parent Praise */
+        post: operations["post_parent_praise_api_v2_parent_praise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/parent/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Parent Settings Route */
+        patch: operations["patch_parent_settings_route_api_v2_parent_settings_patch"];
         trace?: never;
     };
     "/api/v2/plan-items/{item_id}": {
@@ -1564,6 +2630,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/rewards/collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Rewards Collection */
+        get: operations["read_rewards_collection_api_v2_rewards_collection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/rewards/fresh-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Fresh Start Cards */
+        get: operations["get_fresh_start_cards_api_v2_rewards_fresh_start_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/rewards/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Rewards Settings */
+        patch: operations["patch_rewards_settings_api_v2_rewards_settings_patch"];
+        trace?: never;
+    };
+    "/api/v2/rewards/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Rewards State */
+        get: operations["read_rewards_state_api_v2_rewards_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/rewards/time-capsules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Time Capsules */
+        get: operations["get_time_capsules_api_v2_rewards_time_capsules_get"];
+        put?: never;
+        /** Post Time Capsule */
+        post: operations["post_time_capsule_api_v2_rewards_time_capsules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/scenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Scene Packs */
+        get: operations["list_scene_packs_api_v2_scenes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/scenes/rescan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rescan Scene Packs */
+        post: operations["rescan_scene_packs_api_v2_scenes_rescan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/scenes/{scene_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Scene Pack */
+        get: operations["get_scene_pack_api_v2_scenes__scene_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/scenes/{scene_id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stream Scene Media */
+        get: operations["stream_scene_media_api_v2_scenes__scene_id__media_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/scenes/{scene_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log Scene Usage */
+        post: operations["log_scene_usage_api_v2_scenes__scene_id__usage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/session/bootstrap": {
         parameters: {
             query?: never;
@@ -1575,6 +2812,23 @@ export interface paths {
         put?: never;
         /** Bootstrap */
         post: operations["bootstrap_api_v2_session_bootstrap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/session/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Session Identity */
+        get: operations["session_identity_api_v2_session_me_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1719,6 +2973,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/study-room/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Study Room Sessions */
+        get: operations["get_study_room_sessions_api_v2_study_room_sessions_get"];
+        put?: never;
+        /** Post Study Room Session */
+        post: operations["post_study_room_session_api_v2_study_room_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/study-room/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Study Room Session */
+        patch: operations["patch_study_room_session_api_v2_study_room_sessions__session_id__patch"];
+        trace?: never;
+    };
     "/api/v2/system/mobile-access": {
         parameters: {
             query?: never;
@@ -1730,6 +3019,41 @@ export interface paths {
         get: operations["get_mobile_access_api_v2_system_mobile_access_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/system/mobile-access/parent-pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Parent Pairing */
+        get: operations["get_parent_pairing_api_v2_system_mobile_access_parent_pairing_get"];
+        put?: never;
+        /** Create Parent Pairing */
+        post: operations["create_parent_pairing_api_v2_system_mobile_access_parent_pairing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/system/mobile-access/revoke-parent-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Parent Sessions */
+        post: operations["revoke_parent_sessions_api_v2_system_mobile_access_revoke_parent_sessions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1764,6 +3088,40 @@ export interface paths {
         put?: never;
         /** Rotate Mobile Pairing */
         post: operations["rotate_mobile_pairing_api_v2_system_mobile_access_rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tracks */
+        get: operations["get_tracks_api_v2_tracks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tracks/{track_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Track Detail */
+        get: operations["get_track_detail_api_v2_tracks__track_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1950,6 +3308,132 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** AiLeagueEntry */
+        AiLeagueEntry: {
+            /** Ai Badge */
+            ai_badge: "AI" | null;
+            /** Display Name */
+            display_name: string;
+            /** Is Ai */
+            is_ai: boolean;
+            /** Is Self */
+            is_self: boolean;
+            /** Mastery After */
+            mastery_after: number;
+            /** Mastery Before */
+            mastery_before: number;
+            /** Mastery Improvement */
+            mastery_improvement: number;
+            /** Participant Id */
+            participant_id: string;
+            /** Persona */
+            persona?: ("steady" | "daring") | null;
+            /** Rank */
+            rank: number;
+        };
+        /** AiSparringMatch */
+        AiSparringMatch: {
+            /**
+             * Ai Badge
+             * @default AI
+             * @constant
+             */
+            ai_badge: "AI";
+            /** Correct Count */
+            correct_count: number;
+            /**
+             * Is Ai
+             * @default true
+             * @constant
+             */
+            is_ai: true;
+            /** Match Id */
+            match_id: string;
+            /** Partner Id */
+            partner_id: string;
+            /** Partner Name */
+            partner_name: string;
+            /**
+             * Persona
+             * @enum {string}
+             */
+            persona: "steady" | "daring";
+            /** Seed */
+            seed: number;
+            /** Space Id */
+            space_id: string;
+            /** Student Mastery */
+            student_mastery: number;
+            /** Target Accuracy */
+            target_accuracy: number;
+            /** Total Count */
+            total_count: number;
+            /** Total Ms */
+            total_ms: number;
+            /** Turns */
+            turns: components["schemas"]["AiSparringTurn"][];
+        };
+        /** AiSparringMatchRequest */
+        AiSparringMatchRequest: {
+            /** Item Ids */
+            item_ids: string[];
+            /**
+             * Persona
+             * @default steady
+             * @enum {string}
+             */
+            persona: "steady" | "daring";
+            /** Seed */
+            seed?: number | null;
+            /** Space Id */
+            space_id: string;
+        };
+        /** AiSparringTurn */
+        AiSparringTurn: {
+            /** Cumulative Correct */
+            cumulative_correct: number;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Index */
+            index: number;
+            /** Is Correct */
+            is_correct: boolean;
+            /** Item Id */
+            item_id: string;
+            /** Offset Ms */
+            offset_ms: number;
+        };
+        /** AiWeeklyLeague */
+        AiWeeklyLeague: {
+            /**
+             * Bottom Rank Hidden
+             * @default false
+             */
+            bottom_rank_hidden: boolean;
+            /** Entries */
+            entries?: components["schemas"]["AiLeagueEntry"][];
+            /**
+             * Peer Board Hidden By Default
+             * @default false
+             */
+            peer_board_hidden_by_default: boolean;
+            /**
+             * Ranking Basis
+             * @default mastery_improvement
+             * @constant
+             */
+            ranking_basis: "mastery_improvement";
+            /**
+             * Ranks By Study Time
+             * @default false
+             * @constant
+             */
+            ranks_by_study_time: false;
+            /** Space Id */
+            space_id: string;
+            /** Week Key */
+            week_key: string;
+        };
         /** AnalysisStart */
         AnalysisStart: {
             /** Estimated Tokens */
@@ -1983,7 +3467,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "portrait" | "video_pack";
+            kind: "portrait" | "video_pack" | "puppet";
             /** Src */
             src: string;
         };
@@ -2008,6 +3492,267 @@ export interface components {
              * @default
              */
             stem: string;
+        };
+        /** BreakpointItem */
+        BreakpointItem: {
+            /** Before */
+            before: string;
+            /** Factor */
+            factor: number;
+            /** Id */
+            id?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Subjects */
+            subjects: string[];
+            /** Verified */
+            verified?: boolean | null;
+        };
+        /** BreakpointsModuleParams */
+        BreakpointsModuleParams: {
+            /**
+             * Allow Enrollment Override
+             * @default false
+             */
+            allow_enrollment_override: boolean;
+            /**
+             * Enrollment Override Factor
+             * @default 0.4
+             */
+            enrollment_override_factor: number;
+            /** Items */
+            items: components["schemas"]["BreakpointItem"][];
+        };
+        /** CameraConsentState */
+        CameraConsentState: {
+            /**
+             * Affects Features When Off
+             * @default false
+             * @constant
+             */
+            affects_features_when_off: false;
+            /** Consent Version */
+            consent_version?: string | null;
+            /** Consented At */
+            consented_at?: string | null;
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Stores Frames
+             * @default false
+             * @constant
+             */
+            stores_frames: false;
+            /** Updated At */
+            updated_at?: string | null;
+            /**
+             * Uploads Frames
+             * @default false
+             * @constant
+             */
+            uploads_frames: false;
+        };
+        /** CameraConsentUpdate */
+        CameraConsentUpdate: {
+            /** Consent Version */
+            consent_version?: string | null;
+            /**
+             * Consented
+             * @default false
+             */
+            consented: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Revoke Consent
+             * @default false
+             */
+            revoke_consent: boolean;
+        };
+        /** CaseTemplateModuleParams */
+        CaseTemplateModuleParams: {
+            /** Steps */
+            steps: (string | components["schemas"]["CaseTemplateStep"])[];
+        };
+        /** CaseTemplateRequest */
+        CaseTemplateRequest: {
+            /**
+             * Case Text
+             * @default
+             */
+            case_text: string;
+            /** Step Inputs */
+            step_inputs?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Title
+             * @default Case Analysis
+             */
+            title: string;
+            /** Track Id */
+            track_id?: string | null;
+        };
+        /** CaseTemplateStep */
+        CaseTemplateStep: {
+            /** Hint */
+            hint?: string | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** ChallengeBundle */
+        ChallengeBundle: {
+            /** Code */
+            code: string;
+            /** Correct Count */
+            correct_count: number;
+            /** Items */
+            items: components["schemas"]["ChallengeItemSnapshot"][];
+            /** Nickname */
+            nickname: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** Timeline */
+            timeline: components["schemas"]["ChallengeTimingEntry"][];
+            /** Total Count */
+            total_count: number;
+            /** Total Ms */
+            total_ms: number;
+        };
+        /** ChallengeExportRequest */
+        ChallengeExportRequest: {
+            /** Item Ids */
+            item_ids: string[];
+            /** Nickname */
+            nickname?: string | null;
+            /** Space Id */
+            space_id: string;
+            /** Timeline */
+            timeline: components["schemas"]["ChallengeTimingEntry"][];
+        };
+        /** ChallengeExportResponse */
+        ChallengeExportResponse: {
+            bundle: components["schemas"]["ChallengeBundle"];
+            /** Code */
+            code: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * Direction
+             * @default exported
+             * @constant
+             */
+            direction: "exported";
+            /** Id */
+            id: string;
+            /** Nickname */
+            nickname: string;
+            /** Qr Modules */
+            qr_modules: string[];
+            /** Qr Svg */
+            qr_svg: string;
+            /** Qr Uri */
+            qr_uri: string;
+        };
+        /** ChallengeImportRequest */
+        ChallengeImportRequest: {
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            } | string;
+            /** Space Id */
+            space_id?: string | null;
+        };
+        /** ChallengeImportResponse */
+        ChallengeImportResponse: {
+            bundle: components["schemas"]["ChallengeBundle"];
+            /** Code */
+            code: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * Direction
+             * @default imported
+             * @constant
+             */
+            direction: "imported";
+            ghost_replay: components["schemas"]["GhostReplay"];
+            /** Id */
+            id: string;
+            /** Nickname */
+            nickname: string;
+        };
+        /** ChallengeItemSnapshot */
+        ChallengeItemSnapshot: {
+            /** Accepted */
+            accepted?: string[] | null;
+            /** Answer */
+            answer: unknown;
+            /** Item Id */
+            item_id: string;
+            /** Options */
+            options?: {
+                [key: string]: string;
+            }[] | {
+                [key: string]: string;
+            } | null;
+            /** Stem */
+            stem: string;
+            /** Tolerance */
+            tolerance?: number | string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "choice" | "multi" | "numeric" | "short";
+            /**
+             * Verify Status
+             * @default verified
+             * @constant
+             */
+            verify_status: "verified";
+        };
+        /** ChallengeSummary */
+        ChallengeSummary: {
+            /** Code */
+            code: string;
+            /** Correct Count */
+            correct_count: number;
+            /** Created At */
+            created_at: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "exported" | "imported";
+            /** Id */
+            id: string;
+            /** Item Count */
+            item_count: number;
+            /** Nickname */
+            nickname: string;
+            /** Space Id */
+            space_id: string | null;
+            /** Total Ms */
+            total_ms: number;
+        };
+        /** ChallengeTimingEntry */
+        ChallengeTimingEntry: {
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Is Correct */
+            is_correct: boolean;
+            /** Item Id */
+            item_id: string;
         };
         /** Character */
         Character: {
@@ -2155,6 +3900,47 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CoopGoalCreateRequest */
+        CoopGoalCreateRequest: {
+            /** Space Id */
+            space_id?: string | null;
+            /** Target Count */
+            target_count: number;
+            /** Title */
+            title: string;
+        };
+        /** CoopGoalProgressRequest */
+        CoopGoalProgressRequest: {
+            /**
+             * Delta
+             * @default 1
+             */
+            delta: number;
+        };
+        /** CoopGoalRecord */
+        CoopGoalRecord: {
+            /** Created At */
+            created_at: string;
+            /** Current Count */
+            current_count: number;
+            /** Id */
+            id: string;
+            /** Progress Ratio */
+            progress_ratio: number;
+            /** Space Id */
+            space_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "completed";
+            /** Target Count */
+            target_count: number;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
         /** Course */
         Course: {
             /** Brief */
@@ -2167,6 +3953,10 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Subject Id */
+            subject_id?: string | null;
+            /** Track Id */
+            track_id?: string | null;
         };
         /** CourseDashboard */
         CourseDashboard: {
@@ -2174,8 +3964,19 @@ export interface components {
             course_id: string;
             /** Due Review Count */
             due_review_count: number;
+            /** Effective Remaining Days */
+            effective_remaining_days?: number | null;
+            /** Effective Target Date */
+            effective_target_date?: string | null;
+            /** Effective Target Name */
+            effective_target_name?: string | null;
             /** Exam Date */
             exam_date?: string | null;
+            /**
+             * Exam Eve Checklist
+             * @default false
+             */
+            exam_eve_checklist: boolean;
             /** Exam Name */
             exam_name?: string | null;
             /**
@@ -2183,17 +3984,40 @@ export interface components {
              * @default false
              */
             has_plan: boolean;
+            /**
+             * Hide Gamification
+             * @default false
+             */
+            hide_gamification: boolean;
             journey?: components["schemas"]["CourseJourney"] | null;
             /** Lesson Index */
             lesson_index?: number | null;
             /** Lesson Total */
             lesson_total?: number | null;
+            /** Next School Exam Date */
+            next_school_exam_date?: string | null;
+            /** Next School Exam Days */
+            next_school_exam_days?: number | null;
+            /** Next School Exam Name */
+            next_school_exam_name?: string | null;
             /** Remaining Days */
             remaining_days?: number | null;
             /** Score Scale */
             score_scale?: number | null;
             /** Secured Score */
             secured_score?: number | null;
+            /**
+             * Sprint Eligible
+             * @default false
+             */
+            sprint_eligible: boolean;
+            /**
+             * Sprint Mode
+             * @default false
+             */
+            sprint_mode: boolean;
+            /** Subject Id */
+            subject_id?: string | null;
             /** Target Score */
             target_score?: number | null;
             today_lesson?: components["schemas"]["TodayLesson"] | null;
@@ -2203,6 +4027,8 @@ export interface components {
              */
             today_lesson_why: components["schemas"]["PlanWhyEntry"][];
             today_practice?: components["schemas"]["TodayLesson"] | null;
+            /** Track Id */
+            track_id?: string | null;
         };
         /** CourseEnrollment */
         CourseEnrollment: {
@@ -2234,12 +4060,18 @@ export interface components {
              * @enum {string}
              */
             interview_status: "todo" | "active" | "done" | "skipped";
+            /** Local Reform Year */
+            local_reform_year?: number | null;
             /**
              * Placement Status
              * @default todo
              * @enum {string}
              */
             placement_status: "todo" | "active" | "done" | "skipped";
+            /** Preferred Time */
+            preferred_time?: string | null;
+            /** School Exams */
+            school_exams?: components["schemas"]["SchoolExam"][];
             /**
              * Self Level
              * @default never
@@ -2251,6 +4083,10 @@ export interface components {
              * @default 30
              */
             session_minutes: number;
+            /** Sprint Mode */
+            sprint_mode?: boolean;
+            /** Subject Id */
+            subject_id?: string | null;
             /** Target Score */
             target_score?: number | null;
             /**
@@ -2258,6 +4094,8 @@ export interface components {
              * @default
              */
             teacher_hints: string;
+            /** Track Id */
+            track_id?: string | null;
             /** Weekly Days */
             weekly_days?: components["schemas"]["Weekday"][];
         };
@@ -2363,11 +4201,15 @@ export interface components {
              * @default 0
              */
             page_count: number;
+            /** Paper Variant */
+            paper_variant?: string | null;
             /**
              * Parse Status
              * @enum {string}
              */
             parse_status: "pending" | "parsed" | "needs_vision" | "failed";
+            /** Region */
+            region?: string | null;
             /**
              * Role
              * @enum {string}
@@ -2378,6 +4220,12 @@ export interface components {
              * @default 0
              */
             scanned_pages: number;
+            /** Set No */
+            set_no?: string | null;
+            /** Sitting */
+            sitting?: string | null;
+            /** Source Kind */
+            source_kind?: ("past_paper" | "practice_exam" | "practice" | "homework" | "error_set" | "own_exam") | null;
             /** Title */
             title: string;
             /** Year */
@@ -2480,6 +4328,25 @@ export interface components {
             /** Stem */
             stem: string;
         };
+        /** CreateStudyRoomRequest */
+        CreateStudyRoomRequest: {
+            /** Goal Text */
+            goal_text?: string | null;
+            /**
+             * Mode
+             * @default pomodoro
+             * @enum {string}
+             */
+            mode: "pomodoro" | "free_focus";
+            /** Planned Minutes */
+            planned_minutes?: number | null;
+            /** Space Id */
+            space_id?: string | null;
+            /** Tasks */
+            tasks?: components["schemas"]["StudyRoomTaskInput"][];
+            /** Tutor Id */
+            tutor_id?: string | null;
+        };
         /** DebriefRequest */
         DebriefRequest: {
             /**
@@ -2506,6 +4373,105 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** DictationAnswerInput */
+        DictationAnswerInput: {
+            /** Char Confidences */
+            char_confidences?: components["schemas"]["DictationCharConfidence"][];
+            /**
+             * Confidence
+             * @default 1
+             */
+            confidence: number;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Index */
+            index?: number | null;
+            /**
+             * Written
+             * @default
+             */
+            written: string;
+        };
+        /** DictationCharConfidence */
+        DictationCharConfidence: {
+            /** Char */
+            char: string;
+            /** Confidence */
+            confidence: number;
+            /** Position */
+            position: number;
+        };
+        /** DictationCreateRequest */
+        DictationCreateRequest: {
+            /**
+             * Limit
+             * @default 10
+             */
+            limit: number;
+            /** Pause Ms */
+            pause_ms?: number | null;
+            /** Repeat */
+            repeat?: number | null;
+            /** Subject Id */
+            subject_id?: string | null;
+            /** Track Id */
+            track_id?: string | null;
+            /** Words */
+            words?: (string | components["schemas"]["DictationWordInput"])[] | null;
+        };
+        /** DictationGradeRequest */
+        DictationGradeRequest: {
+            /** Answers */
+            answers?: (string | components["schemas"]["DictationAnswerInput"])[] | null;
+            /** Confirmations */
+            confirmations?: {
+                [key: string]: string;
+            } | null;
+            /** Image B64 */
+            image_b64?: string | null;
+            /** Image Mime */
+            image_mime?: string | null;
+            /**
+             * Uncertain Threshold
+             * @default 0.75
+             */
+            uncertain_threshold: number;
+        };
+        /** DictationModuleParams */
+        DictationModuleParams: {
+            /**
+             * Confirm Uncertain Chars
+             * @default true
+             */
+            confirm_uncertain_chars: boolean;
+            /** Pause Ms */
+            pause_ms: number;
+            /**
+             * Photo Grading
+             * @default true
+             */
+            photo_grading: boolean;
+            /** Repeat */
+            repeat: number;
+            /** Subjects */
+            subjects?: string[] | null;
+        };
+        /** DictationWordInput */
+        DictationWordInput: {
+            /** Kp Id */
+            kp_id?: string | null;
+            /** Prompt */
+            prompt?: string | null;
+            /** Source Ref */
+            source_ref?: {
+                [key: string]: unknown;
+            } | null;
+            /** Word */
+            word: string;
+        };
         /** EnrollmentSettings */
         EnrollmentSettings: {
             /** Exam Date */
@@ -2528,6 +4494,12 @@ export interface components {
             goal_type: "exam" | "homework" | "interest";
             /** Hard Units */
             hard_units?: string[];
+            /** Local Reform Year */
+            local_reform_year?: number | null;
+            /** Preferred Time */
+            preferred_time?: string | null;
+            /** School Exams */
+            school_exams?: components["schemas"]["SchoolExam"][];
             /**
              * Self Level
              * @default never
@@ -2539,6 +4511,10 @@ export interface components {
              * @default 30
              */
             session_minutes: number;
+            /** Sprint Mode */
+            sprint_mode?: boolean;
+            /** Subject Id */
+            subject_id?: string | null;
             /** Target Score */
             target_score?: number | null;
             /**
@@ -2546,6 +4522,8 @@ export interface components {
              * @default
              */
             teacher_hints: string;
+            /** Track Id */
+            track_id?: string | null;
             /** Weekly Days */
             weekly_days?: components["schemas"]["Weekday"][];
         };
@@ -2569,16 +4547,122 @@ export interface components {
             };
             /** Page Refs */
             page_refs: components["schemas"]["SourceRef"][];
+            /** Paper Variant */
+            paper_variant?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Rule Refs */
+            rule_refs?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Rule Status
+             * @default current
+             * @enum {string}
+             */
+            rule_status: "current" | "superseded" | "unknown";
             /** Score */
             score?: number | null;
+            /** Set No */
+            set_no?: string | null;
+            /** Sitting */
+            sitting?: string | null;
             /** Solution */
             solution?: string | null;
+            /** Source Kind */
+            source_kind?: string | null;
             /** Stem */
             stem: string;
             /** Type */
             type: string;
             /** Year */
             year?: number | null;
+        };
+        /** ExamReport */
+        ExamReport: {
+            /** Breakpoint Notes */
+            breakpoint_notes?: {
+                [key: string]: unknown;
+            }[];
+            /** Course Id */
+            course_id: string;
+            /** Falling Kps */
+            falling_kps?: components["schemas"]["ExamReportKp"][];
+            /** Formula */
+            formula?: {
+                [key: string]: unknown;
+            };
+            /** Improvement List */
+            improvement_list?: components["schemas"]["ImprovementItem"][];
+            /** Novel Patterns */
+            novel_patterns?: components["schemas"]["NovelPatternEntry"][];
+            /** Papers */
+            papers?: components["schemas"]["PaperWeightBreakdown"][];
+            /**
+             * Prior Share
+             * @default 0.3
+             */
+            prior_share: number;
+            /** Region Notes */
+            region_notes?: {
+                [key: string]: unknown;
+            }[];
+            /** Rising Kps */
+            rising_kps?: components["schemas"]["ExamReportKp"][];
+            /** Source Provenance */
+            source_provenance?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Stale Papers
+             * @default false
+             */
+            stale_papers: boolean;
+            /** Subject Id */
+            subject_id?: string | null;
+            /** Summary Metadata */
+            summary_metadata?: {
+                [key: string]: unknown;
+            };
+            /** Top Kps */
+            top_kps?: components["schemas"]["ExamReportKp"][];
+            /** Track Id */
+            track_id?: string | null;
+            /**
+             * Weighting Mode
+             * @enum {string}
+             */
+            weighting_mode: "legacy" | "track";
+        };
+        /** ExamReportKp */
+        ExamReportKp: {
+            /**
+             * Importance
+             * @enum {string}
+             */
+            importance: "core" | "important" | "peripheral";
+            /** Kp Id */
+            kp_id: string;
+            /** N Items */
+            n_items: number;
+            /** Name */
+            name: string;
+            /** Novel Flags */
+            novel_flags?: string[];
+            /** Recency Weight */
+            recency_weight: number;
+            /** Score Share */
+            score_share: number;
+            /** Source Refs */
+            source_refs?: components["schemas"]["SourceRef"][];
+            /** Trend */
+            trend: string;
+            /** Types */
+            types?: {
+                [key: string]: number;
+            };
+            /** Weight */
+            weight: number;
         };
         /** ExamStats */
         ExamStats: {
@@ -2598,6 +4682,94 @@ export interface components {
             };
             /** Weight */
             weight: number;
+        };
+        /** GhostReplay */
+        GhostReplay: {
+            /** Correct Count */
+            correct_count: number;
+            /** Created At */
+            created_at: string;
+            /** Events */
+            events: components["schemas"]["GhostReplayEvent"][];
+            /** Is Personal Best */
+            is_personal_best: boolean;
+            /** Item Set Key */
+            item_set_key: string;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "last_week" | "personal_best" | "selected" | "challenge";
+            /** Source Run Id */
+            source_run_id: string;
+            /** Space Id */
+            space_id: string;
+            /** Total Count */
+            total_count: number;
+            /** Total Ms */
+            total_ms: number;
+        };
+        /** GhostReplayEvent */
+        GhostReplayEvent: {
+            /** Cumulative Correct */
+            cumulative_correct: number;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Index */
+            index: number;
+            /** Is Correct */
+            is_correct: boolean;
+            /** Item Id */
+            item_id: string;
+            /** Offset Ms */
+            offset_ms: number;
+        };
+        /** GhostRunCreateRequest */
+        GhostRunCreateRequest: {
+            /** Item Set Key */
+            item_set_key: string;
+            /** Space Id */
+            space_id: string;
+            /** Timeline */
+            timeline: components["schemas"]["GhostTimelineEntry"][];
+            /** Total Ms */
+            total_ms?: number | null;
+        };
+        /** GhostRunRecord */
+        GhostRunRecord: {
+            /** Accuracy */
+            accuracy: number;
+            /** Correct Count */
+            correct_count: number;
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Is Personal Best */
+            is_personal_best: boolean;
+            /** Item Set Key */
+            item_set_key: string;
+            /** Space Id */
+            space_id: string;
+            /** Timeline */
+            timeline: components["schemas"]["GhostTimelineEntry"][];
+            /** Total Count */
+            total_count: number;
+            /** Total Ms */
+            total_ms: number;
+        };
+        /** GhostTimelineEntry */
+        GhostTimelineEntry: {
+            /** Answer */
+            answer?: string | string[] | number | null;
+            /** Cumulative Ms */
+            cumulative_ms?: number | null;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Is Correct */
+            is_correct: boolean;
+            /** Item Id */
+            item_id: string;
         };
         /** GlobalSynthesisNote */
         GlobalSynthesisNote: {
@@ -2632,6 +4804,104 @@ export interface components {
              */
             role: "user" | "assistant";
         };
+        /** HomeworkCheckRequest */
+        HomeworkCheckRequest: {
+            /** Image B64 */
+            image_b64?: string | null;
+            /** Image Mime */
+            image_mime?: string | null;
+            /** Items */
+            items?: components["schemas"]["HomeworkItemInput"][] | null;
+            /** Page Text */
+            page_text?: string | null;
+            /**
+             * Title
+             * @default Homework Check
+             */
+            title: string;
+        };
+        /** HomeworkCreate */
+        HomeworkCreate: {
+            /** Due At */
+            due_at?: string | null;
+            /**
+             * Kind
+             * @default items
+             * @enum {string}
+             */
+            kind: "items" | "review_cards" | "offline";
+            /** Lesson Id */
+            lesson_id?: string | null;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            };
+            /** Title */
+            title: string;
+        };
+        /** HomeworkItemInput */
+        HomeworkItemInput: {
+            /** Answer */
+            answer?: string | null;
+            /** Item No */
+            item_no?: string | null;
+            /** Options */
+            options?: {
+                [key: string]: string;
+            }[] | {
+                [key: string]: string;
+            } | null;
+            /** Rubric */
+            rubric?: unknown[] | null;
+            /** Solution */
+            solution?: string | null;
+            /** Stem */
+            stem: string;
+            /**
+             * Student Answer
+             * @default
+             */
+            student_answer: string;
+            /**
+             * Type
+             * @default short
+             */
+            type: string;
+        };
+        /** HomeworkPatch */
+        HomeworkPatch: {
+            /** Due At */
+            due_at?: string | null;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
+            /** Status */
+            status?: ("assigned" | "in_progress" | "completed" | "checked" | "skipped") | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** HomeworkReviseRequest */
+        HomeworkReviseRequest: {
+            /** Check Id */
+            check_id: string;
+            /** Item No */
+            item_no: string;
+            /**
+             * Request Hint
+             * @default false
+             */
+            request_hint: boolean;
+            /** Revised Answer */
+            revised_answer?: string | null;
+            /** Self Explanation */
+            self_explanation?: string | null;
+            /**
+             * Skip Self Explanation
+             * @default false
+             */
+            skip_self_explanation: boolean;
+        };
         /** ImageInput */
         ImageInput: {
             /** Data B64 */
@@ -2641,6 +4911,29 @@ export interface components {
              * @enum {string}
              */
             mime: "image/png" | "image/jpeg" | "image/webp";
+        };
+        /** ImprovementItem */
+        ImprovementItem: {
+            /** Kp Id */
+            kp_id: string;
+            /** Kp Name */
+            kp_name: string;
+            /** Leverage */
+            leverage: number;
+            /** Mastery */
+            mastery: number;
+            /**
+             * Status
+             * @default unseen
+             */
+            status: string;
+            /**
+             * Trend
+             * @default unknown
+             */
+            trend: string;
+            /** Weight */
+            weight: number;
         };
         /** InterviewAnswer */
         InterviewAnswer: {
@@ -2664,6 +4957,8 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** @enum {string} */
+        InterviewSlotName: "grade" | "region" | "exam_variant" | "subject_id" | "school_exams" | "exam_date" | "target_score" | "weekly_days" | "session_minutes" | "self_level";
         /** InterviewState */
         InterviewState: {
             /** Completed */
@@ -2795,6 +5090,222 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** LanAnswerResult */
+        LanAnswerResult: {
+            /** Answered Count */
+            answered_count: number;
+            /** Correct Count */
+            correct_count: number;
+            /** Item Id */
+            item_id: string;
+            /** Participant Id */
+            participant_id: string;
+            /** Room Id */
+            room_id: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "correct" | "incorrect" | "dont_know";
+        };
+        /** LanJoinResponse */
+        LanJoinResponse: {
+            /** Guest Token */
+            guest_token: string;
+            /** Nickname */
+            nickname: string;
+            /** Participant Id */
+            participant_id: string;
+            /** Role */
+            role: string;
+            /** Room Id */
+            room_id: string;
+            state: components["schemas"]["LanRoomState"];
+        };
+        /** LanRoomAnswerRequest */
+        LanRoomAnswerRequest: {
+            /** Answer */
+            answer?: unknown;
+            /**
+             * Dont Know
+             * @default false
+             */
+            dont_know: boolean;
+            /**
+             * Elapsed Ms
+             * @default 0
+             */
+            elapsed_ms: number;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Nickname
+             * @default
+             */
+            nickname: string;
+        };
+        /** LanRoomClosed */
+        LanRoomClosed: {
+            /**
+             * Closed
+             * @default true
+             * @constant
+             */
+            closed: true;
+            /** Purged Participants */
+            purged_participants: number;
+            /** Revoked Tokens */
+            revoked_tokens: number;
+            /** Room Id */
+            room_id: string;
+        };
+        /** LanRoomCreateRequest */
+        LanRoomCreateRequest: {
+            /** Item Ids */
+            item_ids?: string[] | null;
+            /**
+             * Max Items
+             * @default 10
+             */
+            max_items: number;
+            /** Space Id */
+            space_id: string;
+            /**
+             * Title
+             * @default LAN Quiz Room
+             */
+            title: string;
+            /**
+             * Ttl Seconds
+             * @default 3600
+             */
+            ttl_seconds: number;
+        };
+        /** LanRoomCreated */
+        LanRoomCreated: {
+            /** Expires At */
+            expires_at: number;
+            /** Join Code */
+            join_code: string;
+            /** Qr Modules */
+            qr_modules: string[];
+            /** Qr Svg */
+            qr_svg: string;
+            /** Qr Uri */
+            qr_uri: string;
+            /** Room Id */
+            room_id: string;
+            /** Room Token */
+            room_token: string;
+            state: components["schemas"]["LanRoomState"];
+        };
+        /** LanRoomItemPrompt */
+        LanRoomItemPrompt: {
+            /** Index */
+            index: number;
+            /** Item Id */
+            item_id: string;
+            /** Options */
+            options?: {
+                [key: string]: string;
+            }[] | {
+                [key: string]: string;
+            } | null;
+            /** Stem */
+            stem: string;
+            /** Type */
+            type: string;
+        };
+        /** LanRoomJoinRequest */
+        LanRoomJoinRequest: {
+            /** Join Code */
+            join_code?: string | null;
+            /**
+             * Nickname
+             * @default
+             */
+            nickname: string;
+        };
+        /** LanRoomState */
+        LanRoomState: {
+            /** Created At */
+            created_at: string;
+            /** Current Index */
+            current_index: number;
+            current_item: components["schemas"]["LanRoomItemPrompt"] | null;
+            /** Participant Count */
+            participant_count: number;
+            /** Room Id */
+            room_id: string;
+            scoreboard: components["schemas"]["LanScoreboard"];
+            /** Space Id */
+            space_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "lobby" | "active" | "finished";
+            /** Title */
+            title: string;
+            /** Total Items */
+            total_items: number;
+        };
+        /** LanScoreboard */
+        LanScoreboard: {
+            /**
+             * Bottom Rank Hidden
+             * @default false
+             */
+            bottom_rank_hidden: boolean;
+            /** Entries */
+            entries?: components["schemas"]["LanScoreboardEntry"][];
+            /**
+             * Ranking Basis
+             * @default correct_count
+             * @constant
+             */
+            ranking_basis: "correct_count";
+            /**
+             * Ranks By Study Time
+             * @default false
+             * @constant
+             */
+            ranks_by_study_time: false;
+            self_progress?: components["schemas"]["LanSelfProgress"] | null;
+            /**
+             * Total Participants
+             * @default 0
+             */
+            total_participants: number;
+        };
+        /** LanScoreboardEntry */
+        LanScoreboardEntry: {
+            /** Answered Count */
+            answered_count: number;
+            /** Correct Count */
+            correct_count: number;
+            /** Nickname */
+            nickname: string;
+            /** Participant Id */
+            participant_id: string;
+            /** Rank */
+            rank: number;
+            /** Total Ms */
+            total_ms: number;
+        };
+        /** LanSelfProgress */
+        LanSelfProgress: {
+            /** Answered Count */
+            answered_count: number;
+            /** Correct Count */
+            correct_count: number;
+            /** Nickname */
+            nickname: string;
+            /** Participant Id */
+            participant_id: string;
+            /** Total Ms */
+            total_ms: number;
+        };
         /** LaunchCommands */
         LaunchCommands: {
             /** Posix */
@@ -2805,17 +5316,23 @@ export interface components {
             windows: string;
         };
         /** @enum {string} */
-        LearnerLevel: "junior" | "senior" | "undergrad" | "postgrad_exam" | "self_study";
+        LearnerLevel: "primary" | "junior" | "senior" | "undergrad" | "postgrad_exam" | "self_study";
         /** LearnerProfile */
         LearnerProfile: {
             /** Approach Order */
             approach_order?: components["schemas"]["Approach"][];
+            /** Birthday Md */
+            birthday_md?: string | null;
             /**
              * Encouragement
              * @default normal
              * @enum {string}
              */
             encouragement: "more" | "normal" | "direct";
+            /** Exam Variant */
+            exam_variant?: string | null;
+            /** Grade */
+            grade?: number | null;
             /** Interests */
             interests?: string[];
             /** @default self_study */
@@ -2837,6 +5354,11 @@ export interface components {
              * @enum {string}
              */
             preferred_style_id: "guided" | "direct" | "analogy" | "exam" | "rigorous";
+            /** Region */
+            region?: string | null;
+            theme_band?: components["schemas"]["ThemeBand"] | null;
+            /** Track Id */
+            track_id?: string | null;
         };
         /** LegacyHistory */
         LegacyHistory: {
@@ -2994,6 +5516,72 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ListeningCreateRequest */
+        ListeningCreateRequest: {
+            /** Audio Material Id */
+            audio_material_id?: string | null;
+            /** Sentences */
+            sentences?: (string | components["schemas"]["ListeningSentenceInput"])[] | null;
+            /**
+             * Title
+             * @default Listening Drill
+             */
+            title: string;
+            /** Track Id */
+            track_id?: string | null;
+            /**
+             * Transcript Text
+             * @default
+             */
+            transcript_text: string;
+        };
+        /** ListeningDrillModuleParams */
+        ListeningDrillModuleParams: {
+            /**
+             * Dictation Mode
+             * @default true
+             */
+            dictation_mode: boolean;
+            /** Sentence Split */
+            sentence_split: boolean;
+            /**
+             * Shadowing Audio Persistence
+             * @default never
+             * @constant
+             */
+            shadowing_audio_persistence: "never";
+            /** Speeds */
+            speeds: number[];
+        };
+        /** ListeningProgressRequest */
+        ListeningProgressRequest: {
+            /** Dictation Text */
+            dictation_text?: string | null;
+            /** Mark Completed */
+            mark_completed?: boolean | null;
+            /** Pcm16 B64 */
+            pcm16_b64?: string | null;
+            /** Playback Speed */
+            playback_speed?: number | null;
+            /**
+             * Sample Rate Hz
+             * @default 16000
+             */
+            sample_rate_hz: number;
+            /** Sentence Index */
+            sentence_index?: number | null;
+            /** Shadowing Transcript */
+            shadowing_transcript?: string | null;
+        };
+        /** ListeningSentenceInput */
+        ListeningSentenceInput: {
+            /** End Ms */
+            end_ms?: number | null;
+            /** Start Ms */
+            start_ms?: number | null;
+            /** Text */
+            text: string;
+        };
         /** LiveTicket */
         LiveTicket: {
             /**
@@ -3102,8 +5690,18 @@ export interface components {
             exam_name?: string | null;
             /** Has Answers */
             has_answers?: boolean | null;
+            /** Paper Variant */
+            paper_variant?: string | null;
+            /** Region */
+            region?: string | null;
             /** Role */
             role?: ("textbook" | "slides" | "notes" | "exam" | "exercise" | "syllabus") | null;
+            /** Set No */
+            set_no?: string | null;
+            /** Sitting */
+            sitting?: string | null;
+            /** Source Kind */
+            source_kind?: ("past_paper" | "practice_exam" | "practice" | "homework" | "error_set" | "own_exam") | null;
             /** Year */
             year?: number | null;
         };
@@ -3206,6 +5804,21 @@ export interface components {
             /** Models */
             models: string[];
         };
+        /** MultiSetSittingModuleParams */
+        MultiSetSittingModuleParams: {
+            /** Group Keys */
+            group_keys?: string[] | null;
+            /**
+             * Merge
+             * @constant
+             */
+            merge: "mean";
+            /**
+             * Set Field
+             * @default set_no
+             */
+            set_field: string;
+        };
         /** NextPlanItem */
         NextPlanItem: {
             /** Est Minutes */
@@ -3266,8 +5879,18 @@ export interface components {
             exam_name?: string | null;
             /** Has Answers */
             has_answers?: boolean | null;
+            /** Paper Variant */
+            paper_variant?: string | null;
+            /** Region */
+            region?: string | null;
             /** Role */
             role?: ("textbook" | "slides" | "notes" | "exam" | "exercise" | "syllabus") | null;
+            /** Set No */
+            set_no?: string | null;
+            /** Sitting */
+            sitting?: string | null;
+            /** Source Kind */
+            source_kind?: ("past_paper" | "practice_exam" | "practice" | "homework" | "error_set" | "own_exam") | null;
             /** Title */
             title: string;
             /** Year */
@@ -3285,6 +5908,120 @@ export interface components {
             reason: string;
             /** Title */
             title: string;
+        };
+        /** NovelPatternEntry */
+        NovelPatternEntry: {
+            /** Kp Id */
+            kp_id: string;
+            /** Kp Name */
+            kp_name: string;
+            /** Novel Types */
+            novel_types: string[];
+            /** Weight */
+            weight: number;
+        };
+        /** OralBankImportRequest */
+        OralBankImportRequest: {
+            /**
+             * Default Part
+             * @default p1
+             */
+            default_part: string;
+            /** Items */
+            items?: components["schemas"]["OralBankItemInput"][] | null;
+            /** Raw Text */
+            raw_text?: string | null;
+            /** Reference Date */
+            reference_date?: string | null;
+            /** Season */
+            season?: string | null;
+            /** Source Label */
+            source_label?: string | null;
+        };
+        /** OralBankItemInput */
+        OralBankItemInput: {
+            /** Follow Ups */
+            follow_ups?: string[];
+            /** Part */
+            part?: string | null;
+            /** Prompt Text */
+            prompt_text: string;
+            /** Season */
+            season?: string | null;
+            /** Source Label */
+            source_label?: string | null;
+        };
+        /** OralExamModuleParams */
+        OralExamModuleParams: {
+            /**
+             * Audio Persistence
+             * @default never
+             * @constant
+             */
+            audio_persistence: "never";
+            /** Parts */
+            parts: components["schemas"]["OralExamPart"][];
+            /**
+             * Pronunciation Disclaimer
+             * @default true
+             */
+            pronunciation_disclaimer: boolean;
+            question_bank_unit?: components["schemas"]["RecencyUnit"] | null;
+            rubric: components["schemas"]["SafeRelJsonPath"];
+        };
+        /** OralExamPart */
+        OralExamPart: {
+            /** Follow Up S */
+            follow_up_s?: number | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * Prep S
+             * @default 0
+             */
+            prep_s: number;
+            /** Talk S */
+            talk_s: number;
+        };
+        /** OralExamStartRequest */
+        OralExamStartRequest: {
+            /** Custom Prompts */
+            custom_prompts?: {
+                [key: string]: string;
+            } | null;
+            /** Season */
+            season?: string | null;
+            /** Track Id */
+            track_id?: string | null;
+        };
+        /** OralExamTurnRequest */
+        OralExamTurnRequest: {
+            /**
+             * Duration S
+             * @default 0
+             */
+            duration_s: number;
+            /** Part Id */
+            part_id: string;
+            /** Pcm16 B64 */
+            pcm16_b64?: string | null;
+            /**
+             * Sample Rate Hz
+             * @default 16000
+             */
+            sample_rate_hz: number;
+            /**
+             * Timed Out
+             * @default false
+             */
+            timed_out: boolean;
+            /**
+             * Transcript Text
+             * @default
+             */
+            transcript_text: string;
         };
         /** OutlinePoint */
         OutlinePoint: {
@@ -3366,8 +6103,182 @@ export interface components {
         PairMobileRequest: {
             /** Pin */
             pin?: string | null;
+            /** Role */
+            role?: ("owner" | "parent_ro") | null;
             /** Token */
             token?: string | null;
+        };
+        /** PaperReviewConfirmItemInput */
+        PaperReviewConfirmItemInput: {
+            /**
+             * Accept Suggested Error Category
+             * @default false
+             */
+            accept_suggested_error_category: boolean;
+            /** Answer */
+            answer?: string | null;
+            /** Earned Score */
+            earned_score?: number | null;
+            /** Error Category */
+            error_category?: ("concept" | "calculation" | "reading" | "method" | "careless" | "time") | null;
+            /** Is Correct */
+            is_correct?: boolean | null;
+            /** Item Id */
+            item_id: string;
+            /** Item Type */
+            item_type?: string | null;
+            /** Kp Id */
+            kp_id?: string | null;
+            /** Options */
+            options?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Reverify
+             * @default false
+             */
+            reverify: boolean;
+            /** Score */
+            score?: number | null;
+            /** Self Explanation */
+            self_explanation?: string | null;
+            /** Solution */
+            solution?: string | null;
+            /** Stem */
+            stem?: string | null;
+            /**
+             * Student Confirmed
+             * @default true
+             */
+            student_confirmed: boolean;
+        };
+        /** PaperReviewConfirmRequest */
+        PaperReviewConfirmRequest: {
+            /** Items */
+            items: components["schemas"]["PaperReviewConfirmItemInput"][];
+        };
+        /** PaperWeightBreakdown */
+        PaperWeightBreakdown: {
+            /**
+             * Breakpoint Factor
+             * @default 1
+             */
+            breakpoint_factor: number;
+            /** Delta */
+            delta?: number | null;
+            /**
+             * Effective Weight
+             * @default 0
+             */
+            effective_weight: number;
+            /** Exclusion Reason */
+            exclusion_reason?: string | null;
+            /**
+             * Included In Weights
+             * @default true
+             */
+            included_in_weights: boolean;
+            /**
+             * Item Count
+             * @default 0
+             */
+            item_count: number;
+            /** Name */
+            name: string;
+            /** Paper Id */
+            paper_id: string;
+            /** Paper Variant */
+            paper_variant?: string | null;
+            /**
+             * Recency Factor
+             * @default 0
+             */
+            recency_factor: number;
+            /** Region */
+            region?: string | null;
+            /**
+             * Region Factor
+             * @default 1
+             */
+            region_factor: number;
+            /** Set No */
+            set_no?: string | null;
+            /** Sitting */
+            sitting?: string | null;
+            /** Source Kind */
+            source_kind: string;
+            /** Time Label */
+            time_label?: string | null;
+            /** Time Value */
+            time_value?: number | null;
+            /** Unit Key */
+            unit_key?: string | null;
+            /**
+             * Unit Size
+             * @default 1
+             */
+            unit_size: number;
+            /** Year */
+            year?: number | null;
+        };
+        /** ParentPairingStatus */
+        ParentPairingStatus: {
+            /** Active Parent Sessions */
+            active_parent_sessions: number;
+            /** Active Ticket */
+            active_ticket: boolean;
+            /** Base Url */
+            base_url: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Expires In Seconds */
+            expires_in_seconds: number;
+            /** Pair Pin */
+            pair_pin: string | null;
+            /** Pair Url */
+            pair_url: string | null;
+            /** Pairing Locked */
+            pairing_locked: boolean;
+            /** Qr Modules */
+            qr_modules: string[];
+            /** Role */
+            role: string;
+        };
+        /** ParentPraiseCreate */
+        ParentPraiseCreate: {
+            /**
+             * From Label
+             * @default parent
+             */
+            from_label: string;
+            /** Message */
+            message: string;
+        };
+        /** ParentSettingsPatch */
+        ParentSettingsPatch: {
+            /** Eye 40 Enabled */
+            eye_40_enabled?: boolean | null;
+            /** Rest 22 Enabled */
+            rest_22_enabled?: boolean | null;
+            /** Reward Pledge */
+            reward_pledge?: string | null;
+            /** Supervision Intensity */
+            supervision_intensity?: ("quiet" | "standard" | "strict") | null;
+        };
+        /** PatchStudyRoomRequest */
+        PatchStudyRoomRequest: {
+            /** Completed Minutes */
+            completed_minutes?: number | null;
+            /** Goal Text */
+            goal_text?: string | null;
+            /** Report Text */
+            report_text?: string | null;
+            /** Status */
+            status?: ("active" | "paused" | "completed" | "abandoned") | null;
+            /** Stretch Break Done */
+            stretch_break_done?: boolean | null;
+            /** Tasks */
+            tasks?: components["schemas"]["StudyRoomTaskInput"][] | null;
         };
         /** Persona */
         Persona: {
@@ -3528,6 +6439,15 @@ export interface components {
             /** Item Id */
             item_id: string;
         };
+        /** PracticeSummaryRequest */
+        PracticeSummaryRequest: {
+            /** Item Results */
+            item_results?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Material Ids */
+            material_ids?: string[] | null;
+        };
         /** PresetSupport */
         PresetSupport: {
             /**
@@ -3619,6 +6539,11 @@ export interface components {
             /** Sources */
             sources?: string[];
             supports?: components["schemas"]["PresetSupport"];
+        };
+        /** PuppetAvatarConfig */
+        PuppetAvatarConfig: {
+            /** Manifest Url */
+            manifest_url?: string | null;
         };
         /** RatingRequest */
         RatingRequest: {
@@ -3834,6 +6759,249 @@ export interface components {
              */
             style_switches: number;
         };
+        /** RecencyBySubjectParams */
+        RecencyBySubjectParams: {
+            /** By Subject */
+            by_subject: {
+                [key: string]: components["schemas"]["RecencyRuleParams"];
+            };
+        };
+        RecencyModuleParams: components["schemas"]["RecencyRuleParams"] | components["schemas"]["RecencyBySubjectParams"];
+        /** RecencyRuleParams */
+        RecencyRuleParams: {
+            /** Half Life */
+            half_life: number;
+            /** Half Life In */
+            half_life_in?: ("unit" | "year") | null;
+            /**
+             * Missing Offset
+             * @default 3
+             */
+            missing_offset: number;
+            /** Season Ranges */
+            season_ranges?: [
+                number,
+                number
+            ][] | null;
+            /** Sitting Month Offsets */
+            sitting_month_offsets?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Stale Warning Years
+             * @default 2
+             */
+            stale_warning_years: number;
+            /**
+             * Trend Min Units
+             * @default 3
+             */
+            trend_min_units: number;
+            /**
+             * Trend Slope
+             * @default 0.005
+             */
+            trend_slope: number;
+            unit: components["schemas"]["RecencyUnit"];
+        };
+        /** @enum {string} */
+        RecencyUnit: "year" | "sitting" | "season";
+        /** RecitationConfirmRequest */
+        RecitationConfirmRequest: {
+            /**
+             * Confirmed
+             * @default true
+             */
+            confirmed: boolean;
+            /** Resolved Statuses */
+            resolved_statuses?: {
+                [key: string]: "matched" | "wrong" | "missing" | "unclear";
+            } | null;
+            /** Stars Override */
+            stars_override?: number | null;
+        };
+        /** RecitationEvaluateRequest */
+        RecitationEvaluateRequest: {
+            /** Min Confidence */
+            min_confidence?: number | null;
+            /** Pcm16 B64 */
+            pcm16_b64?: string | null;
+            /**
+             * Sample Rate Hz
+             * @default 16000
+             */
+            sample_rate_hz: number;
+            /** Segments */
+            segments?: components["schemas"]["RecitationSegmentInput"][] | null;
+            /** Source Text */
+            source_text: string;
+            /**
+             * Title
+             * @default Recitation
+             */
+            title: string;
+            /** Track Id */
+            track_id?: string | null;
+            /**
+             * Transcript Text
+             * @default
+             */
+            transcript_text: string;
+        };
+        /** RecitationModuleParams */
+        RecitationModuleParams: {
+            /**
+             * Audio Persistence
+             * @default never
+             * @constant
+             */
+            audio_persistence: "never";
+            /**
+             * Local Asr Required
+             * @default true
+             */
+            local_asr_required: boolean;
+            /**
+             * Low Confidence Policy
+             * @default mark_unclear_not_wrong
+             * @constant
+             */
+            low_confidence_policy: "mark_unclear_not_wrong";
+            /** Min Confidence */
+            min_confidence: number;
+            /** Subjects */
+            subjects?: string[] | null;
+        };
+        /** RecitationProgress */
+        RecitationProgress: {
+            /** Completed */
+            completed: boolean;
+            /** Recite Target */
+            recite_target: number;
+            /** Today Recited Count */
+            today_recited_count: number;
+            /** Total Flashcards */
+            total_flashcards: number;
+        };
+        /** RecitationSegmentInput */
+        RecitationSegmentInput: {
+            /**
+             * Confidence
+             * @default 1
+             */
+            confidence: number;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** RegionMatchModuleParams */
+        RegionMatchModuleParams: {
+            /** Factors */
+            factors: {
+                [key: string]: number;
+            };
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "none" | "province" | "city" | "paper_variant";
+            /**
+             * Zero Factor Behavior
+             * @default summary_only
+             * @enum {string}
+             */
+            zero_factor_behavior: "summary_only" | "exclude";
+        };
+        /** RejectedScenePack */
+        RejectedScenePack: {
+            /** Pack Dir */
+            pack_dir: string;
+            /** Reason */
+            reason: string;
+        };
+        /** ReportCreate */
+        ReportCreate: {
+            /** Period End */
+            period_end?: string | null;
+            /**
+             * Period Kind
+             * @default weekly
+             * @enum {string}
+             */
+            period_kind: "weekly" | "stage_4w";
+        };
+        /** RescheduleRequest */
+        RescheduleRequest: {
+            /** Exam Date */
+            exam_date?: string | null;
+            /** School Exams */
+            school_exams?: components["schemas"]["SchoolExam"][] | null;
+            /** Today */
+            today?: string | null;
+        };
+        /** RescheduleResponse */
+        RescheduleResponse: {
+            /** Effective Remaining Days */
+            effective_remaining_days?: number | null;
+            /** Effective Target Date */
+            effective_target_date?: string | null;
+            /** Effective Target Name */
+            effective_target_name?: string | null;
+            enrollment: components["schemas"]["CourseEnrollment"];
+            /** Plan */
+            plan: {
+                [key: string]: unknown;
+            };
+            /**
+             * Sprint Eligible
+             * @default false
+             */
+            sprint_eligible: boolean;
+        };
+        /** RetakeAdvisorModuleParams */
+        RetakeAdvisorModuleParams: {
+            /** Eligible Sections */
+            eligible_sections?: string[] | null;
+            /**
+             * Requires Full Computer Test
+             * @default true
+             */
+            requires_full_computer_test: boolean;
+            /** Score Step */
+            score_step?: number | null;
+            /** Window Days */
+            window_days: number;
+        };
+        /** RetakeAdvisorRequest */
+        RetakeAdvisorRequest: {
+            /** Current Scores */
+            current_scores: {
+                [key: string]: number;
+            };
+            /** Exam Date */
+            exam_date?: string | null;
+            /**
+             * Full Computer Test Completed
+             * @default true
+             */
+            full_computer_test_completed: boolean;
+            /** Score Step */
+            score_step?: number | null;
+            /** Section Efforts */
+            section_efforts?: {
+                [key: string]: number;
+            } | null;
+            /** Target Overall */
+            target_overall: number;
+            /** Today */
+            today?: string | null;
+            /** Track Id */
+            track_id?: string | null;
+            /** Window Days */
+            window_days?: number | null;
+        };
         /** RetryAnalysis */
         RetryAnalysis: {
             /** Stage */
@@ -3843,6 +7011,15 @@ export interface components {
         RevokeMobileSessionsResponse: {
             /** Revoked */
             revoked: number;
+        };
+        /** RewardsSettingsPatch */
+        RewardsSettingsPatch: {
+            /** Course Id */
+            course_id?: string | null;
+            /** Gamification Enabled */
+            gamification_enabled?: boolean | null;
+            /** Weekly Goal Days */
+            weekly_goal_days?: number | null;
         };
         /** RoleAssignment */
         RoleAssignment: {
@@ -3870,6 +7047,312 @@ export interface components {
              * @enum {string}
              */
             role: "live" | "analysis" | "checker" | "vision" | "embedding" | "tts" | "stt";
+        };
+        /** RubricGradeRequest */
+        RubricGradeRequest: {
+            /**
+             * Mode
+             * @default essay
+             * @enum {string}
+             */
+            mode: "essay" | "writing" | "translation" | "subjective";
+            /**
+             * Prompt Text
+             * @default
+             */
+            prompt_text: string;
+            /** Revision Of Id */
+            revision_of_id?: string | null;
+            /** Rubric Path */
+            rubric_path?: string | null;
+            /** Subject Id */
+            subject_id?: string | null;
+            /** Submission Text */
+            submission_text: string;
+            /** Track Id */
+            track_id?: string | null;
+        };
+        /** RubricGradingModuleParams */
+        RubricGradingModuleParams: {
+            /** By Subject */
+            by_subject?: {
+                [key: string]: components["schemas"]["SafeRelJsonPath"];
+            } | null;
+            /**
+             * Max Rewrite
+             * @enum {string}
+             */
+            max_rewrite: "none" | "sentence" | "full";
+            /**
+             * Require Evidence Quotes
+             * @default true
+             */
+            require_evidence_quotes: boolean;
+            rubric?: components["schemas"]["SafeRelJsonPath"] | null;
+            /**
+             * Support Resubmit Diff
+             * @default true
+             */
+            support_resubmit_diff: boolean;
+        };
+        /** RubricScale */
+        RubricScale: {
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /** Step */
+            step: number;
+            /** Unit */
+            unit: string;
+        };
+        /** RubricSummary */
+        RubricSummary: {
+            /** Dimension Names */
+            dimension_names: string[];
+            /** Id */
+            id: string;
+            /** Is Estimate */
+            is_estimate: boolean;
+            /**
+             * Max Rewrite
+             * @enum {string}
+             */
+            max_rewrite: "none" | "sentence" | "full";
+            /** Path */
+            path: string;
+            scale: components["schemas"]["RubricScale"];
+            /** Subject Id */
+            subject_id: string;
+            /** Title */
+            title: string;
+        };
+        SafeRelJsonPath: string;
+        /** SceneCatalogListResponse */
+        SceneCatalogListResponse: {
+            /** Rejected */
+            rejected: components["schemas"]["RejectedScenePack"][];
+            /** Scenes */
+            scenes: components["schemas"]["ScenePackSummary"][];
+        };
+        /** SceneLicense */
+        SceneLicense: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Notice File */
+            notice_file?: string | null;
+            /** Redistribution */
+            redistribution: boolean;
+            /** Source Url */
+            source_url?: string | null;
+            /** Terms */
+            terms: string;
+        };
+        /**
+         * SceneManifest
+         * @description Strict Pydantic validation model matching libs/schemas/scene.schema.json.
+         */
+        SceneManifest: {
+            /**
+             * Ai Disclosure Label
+             * @default AI-generated preview
+             */
+            ai_disclosure_label: string;
+            /**
+             * Ai Generated
+             * @constant
+             */
+            ai_generated: true;
+            /**
+             * Audio
+             * @enum {string}
+             */
+            audio: "keep" | "mute" | "replace";
+            /**
+             * Contains Readable Text
+             * @default false
+             * @constant
+             */
+            contains_readable_text: false;
+            /** Duration S */
+            duration_s: number;
+            /** File */
+            file: string;
+            /** Id */
+            id: string;
+            /**
+             * Learning Point Count
+             * @default 1
+             * @constant
+             */
+            learning_point_count: 1;
+            license: components["schemas"]["SceneLicense"];
+            /** Open Question */
+            open_question?: string | null;
+            /** Poster File */
+            poster_file?: string | null;
+            recording: components["schemas"]["SceneRecording"];
+            /** Resolution */
+            resolution: string;
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "genie-4" | "video-model" | "local-h3" | "hy-world-2" | "images-2.6";
+            tags: components["schemas"]["SceneTags"];
+            /** Theme Bands */
+            theme_bands: ("primary" | "teen" | "adult")[];
+            /** Title */
+            title: string;
+            /** Track Ids */
+            track_ids?: string[] | null;
+            /** Use */
+            use: ("unit_hook" | "picture_writing" | "situational_english" | "room_background" | "background" | "break_roam" | "reward" | "case_context" | "spot_the_glitch" | "before_after")[];
+        };
+        /** ScenePackDetail */
+        ScenePackDetail: {
+            manifest: components["schemas"]["SceneManifest"];
+            /** Media Mime */
+            media_mime: string;
+            /** Media Url */
+            media_url: string;
+        };
+        /** ScenePackSummary */
+        ScenePackSummary: {
+            /** Ai Disclosure Label */
+            ai_disclosure_label: string;
+            /**
+             * Ai Generated
+             * @default true
+             * @constant
+             */
+            ai_generated: true;
+            /**
+             * Audio
+             * @enum {string}
+             */
+            audio: "keep" | "mute" | "replace";
+            /** Duration S */
+            duration_s: number;
+            /** Id */
+            id: string;
+            /** Media Url */
+            media_url: string;
+            /** Open Question */
+            open_question: string | null;
+            /** Redistribution Allowed */
+            redistribution_allowed: boolean;
+            /** Resolution */
+            resolution: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "genie-4" | "video-model" | "local-h3" | "hy-world-2" | "images-2.6";
+            tags: components["schemas"]["SceneTags"];
+            /** Theme Bands */
+            theme_bands: ("primary" | "teen" | "adult")[];
+            /** Title */
+            title: string;
+            /** Use */
+            use: ("unit_hook" | "picture_writing" | "situational_english" | "room_background" | "background" | "break_roam" | "reward" | "case_context" | "spot_the_glitch" | "before_after")[];
+        };
+        /** SceneRecording */
+        SceneRecording: {
+            /** Camera Path */
+            camera_path: string;
+            /** Events */
+            events?: components["schemas"]["SceneRecordingEvent"][];
+            /** Prompt */
+            prompt: string;
+            /** Seed Image */
+            seed_image?: string | null;
+        };
+        /** SceneRecordingEvent */
+        SceneRecordingEvent: {
+            /** T */
+            t: number;
+            /** Text */
+            text: string;
+        };
+        /** SceneTags */
+        SceneTags: {
+            /** Mood */
+            mood?: string | null;
+            /** Subject Hint */
+            subject_hint?: string | null;
+            /** Topic Hint */
+            topic_hint?: string | null;
+            /** Unit Hint */
+            unit_hint?: string | null;
+        };
+        /** SceneUsageCreateRequest */
+        SceneUsageCreateRequest: {
+            /**
+             * Placement
+             * @enum {string}
+             */
+            placement: "unit_hook" | "picture_writing" | "situational_english" | "room_background" | "background" | "break_roam" | "reward" | "case_context" | "spot_the_glitch" | "before_after";
+            /** Space Id */
+            space_id?: string | null;
+        };
+        /** SceneUsageRecord */
+        SceneUsageRecord: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /**
+             * Placement
+             * @enum {string}
+             */
+            placement: "unit_hook" | "picture_writing" | "situational_english" | "room_background" | "background" | "break_roam" | "reward" | "case_context" | "spot_the_glitch" | "before_after";
+            /** Scene Id */
+            scene_id: string;
+            /** Space Id */
+            space_id: string | null;
+        };
+        /** SchoolCalendarModuleParams */
+        SchoolCalendarModuleParams: {
+            /** Default Exam Kinds */
+            default_exam_kinds?: string[] | null;
+            /**
+             * Replan On Date Change
+             * @default true
+             */
+            replan_on_date_change: boolean;
+            /**
+             * Supports Custom Exams
+             * @default true
+             */
+            supports_custom_exams: boolean;
+        };
+        /** SchoolExam */
+        SchoolExam: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Name */
+            name: string;
+        };
+        /** SessionIdentity */
+        SessionIdentity: {
+            /**
+             * Read Only
+             * @default false
+             */
+            read_only: boolean;
+            /** Role */
+            role: string;
+            /** Scope */
+            scope?: string | null;
         };
         /** SetPasswordRequest */
         SetPasswordRequest: {
@@ -4198,12 +7681,151 @@ export interface components {
             /** Verify Status */
             verify_status: string;
         };
+        /** SourceClozeCandidateInput */
+        SourceClozeCandidateInput: {
+            /** Answer */
+            answer: string;
+            /** Clause Index */
+            clause_index?: number | null;
+            /** Clause Text */
+            clause_text: string;
+            /** Cloze Prompt */
+            cloze_prompt?: string | null;
+            /** Kp Id */
+            kp_id?: string | null;
+            /** Label */
+            label?: string | null;
+        };
+        /** SourceClozeModuleParams */
+        SourceClozeModuleParams: {
+            /** Segment Unit */
+            segment_unit?: ("article" | "paragraph" | "sentence" | "stanza") | null;
+            /** Subjects */
+            subjects?: string[] | null;
+            /**
+             * Verbatim Check
+             * @constant
+             */
+            verbatim_check: true;
+        };
+        /** SourceClozeRequest */
+        SourceClozeRequest: {
+            /** Candidates */
+            candidates?: components["schemas"]["SourceClozeCandidateInput"][] | null;
+            /** Keywords */
+            keywords?: string[] | null;
+            /** Kp Id */
+            kp_id?: string | null;
+            /**
+             * Save Cards
+             * @default true
+             */
+            save_cards: boolean;
+            /** Segment Unit */
+            segment_unit?: ("article" | "paragraph" | "sentence" | "stanza") | null;
+            /**
+             * Source Label
+             * @default
+             */
+            source_label: string;
+            /**
+             * Source Text
+             * @default
+             */
+            source_text: string;
+            /** Track Id */
+            track_id?: string | null;
+        };
+        /** SourceEntry */
+        SourceEntry: {
+            /** Checked At */
+            checked_at: string;
+            /** Note */
+            note?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Verified */
+            verified: boolean;
+            /** What */
+            what: string;
+        };
         /** SourceRef */
         SourceRef: {
             /** Material Id */
             material_id: string;
             /** Page No */
             page_no: number;
+        };
+        /** SprintChecklistItem */
+        SprintChecklistItem: {
+            /** Available */
+            available: boolean;
+            /** Count */
+            count: number;
+            /** Est Minutes */
+            est_minutes: number;
+            /**
+             * Has Reserved Paper
+             * @default false
+             */
+            has_reserved_paper: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "due_review" | "mistake_redo" | "timed_practice" | "short_lesson";
+            /** Kp Id */
+            kp_id?: string | null;
+            /** Kp Name */
+            kp_name?: string | null;
+            /** Mode */
+            mode: string;
+            /** Order */
+            order: number;
+            /** Plan Item Id */
+            plan_item_id?: string | null;
+            /**
+             * Requires Reserved Paper
+             * @default false
+             */
+            requires_reserved_paper: boolean;
+            /** Target Route */
+            target_route: string;
+        };
+        /** SprintChecklistResponse */
+        SprintChecklistResponse: {
+            /** Course Id */
+            course_id: string;
+            /** Days Left */
+            days_left: number | null;
+            /** Effective Target Date */
+            effective_target_date: string | null;
+            /** Effective Target Name */
+            effective_target_name: string | null;
+            /** Eligible */
+            eligible: boolean;
+            /** Exam Date */
+            exam_date: string | null;
+            /** Exam Eve Checklist */
+            exam_eve_checklist: boolean;
+            /** Final Review Only */
+            final_review_only: boolean;
+            /** Hide Gamification */
+            hide_gamification: boolean;
+            /** Is School Exam Target */
+            is_school_exam_target: boolean;
+            /** Items */
+            items: components["schemas"]["SprintChecklistItem"][];
+            recitation: components["schemas"]["RecitationProgress"];
+            /** Sprint Mode */
+            sprint_mode: boolean;
+        };
+        /** SprintToggleRequest */
+        SprintToggleRequest: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Today */
+            today?: string | null;
         };
         /** StartAnalysis */
         StartAnalysis: {
@@ -4258,8 +7880,114 @@ export interface components {
             /** Local Runtime Available */
             local_runtime_available: boolean;
         };
+        /** StudyRoomTaskInput */
+        StudyRoomTaskInput: {
+            /**
+             * Done
+             * @default false
+             */
+            done: boolean;
+            /** Id */
+            id?: string | null;
+            /** Title */
+            title: string;
+        };
         /** @enum {string} */
         StyleId: "guided" | "direct" | "analogy" | "exam" | "rigorous";
+        /** SyllabusApplyWeightsRequest */
+        SyllabusApplyWeightsRequest: {
+            /** Kp Actions */
+            kp_actions?: components["schemas"]["SyllabusWeightAction"][] | null;
+            /** Modified Boost */
+            modified_boost?: number | null;
+            /** New Boost */
+            new_boost?: number | null;
+            /** Removed Weight */
+            removed_weight?: number | null;
+            /** Track Id */
+            track_id?: string | null;
+        };
+        /** SyllabusDiffModuleParams */
+        SyllabusDiffModuleParams: {
+            /**
+             * Diff First In Code
+             * @default true
+             * @constant
+             */
+            diff_first_in_code: true;
+            /** Modified Boost */
+            modified_boost?: number | null;
+            /** New Boost */
+            new_boost: number;
+            /** Removed Weight */
+            removed_weight: number;
+        };
+        /** SyllabusDiffRequest */
+        SyllabusDiffRequest: {
+            /**
+             * New Label
+             * @default Updated Syllabus
+             */
+            new_label: string;
+            /** New Text */
+            new_text: string;
+            /**
+             * Old Label
+             * @default Previous Syllabus
+             */
+            old_label: string;
+            /** Old Text */
+            old_text: string;
+            /** Track Id */
+            track_id?: string | null;
+            /**
+             * Use Llm Summary
+             * @default false
+             */
+            use_llm_summary: boolean;
+        };
+        /** SyllabusWeightAction */
+        SyllabusWeightAction: {
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "added" | "removed" | "modified";
+            /** Kp Id */
+            kp_id: string;
+        };
+        /** TeachBackPointInput */
+        TeachBackPointInput: {
+            /** Id */
+            id?: string | null;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Text */
+            text: string;
+        };
+        /** TeachBackRequest */
+        TeachBackRequest: {
+            /** Key Points */
+            key_points: (string | components["schemas"]["TeachBackPointInput"])[];
+            /** Student Explanation */
+            student_explanation: string;
+            /** Topic */
+            topic: string;
+        };
+        /** @enum {string} */
+        ThemeBand: "primary" | "teen" | "adult";
+        /** TimeCapsuleCreate */
+        TimeCapsuleCreate: {
+            /** Message */
+            message: string;
+            /** Space Id */
+            space_id?: string | null;
+            /** Unlock Date */
+            unlock_date: string;
+        };
         /** TodayLesson */
         TodayLesson: {
             /** Est Minutes */
@@ -4278,8 +8006,275 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TrackCalendar */
+        TrackCalendar: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "school_term" | "fixed_annual" | "fixed_biannual" | "rolling";
+            /** Known Dates */
+            known_dates: components["schemas"]["TrackCalendarDate"][];
+            /** Next Cycle Hint */
+            next_cycle_hint?: string | null;
+        };
+        /** TrackCalendarDate */
+        TrackCalendarDate: {
+            /** Date */
+            date: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Verified */
+            verified: boolean;
+            /** What */
+            what: string;
+        };
+        /** TrackDetailResponse */
+        TrackDetailResponse: {
+            /** Enabled Modules */
+            enabled_modules: string[];
+            /** Has Rule Versions */
+            has_rule_versions: boolean;
+            /** Rubrics */
+            rubrics: components["schemas"]["RubricSummary"][];
+            track: components["schemas"]["TrackPack"];
+        };
+        /** TrackExam */
+        TrackExam: {
+            /** Full Score */
+            full_score: number;
+            /**
+             * Norm Referenced
+             * @default false
+             */
+            norm_referenced: boolean;
+            /** Official Note */
+            official_note?: string | null;
+            /** Passing Reference */
+            passing_reference?: number | null;
+            /** Score Unit */
+            score_unit: string;
+            /** Sections */
+            sections: components["schemas"]["TrackExamSection"][];
+            /** Verified */
+            verified?: boolean | null;
+        };
+        /** TrackExamSection */
+        TrackExamSection: {
+            /** Full Score */
+            full_score?: number | null;
+            /** Id */
+            id: string;
+            /** Minutes */
+            minutes: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Verified */
+            verified?: boolean | null;
+            /** Weight Ratio */
+            weight_ratio?: number | null;
+            /** Word Count Min */
+            word_count_min?: number | null;
+        };
         /** @enum {string} */
-        TutorThemeId: "default" | "xuechuan" | "shenyan" | "lanyue" | "chutang" | "qingheng" | "lanyin" | "lingyao" | "xiaxingye" | "guqingyan" | "tangling" | "lumian" | "sufeiyu" | "neutral";
+        TrackLearnerLevel: "primary" | "junior" | "senior" | "undergrad" | "postgrad_exam";
+        /** TrackListResponse */
+        TrackListResponse: {
+            /** Tracks */
+            tracks: components["schemas"]["TrackSummary"][];
+        };
+        /** TrackModulesConfig */
+        TrackModulesConfig: {
+            breakpoints?: components["schemas"]["BreakpointsModuleParams"] | null;
+            case_template?: components["schemas"]["CaseTemplateModuleParams"] | null;
+            dictation?: components["schemas"]["DictationModuleParams"] | null;
+            listening_drill?: components["schemas"]["ListeningDrillModuleParams"] | null;
+            multi_set_sitting?: components["schemas"]["MultiSetSittingModuleParams"] | null;
+            oral_exam?: components["schemas"]["OralExamModuleParams"] | null;
+            recency: components["schemas"]["RecencyModuleParams"];
+            recitation?: components["schemas"]["RecitationModuleParams"] | null;
+            region_match?: components["schemas"]["RegionMatchModuleParams"] | null;
+            retake_advisor?: components["schemas"]["RetakeAdvisorModuleParams"] | null;
+            rubric_grading?: components["schemas"]["RubricGradingModuleParams"] | null;
+            school_calendar?: components["schemas"]["SchoolCalendarModuleParams"] | null;
+            source_cloze?: components["schemas"]["SourceClozeModuleParams"] | null;
+            syllabus_diff?: components["schemas"]["SyllabusDiffModuleParams"] | null;
+            version_gate?: components["schemas"]["VersionGateModuleParams"] | null;
+        };
+        /** TrackPack */
+        TrackPack: {
+            calendar: components["schemas"]["TrackCalendar"];
+            /** Copy */
+            copy: {
+                [key: string]: string;
+            };
+            /** Description */
+            description?: string | null;
+            exam: components["schemas"]["TrackExam"];
+            /** Grades */
+            grades: number[] | null;
+            /** Id */
+            id: string;
+            /** Interview Slots */
+            interview_slots: components["schemas"]["InterviewSlotName"][];
+            learner_level: components["schemas"]["TrackLearnerLevel"];
+            /** Micro Check Minutes */
+            micro_check_minutes: number;
+            modules: components["schemas"]["TrackModulesConfig"];
+            /** Name */
+            name: string;
+            /** Reserved Terms */
+            reserved_terms: string[];
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Session Minutes Default */
+            session_minutes_default: number;
+            /** Sources */
+            sources: components["schemas"]["SourceEntry"][];
+            /** Subjects */
+            subjects: components["schemas"]["TrackSubject"][];
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Suggested Tutors */
+            suggested_tutors: string[];
+            theme_band: components["schemas"]["ThemeBand"];
+            ui_experience?: components["schemas"]["TrackUiExperience"] | null;
+            /** Variants */
+            variants: components["schemas"]["TrackVariant"][] | null;
+        };
+        /** TrackSubject */
+        TrackSubject: {
+            /** Full Score */
+            full_score: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Open Book Varies By Region
+             * @default false
+             */
+            open_book_varies_by_region: boolean;
+            /**
+             * Optional
+             * @default false
+             */
+            optional: boolean;
+            /** Rubric */
+            rubric?: string | null;
+            /** Score Step */
+            score_step?: number | null;
+            /** Verified */
+            verified?: boolean | null;
+        };
+        /** TrackSummary */
+        TrackSummary: {
+            calendar: components["schemas"]["TrackCalendar"];
+            /** Copy */
+            copy: {
+                [key: string]: string;
+            };
+            /** Description */
+            description?: string | null;
+            /** Grades */
+            grades?: number[] | null;
+            /** Id */
+            id: string;
+            /** Interview Slots */
+            interview_slots: components["schemas"]["InterviewSlotName"][];
+            learner_level: components["schemas"]["TrackLearnerLevel"];
+            /** Micro Check Minutes */
+            micro_check_minutes: number;
+            /** Modules */
+            modules: string[];
+            /** Name */
+            name: string;
+            /** Session Minutes Default */
+            session_minutes_default: number;
+            /** Subjects */
+            subjects: components["schemas"]["TrackSubject"][];
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Suggested Tutors */
+            suggested_tutors: string[];
+            theme_band: components["schemas"]["ThemeBand"];
+            ui_experience?: components["schemas"]["TrackUiExperience"] | null;
+            /** Variants */
+            variants?: components["schemas"]["TrackVariant"][] | null;
+        };
+        /** TrackUiExperience */
+        TrackUiExperience: {
+            /**
+             * Gamification Default
+             * @default true
+             */
+            gamification_default: boolean;
+            /**
+             * Peer Leaderboard Default
+             * @default true
+             */
+            peer_leaderboard_default: boolean;
+            /**
+             * Pomodoro Break Minutes
+             * @default 5
+             */
+            pomodoro_break_minutes: number;
+            /**
+             * Pomodoro Work Minutes
+             * @default 25
+             */
+            pomodoro_work_minutes: number;
+            /**
+             * Read Aloud Default
+             * @default false
+             */
+            read_aloud_default: boolean;
+            /**
+             * Show Streak Breaks
+             * @default true
+             */
+            show_streak_breaks: boolean;
+            /** Sprint Window Days */
+            sprint_window_days?: number | null;
+            /**
+             * Voice First
+             * @default false
+             */
+            voice_first: boolean;
+            /**
+             * Weekly Goal Days Default
+             * @default 4
+             */
+            weekly_goal_days_default: number;
+        };
+        /** TrackVariant */
+        TrackVariant: {
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Regions */
+            regions?: string[] | null;
+            /** Sources */
+            sources?: components["schemas"]["SourceEntry"][] | null;
+            /** Verified */
+            verified?: boolean | null;
+        };
+        /** @enum {string} */
+        TutorThemeId: "default" | "xuechuan" | "shenyan" | "lanyue" | "chutang" | "qingheng" | "lanyin" | "lingyao" | "xiaxingye" | "guqingyan" | "tangling" | "lumian" | "sufeiyu" | "panda" | "rabbit" | "hero" | "robot" | "neutral";
         /** TutorUpdate */
         TutorUpdate: {
             /** Address User As */
@@ -4298,7 +8293,7 @@ export interface components {
             /** Name */
             name?: string | null;
             /** Preferred Tier */
-            preferred_tier?: ("static" | "loop_pack" | "local_sidecar" | "cloud_live") | null;
+            preferred_tier?: ("static" | "puppet" | "loop_pack" | "local_sidecar" | "cloud_live") | null;
             /** Relationship */
             relationship?: string | null;
             /** Tagline */
@@ -4356,6 +8351,45 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VersionGateCheckRequest */
+        VersionGateCheckRequest: {
+            /** Item Ids */
+            item_ids?: string[] | null;
+            /**
+             * Use Llm
+             * @default false
+             */
+            use_llm: boolean;
+        };
+        /** VersionGateModuleParams */
+        VersionGateModuleParams: {
+            data: components["schemas"]["SafeRelJsonPath"];
+            /**
+             * Reverify With Current Text
+             * @default true
+             */
+            reverify_with_current_text: boolean;
+            /**
+             * Superseded Policy
+             * @default exclude_all
+             * @constant
+             */
+            superseded_policy: "exclude_all";
+            /**
+             * Unknown Policy
+             * @enum {string}
+             */
+            unknown_policy: "exclude_from_scoring" | "exclude_all";
+        };
+        /** VersionGateReverifyRequest */
+        VersionGateReverifyRequest: {
+            /** Current Rule Text */
+            current_rule_text?: string | null;
+            /** Item Ids */
+            item_ids?: string[] | null;
+            /** Material Id */
+            material_id?: string | null;
+        };
         /** VideoAvatarConfig */
         VideoAvatarConfig: {
             /** Anchor Image */
@@ -4374,7 +8408,8 @@ export interface components {
              * @default static
              * @enum {string}
              */
-            preferred_tier: "static" | "loop_pack" | "local_sidecar" | "cloud_live";
+            preferred_tier: "static" | "puppet" | "loop_pack" | "local_sidecar" | "cloud_live";
+            puppet?: components["schemas"]["PuppetAvatarConfig"] | null;
         };
         /** Voice */
         Voice: {
@@ -4536,6 +8571,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -4567,6 +8603,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -4602,6 +8639,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -4637,6 +8675,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 session_id: string;
@@ -4670,6 +8709,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -4705,6 +8745,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -4737,6 +8778,7 @@ export interface operations {
             header: {
                 "x-filename": string;
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -4768,6 +8810,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 character_id: string;
@@ -4805,6 +8848,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 character_id: string;
@@ -4836,6 +8880,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 character_id: string;
@@ -4864,11 +8909,688 @@ export interface operations {
             };
         };
     };
+    get_ai_weekly_league_api_v2_compete_ai_league_get: {
+        parameters: {
+            query: {
+                space_id: string;
+                primary_theme?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWeeklyLeague"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_ai_sparring_match_api_v2_compete_ai_sparring_match_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSparringMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSparringMatch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_challenges_api_v2_compete_challenges_get: {
+        parameters: {
+            query?: {
+                space_id?: string | null;
+                direction?: ("exported" | "imported") | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_export_challenge_api_v2_compete_challenges_export_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallengeExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeExportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_import_challenge_api_v2_compete_challenges_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallengeImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_coop_goals_api_v2_compete_coop_goals_get: {
+        parameters: {
+            query?: {
+                space_id?: string | null;
+                status?: ("active" | "completed") | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoopGoalRecord"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_coop_goal_api_v2_compete_coop_goals_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoopGoalCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoopGoalRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_coop_goal_api_v2_compete_coop_goals__goal_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                goal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_coop_goal_progress_api_v2_compete_coop_goals__goal_id__progress_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                goal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoopGoalProgressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoopGoalRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ghost_runs_api_v2_compete_ghost_runs_get: {
+        parameters: {
+            query: {
+                space_id: string;
+                item_set_key?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GhostRunRecord"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_ghost_run_api_v2_compete_ghost_runs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GhostRunCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GhostRunRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ghost_replay_api_v2_compete_ghost_runs_replay_get: {
+        parameters: {
+            query: {
+                space_id: string;
+                item_set_key: string;
+                mode?: "last_week" | "personal_best" | "selected";
+                run_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GhostReplay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_lan_room_api_v2_compete_rooms_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanRoomCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanRoomCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_lan_room_answer_api_v2_compete_rooms__room_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanRoomAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanAnswerResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_lan_room_api_v2_compete_rooms__room_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanRoomClosed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    join_lan_room_api_v2_compete_rooms__room_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanRoomJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanJoinResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advance_lan_room_api_v2_compete_rooms__room_id__next_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanRoomState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_lan_room_api_v2_compete_rooms__room_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanRoomState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_lan_room_state_api_v2_compete_rooms__room_id__state_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanRoomState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_courses_api_v2_courses_get: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -4900,6 +9622,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -4935,6 +9658,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -4966,6 +9690,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -4999,6 +9724,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5036,6 +9762,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5062,11 +9789,48 @@ export interface operations {
             };
         };
     };
+    get_analysis_report_api_v2_courses__course_id__analysis_report_get: {
+        parameters: {
+            query?: {
+                current_year?: number | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     analysis_events_api_v2_courses__course_id__analysis_events_get: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5101,6 +9865,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5138,6 +9903,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5175,6 +9941,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5203,11 +9970,48 @@ export interface operations {
             };
         };
     };
+    export_course_calendar_ics_api_v2_courses__course_id__calendar_ics_get: {
+        parameters: {
+            query?: {
+                preferred_time?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_course_enrollment_api_v2_courses__course_id__enrollment_get: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5241,6 +10045,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5281,6 +10086,7 @@ export interface operations {
             };
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5309,11 +10115,50 @@ export interface operations {
             };
         };
     };
+    get_course_feedback_cards_api_v2_courses__course_id__feedback_cards_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     course_history_api_v2_courses__course_id__history_get: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5342,11 +10187,167 @@ export interface operations {
             };
         };
     };
+    get_course_homework_api_v2_courses__course_id__homework_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_course_homework_api_v2_courses__course_id__homework_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeworkCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_course_homework_api_v2_courses__course_id__homework__homework_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                homework_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeworkPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_questions_api_v2_courses__course_id__import_questions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_interview_api_v2_courses__course_id__interview_get: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5380,6 +10381,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5417,6 +10419,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5450,6 +10453,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5483,6 +10487,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5521,6 +10526,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5557,6 +10563,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5594,6 +10601,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5627,6 +10635,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5660,6 +10669,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5701,6 +10711,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5738,6 +10749,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5770,6 +10782,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5808,6 +10821,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5847,6 +10861,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5882,6 +10897,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5918,6 +10934,7 @@ export interface operations {
             };
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5951,6 +10968,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -5984,6 +11002,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6026,6 +11045,7 @@ export interface operations {
             };
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6061,6 +11081,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6094,6 +11115,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6131,6 +11153,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6165,6 +11188,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6197,6 +11221,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6235,6 +11260,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6270,6 +11296,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6309,6 +11336,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6350,6 +11378,7 @@ export interface operations {
             };
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6384,6 +11413,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6413,11 +11443,242 @@ export interface operations {
             };
         };
     };
+    list_course_oral_bank_api_v2_courses__course_id__oral_bank_get: {
+        parameters: {
+            query?: {
+                season?: string | null;
+                part?: string | null;
+                prioritize_current_season?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_course_oral_bank_api_v2_courses__course_id__oral_bank_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OralBankImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_course_paper_reviews_api_v2_courses__course_id__paper_reviews_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_paper_review_api_v2_courses__course_id__paper_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_paper_review_detail_api_v2_courses__course_id__paper_reviews__review_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_course_paper_review_api_v2_courses__course_id__paper_reviews__review_id__confirm_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperReviewConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_placement_api_v2_courses__course_id__placement_get: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6451,6 +11712,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6488,6 +11750,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6521,6 +11784,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6554,6 +11818,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6589,6 +11854,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6628,6 +11894,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6667,6 +11934,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6699,11 +11967,88 @@ export interface operations {
             };
         };
     };
+    get_practice_summaries_api_v2_courses__course_id__practice_summaries_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_practice_summary_api_v2_courses__course_id__practice_summaries_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeSummaryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     course_progress_api_v2_courses__course_id__progress_get: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6739,6 +12084,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6772,6 +12118,123 @@ export interface operations {
             };
         };
     };
+    get_course_reports_api_v2_courses__course_id__reports_get: {
+        parameters: {
+            query?: {
+                period_kind?: ("weekly" | "stage_4w") | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_course_report_api_v2_courses__course_id__reports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reschedule_course_api_v2_courses__course_id__reschedule_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RescheduleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_review_queue_api_v2_courses__course_id__review_get: {
         parameters: {
             query?: {
@@ -6780,6 +12243,7 @@ export interface operations {
             };
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6815,6 +12279,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6848,6 +12313,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6885,6 +12351,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6922,6 +12389,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6956,6 +12424,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -6994,6 +12463,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -7028,6 +12498,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -7066,6 +12537,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 course_id: string;
@@ -7100,11 +12572,1195 @@ export interface operations {
             };
         };
     };
+    post_case_template_api_v2_courses__course_id__specialties_case_template_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dictation_sessions_api_v2_courses__course_id__specialties_dictation_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_dictation_api_v2_courses__course_id__specialties_dictation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grade_dictation_api_v2_courses__course_id__specialties_dictation__sid__grade_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictationGradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_error_book_print_api_v2_courses__course_id__specialties_error_book_print_get: {
+        parameters: {
+            query?: {
+                kp_id?: string | null;
+                since?: string | null;
+                include_archived?: boolean;
+                include_dictation?: boolean;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_homework_check_api_v2_courses__course_id__specialties_homework_check_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeworkCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_homework_revise_api_v2_courses__course_id__specialties_homework_check_revise_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeworkReviseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_homework_teach_back_api_v2_courses__course_id__specialties_homework_check_teach_back_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeachBackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_listening_drills_api_v2_courses__course_id__specialties_listening_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_listening_create_api_v2_courses__course_id__specialties_listening_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListeningCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_listening_progress_api_v2_courses__course_id__specialties_listening__did__progress_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                did: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListeningProgressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_oral_exam_sessions_api_v2_courses__course_id__specialties_oral_exam_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_oral_exam_start_api_v2_courses__course_id__specialties_oral_exam_start_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OralExamStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_oral_exam_finish_api_v2_courses__course_id__specialties_oral_exam__sid__finish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_oral_exam_turn_api_v2_courses__course_id__specialties_oral_exam__sid__turn_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OralExamTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recitation_results_api_v2_courses__course_id__specialties_recitation_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recitation_evaluate_api_v2_courses__course_id__specialties_recitation_evaluate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecitationEvaluateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recitation_model_status_api_v2_courses__course_id__specialties_recitation_model_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_recitation_confirm_api_v2_courses__course_id__specialties_recitation__rid__confirm_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecitationConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_retake_advisor_api_v2_courses__course_id__specialties_retake_advisor_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetakeAdvisorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rubric_grades_api_v2_courses__course_id__specialties_rubric_grade_get: {
+        parameters: {
+            query?: {
+                mode?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_rubric_grade_api_v2_courses__course_id__specialties_rubric_grade_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RubricGradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_source_cloze_api_v2_courses__course_id__specialties_source_cloze_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceClozeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_syllabus_diffs_api_v2_courses__course_id__specialties_syllabus_diff_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_syllabus_diff_api_v2_courses__course_id__specialties_syllabus_diff_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyllabusDiffRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_syllabus_apply_weights_api_v2_courses__course_id__specialties_syllabus_diff__did__apply_weights_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                did: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyllabusApplyWeightsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_course_sprint_api_v2_courses__course_id__sprint_get: {
+        parameters: {
+            query?: {
+                today?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SprintChecklistResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    toggle_course_sprint_api_v2_courses__course_id__sprint_toggle_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SprintToggleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SprintChecklistResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_version_gate_check_api_v2_courses__course_id__version_gate_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionGateCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_version_gate_reverify_api_v2_courses__course_id__version_gate_reverify_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionGateReverifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     diagnostic_chat_api_v2_diagnostics_chat_post: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -7135,6 +13791,74 @@ export interface operations {
             };
         };
     };
+    read_camera_consent_api_v2_focus_camera_consent_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraConsentState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_camera_consent_api_v2_focus_camera_consent_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CameraConsentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraConsentState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_memory_archive_api_v2_learner_memory_archive_get: {
         parameters: {
             query?: {
@@ -7142,6 +13866,7 @@ export interface operations {
             };
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -7173,6 +13898,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -7204,6 +13930,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 note_id: string;
@@ -7241,6 +13968,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -7272,6 +14000,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -7307,6 +14036,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -7340,6 +14070,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 lesson_id: string;
@@ -7375,6 +14106,7 @@ export interface operations {
             };
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 lesson_id: string;
@@ -7403,11 +14135,48 @@ export interface operations {
             };
         };
     };
+    read_lesson_feedback_card_api_v2_lessons__lesson_id__feedback_card_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_lesson_recap_summary_api_v2_lessons__lesson_id__recap_summary_get: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 lesson_id: string;
@@ -7441,6 +14210,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 lesson_id: string;
@@ -7474,6 +14244,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 lesson_id: string;
@@ -7507,6 +14278,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 material_id: string;
@@ -7541,6 +14313,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 material_id: string;
@@ -7568,11 +14341,158 @@ export interface operations {
             };
         };
     };
+    read_parent_change_log_api_v2_parent_change_log_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_parent_overview_api_v2_parent_overview_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_parent_praise_api_v2_parent_praise_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParentPraiseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_parent_settings_route_api_v2_parent_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParentSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     adjust_plan_item_api_v2_plan_items__item_id__patch: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 item_id: string;
@@ -7612,6 +14532,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 item_id: string;
@@ -7647,6 +14568,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 item_id: string;
@@ -7682,6 +14604,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 item_id: string;
@@ -7721,6 +14644,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 plan_item_id: string;
@@ -7754,6 +14678,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 plan_item_id: string;
@@ -7787,6 +14712,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 plan_item_id: string;
@@ -7820,6 +14746,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 run_id: string;
@@ -7855,6 +14782,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 run_id: string;
@@ -7894,6 +14822,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 run_id: string;
@@ -7934,6 +14863,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 run_id: string;
@@ -7969,6 +14899,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8000,6 +14931,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8035,6 +14967,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 connection_id: string;
@@ -8068,6 +15001,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 connection_id: string;
@@ -8099,6 +15033,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 connection_id: string;
@@ -8136,6 +15071,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 connection_id: string;
@@ -8169,6 +15105,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 connection_id: string;
@@ -8202,6 +15139,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8233,6 +15171,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 card_id: string;
@@ -8272,6 +15211,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path: {
                 card_id: string;
@@ -8306,6 +15246,402 @@ export interface operations {
             };
         };
     };
+    read_rewards_collection_api_v2_rewards_collection_get: {
+        parameters: {
+            query?: {
+                tutor_id?: string | null;
+                course_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_fresh_start_cards_api_v2_rewards_fresh_start_get: {
+        parameters: {
+            query?: {
+                on_date?: string | null;
+                course_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_rewards_settings_api_v2_rewards_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardsSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_rewards_state_api_v2_rewards_state_get: {
+        parameters: {
+            query?: {
+                course_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_time_capsules_api_v2_rewards_time_capsules_get: {
+        parameters: {
+            query?: {
+                space_id?: string | null;
+                open_unlocked?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_time_capsule_api_v2_rewards_time_capsules_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeCapsuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scene_packs_api_v2_scenes_get: {
+        parameters: {
+            query?: {
+                use?: ("unit_hook" | "picture_writing" | "situational_english" | "room_background" | "background" | "break_roam" | "reward" | "case_context" | "spot_the_glitch" | "before_after") | null;
+                theme_band?: ("primary" | "teen" | "adult") | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneCatalogListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rescan_scene_packs_api_v2_scenes_rescan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneCatalogListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scene_pack_api_v2_scenes__scene_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenePackDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_scene_media_api_v2_scenes__scene_id__media_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_scene_usage_api_v2_scenes__scene_id__usage_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneUsageCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneUsageRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     bootstrap_api_v2_session_bootstrap_post: {
         parameters: {
             query?: never;
@@ -8322,6 +15658,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocalSessionStatus"];
+                };
+            };
+        };
+    };
+    session_identity_api_v2_session_me_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8417,6 +15785,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8448,6 +15817,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8483,6 +15853,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8518,6 +15889,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8551,6 +15923,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8590,6 +15963,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8621,6 +15995,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8651,11 +16026,128 @@ export interface operations {
             };
         };
     };
+    get_study_room_sessions_api_v2_study_room_sessions_get: {
+        parameters: {
+            query?: {
+                space_id?: string | null;
+                status?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_study_room_session_api_v2_study_room_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStudyRoomRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_study_room_session_api_v2_study_room_sessions__session_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchStudyRoomRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_mobile_access_api_v2_system_mobile_access_get: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8682,11 +16174,108 @@ export interface operations {
             };
         };
     };
+    get_parent_pairing_api_v2_system_mobile_access_parent_pairing_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParentPairingStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_parent_pairing_api_v2_system_mobile_access_parent_pairing_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParentPairingStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_parent_sessions_api_v2_system_mobile_access_revoke_parent_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeMobileSessionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     revoke_mobile_sessions_api_v2_system_mobile_access_revoke_sessions_post: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8718,6 +16307,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8744,11 +16334,78 @@ export interface operations {
             };
         };
     };
+    get_tracks_api_v2_tracks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_track_detail_api_v2_tracks__track_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_api_v2_tts_preview_post: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8784,6 +16441,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8816,6 +16474,7 @@ export interface operations {
             header?: {
                 "content-length"?: number | null;
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8847,6 +16506,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8882,6 +16542,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8913,6 +16574,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8948,6 +16610,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8983,6 +16646,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -9014,6 +16678,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -9045,6 +16710,7 @@ export interface operations {
             query?: never;
             header?: {
                 authorization?: string | null;
+                "X-Guest-Token"?: string | null;
             };
             path?: never;
             cookie?: never;

@@ -58,6 +58,9 @@ test("an imported anime portrait can be previewed with pose controls, edited, an
 test("welcome page renders anime video box roster without retired 3D models", async ({ page }) => {
   mkdirSync(screenshots, { recursive: true });
   await page.goto("/welcome");
+  await expect(page.getByTestId("welcome-step-track")).toBeVisible();
+  await page.getByTestId("welcome-track-continue").click();
+  await page.getByTestId("welcome-details-continue").click();
   await expect(page.getByTestId("teacher-stage").getByTestId("tutor-video-box")).toBeVisible();
   const characters: Array<{ appearance: { kind: string } }> = await (await page.request.get("/api/v2/characters")).json();
   expect(characters.every((entry) => entry.appearance.kind !== "vrm")).toBe(true);

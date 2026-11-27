@@ -1,0 +1,124 @@
+@layer components {
+  .cs-error-book-sheet {
+    display: grid;
+    gap: 16px;
+    background-color: var(--surface-card);
+    color: var(--text-primary);
+  }
+
+  .cs-error-book-item {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background-color: var(--surface-card);
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .cs-error-book-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .cs-error-book-qr {
+    flex-shrink: 0;
+    padding: 6px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background-color: var(--surface-card);
+  }
+
+  .cs-error-book-qr svg {
+    display: block;
+    width: 84px;
+    height: 84px;
+  }
+
+  .cs-error-book-answer-space {
+    border: 1px dashed var(--border-control);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    background-color: var(--surface-page);
+  }
+
+  .cs-error-book-answer-space[data-layout="lined"] {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 27px,
+      var(--border-subtle) 27px,
+      var(--border-subtle) 28px
+    );
+  }
+
+  .cs-error-book-answer-space[data-layout="grid"] {
+    background-image:
+      linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .cs-specialty-progress {
+    height: 8px;
+    border-radius: 9999px;
+    background-color: var(--surface-sunken);
+    overflow: hidden;
+  }
+
+  .cs-specialty-progress-fill {
+    height: 100%;
+    border-radius: 9999px;
+    background-color: var(--accent);
+    transition: width var(--dur-base) var(--ease-out);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cs-specialty-progress-fill {
+      transition: none;
+    }
+  }
+
+  @media print {
+    .cs-print-hidden {
+      display: none;
+    }
+
+    .cs-error-book-sheet {
+      gap: 12mm;
+      background-color: var(--surface-card);
+      color: var(--text-primary);
+    }
+
+    .cs-error-book-item {
+      border: 1px solid var(--border-control);
+      border-radius: 0;
+      box-shadow: none;
+      padding: 6mm;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .cs-error-book-answer-space {
+      background-color: var(--surface-card);
+      border: 1px dashed var(--border-control);
+    }
+
+    .cs-error-book-qr {
+      border: 1px solid var(--border-control);
+    }
+
+    .cs-error-book-qr svg {
+      width: 24mm;
+      height: 24mm;
+    }
+
+    .cs-error-book-answer-key {
+      break-before: page;
+      page-break-before: always;
+    }
+  }
+}

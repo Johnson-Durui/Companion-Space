@@ -85,8 +85,10 @@ export function TutorShowcase({
   const hasIntroClip = Boolean((clips as Record<string, string | undefined>).intro_voice);
   const readyClipCount = clipCount > 0 ? clipCount : hasIntroClip ? 1 : 0;
   const totalClipSlots = ACTIVE_CLIP_SLOTS.length;
-  const motionBadgeLabel =
-    readyClipCount > 0
+  const isPuppetTier = character.video_avatar?.preferred_tier === "puppet";
+  const motionBadgeLabel = isPuppetTier
+    ? t.richUi.tutorPuppetReady
+    : readyClipCount > 0
       ? t.richUi.tutorMotionReady
           .replace("{ready}", String(readyClipCount))
           .replace("{total}", String(totalClipSlots))

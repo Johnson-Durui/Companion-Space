@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="zh-CN" data-audience="teen" data-tutor="tutor-chutang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视觉蓝图 · 课后战报卡</title>
+<!--
+  G4a 静态视觉样稿：重做后的课后战报卡（g4-recap-card）
+  设计原则：彻底告别“三张白卡片表单”与被裁坏的老师头像；可导出长图海报质感、完整未裁切老师赞许立绘、
+  峰终高光横幅、实证掌握度跃迁、红笔手写老师批注（霞鹜文楷/楷体）、蔡格尼克下节预告。
+-->
+<style>
+  /* === 1. Base Semantic Tokens (aligned with apps/web/src/styles/theme.css) === */
+  :root {
+    color-scheme: light;
+    --surface-page: #F6F5F2;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #EFEDE8;
+    --text-primary: #1B2126;
+    --text-secondary: #55606A;
+    --text-tertiary: #66707A;
+    --border-subtle: #E4E1DA;
+    --border-default: #CFCAC0;
+
+    --accent: #C4497A;
+    --accent-strong: #A93A66;
+    --accent-soft: #FBE9F0;
+    --accent-on-dark: #F3A9C4;
+    --on-accent: #FFFFFF;
+
+    --ok: #1E7B4D;
+    --ok-soft: #E6F4EC;
+    --ok-text: #1E7B4D;
+    --warn: #8A5A00;
+    --warn-soft: #FFF4D6;
+    --warn-text: #8A5A00;
+    --retry: #A8480F;
+    --retry-soft: #FDEEE3;
+
+    --mastery-fragile: #C98212;
+    --mastery-mastered: #238C58;
+
+    /* Poster archival paper & red-pen tokens */
+    --poster-bg: #FFFBF4;
+    --poster-paper: #FDF7EC;
+    --poster-frame: #E8D9C5;
+    --poster-gold: #C28624;
+    --poster-gold-soft: #FDF2D8;
+    --poster-gold-text: #7C510A;
+    --redpen-ink: #B82E3A;
+    --redpen-rule: rgb(184 46 58 / 0.22);
+    --notebook-line: rgb(166 146 120 / 0.20);
+    --cliff-bg: #1E2430;
+    --cliff-fg: #F5F2EC;
+    --cliff-muted: #B6BFC9;
+    --cliff-accent: #F3A9C4;
+    --backdrop-tint: #F3ECEF;
+
+    --font-sans: "Geist Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    --font-serif: "Noto Serif SC Variable", "Noto Serif SC", "STSong", Georgia, serif;
+    --font-hand: "LXGW WenKai", "STKaiti", "KaiTi", "Kaiti SC", serif;
+
+    --radius-sm: 6px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --radius-xl: 28px;
+    --radius-pill: 999px;
+
+    --elev-1: 0 2px 6px rgb(34 24 28 / 0.06);
+    --elev-2: 0 14px 36px rgb(34 24 28 / 0.12), 0 4px 10px rgb(34 24 28 / 0.06);
+    --elev-poster: 0 24px 64px rgb(42 26 32 / 0.16), 0 4px 16px rgb(42 26 32 / 0.08);
+    --dur-instant: 80ms;
+    --dur-fast: 140ms;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  /* === 2. Audience Theme Palettes ([data-audience="primary|teen|adult"]) === */
+  [data-audience="primary"] {
+    --surface-page: #FDF6E9;
+    --surface-card: #FFFDF8;
+    --text-primary: #2D2118;
+    --text-secondary: #685341;
+    --border-subtle: #EFE0C7;
+  }
+  [data-audience="teen"] {
+    --surface-page: #F5EFF2;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #EDE4E9;
+    --text-primary: #1F1B22;
+    --text-secondary: #5B5360;
+    --text-tertiary: #756C7A;
+    --border-subtle: #E6DAE0;
+    --border-default: #CFC0C8;
+  }
+  [data-audience="adult"] {
+    --surface-page: #F3F1EC;
+    --surface-card: #FCFBF8;
+    --text-primary: #192027;
+    --text-secondary: #4D5762;
+    --border-subtle: #DFDCD2;
+  }
+
+  /* === 3. Tutor Accent Tokens (chutang) === */
+  [data-tutor="tutor-chutang"] {
+    --accent: #C4497A;
+    --accent-strong: #A93A66;
+    --accent-soft: #FBE9F0;
+    --accent-on-dark: #F3A9C4;
+    --on-accent: #FFFFFF;
+  }
+
+  /* === 4. Poster & Components (pure var(--*) references) === */
+  * { box-sizing: border-box; margin: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--text-primary);
+    background:
+      radial-gradient(56% 44% at 15% 8%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+      radial-gradient(48% 42% at 88% 82%, color-mix(in srgb, var(--poster-gold) 14%, transparent), transparent 70%),
+      var(--backdrop-tint);
+    min-height: 100dvh;
+    font-variant-numeric: tabular-nums;
+    overflow-x: hidden;
+  }
+
+  button, a { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-decoration: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* Studio Utility Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 64px;
+    padding: 0 max(24px, calc((100% - 1040px) / 2));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: color-mix(in srgb, var(--surface-card) 82%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .back-link:hover { background: var(--surface-sunken); color: var(--text-primary); }
+  .spacer { flex: 1; }
+  .btn-outline {
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border-default);
+    background: var(--surface-card);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent-strong); }
+  .btn-export {
+    height: 38px;
+    padding: 0 18px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .btn-export:hover { background: var(--accent-strong); }
+
+  main {
+    width: min(100% - 48px, 1000px);
+    margin: 0 auto;
+    padding: 28px 0 60px;
+    display: grid;
+    gap: 22px;
+  }
+
+  /* Exportable Battle Report Poster */
+  .poster-shell {
+    border-radius: var(--radius-xl);
+    padding: 12px;
+    background: var(--surface-card);
+    box-shadow: var(--elev-poster);
+    border: 1px solid var(--poster-frame);
+  }
+  .poster-inner {
+    border-radius: 20px;
+    overflow: hidden;
+    background: var(--poster-bg);
+    border: 1.5px solid var(--poster-frame);
+    display: grid;
+    gap: 0;
+  }
+
+  /* 1. Peak Highlight Ribbon Banner */
+  .peak-banner {
+    padding: 16px 28px;
+    background: linear-gradient(95deg, var(--poster-gold-soft) 0%, var(--accent-soft) 58%, var(--poster-gold-soft) 100%);
+    border-bottom: 1.5px solid var(--poster-frame);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 20px;
+  }
+  .peak-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--accent-strong);
+  }
+  .peak-star {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--poster-gold);
+    color: var(--on-accent);
+    display: grid;
+    place-items: center;
+    font-size: 0.875rem;
+  }
+  .peak-meta {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--poster-gold-text);
+  }
+
+  /* 2. Poster Main Body: Uncropped Tutor Portrait + Achievements */
+  .poster-body {
+    padding: 28px 30px;
+    display: grid;
+    grid-template-columns: 272px minmax(0, 1fr);
+    gap: 30px;
+    align-items: start;
+  }
+
+  /* Properly Framed Uncropped Tutor Portrait (Shows Full Face + Thumbs-Up Hand!) */
+  .portrait-keepsake {
+    position: relative;
+    padding: 10px 10px 16px;
+    border-radius: 22px;
+    background: var(--surface-card);
+    border: 1.5px solid var(--poster-frame);
+    box-shadow: var(--elev-2);
+    display: grid;
+    gap: 12px;
+  }
+  .portrait-window {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4.2;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface-sunken);
+  }
+  .portrait-window img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 24%;
+    display: block;
+  }
+  .wax-seal {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, var(--accent), var(--accent-strong));
+    color: var(--on-accent);
+    border: 2.5px dashed color-mix(in srgb, var(--on-accent) 70%, transparent);
+    box-shadow: 0 6px 14px color-mix(in srgb, var(--accent-strong) 38%, transparent);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.15;
+    transform: rotate(-8deg);
+  }
+  .wax-seal strong { font-size: 0.8125rem; font-weight: 800; }
+  .wax-seal small { font-size: 0.625rem; opacity: 0.92; }
+
+  .portrait-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  .portrait-caption strong { font-size: 0.9375rem; font-weight: 700; }
+  .portrait-caption span { font-size: 0.75rem; color: var(--text-tertiary); }
+
+  /* Right Editorial Column */
+  .report-col {
+    display: grid;
+    gap: 20px;
+  }
+  .lesson-heading .course-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--accent-strong);
+    letter-spacing: 0.05em;
+  }
+  .lesson-heading h1 {
+    margin-top: 4px;
+    font-family: var(--font-serif);
+    font-size: 1.625rem;
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .lesson-heading p {
+    margin-top: 4px;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+  }
+
+  /* Evidence-Backed Metrics Strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .kpi-box {
+    padding: 13px 15px;
+    border-radius: 14px;
+    background: var(--surface-card);
+    border: 1px solid var(--poster-frame);
+  }
+  .kpi-box small { display: block; font-size: 0.75rem; color: var(--text-tertiary); }
+  .kpi-box strong {
+    display: block;
+    margin-top: 2px;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text-primary);
+  }
+  .kpi-box span { font-size: 0.72rem; color: var(--ok-text); font-weight: 600; }
+
+  /* Mastered KPs Delta Block */
+  .kp-gains {
+    display: grid;
+    gap: 10px;
+  }
+  .block-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--text-tertiary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .gain-row {
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: var(--surface-card);
+    border: 1px solid var(--poster-frame);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 16px;
+    align-items: center;
+  }
+  .gain-row strong { font-size: 0.9rem; font-weight: 700; display: block; }
+  .gain-row small { font-size: 0.75rem; color: var(--text-secondary); }
+  .delta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--ok-soft);
+    color: var(--ok-text);
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .delta-pill.amber { background: var(--warn-soft); color: var(--warn-text); }
+
+  /* 3. Red-Pen Handwritten Tutor Note Block (Ruled Paper + Red Seal) */
+  .redpen-sheet {
+    position: relative;
+    padding: 18px 22px 18px 34px;
+    border-radius: 14px;
+    background-color: var(--poster-paper);
+    background-image: repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 31px,
+      var(--notebook-line) 31px,
+      var(--notebook-line) 32px
+    );
+    border: 1.5px solid var(--poster-frame);
+    box-shadow: inset 0 1px 0 var(--surface-card);
+  }
+  .redpen-sheet::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 22px;
+    width: 1.5px;
+    background: var(--redpen-rule);
+  }
+  .redpen-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .redpen-tag {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--redpen-ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .redpen-text {
+    font-family: var(--font-hand);
+    font-size: 1.15rem;
+    line-height: 32px;
+    color: var(--redpen-ink);
+    letter-spacing: 0.02em;
+  }
+  .redpen-sign {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    font-family: var(--font-hand);
+    font-size: 1rem;
+    color: var(--redpen-ink);
+  }
+  .seal-chop {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 5px;
+    border: 2px solid var(--redpen-ink);
+    color: var(--redpen-ink);
+    font-family: var(--font-serif);
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1.05;
+    transform: rotate(-6deg);
+  }
+
+  /* 4. Next-Lesson Cliffhanger Footer Inside Poster */
+  .cliffhanger {
+    padding: 18px 30px;
+    background: var(--cliff-bg);
+    color: var(--cliff-fg);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 24px;
+    align-items: center;
+  }
+  .cliff-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--cliff-accent);
+    letter-spacing: 0.06em;
+  }
+  .cliffhanger p {
+    margin-top: 3px;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--cliff-fg);
+  }
+  .poster-stamp-foot {
+    text-align: right;
+    font-size: 0.72rem;
+    color: var(--cliff-muted);
+    white-space: nowrap;
+  }
+  .poster-stamp-foot strong { display: block; color: var(--cliff-fg); font-size: 0.8125rem; }
+
+  /* Below-Poster Next Step Bar */
+  .after-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 22px;
+    border-radius: 16px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+  }
+  .after-bar p { font-size: 0.875rem; color: var(--text-secondary); }
+  .after-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  @media (max-width: 860px) {
+    .poster-body { grid-template-columns: 1fr; gap: 20px; padding: 20px 18px; }
+    .portrait-keepsake { max-width: 280px; margin: 0 auto; width: 100%; }
+  }
+
+  @media (max-width: 767px) {
+    .topbar { padding: 0 12px; height: 56px; gap: 6px; }
+    .back-link, .btn-outline, .btn-export { white-space: nowrap; height: 34px; font-size: 0.75rem; padding: 0 10px; gap: 5px; }
+    .back-link { padding: 0 6px; }
+    .icon { width: 15px; height: 15px; }
+    .hide-m { display: none; }
+    main { width: calc(100% - 20px); padding: 14px 0 36px; gap: 14px; }
+    .poster-shell { padding: 8px; border-radius: 22px; }
+    .poster-inner { border-radius: 16px; }
+    .peak-banner { padding: 12px 16px; }
+    .peak-badge { font-size: 0.875rem; }
+    .lesson-heading h1 { font-size: 1.3125rem; }
+    .kpi-strip { grid-template-columns: 1fr; gap: 8px; }
+    .kpi-box { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 14px; }
+    .kpi-box strong { font-size: 1.125rem; margin-top: 0; }
+    .gain-row { grid-template-columns: 1fr; gap: 6px; }
+    .delta-pill { justify-self: start; }
+    .redpen-sheet { padding: 14px 14px 14px 26px; }
+    .redpen-sheet::before { left: 16px; }
+    .redpen-text { font-size: 1.02rem; }
+    .cliffhanger { grid-template-columns: 1fr; padding: 16px; }
+    .poster-stamp-foot { text-align: left; }
+    .after-bar { padding: 14px 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="back-link" href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span><span class="hide-m">回到</span>今天</span></a>
+    <div class="spacer"></div>
+    <button class="btn-outline" type="button">
+      <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span>复制<span class="hide-m">家长课评</span></span>
+    </button>
+    <button class="btn-outline" type="button">
+      <svg class="icon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      <span>回放</span>
+    </button>
+    <button class="btn-export" type="button">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>保存<span class="hide-m">战报</span>海报</span>
+    </button>
+  </header>
+
+  <main>
+    <!-- Exportable Collectible Battle Report Poster -->
+    <article class="poster-shell" aria-label="课后战报海报">
+      <div class="poster-inner">
+        <!-- Peak Highlight Banner -->
+        <div class="peak-banner">
+          <div class="peak-badge">
+            <span class="peak-star" aria-hidden="true">✦</span>
+            <span>本节高光时刻 · 独立画图突破「动轴含参最值」压轴题！</span>
+          </div>
+          <span class="peak-meta">2026年11月27日 · 第 7 节 · 32 分钟</span>
+        </div>
+
+        <!-- Body: Uncropped Tutor Portrait + Mastery Gains + Red-Pen Note -->
+        <div class="poster-body">
+          <!-- Uncropped Tutor Portrait Frame (praise.webp — full face & thumbs up clearly visible!) -->
+          <div class="portrait-keepsake">
+            <div class="portrait-window">
+              <img src="../../../../assets/avatars/packs/tutor-chutang/stills/praise.webp" alt="初棠老师微笑着竖起大拇指表扬">
+              <div class="wax-seal" aria-label="今日通关印章">
+                <strong>4 / 4</strong>
+                <small>要点通关</small>
+              </div>
+            </div>
+            <div class="portrait-caption">
+              <strong>初棠 · 伴学老师</strong>
+              <span>高一数学</span>
+            </div>
+          </div>
+
+          <div class="report-col">
+            <header class="lesson-heading">
+              <span class="course-label">高一数学 · 第二章 二次函数战报</span>
+              <h1>二次函数的顶点式与含参区间最值</h1>
+              <p>所有数字均来自本节实测作答与专注聚合统计，学习计划已按结果自动更新。</p>
+            </header>
+
+            <!-- Evidence-backed KPI strip -->
+            <section class="kpi-strip" aria-label="课堂实证数据">
+              <div class="kpi-box">
+                <small>本节作答</small>
+                <strong>5 / 6 净对</strong>
+                <span>1 题订正后同类全对</span>
+              </div>
+              <div class="kpi-box">
+                <small>专注情况</small>
+                <strong>离开 0 次</strong>
+                <span>持续投入 32 分钟</span>
+              </div>
+              <div class="kpi-box">
+                <small>学习地图进展</small>
+                <strong>+1 绿站</strong>
+                <span>距第二章 Boss 关差 1 站</span>
+              </div>
+            </section>
+
+            <!-- Mastered Knowledge Points -->
+            <section class="kp-gains" aria-label="学会了什么">
+              <div class="block-label">
+                <span>本节掌握度跃迁</span>
+                <span>红 → 琥珀 → 绿</span>
+              </div>
+              <div class="gain-row">
+                <div>
+                  <strong>2.2 配方法与顶点式坐标读取</strong>
+                  <small>3 道限时变形全部一次做对，符号零失误</small>
+                </div>
+                <span class="delta-pill">64% → 88% 已掌握 ✓</span>
+              </div>
+              <div class="gain-row">
+                <div>
+                  <strong>2.3 含参对称轴区间最值分类</strong>
+                  <small>掌握「左—中—右」三分法画草图，已生成 3 张巩固复习卡</small>
+                </div>
+                <span class="delta-pill amber">28% → 72% 提升 +44%</span>
+              </div>
+            </section>
+
+            <!-- Red-Pen Handwritten Tutor Note -->
+            <section class="redpen-sheet" aria-label="老师红笔手写批注">
+              <div class="redpen-header">
+                <span class="redpen-tag">
+                  <svg class="icon" viewBox="0 0 24 24" style="width:15px;height:15px;"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                  老师红笔批注
+                </span>
+              </div>
+              <p class="redpen-text">
+                小林，今天第 3 题你先在草稿上画出开口方向与中点线，再按对称轴位置分三类讨论，思路比上周稳了太多！记住这句口诀：「动轴定区间，先盯中点看」，下次考场遇见参数 m，画图就是你最稳的底气。
+              </p>
+              <div class="redpen-sign">
+                <span>—— 初棠 批于 11月27日晚</span>
+                <span class="seal-chop" aria-hidden="true">初棠<br>审阅</span>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Next-Lesson Cliffhanger Strip -->
+        <footer class="cliffhanger">
+          <div>
+            <div class="cliff-eyebrow">下节预告 · 第 8 节悬念</div>
+            <p>如果抛物线和一条斜直线在限定区间里「刚好擦肩而过」，判别式 Δ = 0 还能直接拿来用吗？下节课我们用 1 张动态图拆穿这个高频压轴陷阱！</p>
+          </div>
+          <div class="poster-stamp-foot">
+            <strong>伴学空间 · 1v1 本地伴学</strong>
+            <span>长图适配微信分享与家长留档</span>
+          </div>
+        </footer>
+      </div>
+    </article>
+
+    <!-- Action Bar Outside Exportable Poster -->
+    <section class="after-bar">
+      <p>课后已为你布置 <strong>2 道同类巩固题</strong>，明天开课前老师会先帮你检查。</p>
+      <div class="after-btns">
+        <button class="btn-outline" type="button">查看完整学习地图</button>
+        <button class="btn-outline" type="button">下载白板笔记</button>
+        <button class="btn-outline" type="button">预约下节课来电提醒</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

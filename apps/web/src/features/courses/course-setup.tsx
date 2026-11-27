@@ -11,6 +11,7 @@ import {
   ArrowRight,
   Badge,
   Button,
+  Calendar,
   Card,
   Checkbox,
   ChevronDown,
@@ -18,20 +19,35 @@ import {
   Chip,
   ChoiceCardGroup,
   ConfirmDialog,
+  Download,
   Field,
   FileDropzone,
   Play,
+  Plus,
+  RefreshCw,
   SegmentedControl,
   Select,
   Spinner,
   Stepper,
   TextInput,
   Textarea,
+  Trash2,
   TutorAvatar,
   Volume2,
   toast,
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
+import { applyAudienceTheme } from "../../styles/tutor-themes";
+import {
+  courseCalendarIcsUrl,
+  listTracks,
+  rescheduleCourse,
+  sprintKeys,
+  toggleCourseSprint,
+  trackKeys,
+  type SchoolExamItem,
+  type TrackSummary,
+} from "../analysis/api";
 import { toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
 import {
   answerInterview,
@@ -207,6 +223,11 @@ export default function CourseSetupPage() {
     queryKey: learnerKeys.plan(courseId),
     queryFn: () => getPlan(courseId),
     enabled: Boolean(courseId),
+  });
+  const tracks = useQuery({
+    queryKey: trackKeys.all,
+    queryFn: listTracks,
+    staleTime: 5 * 60_000,
   });
 
   useAnalysisEventsStream(courseId, analysis.data);
@@ -629,6 +650,7 @@ export default function CourseSetupPage() {
             interviewQuery={interview}
             profile={profile.data}
             enrollment={enrollment.data}
+            tracks={tracks.data ?? []}
             units={map.data?.units ?? []}
             materialsReady={materialsReady}
             speech={speech}
@@ -950,6 +972,7 @@ function SetupInterviewStep({
   interviewQuery,
   profile,
   enrollment,
+  tracks,
   units,
   materialsReady,
   speech,
@@ -960,6 +983,7 @@ function SetupInterviewStep({
   interviewQuery: ReturnType<typeof useQuery<Awaited<ReturnType<typeof getInterview>>>>;
   profile: LearnerProfile | undefined;
   enrollment: CourseEnrollment | undefined;
+  tracks: TrackSummary[];
   units: Array<{ id: string; title: string }>;
   materialsReady: boolean;
   speech: ReturnType<typeof useTutorSpeech>;
@@ -973,13 +997,23 @@ function SetupInterviewStep({
 
   // Structured control state across the 6 topics
   const [nickname, setNickname] = useState(profile?.nickname ?? "");
-  const [level, setLevel] = useState<LearnerProfile["level"]>(profile?.level ?? "self_study");
+  const [level, setLevel] = useState<LearnerProfile["level"]>(profile?.level ?? "senior");
+  const [trackId, setTrackId] = useState(enrollment?.track_id ?? profile?.track_id ?? "");
+  const [subjectId, setSubjectId] = useState(enrollment?.subject_id ?? "");
   const [goalType, setGoalType] = useState<CourseEnrollment["goal_type"]>(enrollment?.goal_type ?? "exam");
   const [examName, setExamName] = useState(enrollment?.exam_name ?? "");
   const [examDate, setExamDate] = useState(enrollment?.exam_date ?? "");
   const [targetScore, setTargetScore] = useState(
     enrollment?.target_score != null ? String(enrollment.target_score) : "",
   );
+  const [schoolExams, setSchoolExams] = useState<SchoolExamItem[]>(
+    (enrollment?.school_exams ?? []).map((entry) => ({ name: entry.name, date: entry.date })),
+  );
+  const [localReformYear, setLocalReformYear] = useState(
+    enrollment?.local_reform_year != null ? String(enrollment.local_reform_year) : "",
+  );
+  const [preferredTime, setPreferredTime] = useState(enrollment?.preferred_time ?? "");
+  const [sprintMode, setSprintMode] = useState(Boolean(enrollment?.sprint_mode));
   const [weeklyDays, setWeeklyDays] = useState<number[]>(
     enrollment?.weekly_days?.length ? enrollment.weekly_days : [1, 3, 5],
   );
@@ -993,6 +1027,13 @@ function SetupInterviewStep({
   const [pace, setPace] = useState<LearnerProfile["pace"]>(profile?.pace ?? "normal");
   const [encouragement, setEncouragement] = useState<LearnerProfile["encouragement"]>(
     profile?.encouragement ?? "normal",
+  );
+
+  const selectedTrack = tracks.find((entry) => entry.id === trackId) ?? null;
+  const visibleLevelEntries = Object.entries(t.learner.levels).filter(
+    ([key]) =>
+      (key !== "undergrad" && key !== "self_study") ||
+      profile?.level === key,
   );
 
   const data = interviewQuery.data;
@@ -1077,17 +1118,27 @@ function SetupInterviewStep({
       return { nickname: nickname.trim() || profile?.nickname || "", level };
     }
     if (topic === "goal") {
+      const cleanedExams = schoolExams
+        .map((entry) => ({ name: entry.name.trim(), date: entry.date.trim() }))
+        .filter((entry) => entry.name.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(entry.date));
+      const parsedReform = localReformYear.trim() ? Number(localReformYear) : null;
       return {
         goal_type: goalType,
         exam_name: goalType === "exam" ? examName.trim() : "",
         exam_date: goalType === "exam" && examDate.trim() ? examDate.trim() : null,
         target_score: goalType === "exam" && targetScore.trim() !== "" ? Number(targetScore) : null,
+        track_id: trackId || null,
+        subject_id: subjectId || null,
+        school_exams: cleanedExams,
+        local_reform_year: parsedReform && Number.isFinite(parsedReform) ? parsedReform : null,
+        sprint_mode: sprintMode,
       };
     }
     if (topic === "schedule") {
       return {
         weekly_days: [...weeklyDays].sort((a, b) => a - b),
         session_minutes: sessionMinutes,
+        preferred_time: preferredTime.trim() || null,
       };
     }
     if (topic === "starting_point") {
@@ -1234,7 +1285,7 @@ function SetupInterviewStep({
                     showKey={false}
                     value={level}
                     onChange={(v) => setLevel(String(v) as LearnerProfile["level"])}
-                    options={Object.entries(t.learner.levels).map(([key, label]) => ({ key, text: label }))}
+                    options={visibleLevelEntries.map(([key, label]) => ({ key, text: label }))}
                   />
                 </div>
               </>
@@ -1242,6 +1293,40 @@ function SetupInterviewStep({
 
             {currentTopic === "goal" ? (
               <>
+                {tracks.length > 0 ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label={t.tracks.chooseTrack}>
+                      <Select
+                        value={trackId || "__none__"}
+                        onValueChange={(val) => {
+                          const next = val === "__none__" ? "" : val;
+                          setTrackId(next);
+                          const matched = tracks.find((entry) => entry.id === next);
+                          if (matched) {
+                            setSubjectId(matched.subjects[0]?.id ?? "");
+                            setSessionMinutes(matched.session_minutes_default);
+                            applyAudienceTheme(matched.theme_band);
+                          } else {
+                            setSubjectId("");
+                          }
+                        }}
+                        options={[
+                          { value: "__none__", label: t.tracks.noTrackSelected },
+                          ...tracks.map((entry) => ({ value: entry.id, label: entry.name })),
+                        ]}
+                      />
+                    </Field>
+                    {selectedTrack?.subjects.length ? (
+                      <Field label={t.tracks.subjectLabel}>
+                        <Select
+                          value={subjectId || selectedTrack.subjects[0].id}
+                          onValueChange={setSubjectId}
+                          options={selectedTrack.subjects.map((sub) => ({ value: sub.id, label: sub.name }))}
+                        />
+                      </Field>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="grid gap-1.5">
                   <span className="text-ui font-medium text-fg-primary">{t.learner.goalType}</span>
                   <ChoiceCardGroup
@@ -1283,6 +1368,73 @@ function SetupInterviewStep({
                     </Field>
                   </div>
                 ) : null}
+                <div className="grid gap-2 rounded-md border border-line-subtle bg-surface-page p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-caption font-medium text-fg-primary">
+                      <Calendar size={13} aria-hidden="true" />
+                      <span>{t.tracks.schoolExamsLabel}</span>
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      leftIcon={<Plus size={13} aria-hidden="true" />}
+                      onClick={() => setSchoolExams((prev) => [...prev, { name: "", date: "" }])}
+                    >
+                      {t.tracks.addSchoolExam}
+                    </Button>
+                  </div>
+                  {schoolExams.map((entry, idx) => (
+                    <div key={idx} className="grid items-center gap-2 sm:grid-cols-[1fr_150px_auto]">
+                      <TextInput
+                        value={entry.name}
+                        placeholder={t.tracks.schoolExamNamePlaceholder}
+                        onChange={(e) =>
+                          setSchoolExams((prev) =>
+                            prev.map((row, rowIdx) => (rowIdx === idx ? { ...row, name: e.target.value } : row)),
+                          )
+                        }
+                      />
+                      <TextInput
+                        type="date"
+                        value={entry.date}
+                        onChange={(e) =>
+                          setSchoolExams((prev) =>
+                            prev.map((row, rowIdx) => (rowIdx === idx ? { ...row, date: e.target.value } : row)),
+                          )
+                        }
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={t.tracks.removeSchoolExam}
+                        onClick={() => setSchoolExams((prev) => prev.filter((_, rowIdx) => rowIdx !== idx))}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </Button>
+                    </div>
+                  ))}
+                  <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                    <Field label={t.tracks.reformYearLabel}>
+                      <TextInput
+                        type="number"
+                        min="2000"
+                        max="2040"
+                        value={localReformYear}
+                        onChange={(e) => setLocalReformYear(e.target.value)}
+                        placeholder="2024"
+                      />
+                    </Field>
+                    <div className="flex items-end pb-1">
+                      <Checkbox
+                        checked={sprintMode}
+                        onChange={(e) => setSprintMode(e.target.checked)}
+                        label={t.sprint.title}
+                      />
+                    </div>
+                  </div>
+                </div>
               </>
             ) : null}
 
@@ -1321,6 +1473,25 @@ function SetupInterviewStep({
                       label: copy.sessionOptions[idx],
                     }))}
                   />
+                </div>
+                <div className="grid items-end gap-3 sm:grid-cols-2">
+                  <Field label={t.tracks.preferredTimeLabel}>
+                    <TextInput
+                      type="time"
+                      value={preferredTime}
+                      onChange={(e) => setPreferredTime(e.target.value)}
+                    />
+                  </Field>
+                  <div className="pb-1.5">
+                    <a
+                      href={courseCalendarIcsUrl(courseId)}
+                      download={`${courseId}.ics`}
+                      className="inline-flex items-center gap-1.5 text-caption font-medium text-accent-strong hover:underline"
+                    >
+                      <Download size={14} aria-hidden="true" />
+                      <span>{t.tracks.downloadCalendar}</span>
+                    </a>
+                  </div>
                 </div>
               </>
             ) : null}
@@ -1683,9 +1854,32 @@ function SetupPlanStep({
   buildError: unknown;
   onBuild: () => void;
 }) {
+  const queries = useQueryClient();
   const [showDeferred, setShowDeferred] = useState(false);
   const [expandedWhy, setExpandedWhy] = useState<Record<string, boolean>>({});
   const [mountNow] = useState(() => Date.now());
+  const [quickExamDate, setQuickExamDate] = useState(enrollment?.exam_date ?? "");
+
+  const reschedule = useMutation({
+    mutationFn: () => rescheduleCourse(courseId, { exam_date: quickExamDate.trim() || null }),
+    onSuccess: () => {
+      void queries.invalidateQueries({ queryKey: learnerKeys.enrollment(courseId) });
+      void queries.invalidateQueries({ queryKey: learnerKeys.plan(courseId) });
+      void queries.invalidateQueries({ queryKey: courseKeys.dashboard });
+      void queries.invalidateQueries({ queryKey: sprintKeys.one(courseId) });
+      toast.success(t.tracks.rescheduleDone);
+    },
+  });
+
+  const sprintToggle = useMutation({
+    mutationFn: () => toggleCourseSprint(courseId, !enrollment?.sprint_mode),
+    onSuccess: () => {
+      void queries.invalidateQueries({ queryKey: learnerKeys.enrollment(courseId) });
+      void queries.invalidateQueries({ queryKey: courseKeys.dashboard });
+      void queries.invalidateQueries({ queryKey: sprintKeys.one(courseId) });
+      toast.success(t.common.saved);
+    },
+  });
 
   if (!plan || !plan.items.length) {
     return (
@@ -1771,6 +1965,48 @@ function SetupPlanStep({
             ) : null}
           </div>
         ) : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line-subtle bg-surface-page px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <TextInput
+              type="date"
+              aria-label={t.tracks.examDateLabel}
+              value={quickExamDate}
+              onChange={(e) => setQuickExamDate(e.target.value)}
+              className="w-40"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              leftIcon={<RefreshCw size={14} aria-hidden="true" />}
+              pending={reschedule.isPending}
+              onClick={() => reschedule.mutate()}
+            >
+              {t.tracks.rescheduleButton}
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant={enrollment?.sprint_mode ? "primary" : "ghost"}
+              size="sm"
+              pending={sprintToggle.isPending}
+              onClick={() => sprintToggle.mutate()}
+            >
+              {enrollment?.sprint_mode ? t.sprint.toggleOff : t.sprint.toggleOn}
+            </Button>
+            <a
+              href={courseCalendarIcsUrl(courseId)}
+              download={`${courseId}.ics`}
+              className="inline-flex items-center gap-1 text-caption font-medium text-accent-strong hover:underline"
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>{t.tracks.downloadCalendar}</span>
+            </a>
+          </div>
+        </div>
+        {reschedule.isError ? <Problem error={reschedule.error} /> : null}
       </Card>
 
       <Card padding="lg" className="grid gap-3">

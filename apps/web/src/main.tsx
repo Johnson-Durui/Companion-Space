@@ -44,6 +44,22 @@ const TutorDetail = lazy(() => import("./features/tutors/tutor-detail"));
 const CourseHistory = lazy(() => import("./features/replay/history").then((module) => ({ default: module.CourseHistoryPage })));
 const LessonHistory = lazy(() => import("./features/replay/history").then((module) => ({ default: module.LessonHistoryPage })));
 const SampleLesson = lazy(() => import("./features/replay/sample"));
+const StudyRoomPage = lazy(() =>
+  import("./features/study-room/study-room-page").then((m) => ({ default: m.StudyRoomPage })),
+);
+const CollectionPage = lazy(() =>
+  import("./features/collection/collection-page").then((m) => ({ default: m.CollectionPage })),
+);
+const ParentPage = lazy(() =>
+  import("./features/parent/parent-page").then((m) => ({ default: m.ParentPage })),
+);
+const CompetePage = lazy(() =>
+  import("./features/compete/compete-page").then((m) => ({ default: m.CompetePage })),
+);
+const AnalysisPage = lazy(() => import("./features/analysis/analysis-page"));
+const SpecialtiesPage = lazy(() =>
+  import("./features/specialties/specialties-page").then((m) => ({ default: m.SpecialtiesPage })),
+);
 
 const queries = new QueryClient({
   defaultOptions: {
@@ -78,7 +94,13 @@ function pageTitleFor(pathname: string, search: string): string {
     return new URLSearchParams(search).has("plan") ? titles.warmup : titles.review;
   }
   if (matchPath("/courses/:courseId/progress", pathname)) return titles.progress;
+  if (matchPath("/courses/:courseId/analysis", pathname)) return titles.analysis;
+  if (matchPath("/courses/:courseId/specialties", pathname)) return titles.specialties;
   if (matchPath("/courses/:courseId", pathname)) return titles.course;
+  if (matchPath("/study-room", pathname)) return titles.studyRoom;
+  if (matchPath("/collection", pathname)) return titles.collection;
+  if (matchPath("/parent", pathname)) return titles.parent;
+  if (matchPath("/compete", pathname)) return titles.compete;
   if (matchPath("/plan-items/:itemId/practice", pathname)) return titles.practice;
   if (matchPath("/plan-items/:itemId/lesson", pathname)) return titles.lessonLobby;
   if (matchPath("/lessons/:lessonId/history", pathname)) return titles.lessonHistory;
@@ -236,6 +258,12 @@ function App() {
                 <Route path="/courses/:courseId/history" element={<CourseHub><CourseHistory embedded /></CourseHub>} />
                 <Route path="/courses/:courseId/review" element={<CourseHub><Review embedded /></CourseHub>} />
                 <Route path="/courses/:courseId/progress" element={<CourseHub><ProgressPage embedded /></CourseHub>} />
+                <Route path="/courses/:courseId/analysis" element={<CourseHub hasChildHeading><AnalysisPage /></CourseHub>} />
+                <Route path="/courses/:courseId/specialties" element={<CourseHub hasChildHeading><SpecialtiesPage /></CourseHub>} />
+                <Route path="/study-room" element={<StudyRoomPage />} />
+                <Route path="/collection" element={<CollectionPage />} />
+                <Route path="/parent" element={<ParentPage />} />
+                <Route path="/compete" element={<CompetePage />} />
                 <Route path="/settings" element={<SettingsRedirect />} />
                 <Route path="/settings/diagnostics" element={<Navigate to="/settings/ai?tab=test" replace />} />
                 <Route path="/settings/:section" element={<Settings />} />

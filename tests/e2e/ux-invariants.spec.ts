@@ -603,8 +603,11 @@ test("I16: at most one tutor <video> plays simultaneously on any page including 
     expect(await countPlayingVideos(), `hovering tutor tile ${i} must keep playing videos <= 1`).toBeLessThanOrEqual(1);
   }
 
-  // 2. /welcome onboarding Step 1
+  // 2. /welcome onboarding Step 1 -> Step 3 Tutor Showcase
   await page.goto("/welcome");
+  await expect(page.getByTestId("welcome-step-track")).toBeVisible();
+  await page.getByTestId("welcome-track-continue").click();
+  await page.getByTestId("welcome-details-continue").click();
   await expect(page.getByTestId("tutor-showcase")).toBeVisible();
   await page.waitForTimeout(250);
   expect(await countPlayingVideos()).toBeLessThanOrEqual(1);

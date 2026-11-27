@@ -1,0 +1,977 @@
+<!doctype html>
+<html lang="zh-CN" data-audience="teen" data-tutor="tutor-chutang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视觉蓝图 · 今天（青春主题）</title>
+<!--
+  G4a 静态视觉样稿：青春主题（初高中 · data-audience="teen"）
+  设计原则：纯语义 CSS Token 驱动、氛围感老师房间、清爽二次元陪伴感、学习地图预览、连胜+冻结卡、作业核查、专注成长物。
+-->
+<style>
+  /* === 1. Base Semantic Tokens (aligned with apps/web/src/styles/theme.css) === */
+  :root {
+    color-scheme: light;
+    --surface-page: #F6F5F2;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #EFEDE8;
+    --surface-overlay: #FFFFFF;
+    --text-primary: #1B2126;
+    --text-secondary: #55606A;
+    --text-tertiary: #66707A;
+    --border-subtle: #E4E1DA;
+    --border-default: #CFCAC0;
+    --border-control: #868D94;
+
+    --accent: #1F7A6E;
+    --accent-strong: #17625A;
+    --accent-soft: #E3F1EE;
+    --accent-on-dark: #8FD9CC;
+    --on-accent: #FFFFFF;
+
+    --ok: #1E7B4D;
+    --ok-soft: #E6F4EC;
+    --ok-text: #1E7B4D;
+    --retry: #A8480F;
+    --retry-soft: #FDEEE3;
+    --retry-text: #A8480F;
+    --warn: #8A5A00;
+    --warn-soft: #FFF4D6;
+    --warn-text: #8A5A00;
+    --danger: #B3261E;
+    --danger-soft: #FCEBEA;
+    --info: #1F5FA8;
+    --info-soft: #E7F0FB;
+    --info-text: #1F5FA8;
+
+    --mastery-unseen: #8E959C;
+    --mastery-learning: #4C84D9;
+    --mastery-fragile: #B47B06;
+    --mastery-mastered: #2E9B63;
+
+    --font-sans: "Geist Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
+    --radius-pill: 999px;
+
+    --elev-1: 0 2px 6px rgb(34 22 36 / 0.05), 0 1px 2px rgb(34 22 36 / 0.04);
+    --elev-2: 0 10px 28px rgb(34 22 36 / 0.09), 0 3px 8px rgb(34 22 36 / 0.05);
+    --elev-3: 0 20px 48px rgb(34 22 36 / 0.14), 0 6px 14px rgb(34 22 36 / 0.07);
+
+    --dur-instant: 80ms;
+    --dur-fast: 120ms;
+    --dur-base: 200ms;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+    /* Room atmosphere & visual accents */
+    --room-sky-top: #FDF2F6;
+    --room-sky-mid: #F5F7F5;
+    --room-sun-glow: rgb(255 210 228 / 0.45);
+    --room-mint-glow: rgb(186 232 208 / 0.36);
+    --room-mullion: #D6C4CC;
+    --room-leaf: #6CA882;
+    --glass-card: rgb(255 255 255 / 0.86);
+    --flame-core: #E56A1E;
+    --flame-soft: #FFF0E4;
+    --freeze-ice: #1D6FA3;
+    --freeze-soft: #E4F2FC;
+    --freeze-border: #B3D8F2;
+    --branch-wood: #7B5C54;
+    --petal-pink: #F19AC0;
+    --petal-light: #FDE2EE;
+    --petal-deep: #C4497A;
+  }
+
+  /* === 2. Audience Theme Palettes ([data-audience="primary|teen|adult"]) === */
+  [data-audience="primary"] {
+    --surface-page: #FDF6E9;
+    --surface-card: #FFFDF8;
+    --surface-sunken: #F6EAD4;
+    --text-primary: #2D2118;
+    --text-secondary: #685341;
+    --text-tertiary: #846D58;
+    --border-subtle: #EFE0C7;
+    --border-default: #DEC6A0;
+    --radius-card: 26px;
+  }
+
+  [data-audience="teen"] {
+    --surface-page: #F7F4F6;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #F1ECF0;
+    --surface-overlay: #FFFFFF;
+    --text-primary: #1D1E26;
+    --text-secondary: #56596B;
+    --text-tertiary: #6C7082;
+    --border-subtle: #EAE0E6;
+    --border-default: #D5C6D0;
+    --radius-card: 20px;
+  }
+
+  [data-audience="adult"] {
+    --surface-page: #F4F3EF;
+    --surface-card: #FDFCFA;
+    --surface-sunken: #ECEAE3;
+    --text-primary: #1A2026;
+    --text-secondary: #4E5862;
+    --text-tertiary: #68727C;
+    --border-subtle: #E2DFD7;
+    --border-default: #CCC7BC;
+    --radius-card: 12px;
+  }
+
+  /* === 3. Tutor Accent Tokens (chutang — Sakura Pink from tutor-themes.ts) === */
+  [data-tutor="tutor-chutang"] {
+    --accent: #C4497A;
+    --accent-strong: #A93A66;
+    --accent-soft: #FBE9F0;
+    --accent-on-dark: #F3A9C4;
+    --on-accent: #FFFFFF;
+  }
+
+  /* === 4. Components (strict var(--*) usage) === */
+  * { box-sizing: border-box; margin: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--text-primary);
+    background: linear-gradient(155deg, var(--room-sky-top) 0%, var(--room-sky-mid) 42%, var(--surface-page) 100%);
+    min-height: 100dvh;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  .room-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .room-backdrop svg { width: 100%; height: 100%; display: block; }
+
+  button, a { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-decoration: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 64px;
+    padding: 0 max(24px, calc((100% - 1180px) / 2));
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    background: color-mix(in srgb, var(--surface-card) 78%, transparent);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 1rem;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: var(--text-primary);
+    color: var(--on-accent);
+    display: grid;
+    place-items: center;
+  }
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--surface-sunken) 85%, transparent);
+    border: 1px solid var(--border-subtle);
+  }
+  .nav a {
+    height: 36px;
+    padding: 0 15px;
+    border-radius: var(--radius-pill);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    transition: background var(--dur-fast), color var(--dur-fast);
+  }
+  .nav a:hover { color: var(--text-primary); }
+  .nav a.active {
+    background: var(--surface-card);
+    color: var(--accent-strong);
+    box-shadow: var(--elev-1);
+  }
+  .spacer { flex: 1; }
+  .header-streak {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius-pill);
+    background: var(--flame-soft);
+    color: var(--flame-core);
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+  .tutor-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 3px 14px 3px 4px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .tutor-chip img {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 22%;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    width: min(100% - 48px, 1180px);
+    margin: 0 auto;
+    padding: 24px 0 56px;
+    display: grid;
+    gap: 20px;
+  }
+
+  /* Hero Companion Stage */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 206px minmax(0, 1fr);
+    gap: 24px;
+    align-items: stretch;
+  }
+
+  .tutor-frame-card {
+    position: relative;
+    border-radius: 26px;
+    overflow: hidden;
+    background: var(--surface-card);
+    box-shadow: 0 0 0 3px var(--surface-card), 0 0 0 5px color-mix(in srgb, var(--accent) 20%, transparent), var(--elev-2);
+    min-height: 290px;
+  }
+  .tutor-frame-card img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+  }
+  .tutor-frame-card::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 36%;
+    background: linear-gradient(0deg, color-mix(in srgb, var(--text-primary) 72%, transparent), transparent);
+  }
+  .tutor-frame-meta {
+    position: absolute;
+    z-index: 1;
+    inset: auto 12px 12px 12px;
+    color: var(--on-accent);
+  }
+  .tutor-frame-meta strong { display: block; font-size: 1rem; font-weight: 700; }
+  .tutor-frame-meta span { font-size: 0.75rem; opacity: 0.9; }
+
+  .hero-right {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 16px;
+  }
+
+  .greeting-strip {
+    padding: 18px 24px;
+    border-radius: var(--radius-card);
+    background: var(--glass-card);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .greeting-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8125rem;
+    color: var(--text-tertiary);
+    margin-bottom: 4px;
+  }
+  .greeting-strip h1 {
+    font-size: 1.5rem;
+    line-height: 1.3;
+    font-weight: 700;
+  }
+  .tutor-quote {
+    margin-top: 6px;
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 13px;
+    border-radius: 4px 14px 14px 14px;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .tutor-quote strong { flex: none; white-space: nowrap; }
+  .exam-pill-box {
+    text-align: right;
+    padding: 10px 16px;
+    border-radius: 16px;
+    background: var(--surface-sunken);
+    flex: none;
+  }
+  .exam-pill-box small { display: block; font-size: 0.75rem; color: var(--text-tertiary); }
+  .exam-pill-box strong { font-size: 1.375rem; color: var(--accent-strong); font-weight: 700; }
+
+  /* Today's Main Lesson Card */
+  .lesson-card {
+    padding: 24px 26px;
+    border-radius: var(--radius-card);
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-2);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px 24px;
+    align-items: center;
+  }
+  .tag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .badge.muted { background: var(--surface-sunken); color: var(--text-secondary); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok-text); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn-text); }
+
+  .lesson-card h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 700; }
+  .lesson-sub { color: var(--text-secondary); font-size: 0.875rem; margin-top: 4px; }
+
+  .cta-col { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .btn-primary {
+    height: 50px;
+    padding: 0 28px;
+    border-radius: 14px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.975rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent);
+    transition: background var(--dur-fast), transform var(--dur-instant);
+  }
+  .btn-primary:hover { background: var(--accent-strong); }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-subtle {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding: 4px 8px;
+    border-radius: 8px;
+  }
+  .btn-subtle:hover { background: var(--surface-sunken); color: var(--accent-strong); }
+
+  .reason-strip {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 24px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+  }
+  .meter { display: inline-flex; align-items: center; gap: 8px; }
+  .meter-track {
+    width: 84px;
+    height: 7px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-sunken);
+    overflow: hidden;
+  }
+  .meter-fill { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
+  .meter-fill.fragile { background: var(--mastery-fragile); }
+
+  /* Middle Bento Row: Journey Progress + Streak/Freeze + Homework Check */
+  .bento-row {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr;
+    gap: 18px;
+  }
+  .card {
+    padding: 20px 22px;
+    border-radius: var(--radius-card);
+    background: var(--glass-card);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card-title { font-size: 0.8125rem; font-weight: 700; color: var(--text-tertiary); display: inline-flex; align-items: center; gap: 6px; }
+  .card-link { font-size: 0.8125rem; font-weight: 600; color: var(--accent-strong); display: inline-flex; align-items: center; gap: 3px; }
+  .card h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.35; }
+
+  /* Mini Journey Map */
+  .mini-path {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding: 12px 6px 6px;
+  }
+  .mini-path::before {
+    content: "";
+    position: absolute;
+    top: 25px;
+    left: 12%;
+    right: 12%;
+    height: 3px;
+    background: linear-gradient(90deg, var(--mastery-mastered) 0%, var(--mastery-mastered) 52%, var(--accent) 52%, var(--border-default) 78%);
+    border-radius: var(--radius-pill);
+  }
+  .node-item {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+  .node-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--surface-card);
+    border: 2px dashed var(--mastery-unseen);
+    color: var(--text-tertiary);
+  }
+  .node-dot.done {
+    background: var(--mastery-mastered);
+    border: 2px solid var(--mastery-mastered);
+    color: var(--on-accent);
+  }
+  .node-dot.active {
+    background: var(--accent);
+    border: 2px solid var(--surface-card);
+    box-shadow: 0 0 0 3px var(--accent), 0 0 0 7px var(--accent-soft);
+    color: var(--on-accent);
+  }
+  .node-item span { font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; }
+  .node-item.active-txt span { color: var(--accent-strong); font-weight: 700; }
+
+  /* Streak & Freeze Card */
+  .streak-top {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .streak-big { font-size: 2rem; font-weight: 700; color: var(--flame-core); line-height: 1; }
+  .freeze-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--freeze-soft);
+    border: 1px solid var(--freeze-border);
+    color: var(--freeze-ice);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .freeze-cards {
+    display: inline-flex;
+    gap: 4px;
+    margin-inline-start: auto;
+  }
+  .freeze-token {
+    width: 24px;
+    height: 30px;
+    border-radius: 6px;
+    background: var(--surface-card);
+    border: 1.5px solid var(--freeze-ice);
+    display: grid;
+    place-items: center;
+    font-size: 0.75rem;
+    box-shadow: var(--elev-1);
+  }
+  .week-dots {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .week-dots i {
+    flex: 1;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--surface-sunken);
+    color: var(--text-tertiary);
+    display: grid;
+    place-items: center;
+    font-style: normal;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .week-dots i.on { background: var(--accent-soft); color: var(--accent-strong); }
+  .week-dots i.now { box-shadow: inset 0 0 0 2px var(--accent); }
+
+  /* Homework Check Card */
+  .hw-list {
+    display: grid;
+    gap: 8px;
+  }
+  .hw-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 11px;
+    background: var(--surface-sunken);
+    font-size: 0.8125rem;
+  }
+  .hw-item strong { font-weight: 600; color: var(--text-primary); }
+  .hw-item em { margin-inline-start: auto; font-style: normal; font-size: 0.75rem; font-weight: 600; }
+  .hw-item.ok-item em { color: var(--ok-text); }
+  .hw-item.retry-item { background: var(--retry-soft); }
+  .hw-item.retry-item em { color: var(--retry-text); }
+  .btn-outline {
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 11px;
+    border: 1.5px solid var(--border-default);
+    background: var(--surface-card);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent-strong); }
+
+  /* Bottom Focus Growth Preview Strip (初棠的花枝) */
+  .growth-strip {
+    padding: 20px 26px;
+    border-radius: var(--radius-card);
+    background: linear-gradient(110deg, var(--surface-card) 0%, color-mix(in srgb, var(--accent-soft) 50%, var(--surface-card)) 65%, color-mix(in srgb, var(--ok-soft) 45%, var(--surface-card)) 100%);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+    display: grid;
+    grid-template-columns: 180px 1fr auto;
+    gap: 24px;
+    align-items: center;
+  }
+  .branch-stage {
+    height: 92px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface-card) 84%, transparent);
+    border: 1px solid var(--border-subtle);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .branch-stage svg { width: 170px; height: 86px; }
+  .growth-bar-wrap {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+  }
+  .growth-bar {
+    flex: 1;
+    max-width: 280px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-sunken);
+    overflow: hidden;
+  }
+  .growth-bar i { display: block; height: 100%; width: 76%; border-radius: var(--radius-pill); background: var(--accent); }
+  .growth-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .unlock-hint {
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+  }
+
+  .mobile-dock { display: none; }
+
+  @media (max-width: 980px) {
+    .bento-row { grid-template-columns: 1fr; }
+    .growth-strip { grid-template-columns: 1fr; gap: 14px; }
+    .growth-actions { align-items: stretch; }
+  }
+
+  @media (max-width: 767px) {
+    .topbar { padding: 0 14px; height: 58px; gap: 10px; }
+    .nav, .header-streak { display: none; }
+    .tutor-chip { height: 36px; font-size: 0.8125rem; }
+    .tutor-chip img { width: 28px; height: 28px; }
+
+    main { width: calc(100% - 24px); padding: 14px 0 28px; gap: 16px; }
+
+    .hero-grid { grid-template-columns: 1fr; gap: 14px; }
+    .tutor-frame-card {
+      min-height: 0;
+      max-width: 248px;
+      width: 100%;
+      margin: 0 auto;
+      aspect-ratio: 3 / 3.9;
+    }
+    .tutor-frame-card img { object-position: center 20%; }
+
+    .greeting-strip {
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 16px;
+      gap: 12px;
+    }
+    .greeting-strip h1 { font-size: 1.25rem; }
+    .exam-pill-box { width: 100%; display: flex; justify-content: space-between; align-items: center; text-align: left; }
+
+    .lesson-card {
+      grid-template-columns: 1fr;
+      padding: 18px 16px;
+    }
+    .lesson-card h2 { font-size: 1.1875rem; }
+    .cta-col { align-items: stretch; }
+    .btn-primary { width: 100%; justify-content: center; }
+
+    .card { padding: 18px 16px; }
+    .growth-strip { padding: 18px 16px; }
+    .branch-stage { width: 100%; }
+
+    .mobile-dock {
+      position: relative;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 9px 6px calc(9px + env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--surface-card) 96%, transparent);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border-subtle);
+    }
+    .mobile-dock a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 5px 2px;
+      border-radius: 10px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--text-tertiary);
+    }
+    .mobile-dock a.active { color: var(--accent-strong); background: var(--accent-soft); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <!-- Atmospheric Spring Study Room Backdrop -->
+  <div class="room-backdrop" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <radialGradient id="sakuraAura" cx="0.16" cy="0.14" r="0.52">
+          <stop offset="0%" stop-color="var(--room-sun-glow)"/>
+          <stop offset="100%" stop-color="var(--surface-page)" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="mintAura" cx="0.86" cy="0.72" r="0.46">
+          <stop offset="0%" stop-color="var(--room-mint-glow)"/>
+          <stop offset="100%" stop-color="var(--surface-page)" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="1440" height="900" fill="url(#sakuraAura)"/>
+      <rect width="1440" height="900" fill="url(#mintAura)"/>
+      <!-- Soft sunlit window mullions on upper right -->
+      <g stroke="var(--room-mullion)" stroke-width="5" opacity="0.24" fill="none">
+        <rect x="1080" y="20" width="320" height="380" rx="8"/>
+        <line x1="1240" y1="20" x2="1240" y2="400"/>
+        <line x1="1080" y1="210" x2="1400" y2="210"/>
+      </g>
+      <!-- Drifting sakura petals -->
+      <g fill="var(--petal-pink)" opacity="0.28">
+        <ellipse cx="1160" cy="110" rx="12" ry="6" transform="rotate(-28 1160 110)"/>
+        <ellipse cx="1310" cy="168" rx="9" ry="4.5" transform="rotate(24 1310 168)"/>
+        <ellipse cx="1220" cy="280" rx="10" ry="5" transform="rotate(-15 1220 280)"/>
+        <ellipse cx="220" cy="680" rx="11" ry="5" transform="rotate(32 220 680)"/>
+      </g>
+    </svg>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="#">
+      <span class="brand-mark"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" fill="currentColor" stroke="none"/></svg></span>
+      伴学空间
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a class="active" href="#">今天</a>
+      <a href="#">学习地图</a>
+      <a href="#">陪伴自习室</a>
+      <a href="#">收藏册</a>
+      <a href="#">老师</a>
+    </nav>
+    <div class="spacer"></div>
+    <span class="header-streak">🔥 连胜 12 天 · ❄×2</span>
+    <a class="tutor-chip" href="#">
+      <img src="../../../../assets/avatars/portraits/chutang.webp" alt="初棠">
+      <span>初棠 · 樱粉</span>
+    </a>
+  </header>
+
+  <main>
+    <!-- Hero: Companion Frame + Greeting + Primary Lesson -->
+    <section class="hero-grid">
+      <div class="tutor-frame-card">
+        <img src="../../../../assets/avatars/portraits/chutang.webp" alt="初棠老师在樱花窗边微笑">
+        <div class="tutor-frame-meta">
+          <strong>初棠 · 高中数学</strong>
+          <span>● 春日伴学房间 · 午后晴</span>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="greeting-strip">
+          <div>
+            <div class="greeting-meta">
+              <span>11月27日 · 周四</span>
+              <span>·</span>
+              <span>高一数学（新高考同步）</span>
+            </div>
+            <h1>晚上好，小林！今天再拿下一座小岛。</h1>
+            <div class="tutor-quote">
+              <strong>初棠：</strong>“欢迎回来！上次卡住的含参配方那一步，今天换个图像视角，很快就能打通。”
+            </div>
+          </div>
+          <div class="exam-pill-box">
+            <small>距高一期中考试</small>
+            <strong>18 天</strong>
+          </div>
+        </div>
+
+        <article class="lesson-card">
+          <div>
+            <div class="tag-row">
+              <span class="badge">今日主线课</span>
+              <span class="badge muted">第 7 / 18 节 · 约 35 分钟</span>
+              <span class="badge warn">考试高频考点</span>
+            </div>
+            <h2>二次函数的顶点式与含参最值讨论</h2>
+            <p class="lesson-sub">讲完 3 个核心变形后，跟 2 道真题变式巩固，通关即可挑战第二章守关测评。</p>
+          </div>
+          <div class="cta-col">
+            <button class="btn-primary" type="button">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/></svg>
+              进入一对一课堂
+            </button>
+            <button class="btn-subtle" type="button">先做 3 分钟课前热身 →</button>
+          </div>
+          <div class="reason-strip">
+            <span class="meter">考试权重<span class="meter-track"><i class="meter-fill" style="width: 86%;"></i></span><strong>高</strong></span>
+            <span class="meter">当前掌握<span class="meter-track"><i class="meter-fill fragile" style="width: 34%;"></i></span><strong>还不稳</strong></span>
+            <span>上次作业里动轴问题失分最多，已为你排在今晚第一顺位。</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Middle 3-Card Bento: Journey Map + Streak/Freeze + Homework Check -->
+    <section class="bento-row">
+      <!-- Journey Progress -->
+      <article class="card">
+        <div class="card-head">
+          <span class="card-title"><svg class="icon" viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>学习地图进度</span>
+          <a class="card-link" href="#">完整地图 →</a>
+        </div>
+        <div>
+          <h3>第二章 · 二次函数群岛</h3>
+          <div class="mini-path" aria-label="章节站点进度">
+            <div class="node-item"><span class="node-dot done">✓</span><span>图像性质</span></div>
+            <div class="node-item"><span class="node-dot done">✓</span><span>配方法</span></div>
+            <div class="node-item active-txt"><span class="node-dot active">3</span><span>含参最值</span></div>
+            <div class="node-item"><span class="node-dot">★</span><span>阶段关</span></div>
+          </div>
+        </div>
+        <div class="tag-row" style="margin-bottom: 0;">
+          <span class="badge ok">已掌握 11 站</span>
+          <span class="badge muted">距阶段测评还差 2 站</span>
+        </div>
+      </article>
+
+      <!-- Streak + Freeze Card -->
+      <article class="card">
+        <div class="card-head">
+          <span class="card-title"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2c1 4-2 6-2 10a4 4 0 0 0 8 0c0-3-2-6-6-10z"/></svg>连胜与护航</span>
+          <span class="badge ok">周目标已达成</span>
+        </div>
+        <div class="streak-top">
+          <span class="streak-big">12</span>
+          <div>
+            <strong style="display: block;">天连续学习</strong>
+            <small style="color: var(--text-tertiary);">本周已有效学习 4 / 4 天</small>
+          </div>
+        </div>
+        <div class="week-dots" aria-hidden="true">
+          <i class="on">一</i><i class="on">二</i><i class="on">三</i><i class="on now">四</i><i>五</i><i>六</i><i>日</i>
+        </div>
+        <div class="freeze-row">
+          <span>冻结卡自动护航（2 / 2 张）</span>
+          <span class="freeze-cards" aria-hidden="true">
+            <span class="freeze-token">❄</span>
+            <span class="freeze-token">❄</span>
+          </span>
+        </div>
+      </article>
+
+      <!-- Homework Check -->
+      <article class="card">
+        <div class="card-head">
+          <span class="card-title"><svg class="icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>课后作业核查</span>
+          <span class="badge muted">截止今晚 22:00</span>
+        </div>
+        <div class="hw-list">
+          <div class="hw-item ok-item">
+            <strong>配方法变形练习 × 4</strong>
+            <em>已全对 ✓</em>
+          </div>
+          <div class="hw-item retry-item">
+            <strong>动轴最值分类第 2 题</strong>
+            <em>先说说错因 ↻</em>
+          </div>
+          <div class="hw-item">
+            <strong>今日到期复习卡 · 6 张</strong>
+            <em style="color: var(--text-secondary);">约 4 分钟</em>
+          </div>
+        </div>
+        <button class="btn-outline" type="button">拍照查作业 / 开始订正</button>
+      </article>
+    </section>
+
+    <!-- Focus Growth Preview Strip: 初棠的樱花枝 -->
+    <section class="growth-strip" aria-label="专注成长物预览">
+      <div class="branch-stage" aria-hidden="true">
+        <svg viewBox="0 0 190 96">
+          <!-- Graceful Sakura Branch -->
+          <path d="M12 78 Q68 68 118 42 T178 24" stroke="var(--branch-wood)" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M74 62 Q94 42 110 24" stroke="var(--branch-wood)" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+          <path d="M126 38 Q144 48 164 56" stroke="var(--branch-wood)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <!-- Blossoms -->
+          <g transform="translate(64 60)">
+            <circle cx="0" cy="-7" r="5" fill="var(--petal-light)" stroke="var(--petal-pink)" stroke-width="1"/>
+            <circle cx="7" cy="-2" r="5" fill="var(--petal-light)" stroke="var(--petal-pink)" stroke-width="1"/>
+            <circle cx="4" cy="6" r="5" fill="var(--petal-light)" stroke="var(--petal-pink)" stroke-width="1"/>
+            <circle cx="-5" cy="6" r="5" fill="var(--petal-light)" stroke="var(--petal-pink)" stroke-width="1"/>
+            <circle cx="-7" cy="-2" r="5" fill="var(--petal-light)" stroke="var(--petal-pink)" stroke-width="1"/>
+            <circle cx="0" cy="0" r="3.2" fill="var(--petal-deep)"/>
+          </g>
+          <g transform="translate(110 24) scale(1.1)">
+            <circle cx="0" cy="-7" r="5" fill="var(--petal-pink)"/>
+            <circle cx="7" cy="-2" r="5" fill="var(--petal-pink)"/>
+            <circle cx="4" cy="6" r="5" fill="var(--petal-pink)"/>
+            <circle cx="-5" cy="6" r="5" fill="var(--petal-pink)"/>
+            <circle cx="-7" cy="-2" r="5" fill="var(--petal-pink)"/>
+            <circle cx="0" cy="0" r="3" fill="var(--surface-card)"/>
+          </g>
+          <g transform="translate(152 30) scale(0.92)">
+            <circle cx="0" cy="-7" r="5" fill="var(--petal-light)" stroke="var(--petal-pink)" stroke-width="1"/>
+            <circle cx="7" cy="-2" r="5" fill="var(--petal-light)" stroke="var(--petal-pink)" stroke-width="1"/>
+            <circle cx="4" cy="6" r="5" fill="var(--petal-light)" stroke="var(--petal-pink)" stroke-width="1"/>
+            <circle cx="-5" cy="6" r="5" fill="var(--petal-light)" stroke="var(--petal-pink)" stroke-width="1"/>
+            <circle cx="-7" cy="-2" r="5" fill="var(--petal-light)" stroke="var(--petal-pink)" stroke-width="1"/>
+            <circle cx="0" cy="0" r="3" fill="var(--petal-deep)"/>
+          </g>
+          <ellipse cx="166" cy="56" rx="7" ry="4" fill="var(--room-leaf)" transform="rotate(20 166 56)"/>
+        </svg>
+      </div>
+      <div>
+        <div class="tag-row" style="margin-bottom: 4px;">
+          <span class="badge">专注成长物 · 阶段 3 / 5</span>
+          <span class="badge muted">陪伴自习室同步绽放</span>
+        </div>
+        <h3>初棠的樱花枝 · 正在盛放</h3>
+        <div class="growth-bar-wrap">
+          <div class="growth-bar"><i></i></div>
+          <span>本周专注 <strong>145</strong> / 180 分钟 · 再完成 1 个番茄解锁「满枝盛开」</span>
+        </div>
+      </div>
+      <div class="growth-actions">
+        <button class="btn-outline" type="button">进入陪伴自习室 →</button>
+        <span class="unlock-hint">下一里程碑贴纸：「樱窗手记」（确定解锁）</span>
+      </div>
+    </section>
+  </main>
+
+  <nav class="mobile-dock" aria-label="底部导航">
+    <a class="active" href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>今天</a>
+    <a href="#"><svg class="icon" viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/></svg>地图</a>
+    <a href="#"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>自习</a>
+    <a href="#"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10h8M8 14h5"/></svg>收藏</a>
+    <a href="#"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>老师</a>
+  </nav>
+</body>
+</html>

@@ -45,6 +45,7 @@ import {
   normalizeMasteryStatus,
   toast,
 } from "../../ui";
+import { Sparkles, TrendingUp } from "../../ui/icons";
 import t from "../../locales/zh-CN.json";
 import { createPointPlanItem } from "../classroom/lesson-api";
 import { getPlan, learnerKeys } from "../learner/api";
@@ -89,7 +90,13 @@ function warningText(value: string) {
   return t.courses.warnings[value as keyof typeof t.courses.warnings] ?? value;
 }
 
-export function CourseHubLayout({ children }: { children: ReactNode }) {
+export function CourseHubLayout({
+  children,
+  hasChildHeading = false,
+}: {
+  children: ReactNode;
+  hasChildHeading?: boolean;
+}) {
   const courseId = useParams().courseId ?? "";
   const location = useLocation();
   const navigate = useNavigate();
@@ -198,6 +205,18 @@ export function CourseHubLayout({ children }: { children: ReactNode }) {
       active: location.pathname === `${base}/map`,
     },
     {
+      to: `${base}/analysis`,
+      label: t.app.titles.analysis,
+      icon: <TrendingUp size={15} aria-hidden="true" />,
+      active: location.pathname.startsWith(`${base}/analysis`),
+    },
+    {
+      to: `${base}/specialties`,
+      label: t.app.titles.specialties,
+      icon: <Sparkles size={15} aria-hidden="true" />,
+      active: location.pathname.startsWith(`${base}/specialties`),
+    },
+    {
       to: `${base}/solve`,
       label: t.courseHub.tabs.solve,
       icon: <Lightbulb size={15} aria-hidden="true" />,
@@ -280,9 +299,15 @@ export function CourseHubLayout({ children }: { children: ReactNode }) {
                   <BookOpen size={20} aria-hidden="true" />
                 </span>
                 <div className="grid min-w-0 flex-1 gap-1">
-                  <h1 className="line-clamp-2 break-words text-title font-semibold text-fg-primary sm:line-clamp-none sm:text-headline">
-                    {course.data.name}
-                  </h1>
+                  {hasChildHeading ? (
+                    <p className="line-clamp-2 break-words text-title font-semibold text-fg-primary sm:line-clamp-none sm:text-headline">
+                      {course.data.name}
+                    </p>
+                  ) : (
+                    <h1 className="line-clamp-2 break-words text-title font-semibold text-fg-primary sm:line-clamp-none sm:text-headline">
+                      {course.data.name}
+                    </h1>
+                  )}
                   <p className="text-caption text-fg-secondary sm:text-ui">{headerMeta}</p>
                 </div>
               </div>

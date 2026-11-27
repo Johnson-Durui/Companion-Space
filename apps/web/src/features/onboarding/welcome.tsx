@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
+import clsx from "clsx";
 import {
   api,
   bodyOf,
@@ -16,9 +17,13 @@ import {
   ArrowLeft,
   Badge,
   Button,
+  Calendar,
   Card,
+  Chip,
+  ChoiceCardGroup,
   Field,
   Play,
+  Select,
   Sparkles,
   Stepper,
   TextInput,
@@ -26,36 +31,90 @@ import {
   TutorAvatar,
   toast,
 } from "../../ui";
+import { applyAudienceTheme } from "../../styles/tutor-themes";
+import { listTracks, trackKeys, type TrackSummary } from "../analysis/api";
 import { TeacherPreview } from "../characters/teacher-preview";
 import { courseKeys, createCourse } from "../courses/api";
-import { getLearnerProfile, learnerKeys, saveLearnerProfile } from "../learner/api";
+import {
+  getLearnerProfile,
+  learnerKeys,
+  saveEnrollment,
+  saveLearnerProfile,
+} from "../learner/api";
 import { fetchSample, sampleKey } from "../replay/sample-api";
-import { ConnectWizard } from "../settings/connect-wizard";
+import { ConnectWizardDialog } from "../settings/connect-wizard";
+import { useReadiness } from "../settings/use-readiness";
 import { TutorRoster, TutorShowcase } from "../tutors/tutor-showcase";
 import { tutorGreeting } from "../tutors/use-active-tutor";
 import { useTutorSpeech } from "../voice/use-tutor-speech";
 import t from "../../locales/zh-CN.json";
 
 const copy = t.onboarding;
+const trackCopy = t.tracks;
 type OnboardingStep = 1 | 2 | 3 | 4;
+
+function pickDefaultCalendarDate(track: TrackSummary) {
+  const dates = track.calendar?.known_dates ?? [];
+  if (dates.length === 0) return null;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  return dates.find((entry) => entry.date >= todayIso) ?? dates[0];
+}
 
 export default function Welcome() {
   const navigate = useNavigate();
   const queries = useQueryClient();
+  const tracksQuery = useQuery({ queryKey: trackKeys.all, queryFn: listTracks, staleTime: 5 * 60_000 });
   const roster = useQuery({ queryKey: charactersKey, queryFn: fetchCharacters });
   const settings = useQuery({ queryKey: settingsKey, queryFn: fetchSettings });
   const profile = useQuery({ queryKey: learnerKeys.profile, queryFn: getLearnerProfile });
   const sample = useQuery({ queryKey: sampleKey, queryFn: fetchSample, staleTime: Infinity });
+  const readiness = useReadiness();
   const speech = useTutorSpeech();
 
   const [step, setStep] = useState<OnboardingStep>(1);
-  const [focused, setFocused] = useState<string>();
+  const [selectedTrackId, setSelectedTrackId] = useState<string>("");
+  const [grade, setGrade] = useState<number | null>(null);
+  const [region, setRegion] = useState("");
+  const [examVariant, setExamVariant] = useState("");
+  const [examDate, setExamDate] = useState("");
+  const [nickname, setNickname] = useState<string | null>(null);
+
+  const [focusedTutorId, setFocusedTutorId] = useState<string>();
   const [introSeq, setIntroSeq] = useState(0);
   const [tutorConfirmed, setTutorConfirmed] = useState(false);
-  const [nickname, setNickname] = useState<string | null>(null);
-  const [greetedName, setGreetedName] = useState("");
+
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [subjectId, setSubjectId] = useState("");
   const [courseName, setCourseName] = useState("");
   const [courseGoal, setCourseGoal] = useState("");
+
+  const tracks = useMemo(() => tracksQuery.data ?? [], [tracksQuery.data]);
+  const activeTrackId = selectedTrackId || profile.data?.track_id || tracks[0]?.id || "";
+  const selectedTrack = useMemo(
+    () => tracks.find((entry) => entry.id === activeTrackId) ?? null,
+    [tracks, activeTrackId],
+  );
+
+  useEffect(() => {
+    if (selectedTrack) {
+      applyAudienceTheme(selectedTrack.theme_band);
+    }
+  }, [selectedTrack]);
+
+  function selectTrack(track: TrackSummary) {
+    setSelectedTrackId(track.id);
+    applyAudienceTheme(track.theme_band);
+    setGrade(track.grades?.length ? track.grades[0] : null);
+    setExamVariant(track.variants?.length ? track.variants[0].id : "");
+    const defaultCal = pickDefaultCalendarDate(track);
+    setExamDate(defaultCal?.date ?? "");
+    const firstSub = track.subjects[0];
+    setSubjectId(firstSub?.id ?? "");
+    setCourseName(firstSub ? `${track.name} · ${firstSub.name}` : track.name);
+    if (track.suggested_tutors.length > 0) {
+      setFocusedTutorId(track.suggested_tutors[0]);
+    }
+  }
 
   const completeOnboarding = useMutation({
     mutationFn: async () =>
@@ -65,43 +124,66 @@ export default function Welcome() {
     },
   });
 
-  const saveTutor = useMutation({
-    mutationFn: async (character_id: string) =>
-      bodyOf(await api.PUT("/api/v2/settings/default-character", { body: { character_id } })),
-    onSuccess: () => {
-      void queries.invalidateQueries({ queryKey: settingsKey });
-      setTutorConfirmed(true);
-      toast.success(t.common.saved);
-    },
-  });
-
-  const saveNickname = useMutation({
-    mutationFn: async (nextNickname: string) => {
+  const saveProfileStep = useMutation({
+    mutationFn: async () => {
       const current = profile.data ?? {
         nickname: "",
-        level: "self_study" as const,
+        level: "senior" as const,
         pace: "normal" as const,
         encouragement: "normal" as const,
         preferred_style_id: "guided" as const,
         interests: [],
         approach_order: ["example", "intuition", "visual", "formal", "analogy", "contrast"] as const,
       };
+      const resolvedNickname = (nickname ?? current.nickname ?? "").trim();
+      const effectiveGrade =
+        selectedTrack?.grades?.length
+          ? (grade ?? selectedTrack.grades[0])
+          : null;
+      const effectiveVariant =
+        selectedTrack?.variants?.length
+          ? (examVariant || selectedTrack.variants[0].id)
+          : null;
       return saveLearnerProfile({
         ...current,
-        approach_order: [...(current.approach_order ?? ["example", "intuition", "visual", "formal", "analogy", "contrast"])],
-        nickname: nextNickname.trim(),
+        approach_order: [
+          ...(current.approach_order ?? ["example", "intuition", "visual", "formal", "analogy", "contrast"]),
+        ],
+        nickname: resolvedNickname,
+        level: selectedTrack?.learner_level ?? current.level,
+        track_id: selectedTrack?.id ?? current.track_id ?? null,
+        grade: effectiveGrade,
+        region: region.trim() || null,
+        exam_variant: effectiveVariant,
+        theme_band: selectedTrack?.theme_band ?? current.theme_band ?? null,
       });
     },
     onSuccess: (saved) => {
       queries.setQueryData(learnerKeys.profile, saved);
-      if (saved.nickname) {
-        setGreetedName(saved.nickname);
-        const greetText = copy.greetAfterNickname.replace("{name}", saved.nickname);
-        if (candidate) {
-          void speech.speak({ characterId: candidate.id, text: greetText });
+      if (selectedTrack) {
+        applyAudienceTheme(selectedTrack.theme_band);
+        const firstSub = selectedTrack.subjects[0];
+        if (!subjectId && firstSub) setSubjectId(firstSub.id);
+        if (!courseName.trim()) {
+          setCourseName(firstSub ? `${selectedTrack.name} · ${firstSub.name}` : selectedTrack.name);
         }
       }
       setStep(3);
+    },
+  });
+
+  const saveTutor = useMutation({
+    mutationFn: async (character_id: string) =>
+      bodyOf(await api.PUT("/api/v2/settings/default-character", { body: { character_id } })),
+    onSuccess: (_data, characterId) => {
+      void queries.invalidateQueries({ queryKey: settingsKey });
+      setTutorConfirmed(true);
+      toast.success(t.common.saved);
+      const savedName = (nickname ?? profile.data?.nickname ?? "").trim();
+      if (savedName) {
+        const greetText = copy.greetAfterNickname.replace("{name}", savedName);
+        void speech.speak({ characterId, text: greetText });
+      }
     },
   });
 
@@ -111,21 +193,76 @@ export default function Welcome() {
         name: courseName.trim(),
         goal: courseGoal.trim() || undefined,
       });
+      if (selectedTrack) {
+        const effectiveSubjectId = subjectId || selectedTrack.subjects[0]?.id || null;
+        const matchedSubject = selectedTrack.subjects.find((entry) => entry.id === effectiveSubjectId);
+        const calEntry = selectedTrack.calendar.known_dates.find((d) => d.date === examDate);
+        await saveEnrollment(created.id, {
+          goal_type: "exam",
+          exam_name: calEntry?.what ?? selectedTrack.name,
+          exam_date: examDate.trim() || null,
+          target_score: null,
+          full_score: matchedSubject?.full_score ?? 100,
+          weekly_days: [1, 2, 3, 4, 5],
+          session_minutes: selectedTrack.session_minutes_default,
+          self_level: "basic",
+          hard_units: [],
+          teacher_hints: "",
+          track_id: selectedTrack.id,
+          subject_id: effectiveSubjectId,
+          school_exams: [],
+          sprint_mode: false,
+        }).catch(() => {});
+      }
       await completeOnboarding.mutateAsync();
       return created;
     },
     onSuccess: (created) => {
       void queries.invalidateQueries({ queryKey: courseKeys.all });
+      void queries.invalidateQueries({ queryKey: courseKeys.dashboard });
       navigate(`/courses/${created.id}/setup`);
     },
   });
 
-  const characters = roster.data ?? [];
-  const selectedId = settings.data?.default_character_id;
-  const candidate =
-    characters.find((entry) => entry.id === (focused ?? selectedId)) ?? characters[0] ?? null;
+  const characters = useMemo(() => roster.data ?? [], [roster.data]);
+  const suggestedTutorIds = useMemo(
+    () => selectedTrack?.suggested_tutors ?? [],
+    [selectedTrack],
+  );
+  const suggestedSet = useMemo(() => new Set(suggestedTutorIds), [suggestedTutorIds]);
 
-  const progressSteps = copy.steps.map((label, idx) => {
+  const orderedCharacters = useMemo(() => {
+    if (suggestedTutorIds.length === 0) return characters;
+    const byId = new Map(characters.map((entry) => [entry.id, entry]));
+    const first: Character[] = [];
+    for (const id of suggestedTutorIds) {
+      const found = byId.get(id);
+      if (found) first.push(found);
+    }
+    const rest = characters.filter((entry) => !suggestedSet.has(entry.id));
+    return [...first, ...rest];
+  }, [characters, suggestedTutorIds, suggestedSet]);
+
+  const selectedCharacterId = settings.data?.default_character_id;
+  const candidate =
+    orderedCharacters.find((entry) => entry.id === (focusedTutorId ?? suggestedTutorIds[0] ?? selectedCharacterId)) ??
+    orderedCharacters[0] ??
+    null;
+
+  const matchedCalendarEntry = useMemo(() => {
+    if (!selectedTrack) return null;
+    const dates = selectedTrack.calendar.known_dates ?? [];
+    if (!examDate) return pickDefaultCalendarDate(selectedTrack);
+    return dates.find((entry) => entry.date === examDate) ?? null;
+  }, [selectedTrack, examDate]);
+
+  const stepLabels = [
+    trackCopy.stepTrack,
+    trackCopy.stepDetails,
+    trackCopy.stepTutor,
+    trackCopy.stepReady,
+  ];
+  const progressSteps = stepLabels.map((label, idx) => {
     const n = (idx + 1) as OnboardingStep;
     return {
       id: String(n),
@@ -141,19 +278,21 @@ export default function Welcome() {
 
   function handleSelectTutor(entry: Character) {
     saveTutor.reset();
-    setFocused(entry.id);
+    setFocusedTutorId(entry.id);
     setTutorConfirmed(false);
     setIntroSeq((seq) => seq + 1);
   }
 
-  function submitNickname(event: FormEvent) {
-    event.preventDefault();
-    const val = (nickname ?? profile.data?.nickname ?? "").trim();
-    if (!val) {
-      setStep(3);
-      return;
+  function handleStep1Continue() {
+    if (selectedTrack && !selectedTrackId) {
+      selectTrack(selectedTrack);
     }
-    saveNickname.mutate(val);
+    setStep(2);
+  }
+
+  function submitDetails(event: FormEvent) {
+    event.preventDefault();
+    saveProfileStep.mutate();
   }
 
   function submitCourse(event: FormEvent) {
@@ -161,6 +300,13 @@ export default function Welcome() {
     if (!courseName.trim()) return;
     createFirstCourse.mutate();
   }
+
+  const showRegionField = Boolean(
+    selectedTrack &&
+      (selectedTrack.interview_slots.includes("region") || selectedTrack.modules.includes("region_match")),
+  );
+
+  const isLoading = roster.isPending || settings.isPending || tracksQuery.isPending;
 
   return (
     <FocusShell
@@ -179,16 +325,240 @@ export default function Welcome() {
         />
       }
     >
-      {roster.isPending || settings.isPending ? <Loading /> : null}
+      {isLoading ? <Loading /> : null}
       {roster.isError ? <Problem error={roster.error} onRetry={() => void roster.refetch()} /> : null}
       {settings.isError ? <Problem error={settings.error} onRetry={() => void settings.refetch()} /> : null}
+      {tracksQuery.isError ? <Problem error={tracksQuery.error} onRetry={() => void tracksQuery.refetch()} /> : null}
 
-      {!roster.isPending && !settings.isPending && !roster.isError && !settings.isError ? (
+      {!isLoading && !roster.isError && !settings.isError && !tracksQuery.isError ? (
         <div className="grid gap-6" data-testid="onboarding-flow" data-step={step}>
-          {/* Step 1: Pick Tutor */}
-          {step === 1 && candidate ? (
+          {/* Step 1: Pick Track ("你在准备什么？") */}
+          {step === 1 ? (
+            <div className="grid gap-5" data-testid="welcome-step-track">
+              <div className="cs-bento-card flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-4 sm:px-6">
+                <div className="grid gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="accent">
+                      <Sparkles size={12} aria-hidden="true" />
+                      <span>{t.richUi.tutorStudioKicker}</span>
+                    </Badge>
+                    {t.richUi.welcomeHighlights.map((tag) => (
+                      <span
+                        key={tag}
+                        className="hidden sm:inline-flex rounded-full border border-line-subtle bg-surface-page/80 px-2.5 py-0.5 text-caption text-fg-secondary"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                  <h1 className="text-headline font-semibold text-fg-primary">{trackCopy.title}</h1>
+                  <p className="text-body text-fg-secondary">{trackCopy.subtitle}</p>
+                </div>
+                {sample.data ? (
+                  <Link className="button quiet w-full sm:w-auto min-h-11 shadow-1" to="/sample-lesson">
+                    <Play size={15} aria-hidden="true" />
+                    <span>{copy.trySampleNoConfig}</span>
+                  </Link>
+                ) : null}
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label={trackCopy.title}>
+                {tracks.map((track) => {
+                  const isSelected = selectedTrack?.id === track.id;
+                  const bandLabel =
+                    trackCopy.themeBandLabels[track.theme_band as keyof typeof trackCopy.themeBandLabels] ??
+                    track.theme_band;
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      data-testid={`track-card-${track.id}`}
+                      data-theme-band={track.theme_band}
+                      onClick={() => selectTrack(track)}
+                      className={clsx(
+                        "grid content-between gap-3 rounded-lg border p-4 text-left transition-colors duration-fast",
+                        isSelected
+                          ? "border-accent bg-accent-soft/40 shadow-2 ring-2 ring-accent/30"
+                          : "border-line-subtle bg-surface-card hover:border-line-default hover:bg-surface-sunken/40",
+                      )}
+                    >
+                      <div className="grid gap-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <strong className="text-title font-semibold text-fg-primary">{track.name}</strong>
+                          <Badge tone={isSelected ? "accent" : "neutral"}>{bandLabel}</Badge>
+                        </div>
+                        {track.subtitle || track.description ? (
+                          <p className="text-ui text-fg-secondary">{track.subtitle ?? track.description}</p>
+                        ) : null}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-fg-tertiary">
+                        <span>
+                          {trackCopy.sessionDefaultHint.replace("{min}", String(track.session_minutes_default))}
+                        </span>
+                        <span>{track.subjects.slice(0, 3).map((s) => s.name).join(" · ")}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  disabled={!selectedTrack}
+                  onClick={handleStep1Continue}
+                  data-testid="welcome-track-continue"
+                >
+                  {copy.continue}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {/* Step 2: Grade / Region / Variant / Exam Date + Nickname */}
+          {step === 2 && selectedTrack ? (
+            <Card padding="lg" className="cs-featured-card grid gap-5" data-testid="welcome-step-details">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<ArrowLeft size={15} aria-hidden="true" />}
+                  onClick={() => setStep(1)}
+                >
+                  {copy.back}
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="accent">{selectedTrack.name}</Badge>
+                  <Badge tone="neutral">
+                    {trackCopy.themeBandLabels[selectedTrack.theme_band as keyof typeof trackCopy.themeBandLabels]}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="grid gap-1.5">
+                <h1 className="text-headline font-semibold text-fg-primary">{trackCopy.stepDetails}</h1>
+                <p className="text-body text-fg-secondary">{selectedTrack.subtitle ?? trackCopy.subtitle}</p>
+              </div>
+
+              <form className="grid gap-4 max-w-xl" onSubmit={submitDetails}>
+                {selectedTrack.grades?.length ? (
+                  <div className="grid gap-1.5">
+                    <span className="text-ui font-medium text-fg-primary">{trackCopy.gradeLabel}</span>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedTrack.grades.map((g) => (
+                        <Chip
+                          key={g}
+                          selected={(grade ?? selectedTrack.grades?.[0]) === g}
+                          onClick={() => setGrade(g)}
+                        >
+                          {`${g} 年级`}
+                        </Chip>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {selectedTrack.variants?.length ? (
+                  <div className="grid gap-1.5">
+                    <span className="text-ui font-medium text-fg-primary">{trackCopy.variantLabel}</span>
+                    <ChoiceCardGroup
+                      label={trackCopy.variantLabel}
+                      showKey={false}
+                      value={examVariant || selectedTrack.variants[0].id}
+                      onChange={(val) => setExamVariant(String(val))}
+                      options={selectedTrack.variants.map((v) => ({
+                        key: v.id,
+                        text: v.description ? `${v.name} — ${v.description}` : v.name,
+                      }))}
+                    />
+                  </div>
+                ) : null}
+
+                {showRegionField ? (
+                  <Field label={trackCopy.regionLabel}>
+                    <TextInput
+                      name="region"
+                      value={region}
+                      onChange={(event) => setRegion(event.target.value)}
+                      placeholder={trackCopy.regionPlaceholder}
+                      maxLength={40}
+                    />
+                  </Field>
+                ) : null}
+
+                <div className="grid gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-ui font-medium text-fg-primary">
+                      <Calendar size={14} aria-hidden="true" />
+                      <span>{trackCopy.examDateLabel}</span>
+                    </span>
+                    {matchedCalendarEntry ? (
+                      matchedCalendarEntry.verified ? (
+                        <Badge tone="info" data-testid="verified-date-badge">
+                          {trackCopy.verifiedDateBadge}
+                        </Badge>
+                      ) : (
+                        <Badge tone="warn" data-testid="unverified-date-badge">
+                          {trackCopy.unverifiedDateBadge}
+                        </Badge>
+                      )
+                    ) : null}
+                  </div>
+                  <TextInput
+                    name="exam_date"
+                    type="date"
+                    value={examDate}
+                    onChange={(event) => setExamDate(event.target.value)}
+                  />
+                  {selectedTrack.calendar.known_dates.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {selectedTrack.calendar.known_dates.slice(0, 4).map((entry) => (
+                        <Chip
+                          key={`${entry.date}-${entry.what}`}
+                          selected={examDate === entry.date}
+                          onClick={() => setExamDate(entry.date)}
+                        >
+                          {`${entry.what} (${entry.date})`}
+                        </Chip>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+
+                <Field label={t.learner.nickname}>
+                  <TextInput
+                    name="nickname"
+                    value={nickname ?? profile.data?.nickname ?? ""}
+                    onChange={(event) => setNickname(event.target.value)}
+                    placeholder={copy.nicknamePlaceholder}
+                    maxLength={80}
+                  />
+                </Field>
+
+                {saveProfileStep.isError ? <Problem error={saveProfileStep.error} /> : null}
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    pending={saveProfileStep.isPending}
+                    data-testid="welcome-details-continue"
+                  >
+                    {copy.continue}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          ) : null}
+
+          {/* Step 3: Suggested Tutors first, ALL 16 tutors freely selectable */}
+          {step === 3 && candidate ? (
             tutorConfirmed ? (
-              <Card padding="lg" className="grid gap-6 text-center sm:text-left">
+              <Card padding="lg" className="grid gap-6 text-center sm:text-left" data-testid="welcome-tutor-confirmed">
                 <div className="grid items-center gap-6 sm:grid-cols-[200px_1fr]">
                   <div className="mx-auto w-44 sm:w-full" data-testid="teacher-stage">
                     <TeacherPreview key={candidate.id} character={candidate} />
@@ -201,46 +571,58 @@ export default function Welcome() {
                       {tutorGreeting(candidate) || copy.greetHint}
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-3 pt-2 sm:justify-start">
-                      <Button variant="primary" size="lg" onClick={() => setStep(2)}>
+                      <Button variant="primary" size="lg" onClick={() => setStep(4)}>
                         {copy.startFirstCourse}
                       </Button>
-                      {sample.data ? (
-                        <Link className="button quiet" to="/sample-lesson">
-                          <Play size={15} aria-hidden="true" />
-                          <span>{copy.trySampleNoConfig}</span>
-                        </Link>
-                      ) : null}
+                      <Button variant="ghost" onClick={() => setTutorConfirmed(false)}>
+                        {copy.back}
+                      </Button>
                     </div>
                   </div>
                 </div>
               </Card>
             ) : (
-              <div className="grid gap-4">
-                <div className="cs-bento-card flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 sm:px-5 sm:py-3.5">
-                  <div className="grid gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone="accent">
-                        <Sparkles size={12} aria-hidden="true" />
-                        <span>{t.richUi.tutorStudioKicker}</span>
-                      </Badge>
-                      {t.richUi.welcomeHighlights.map((tag) => (
-                        <span
-                          key={tag}
-                          className="hidden sm:inline-flex rounded-full border border-line-subtle bg-surface-page/80 px-2.5 py-0.5 text-caption text-fg-secondary"
-                        >
-                          {tag}
-                        </span>
-                      ))}
+              <div className="grid gap-4" data-testid="welcome-step-tutor">
+                <div className="cs-bento-card flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 sm:px-5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      leftIcon={<ArrowLeft size={15} aria-hidden="true" />}
+                      onClick={() => setStep(2)}
+                    >
+                      {copy.back}
+                    </Button>
+                    <div className="grid gap-0.5">
+                      <h1 className="text-title font-semibold text-fg-primary">{t.welcome.heading}</h1>
+                      <p className="text-caption text-fg-secondary">
+                        {trackCopy.allTutorsHint.replace("{count}", String(orderedCharacters.length))}
+                      </p>
                     </div>
-                    <h1 className="text-headline font-semibold text-fg-primary">{t.welcome.heading}</h1>
                   </div>
-                  {sample.data ? (
-                    <Link className="button quiet w-full sm:w-auto min-h-11 shadow-1" to="/sample-lesson">
-                      <Play size={15} aria-hidden="true" />
-                      <span>{copy.trySampleNoConfig}</span>
-                    </Link>
+                  {suggestedSet.has(candidate.id) ? (
+                    <Badge tone="accent" data-testid="tutor-suggested-badge">
+                      {trackCopy.suggestedBadge}
+                    </Badge>
                   ) : null}
                 </div>
+
+                {suggestedTutorIds.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2" data-testid="suggested-tutors-strip">
+                    <Badge tone="accent">{trackCopy.suggestedBadge}</Badge>
+                    {orderedCharacters
+                      .filter((entry) => suggestedSet.has(entry.id))
+                      .map((entry) => (
+                        <Chip
+                          key={entry.id}
+                          selected={candidate.id === entry.id}
+                          onClick={() => handleSelectTutor(entry)}
+                        >
+                          {entry.name}
+                        </Chip>
+                      ))}
+                  </div>
+                ) : null}
 
                 <TutorShowcase
                   character={candidate}
@@ -254,9 +636,9 @@ export default function Welcome() {
                 {saveTutor.isError ? <Problem error={saveTutor.error} /> : null}
 
                 <TutorRoster
-                  characters={characters}
+                  characters={orderedCharacters}
                   selectedId={candidate.id}
-                  currentId={selectedId}
+                  currentId={selectedCharacterId}
                   onSelect={handleSelectTutor}
                   showImportTile={false}
                 />
@@ -264,148 +646,111 @@ export default function Welcome() {
             )
           ) : null}
 
-          {/* Step 2: Nickname */}
-          {step === 2 ? (
-            <Card padding="lg" className="cs-featured-card grid gap-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  leftIcon={<ArrowLeft size={15} aria-hidden="true" />}
-                  onClick={() => setStep(1)}
-                >
-                  {copy.back}
-                </Button>
-                {candidate ? (
-                  <span className="inline-flex items-center gap-2 rounded-full border border-line-subtle bg-surface-card px-3 py-1 text-caption font-medium text-fg-secondary shadow-1">
-                    <TutorAvatar src={candidate.appearance.src} name={candidate.name} size="sm" />
-                    <span>{candidate.name}</span>
-                  </span>
-                ) : null}
-              </div>
-              <div className="grid gap-1.5">
-                <h1 className="text-headline font-semibold text-fg-primary">{copy.nicknameTitle}</h1>
-                <p className="text-body text-fg-secondary">{copy.nicknameHint}</p>
-              </div>
-              <form className="grid gap-4 max-w-md" onSubmit={submitNickname}>
-                <Field label={t.learner.nickname}>
-                  <TextInput
-                    name="nickname"
-                    value={nickname ?? profile.data?.nickname ?? ""}
-                    onChange={(event) => setNickname(event.target.value)}
-                    placeholder={copy.nicknamePlaceholder}
-                    maxLength={80}
-                    autoFocus
-                  />
-                </Field>
-                {saveNickname.isError ? <Problem error={saveNickname.error} /> : null}
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button type="submit" variant="primary" pending={saveNickname.isPending}>
-                    {copy.continue}
-                  </Button>
-                  <Button variant="ghost" onClick={() => setStep(3)}>
-                    {copy.skip}
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          ) : null}
-
-          {/* Step 3: Connect AI Service */}
-          {step === 3 ? (
-            <div className="grid gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  leftIcon={<ArrowLeft size={15} aria-hidden="true" />}
-                  onClick={() => setStep(2)}
-                >
-                  {copy.back}
-                </Button>
-                {greetedName ? (
-                  <p role="status" className="text-ui text-accent-strong font-medium">
-                    {copy.greetAfterNickname.replace("{name}", greetedName)}
-                  </p>
-                ) : null}
-              </div>
-              <div className="grid gap-1">
-                <h1 className="text-headline font-semibold text-fg-primary">{t.connectWizard.title}</h1>
-                <p className="text-ui text-fg-secondary">
-                  {copy.connectLaterNote} {copy.connectLaterBlocked}
-                </p>
-              </div>
-              <ConnectWizard
-                onComplete={() => setStep(4)}
-                onSkip={() => {
-                  void completeOnboarding.mutateAsync().catch(() => {});
-                  setStep(4);
-                }}
-                skipLabel={copy.connectLater}
-                doneLabel={copy.continue}
-              />
-            </div>
-          ) : null}
-
-          {/* Step 4: First Course */}
+          {/* Step 4: Optional AI Connection + First Course */}
           {step === 4 ? (
-            <Card padding="lg" className="cs-featured-card grid gap-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  leftIcon={<ArrowLeft size={15} aria-hidden="true" />}
-                  onClick={() => setStep(3)}
-                >
-                  {copy.back}
-                </Button>
-                {candidate ? (
-                  <span className="inline-flex items-center gap-2 rounded-full border border-line-subtle bg-surface-card px-3 py-1 text-caption font-medium text-fg-secondary shadow-1">
-                    <TutorAvatar src={candidate.appearance.src} name={candidate.name} size="sm" />
-                    <span>{candidate.name}</span>
-                  </span>
-                ) : null}
-              </div>
-              <div className="grid gap-1.5">
-                <h1 className="text-headline font-semibold text-fg-primary">{copy.firstCourseTitle}</h1>
-                <p className="text-body text-fg-secondary">{copy.firstCourseHint}</p>
-              </div>
-              <form className="grid gap-4 max-w-lg" onSubmit={submitCourse}>
-                <Field label={t.courses.name} required>
-                  <TextInput
-                    name="name"
-                    value={courseName}
-                    onChange={(event) => setCourseName(event.target.value)}
-                    placeholder={copy.courseNamePlaceholder}
-                    maxLength={120}
-                    required
-                    autoFocus
-                  />
-                </Field>
-                <Field label={t.courses.goal}>
-                  <Textarea
-                    name="goal"
-                    rows={2}
-                    value={courseGoal}
-                    onChange={(event) => setCourseGoal(event.target.value)}
-                    placeholder={copy.courseGoalPlaceholder}
-                    maxLength={500}
-                  />
-                </Field>
-                {createFirstCourse.isError ? <Problem error={createFirstCourse.error} /> : null}
-                <div className="flex flex-wrap items-center gap-3">
+            <div className="grid gap-5" data-testid="welcome-step-ready">
+              <Card padding="lg" className="cs-featured-card grid gap-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <Button
-                    type="submit"
-                    variant="primary"
-                    size="lg"
-                    pending={createFirstCourse.isPending}
-                    disabled={!courseName.trim()}
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={<ArrowLeft size={15} aria-hidden="true" />}
+                    onClick={() => {
+                      setTutorConfirmed(false);
+                      setStep(3);
+                    }}
                   >
-                    {copy.createAndPrepare}
+                    {copy.back}
+                  </Button>
+                  {candidate ? (
+                    <span className="inline-flex items-center gap-2 rounded-full border border-line-subtle bg-surface-card px-3 py-1 text-caption font-medium text-fg-secondary shadow-1">
+                      <TutorAvatar src={candidate.appearance.src} name={candidate.name} size="sm" />
+                      <span>{candidate.name}</span>
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="grid gap-1.5">
+                  <h1 className="text-headline font-semibold text-fg-primary">{copy.firstCourseTitle}</h1>
+                  <p className="text-body text-fg-secondary">{copy.firstCourseHint}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-sunken/45 px-4 py-3">
+                  <div className="grid gap-0.5">
+                    <span className="text-ui font-medium text-fg-primary">{t.connectWizard.title}</span>
+                    <span className="text-caption text-fg-secondary">{copy.connectLaterNote}</span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant={readiness.readyForLessons ? "secondary" : "primary"}
+                    size="sm"
+                    onClick={() => setConnectOpen(true)}
+                  >
+                    {readiness.readyForLessons ? t.connectWizard.readyTitle : t.welcome.connect}
                   </Button>
                 </div>
-              </form>
-            </Card>
+
+                <form className="grid gap-4 max-w-lg" onSubmit={submitCourse}>
+                  {selectedTrack && selectedTrack.subjects.length > 0 ? (
+                    <Field label={trackCopy.subjectLabel}>
+                      <Select
+                        value={subjectId || selectedTrack.subjects[0].id}
+                        onValueChange={(nextSub) => {
+                          setSubjectId(nextSub);
+                          const matched = selectedTrack.subjects.find((s) => s.id === nextSub);
+                          if (matched) {
+                            setCourseName(`${selectedTrack.name} · ${matched.name}`);
+                          }
+                        }}
+                        options={selectedTrack.subjects.map((sub) => ({
+                          value: sub.id,
+                          label: sub.name,
+                        }))}
+                      />
+                    </Field>
+                  ) : null}
+
+                  <Field label={t.courses.name} required>
+                    <TextInput
+                      name="name"
+                      value={courseName}
+                      onChange={(event) => setCourseName(event.target.value)}
+                      placeholder={copy.courseNamePlaceholder}
+                      maxLength={120}
+                      required
+                    />
+                  </Field>
+
+                  <Field label={t.courses.goal}>
+                    <Textarea
+                      name="goal"
+                      rows={2}
+                      value={courseGoal}
+                      onChange={(event) => setCourseGoal(event.target.value)}
+                      placeholder={copy.courseGoalPlaceholder}
+                      maxLength={500}
+                    />
+                  </Field>
+
+                  {createFirstCourse.isError ? <Problem error={createFirstCourse.error} /> : null}
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      pending={createFirstCourse.isPending}
+                      disabled={!courseName.trim()}
+                      data-testid="welcome-create-course-btn"
+                    >
+                      {copy.createAndPrepare}
+                    </Button>
+                  </div>
+                </form>
+              </Card>
+
+              <ConnectWizardDialog open={connectOpen} onOpenChange={setConnectOpen} />
+            </div>
           ) : null}
         </div>
       ) : null}

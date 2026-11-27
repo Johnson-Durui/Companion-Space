@@ -22,10 +22,21 @@ type AudioMeta = { format: Format; rate: number; browserVoice?: BrowserVoice };
 type Room = Awaited<ReturnType<typeof fetchLesson>>;
 type Command = (type: string, data?: Record<string, unknown>) => boolean;
 export type ClassroomConflict = "other_tab" | "taken_over" | null;
+export interface FocusNudgeNotice {
+  level: string;
+  message: string;
+  seq: number;
+}
+export interface FocusStateWireInput {
+  state: string;
+  away_ms: number;
+  source: string;
+}
 type Connection = {
   start: (audio: boolean) => Promise<void>;
   reconnect: (options?: { takeover?: boolean }) => Promise<void>;
   send: Command;
+  sendFocusState: (payload: FocusStateWireInput) => boolean;
   interrupt: () => boolean;
   pause: (fromTabAway?: boolean) => void;
   upload: (frame: ArrayBuffer) => void;
@@ -102,6 +113,7 @@ export function useClassroom(
   const [textHold, setTextHoldState] = useState(false);
   const [ending, setEnding] = useState(false);
   const [hasFirstBeat, setHasFirstBeat] = useState(false);
+  const [latestFocusNudge, setLatestFocusNudge] = useState<FocusNudgeNotice | null>(null);
 
   const askSeqRef = useRef<number | undefined>(undefined);
   askSeqRef.current = classroom.askSeq;
@@ -732,6 +744,20 @@ export function useClassroom(
         case "prefill":
           setPrefill(event.data as Prefill);
           return;
+        case "cue": {
+          if (typeof event.data.focus_level === "string") {
+            const level = event.data.focus_level;
+            const message = typeof event.data.message === "string" ? event.data.message : "";
+            setLatestFocusNudge({ level, message, seq: event.seq || Date.now() });
+          }
+          break;
+        }
+        case "focus.nudge": {
+          const level = typeof event.data.level === "string" ? event.data.level : "L2";
+          const message = typeof event.data.message === "string" ? event.data.message : "";
+          setLatestFocusNudge({ level, message, seq: event.seq || Date.now() });
+          return;
+        }
         case "recap":
           setEnding(false);
           setRecap(event.data);
@@ -833,8 +859,17 @@ export function useClassroom(
         if (type === "lesson.control" && data?.action === "end") {
           setEnding(true);
         }
-        if (type !== "student.activity") firstSound = performance.now();
+        if (type !== "student.activity" && type !== "focus.state") firstSound = performance.now();
         return send(type, data);
+      },
+      // G-I5 & G-I6: Strictly allowlisted 3-key focus.state emitter; never triggers student.activity.
+      sendFocusState(payload) {
+        const awayMs = Math.min(86_400_000, Math.max(0, Math.round(Number(payload.away_ms) || 0)));
+        return send("focus.state", {
+          state: payload.state,
+          away_ms: awayMs,
+          source: payload.source,
+        });
       },
       async start(withAudio) {
         setError("");
@@ -969,9 +1004,12 @@ export function useClassroom(
     textHold,
     ending,
     hasFirstBeat,
+    latestFocusNudge,
+    clearFocusNudge: () => setLatestFocusNudge(null),
     start: (audio: boolean) => connection.current?.start(audio),
     reconnect: (options?: { takeover?: boolean }) => connection.current?.reconnect(options),
     send: (type: string, data?: Record<string, unknown>) => connection.current?.send(type, data) ?? false,
+    sendFocusState: (payload: FocusStateWireInput) => connection.current?.sendFocusState(payload) ?? false,
     pause: () => connection.current?.pause(false),
     interrupt: () => connection.current?.interrupt() ?? false,
     upload: (frame: ArrayBuffer) => connection.current?.upload(frame),

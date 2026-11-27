@@ -1,0 +1,357 @@
+@layer components {
+  /* === Derived Atmospheric Visual Tokens (pure var(--*) & color-mix, zero hex literals) === */
+  .vis-room {
+    --vis-room-glow: color-mix(in srgb, var(--accent) 14%, transparent);
+    --vis-room-warm: color-mix(in srgb, var(--warn) 14%, transparent);
+    --vis-room-sky: color-mix(in srgb, var(--info-soft) 72%, var(--surface-page));
+    --vis-room-wood: color-mix(in srgb, var(--retry) 28%, var(--border-default));
+    --vis-room-leaf: color-mix(in srgb, var(--ok) 48%, var(--surface-card));
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--accent-soft) 45%, var(--surface-page)) 0%,
+      var(--surface-page) 56%,
+      color-mix(in srgb, var(--surface-sunken) 65%, var(--surface-page)) 100%
+    );
+  }
+
+  .vis-room[data-tod="morning"] {
+    --vis-room-glow: color-mix(in srgb, var(--warn) 18%, transparent);
+    --vis-room-sky: color-mix(in srgb, var(--info-soft) 80%, var(--surface-card));
+  }
+
+  .vis-room[data-tod="afternoon"] {
+    --vis-room-glow: color-mix(in srgb, var(--accent) 15%, transparent);
+    --vis-room-warm: color-mix(in srgb, var(--warn) 18%, transparent);
+  }
+
+  .vis-room[data-tod="evening"] {
+    --vis-room-glow: color-mix(in srgb, var(--retry) 20%, transparent);
+    --vis-room-warm: color-mix(in srgb, var(--warn) 22%, transparent);
+    --vis-room-sky: color-mix(in srgb, var(--retry-soft) 75%, var(--surface-sunken));
+  }
+
+  .vis-room[data-tod="night"] {
+    --vis-room-glow: color-mix(in srgb, var(--accent-on-dark) 18%, transparent);
+    --vis-room-warm: color-mix(in srgb, var(--warn) 16%, transparent);
+    --vis-room-sky: color-mix(in srgb, var(--text-primary) 22%, var(--surface-sunken));
+  }
+
+  .vis-room[data-intensity="subtle"] .vis-room-scene {
+    opacity: 0.45;
+  }
+
+  .vis-room-scene {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .vis-room-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(8px) saturate(0.72);
+    transform: scale(1.06);
+    opacity: 0.34;
+  }
+
+  .vis-room-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface-page) 52%, transparent) 0%,
+      color-mix(in srgb, var(--surface-page) 84%, transparent) 100%
+    );
+  }
+
+  .vis-room-content {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* === Journey Map === */
+  .vis-map {
+    display: grid;
+    gap: 1rem;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .vis-map-island {
+    position: relative;
+    border-radius: var(--radius-xl);
+    border: 1.5px solid var(--border-subtle);
+    background: var(--surface-card);
+    box-shadow: var(--elev-1);
+    padding: 1.25rem;
+    display: grid;
+    gap: 1rem;
+  }
+
+  .vis-map-island[data-status="completed"] {
+    border-color: color-mix(in srgb, var(--mastery-mastered) 42%, var(--border-subtle));
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--ok-soft) 55%, var(--surface-card)) 0%,
+      var(--surface-card) 100%
+    );
+  }
+
+  .vis-map-island[data-status="active"] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), var(--elev-2);
+  }
+
+  .vis-map-island[data-status="upcoming"] {
+    border-style: dashed;
+    background: color-mix(in srgb, var(--surface-sunken) 52%, var(--surface-card));
+  }
+
+  .vis-map-trail {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.875rem;
+  }
+
+  .vis-map-node {
+    position: relative;
+    flex: 1 1 7.5rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.4rem;
+    border-radius: var(--radius-lg);
+    border: 1.5px solid transparent;
+    background: transparent;
+    transition: background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      transform var(--dur-instant) var(--ease-out);
+  }
+
+  .vis-map-node:hover {
+    background: var(--surface-sunken);
+  }
+
+  .vis-map-node:active {
+    transform: scale(0.97);
+  }
+
+  .vis-map-node[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .vis-map-orb {
+    position: relative;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 0.875rem;
+    border: 2.5px solid var(--surface-card);
+    box-shadow: var(--elev-1);
+    flex: none;
+  }
+
+  .vis-map-orb[data-mastery="mastered"] {
+    background: var(--mastery-mastered);
+    color: var(--on-accent);
+  }
+
+  .vis-map-orb[data-mastery="fragile"] {
+    background: var(--mastery-fragile);
+    color: var(--on-accent);
+  }
+
+  .vis-map-orb[data-mastery="learning"] {
+    background: var(--mastery-learning);
+    color: var(--on-accent);
+  }
+
+  .vis-map-orb[data-mastery="weak"] {
+    background: var(--danger);
+    color: var(--on-accent);
+    box-shadow: 0 0 0 3px var(--surface-card), 0 0 0 6px var(--danger-soft);
+  }
+
+  .vis-map-orb[data-mastery="unseen"] {
+    background: var(--surface-card);
+    color: var(--mastery-unseen);
+    border: 2px dashed var(--mastery-unseen);
+    box-shadow: none;
+  }
+
+  .vis-map-gate {
+    flex: 1 1 8.5rem;
+    min-width: 0;
+    padding: 0.75rem 0.875rem;
+    border-radius: var(--radius-lg);
+    border: 1.5px solid var(--warn);
+    background: linear-gradient(180deg, var(--warn-soft) 0%, var(--surface-card) 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.3rem;
+    transition: transform var(--dur-instant) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .vis-map-gate[data-gate-status="ready"] {
+    border-color: var(--accent);
+    background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface-card) 100%);
+  }
+
+  .vis-map-gate[data-gate-status="locked"] {
+    border-color: var(--border-default);
+    border-style: dashed;
+    background: var(--surface-card);
+  }
+
+  @media (max-width: 47.99rem) {
+    .vis-map-island {
+      padding: 1rem;
+    }
+
+    .vis-map-trail {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .vis-map-node {
+      flex-direction: row;
+      text-align: left;
+      padding: 0.5rem;
+      gap: 0.75rem;
+    }
+
+    .vis-map-gate {
+      flex-direction: row;
+      text-align: left;
+      gap: 0.75rem;
+    }
+  }
+
+  /* === Tutor Peek === */
+  .vis-peek-edge {
+    position: absolute;
+    top: -1.4rem;
+    right: 1rem;
+    z-index: var(--z-sticky);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.3rem 0.85rem 0.3rem 0.35rem;
+    border-radius: 999px;
+    background: var(--surface-card);
+    border: 1.5px solid var(--border-subtle);
+    box-shadow: var(--elev-2);
+    max-width: calc(100% - 2rem);
+  }
+
+  /* === Celebratory Micro-Burst & Sidekick Motion === */
+  @keyframes vis-spark-pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+    40% {
+      opacity: 1;
+      transform: scale(1.04);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes vis-pet-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-3px);
+    }
+  }
+
+  @keyframes vis-pet-hop {
+    0%,
+    100% {
+      transform: translateY(0) scale(1);
+    }
+    40% {
+      transform: translateY(-6px) scale(1.03);
+    }
+  }
+
+  @keyframes vis-orbit-pulse {
+    0%,
+    100% {
+      opacity: 0.75;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  .vis-burst-enter {
+    animation: vis-spark-pop var(--dur-slow) var(--ease-out) both;
+  }
+
+  .vis-pet-anim-idle {
+    animation: vis-pet-float 3.2s var(--ease-in-out) infinite;
+  }
+
+  .vis-pet-anim-celebrate,
+  .vis-pet-anim-transform {
+    animation: vis-pet-hop 0.75s var(--ease-out) 2;
+  }
+
+  .vis-growth-glow {
+    animation: vis-orbit-pulse 3.6s var(--ease-in-out) infinite;
+  }
+
+  /* G-I12: Strict prefers-reduced-motion degradation (clean layered overrides) */
+  [data-reduced-motion="true"] .vis-burst-enter,
+  [data-reduced-motion="true"] .vis-pet-anim-idle,
+  [data-reduced-motion="true"] .vis-pet-anim-celebrate,
+  [data-reduced-motion="true"] .vis-pet-anim-transform,
+  [data-reduced-motion="true"] .vis-growth-glow {
+    animation: none;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vis-burst-enter,
+    .vis-pet-anim-idle,
+    .vis-pet-anim-celebrate,
+    .vis-pet-anim-transform,
+    .vis-growth-glow {
+      animation: none;
+      transform: none;
+    }
+
+    .vis-map-node,
+    .vis-map-gate {
+      transition-property: opacity, background-color, border-color;
+    }
+
+    .vis-map-node:active {
+      transform: none;
+    }
+  }
+}

@@ -396,7 +396,7 @@ def seed_u5_loop_course(container):
                 course_id,
                 json.dumps(
                     {
-                        "goal": "exam",
+                        "goal_type": "exam",
                         "exam_name": "期末考试",
                         "exam_date": (now_dt + timedelta(days=24)).date().isoformat(),
                         "full_score": 100,

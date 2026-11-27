@@ -69,11 +69,25 @@ import {
   type MicrophoneErrorKind,
 } from "../../audio";
 import t from "../../locales/zh-CN.json";
+import { Eye, Smartphone } from "../../ui/icons";
 import { toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
 import { createSidecarConnector } from "../characters/sidecar-connector";
 import { courseKeys } from "../courses/api";
+import {
+  CameraPresenceBar,
+  OverheadCamCapture,
+  useFocusChannel,
+  type FocusWirePayload,
+} from "../focus";
 import { learnerKeys } from "../learner/api";
 import { addNoteBlock, notesKeys } from "../notes/api";
+import {
+  fetchScenePacks,
+  logSceneUsage,
+  ScenePackPlayer,
+  type ScenePackSummary,
+} from "../scenes";
+import { MicroBurst, SidekickPet, type SidekickPetState } from "../visuals";
 import { AnswerTray } from "./answer-tray";
 import { BoardPanel, formatDividerText } from "./board-panel";
 import { ControlDock } from "./control-dock";
@@ -275,6 +289,16 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const [transcriptOpen, setTranscriptOpen] = useState<boolean>(() =>
     typeof window !== "undefined" ? window.innerWidth >= 1600 : false,
   );
+  const [cameraPresenceEnabled, setCameraPresenceEnabled] = useState(false);
+  const [cameraConsentGranted, setCameraConsentGranted] = useState(false);
+  const [companionToolsOpen, setCompanionToolsOpen] = useState(false);
+  const [overheadOpen, setOverheadOpen] = useState(false);
+  const [sceneDialogOpen, setSceneDialogOpen] = useState(false);
+  const [activeScene, setActiveScene] = useState<ScenePackSummary | null>(null);
+  const [scenesLoading, setScenesLoading] = useState(false);
+  const [burstSeq, setBurstSeq] = useState(0);
+  const [burstCount, setBurstCount] = useState(0);
+  const [burstVisible, setBurstVisible] = useState(false);
 
   const effectiveViewMode: StageViewMode = isCompactTablet
     ? (storedViewMode ?? "board-first")
@@ -344,6 +368,9 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       if (verdict === "correct") {
         consecutiveCorrectRef.current += 1;
         lastVerdictWasWrongRef.current = false;
+        setBurstCount(consecutiveCorrectRef.current);
+        setBurstSeq((prev) => prev + 1);
+        setBurstVisible(true);
       } else {
         consecutiveCorrectRef.current = 0;
         lastVerdictWasWrongRef.current = true;
@@ -359,7 +386,53 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     [triggerFastAction, triggerFastOneShot],
   );
 
+  useEffect(() => {
+    if (burstSeq === 0) return;
+    const timer = window.setTimeout(() => setBurstVisible(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [burstSeq]);
+
   const live = useClassroom(id, onSpeechLevel, onSpeechChunk, onJudgePreview);
+  const liveEnded = Boolean(
+    live.recap || live.room?.status === "done" || live.room?.status === "abandoned",
+  );
+  const focusChannelEnabled = Boolean(
+    live.started && live.connected && !live.classroom.paused && !liveEnded,
+  );
+  const emitFocusState = useCallback(
+    (payload: FocusWirePayload) => {
+      live.sendFocusState({
+        state: payload.state,
+        away_ms: Math.min(86_400_000, Math.max(0, Math.round(payload.away_ms))),
+        source: payload.source,
+      });
+    },
+    [live],
+  );
+  const focusChannel = useFocusChannel({
+    enabled: focusChannelEnabled,
+    intensity: "standard",
+    cameraEnabled: cameraPresenceEnabled,
+    cameraConsentGranted,
+    sendFocusState: emitFocusState,
+  });
+
+  const handleOpenSceneHook = useCallback(() => {
+    setCompanionToolsOpen(false);
+    setSceneDialogOpen(true);
+    if (activeScene || scenesLoading) return;
+    setScenesLoading(true);
+    void fetchScenePacks({ use: "unit_hook" })
+      .then((res) => {
+        setActiveScene(res.scenes[0] ?? null);
+      })
+      .catch(() => {
+        setActiveScene(null);
+      })
+      .finally(() => {
+        setScenesLoading(false);
+      });
+  }, [activeScene, scenesLoading]);
   const voice = useQuery({
     queryKey: voiceStatusKey,
     queryFn: async () => bodyOf(await api.GET("/api/v2/voice/status")),
@@ -556,8 +629,9 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     if (phase === "awaiting" && live.classroom.askSeq !== undefined && live.classroom.askSeq !== lastCueAskSeqRef.current) {
       lastCueAskSeqRef.current = live.classroom.askSeq;
       soundCuesRef.current?.play("your_turn");
+      focusChannel.markPromptShown();
     }
-  }, [phase, live.classroom.askSeq]);
+  }, [focusChannel, phase, live.classroom.askSeq]);
 
   const verdictForCue =
     live.classroom.judge ??
@@ -1109,6 +1183,11 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         summary={typeof recap?.summary === "string" ? recap.summary : undefined}
         board={allBlocks}
         teacher={teacher}
+        focusSummary={{
+          away_count: focusChannel.aggregates.awayCount,
+          away_seconds: focusChannel.aggregates.awaySeconds,
+          drift_count: focusChannel.aggregates.driftCount,
+        }}
         onResumed={onResumed}
       />
     );
@@ -1258,6 +1337,70 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         >
           <MessageSquareText size={16} aria-hidden="true" />
         </button>
+
+        {/* Unobtrusive G8 Camera Presence / Overhead Cam / G9 Scene Pack Companion Tools */}
+        <Popover
+          open={companionToolsOpen}
+          onOpenChange={setCompanionToolsOpen}
+          side="bottom"
+          align="end"
+          trigger={
+            <button
+              type="button"
+              data-testid="classroom-companion-tools"
+              aria-label={t.focus.cameraTitle}
+              title={t.focus.cameraTitle}
+              className="hidden min-h-9 items-center gap-1.5 rounded-md border border-line-subtle bg-surface-card px-2.5 text-caption font-medium text-fg-secondary hover:text-fg-primary sm:inline-flex"
+            >
+              <Eye size={15} aria-hidden="true" />
+            </button>
+          }
+          className="w-80"
+        >
+          <div className="grid gap-3 text-caption">
+            <CameraPresenceBar
+              enabled={cameraPresenceEnabled && focusChannel.cameraActive}
+              consentGranted={cameraConsentGranted}
+              presenceState={focusChannel.cameraState}
+              errorCode={focusChannel.cameraError}
+              statusNote={t.focus.cameraHint}
+              labels={{
+                turnOn: t.focus.cameraEnable,
+                turnOff: t.focus.cameraDisable,
+              }}
+              onGrantConsent={() => setCameraConsentGranted(true)}
+              onToggle={(next) => {
+                setCameraPresenceEnabled(next);
+                if (!next) focusChannel.stopCamera();
+              }}
+            />
+            <div className="flex flex-wrap gap-2 border-t border-line-subtle pt-2.5">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                data-testid="classroom-overhead-trigger"
+                leftIcon={<Smartphone size={14} aria-hidden="true" />}
+                onClick={() => {
+                  setCompanionToolsOpen(false);
+                  setOverheadOpen(true);
+                }}
+              >
+                {t.specialties.homeworkCheck.photoLabel}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                data-testid="classroom-scene-trigger"
+                leftIcon={<Sparkles size={14} aria-hidden="true" />}
+                onClick={handleOpenSceneHook}
+              >
+                {t.scenes.openPack}
+              </Button>
+            </div>
+          </div>
+        </Popover>
 
         <Popover
           open={qualityOpen}
@@ -1657,6 +1800,34 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           </div>
         )}
         {stageOverlay}
+        {/* Subtle companion sidekick pet reacting to L2 nudges, praise, and late-night rest */}
+        {live.started && !stageOverlay && !isMobileBoardPip ? (
+          <div
+            data-testid="classroom-sidekick-slot"
+            className="pointer-events-auto absolute bottom-2 left-2 z-sticky max-w-[260px]"
+          >
+            <SidekickPet
+              state={
+                (live.latestFocusNudge || focusChannel.state === "drifting" || focusChannel.state === "away"
+                  ? "nudge"
+                  : burstVisible || activeVerdict === "correct"
+                    ? "celebrate"
+                    : new Date().getHours() >= 22
+                      ? "sleepy"
+                      : "idle") as SidekickPetState
+              }
+              message={
+                live.latestFocusNudge?.message ||
+                (focusChannel.state === "drifting" || focusChannel.state === "away"
+                  ? t.focus.cameraAway
+                  : undefined)
+              }
+              dismissLabel={copy.dismissNotice}
+              reducedMotion={reducedMotion}
+              onDismissNudge={() => live.clearFocusNudge()}
+            />
+          </div>
+        ) : null}
         {/* In mobile board mode, drag repositions the PiP with 4-corner snap; short tap restores teacher view */}
         {isMobileBoardPip ? (
           <button
@@ -1818,7 +1989,18 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     ) : null;
 
   const boardNode = (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      {burstVisible ? (
+        <div className="pointer-events-none absolute right-4 top-3 z-overlay">
+          <MicroBurst
+            active={burstVisible}
+            kind={burstCount >= 3 ? "combo" : "correct"}
+            comboCount={burstCount}
+            label={burstCount >= 3 ? `${copy.verdicts.correct} ×${burstCount}` : copy.verdicts.correct}
+            reducedMotion={reducedMotion}
+          />
+        </div>
+      ) : null}
       {error && phase !== "failed" && phase !== "reconnecting" ? (
         <div
           role="alert"
@@ -1892,6 +2074,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           onActivity={markLearnerActivity}
           onSubmit={(value, via, dont_know) => {
             markLearnerActivity();
+            focusChannel.markAnswerSubmitted();
             live.interrupt();
             if (dont_know) {
               consecutiveCorrectRef.current = 0;
@@ -2040,6 +2223,52 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       </Drawer>
 
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+
+      <Dialog
+        open={overheadOpen}
+        onOpenChange={setOverheadOpen}
+        title={t.specialties.homeworkCheck.photoLabel}
+        size="md"
+        closeLabel={copy.close}
+      >
+        <OverheadCamCapture
+          onSendToTutor={(file) => {
+            live.send("student.text", {
+              text: `${t.specialties.homeworkCheck.photoLabel}: ${file.name}`,
+            });
+            setOverheadOpen(false);
+            toast.success(copy.sentTag);
+          }}
+        />
+      </Dialog>
+
+      <Dialog
+        open={sceneDialogOpen}
+        onOpenChange={setSceneDialogOpen}
+        title={t.scenes.heading}
+        size="lg"
+        closeLabel={copy.close}
+      >
+        {scenesLoading ? (
+          <p className="text-ui text-fg-secondary">{t.common.loading}</p>
+        ) : activeScene ? (
+          <ScenePackPlayer
+            scene={activeScene}
+            placement="unit_hook"
+            courseId={room.course_id}
+            onFollowUpQuestion={(question) => {
+              setSceneDialogOpen(false);
+              handleTextChange(question);
+              composerRef.current?.focus();
+            }}
+            onLogUsage={(sceneId, placement, spaceId) => {
+              void logSceneUsage(sceneId, placement, spaceId);
+            }}
+          />
+        ) : (
+          <p className="text-ui text-fg-secondary">{t.scenes.empty}</p>
+        )}
+      </Dialog>
 
       <Dialog
         open={micHelpOpen}

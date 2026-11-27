@@ -74,6 +74,9 @@
   --dur-slow: 320ms;
   --dur-page: 450ms;
 
+  /* Handwriting / warm annotation font stack (with LXGW WenKai fallback) */
+  --font-handwriting: "LXGW WenKai", "LXGW WenKai Screen", "Kaiti SC", "STKaiti", "KaiTi", "FangSong", serif;
+
   /* Z-index layers */
   --z-sticky: 10;
   --z-dock: 20;
@@ -86,6 +89,91 @@
 /* System font stack switch (for U1 gallery comparison & reversibility) */
 [data-font="system"] {
   --font-sans: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+/* Audience visual themes derived automatically from track.theme_band (no age locks) */
+[data-audience="primary"] {
+  --surface-page: #FBF7EE;
+  --surface-card: #FFFDF8;
+  --surface-sunken: #F4ECDC;
+  --surface-overlay: #FFFDF8;
+  --text-primary: #1F2224;
+  --text-secondary: #51585F;
+  --text-tertiary: #60676E;
+  --border-subtle: #E7DEC9;
+  --border-default: #D3C7AE;
+  --border-control: #7B756A;
+  --text-ui: 0.9375rem;
+  --text-ui--line-height: 1.4375rem;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.75rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.875rem;
+  --text-headline: 1.875rem;
+  --text-headline--line-height: 2.375rem;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 360ms;
+}
+
+[data-audience="teen"] {
+  --surface-page: #F4F6FA;
+  --surface-card: #FFFFFF;
+  --surface-sunken: #EAEEF5;
+  --surface-overlay: #FFFFFF;
+  --text-primary: #17202A;
+  --text-secondary: #4C5866;
+  --text-tertiary: #5E6A78;
+  --border-subtle: #DFE5EF;
+  --border-default: #C7D0DE;
+  --border-control: #788394;
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.375rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.625rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-headline: 1.75rem;
+  --text-headline--line-height: 2.25rem;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --dur-fast: 110ms;
+  --dur-base: 190ms;
+  --dur-slow: 300ms;
+}
+
+[data-audience="adult"] {
+  --surface-page: #F5F5F3;
+  --surface-card: #FFFFFF;
+  --surface-sunken: #ECECE8;
+  --surface-overlay: #FFFFFF;
+  --text-primary: #1A1E22;
+  --text-secondary: #505860;
+  --text-tertiary: #616970;
+  --border-subtle: #E2E2DC;
+  --border-default: #CACAC2;
+  --border-control: #7C8288;
+  --text-ui: 0.84375rem;
+  --text-ui--line-height: 1.3125rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5625rem;
+  --text-title: 1.1875rem;
+  --text-title--line-height: 1.625rem;
+  --text-headline: 1.625rem;
+  --text-headline--line-height: 2.125rem;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+  --dur-fast: 90ms;
+  --dur-base: 150ms;
+  --dur-slow: 240ms;
 }
 
 /* Eight tutor accent themes */
@@ -219,6 +307,46 @@
   --on-accent: #FFFFFF;
 }
 
+:is([data-theme="panda"], [data-tutor="tutor-panda"]) {
+  --accent: #1B732B;
+  --accent-strong: #12581F;
+  --accent-soft: #E3F5E6;
+  --theme-accent-strong: #12581F;
+  --theme-accent-soft: #E3F5E6;
+  --accent-on-dark: #84E296;
+  --on-accent: #FFFFFF;
+}
+
+:is([data-theme="rabbit"], [data-tutor="tutor-rabbit"]) {
+  --accent: #B22A9E;
+  --accent-strong: #8D1D7C;
+  --accent-soft: #F9E8F6;
+  --theme-accent-strong: #8D1D7C;
+  --theme-accent-soft: #F9E8F6;
+  --accent-on-dark: #F29EE5;
+  --on-accent: #FFFFFF;
+}
+
+:is([data-theme="hero"], [data-tutor="tutor-hero"]) {
+  --accent: #4E27BF;
+  --accent-strong: #3B1B99;
+  --accent-soft: #ECE7FA;
+  --theme-accent-strong: #3B1B99;
+  --theme-accent-soft: #ECE7FA;
+  --accent-on-dark: #B9A3FF;
+  --on-accent: #FFFFFF;
+}
+
+:is([data-theme="robot"], [data-tutor="tutor-robot"]) {
+  --accent: #0A5366;
+  --accent-strong: #063E4D;
+  --accent-soft: #E0F1F5;
+  --theme-accent-strong: #063E4D;
+  --theme-accent-soft: #E0F1F5;
+  --accent-on-dark: #7CD4E8;
+  --on-accent: #FFFFFF;
+}
+
 :is([data-theme="neutral"], [data-tutor="neutral"]) {
   --accent: #5B6472;
   --accent-strong: #474F5B;
@@ -334,6 +462,7 @@
 @theme {
   --font-sans: "Geist Variable", "Noto Sans SC Variable", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
+  --font-handwriting: "LXGW WenKai", "LXGW WenKai Screen", "Kaiti SC", "STKaiti", "KaiTi", "FangSong", serif;
 
   --text-caption: 0.75rem;
   --text-caption--line-height: 1.125rem;

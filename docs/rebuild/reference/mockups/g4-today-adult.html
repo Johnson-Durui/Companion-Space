@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="zh-CN" data-audience="adult" data-tutor="tutor-shenyan">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视觉蓝图 · 今天（沉静主题）</title>
+<!--
+  G4a 静态视觉样稿：沉静主题（大学/考研/法硕 · data-audience="adult"）
+  设计原则：纯语义 CSS Token 驱动、克制书桌氛围、清晰倒计时、高杠杆提分考点清单、考情情报入口、游戏化默认静默且可自主开启。
+-->
+<style>
+  /* === 1. Base Semantic Tokens (aligned with apps/web/src/styles/theme.css) === */
+  :root {
+    color-scheme: light;
+    --surface-page: #F6F5F2;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #EFEDE8;
+    --surface-overlay: #FFFFFF;
+    --text-primary: #1B2126;
+    --text-secondary: #55606A;
+    --text-tertiary: #66707A;
+    --border-subtle: #E4E1DA;
+    --border-default: #CFCAC0;
+    --border-control: #868D94;
+
+    --accent: #1F7A6E;
+    --accent-strong: #17625A;
+    --accent-soft: #E3F1EE;
+    --accent-on-dark: #8FD9CC;
+    --on-accent: #FFFFFF;
+
+    --ok: #1E7B4D;
+    --ok-soft: #E6F4EC;
+    --ok-text: #1E7B4D;
+    --retry: #A8480F;
+    --retry-soft: #FDEEE3;
+    --retry-text: #A8480F;
+    --warn: #8A5A00;
+    --warn-soft: #FFF4D6;
+    --warn-text: #8A5A00;
+    --danger: #B3261E;
+    --danger-soft: #FCEBEA;
+    --danger-text: #B3261E;
+    --info: #1F5FA8;
+    --info-soft: #E7F0FB;
+    --info-text: #1F5FA8;
+
+    --mastery-unseen: #8E959C;
+    --mastery-learning: #4C84D9;
+    --mastery-fragile: #B47B06;
+    --mastery-mastered: #2E9B63;
+
+    --font-sans: "Geist Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    --font-serif: "Noto Serif SC Variable", "Noto Serif SC", "STSong", "SimSun", Georgia, serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-pill: 999px;
+
+    --elev-1: 0 1px 2px rgb(20 26 34 / 0.05);
+    --elev-2: 0 6px 20px rgb(20 26 34 / 0.07), 0 2px 4px rgb(20 26 34 / 0.04);
+
+    --dur-instant: 80ms;
+    --dur-fast: 120ms;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+    /* Study desk subtle atmospheric tokens */
+    --desk-lamp-glow: rgb(228 206 168 / 0.24);
+    --desk-walnut-tint: rgb(74 91 115 / 0.06);
+    --desk-rule: #DDD9CE;
+    --countdown-bg: #1E2733;
+    --countdown-fg: #F5F6F8;
+    --countdown-muted: #A9B4C2;
+    --countdown-accent: #DFB572;
+  }
+
+  /* === 2. Audience Theme Palettes ([data-audience="primary|teen|adult"]) === */
+  [data-audience="primary"] {
+    --surface-page: #FDF6E9;
+    --surface-card: #FFFDF8;
+    --surface-sunken: #F6EAD4;
+    --text-primary: #2D2118;
+    --text-secondary: #685341;
+    --border-subtle: #EFE0C7;
+    --radius-card: 26px;
+  }
+
+  [data-audience="teen"] {
+    --surface-page: #F7F4F6;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #F1ECF0;
+    --text-primary: #1D1E26;
+    --text-secondary: #56596B;
+    --border-subtle: #EAE0E6;
+    --radius-card: 20px;
+  }
+
+  [data-audience="adult"] {
+    --surface-page: #F3F1EC;
+    --surface-card: #FCFBF8;
+    --surface-sunken: #EAE7DF;
+    --surface-overlay: #FFFFFF;
+    --text-primary: #192027;
+    --text-secondary: #4D5762;
+    --text-tertiary: #66707B;
+    --border-subtle: #DFDCD2;
+    --border-default: #C9C4B8;
+    --radius-card: 12px;
+  }
+
+  /* === 3. Tutor Accent Tokens (shenyan — Deep Slate Ink from tutor-themes.ts) === */
+  [data-tutor="tutor-shenyan"] {
+    --accent: #3C5068;
+    --accent-strong: #2C3D52;
+    --accent-soft: #E8EEF4;
+    --accent-on-dark: #B4C2D6;
+    --on-accent: #FFFFFF;
+  }
+
+  /* === 4. Components (pure var(--*) references) === */
+  * { box-sizing: border-box; margin: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--text-primary);
+    background-color: var(--surface-page);
+    background-image:
+      radial-gradient(52% 48% at 92% 0%, var(--desk-lamp-glow), transparent 72%),
+      radial-gradient(46% 42% at 6% 18%, var(--desk-walnut-tint), transparent 70%);
+    min-height: 100dvh;
+    font-variant-numeric: tabular-nums;
+    overflow-x: hidden;
+  }
+
+  button, a { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-decoration: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* Minimal Editorial Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 60px;
+    padding: 0 max(24px, calc((100% - 1180px) / 2));
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    background: color-mix(in srgb, var(--surface-page) 86%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    letter-spacing: 0.02em;
+  }
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--text-primary);
+    color: var(--on-accent);
+    display: grid;
+    place-items: center;
+  }
+  .nav { display: flex; gap: 4px; }
+  .nav a {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+  .nav a:hover { background: var(--surface-sunken); color: var(--text-primary); }
+  .nav a.active {
+    background: var(--surface-card);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--border-subtle), var(--elev-1);
+  }
+  .spacer { flex: 1; }
+  .mute-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-sunken);
+    color: var(--text-tertiary);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .tutor-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 2px 12px 2px 3px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .tutor-chip img {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 18%;
+  }
+
+  main {
+    width: min(100% - 48px, 1180px);
+    margin: 0 auto;
+    padding: 26px 0 56px;
+    display: grid;
+    gap: 20px;
+  }
+
+  /* Refined Desk Header + Countdown Band */
+  .desk-banner {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 20px;
+    align-items: stretch;
+  }
+  .desk-intro {
+    padding: 22px 26px;
+    border-radius: var(--radius-card);
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+  .tutor-portrait {
+    width: 92px;
+    height: 118px;
+    border-radius: 10px;
+    overflow: hidden;
+    flex: none;
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+  }
+  .tutor-portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 18%;
+    display: block;
+  }
+  .eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+  }
+  .desk-intro h1 {
+    margin-top: 4px;
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+    line-height: 1.35;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .desk-intro p {
+    margin-top: 6px;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    max-width: 560px;
+  }
+
+  /* Architectural Countdown Panel */
+  .countdown-card {
+    padding: 20px 24px;
+    border-radius: var(--radius-card);
+    background: var(--countdown-bg);
+    color: var(--countdown-fg);
+    box-shadow: var(--elev-2);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .cd-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .cd-top small { font-size: 0.75rem; color: var(--countdown-muted); }
+  .cd-date { font-size: 0.75rem; color: var(--countdown-accent); font-weight: 600; }
+  .cd-main {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .cd-days {
+    font-size: 2.5rem;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--countdown-fg);
+  }
+  .cd-unit { font-size: 0.875rem; color: var(--countdown-muted); }
+  .cd-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--countdown-fg) 14%, transparent);
+    font-size: 0.8125rem;
+    color: var(--countdown-muted);
+  }
+  .est-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--countdown-accent) 45%, transparent);
+    color: var(--countdown-accent);
+    font-size: 0.6875rem;
+    margin-inline-start: 6px;
+  }
+
+  /* Two-Column Deep Work Grid */
+  .work-grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  .col-stack { display: grid; gap: 20px; }
+
+  .card {
+    padding: 22px 24px;
+    border-radius: var(--radius-card);
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .section-head h2 {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--text-tertiary);
+  }
+  .meta-note { font-size: 0.75rem; color: var(--text-tertiary); }
+
+  /* Tonight's Deep-Work Focus Card */
+  .focus-lesson {
+    border-inline-start: 4px solid var(--accent);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px 24px;
+    align-items: center;
+  }
+  .tag-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 5px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+  }
+  .chip.accent { background: var(--accent-soft); color: var(--accent-strong); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn-text); }
+  .chip.ok { background: var(--ok-soft); color: var(--ok-text); }
+
+  .focus-lesson h3 {
+    font-family: var(--font-serif);
+    font-size: 1.3125rem;
+    line-height: 1.4;
+    font-weight: 700;
+  }
+  .focus-lesson p { margin-top: 6px; font-size: 0.875rem; color: var(--text-secondary); }
+
+  .cta-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .btn-primary {
+    height: 44px;
+    padding: 0 22px;
+    border-radius: var(--radius-md);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.875rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background var(--dur-fast), transform var(--dur-instant);
+  }
+  .btn-primary:hover { background: var(--accent-strong); }
+  .btn-primary:active { transform: scale(0.97); }
+  .link-quiet {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--accent-strong);
+  }
+  .link-quiet:hover { text-decoration: underline; }
+
+  /* High-Leverage KP List (Ranked by Weight × (1 - Mastery)) */
+  .kp-table {
+    display: grid;
+    gap: 0;
+  }
+  .kp-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) 120px 84px auto;
+    gap: 14px;
+    align-items: center;
+    padding: 13px 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .kp-row:first-child { border-top: 0; padding-top: 2px; }
+  .kp-row:last-child { padding-bottom: 0; }
+  .kp-rank {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
+  }
+  .kp-name strong {
+    display: block;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .kp-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 2px;
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+  }
+  .kp-bars { display: grid; gap: 4px; }
+  .mini-bar-row { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; color: var(--text-tertiary); }
+  .mini-track { flex: 1; height: 5px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden; }
+  .mini-track i { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
+  .mini-track i.fragile { background: var(--mastery-fragile); }
+  .mini-track i.ok { background: var(--mastery-mastered); }
+  .kp-gain {
+    text-align: right;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .kp-gain small { display: block; font-size: 0.6875rem; font-weight: 400; color: var(--text-tertiary); }
+  .btn-row {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 7px;
+    border: 1px solid var(--border-default);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+  .btn-row:hover { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
+
+  /* Exam Intelligence Card */
+  .intel-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat-cell {
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--surface-sunken);
+  }
+  .stat-cell small { display: block; font-size: 0.72rem; color: var(--text-tertiary); }
+  .stat-cell strong { font-size: 1.0625rem; font-weight: 700; color: var(--text-primary); }
+
+  .spark-box {
+    padding: 12px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-page);
+    margin-bottom: 14px;
+  }
+  .spark-box p { font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: 8px; }
+  .spark-box svg { width: 100%; height: 48px; display: block; }
+
+  .rule-gate-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--danger-soft);
+    color: var(--danger-text);
+    font-size: 0.75rem;
+    font-weight: 500;
+    margin-bottom: 14px;
+  }
+
+  .btn-secondary-full {
+    width: 100%;
+    height: 40px;
+    border-radius: 9px;
+    border: 1px solid var(--border-default);
+    background: var(--surface-card);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-secondary-full:hover { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
+
+  /* Flashcard & Practice Compact Card */
+  .compact-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .compact-item:first-of-type { border-top: 0; padding-top: 0; }
+  .compact-item:last-of-type { padding-bottom: 0; }
+  .compact-item strong { display: block; font-size: 0.875rem; font-weight: 600; }
+  .compact-item span { font-size: 0.75rem; color: var(--text-tertiary); }
+
+  /* Muted Optional Gamification Footer Note */
+  .quiet-pref {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: var(--surface-sunken);
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+  }
+  .quiet-pref a { color: var(--text-secondary); font-weight: 600; }
+
+  .mobile-dock { display: none; }
+
+  @media (max-width: 980px) {
+    .desk-banner, .work-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 767px) {
+    .topbar { padding: 0 14px; height: 56px; gap: 10px; }
+    .nav, .mute-pill { display: none; }
+    main { width: calc(100% - 24px); padding: 14px 0 28px; gap: 16px; }
+
+    .desk-intro { padding: 16px; gap: 14px; align-items: flex-start; }
+    .tutor-portrait { width: 68px; height: 88px; }
+    .desk-intro h1 { font-size: 1.1875rem; }
+
+    .focus-lesson { grid-template-columns: 1fr; padding: 18px 16px; }
+    .cta-stack { align-items: stretch; }
+    .btn-primary { width: 100%; justify-content: center; }
+
+    .card { padding: 18px 16px; }
+    .kp-row {
+      grid-template-columns: 22px minmax(0, 1fr) auto;
+      gap: 8px 10px;
+    }
+    .kp-bars, .kp-gain { display: none; }
+
+    .mobile-dock {
+      position: relative;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 9px 8px calc(9px + env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--surface-card) 96%, transparent);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-subtle);
+    }
+    .mobile-dock a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 5px 4px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-tertiary);
+    }
+    .mobile-dock a.active { color: var(--accent-strong); background: var(--accent-soft); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#">
+      <span class="brand-mark"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" fill="currentColor" stroke="none"/></svg></span>
+      伴学空间
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a class="active" href="#">今天</a>
+      <a href="#">课程与考情</a>
+      <a href="#">陪伴自习室</a>
+      <a href="#">错题与法条</a>
+      <a href="#">设置</a>
+    </nav>
+    <div class="spacer"></div>
+    <span class="mute-pill">沉静专注 · 游戏化已静音</span>
+    <a class="tutor-chip" href="#">
+      <img src="../../../../assets/avatars/portraits/shenyan.webp" alt="沈砚">
+      <span>沈砚 · 专业基础</span>
+    </a>
+  </header>
+
+  <main>
+    <!-- Top Desk Introduction & Exam Countdown -->
+    <section class="desk-banner">
+      <div class="desk-intro">
+        <div class="tutor-portrait">
+          <img src="../../../../assets/avatars/portraits/shenyan.webp" alt="沈砚老师在书房">
+        </div>
+        <div>
+          <span class="eyebrow">2027 法律硕士（非法学）· 专业基础课</span>
+          <h1>晚上好，陈默。今晚聚焦 2 个高权重民法考点。</h1>
+          <p>沈砚：近 5 年真题里无权处分与善意取得连年稳定出现，先把这条逻辑链打穿，再抽背 18 张到期法条卡。</p>
+        </div>
+      </div>
+
+      <aside class="countdown-card" aria-label="考试倒计时">
+        <div class="cd-top">
+          <small>距初试（2026-12-19）</small>
+          <span class="cd-date">考前第 4 周</span>
+        </div>
+        <div class="cd-main">
+          <span class="cd-days">22</span>
+          <span class="cd-unit">天 · 每日建议 90 分钟</span>
+        </div>
+        <div class="cd-foot">
+          <span>当前考纲加权掌握 <strong>68.4%</strong><span class="est-tag">估计</span></span>
+          <a href="#" style="color: var(--countdown-fg); text-decoration: underline;">依据</a>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Main 2-Column Distraction-Free Study Desk -->
+    <section class="work-grid">
+      <div class="col-stack">
+        <!-- Tonight's Primary Lesson -->
+        <article class="card focus-lesson">
+          <div>
+            <div class="tag-strip">
+              <span class="chip accent">今日首要任务</span>
+              <span class="chip">约 45 分钟</span>
+              <span class="chip warn">加权考情第 1 位</span>
+            </div>
+            <h3>民法典 · 善意取得构成要件与无权处分边界</h3>
+            <p>梳理《民法典》第 311 条四项要件，完成 2 道案例三段论（事实 → 规范 → 涵摄 → 结论）实练。</p>
+          </div>
+          <div class="cta-stack">
+            <button class="btn-primary" type="button">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/></svg>
+              开始一对一精讲
+            </button>
+            <a class="link-quiet" href="#">切换 15 分钟考前短课</a>
+          </div>
+        </article>
+
+        <!-- High-Leverage KP Priority List -->
+        <section class="card" aria-label="高杠杆提分知识点">
+          <div class="section-head">
+            <h2>高杠杆提分清单（按考情权重 × 掌握缺口排序）</h2>
+            <span class="meta-note">基于近 6 年真题实证加权</span>
+          </div>
+          <div class="kp-table">
+            <div class="kp-row">
+              <span class="kp-rank">01</span>
+              <div class="kp-name">
+                <strong>善意取得与无权处分效力</strong>
+                <div class="kp-sub"><span>民法学</span><span>·</span><span>趋势 ↑ 权重上升</span></div>
+              </div>
+              <div class="kp-bars">
+                <div class="mini-bar-row"><span>权重</span><span class="mini-track"><i style="width: 92%;"></i></span></div>
+                <div class="mini-bar-row"><span>掌握</span><span class="mini-track"><i class="fragile" style="width: 38%;"></i></span></div>
+              </div>
+              <div class="kp-gain">+4.8 分<small>估计提分空间</small></div>
+              <button class="btn-row" type="button">去攻克</button>
+            </div>
+
+            <div class="kp-row">
+              <span class="kp-rank">02</span>
+              <div class="kp-name">
+                <strong>共同犯罪的脱离与中止认定</strong>
+                <div class="kp-sub"><span>刑法学</span><span>·</span><span>近一年新考法</span></div>
+              </div>
+              <div class="kp-bars">
+                <div class="mini-bar-row"><span>权重</span><span class="mini-track"><i style="width: 86%;"></i></span></div>
+                <div class="mini-bar-row"><span>掌握</span><span class="mini-track"><i class="fragile" style="width: 45%;"></i></span></div>
+              </div>
+              <div class="kp-gain">+3.9 分<small>估计提分空间</small></div>
+              <button class="btn-row" type="button">去攻克</button>
+            </div>
+
+            <div class="kp-row">
+              <span class="kp-rank">03</span>
+              <div class="kp-name">
+                <strong>违约责任与侵权责任竞合</strong>
+                <div class="kp-sub"><span>民法学</span><span>·</span><span>真题稳定高频</span></div>
+              </div>
+              <div class="kp-bars">
+                <div class="mini-bar-row"><span>权重</span><span class="mini-track"><i style="width: 79%;"></i></span></div>
+                <div class="mini-bar-row"><span>掌握</span><span class="mini-track"><i class="fragile" style="width: 54%;"></i></span></div>
+              </div>
+              <div class="kp-gain">+3.1 分<small>估计提分空间</small></div>
+              <button class="btn-row" type="button">去攻克</button>
+            </div>
+
+            <div class="kp-row">
+              <span class="kp-rank">04</span>
+              <div class="kp-name">
+                <strong>治安管理处罚法修订要点对照</strong>
+                <div class="kp-sub"><span>综合课</span><span>·</span><span>2026 新法已核验</span></div>
+              </div>
+              <div class="kp-bars">
+                <div class="mini-bar-row"><span>权重</span><span class="mini-track"><i style="width: 71%;"></i></span></div>
+                <div class="mini-bar-row"><span>掌握</span><span class="mini-track"><i class="ok" style="width: 66%;"></i></span></div>
+              </div>
+              <div class="kp-gain">+2.2 分<small>估计提分空间</small></div>
+              <button class="btn-row" type="button">复习</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Exam Intelligence + Flashcards + Quiet Setting -->
+      <div class="col-stack">
+        <section class="card" aria-label="考情分析情报">
+          <div class="section-head">
+            <h2>真题考情情报</h2>
+            <span class="chip ok">已增量更新</span>
+          </div>
+          <div class="intel-stats">
+            <div class="stat-cell"><small>真题样本</small><strong>8 套</strong></div>
+            <div class="stat-cell"><small>时间半衰期</small><strong>2 年</strong></div>
+            <div class="stat-cell"><small>最新年份</small><strong>2026</strong></div>
+          </div>
+          <div class="spark-box">
+            <p>民法典施行后（2021 断点），物权变动与合同解除分值占比持续走高：</p>
+            <svg viewBox="0 0 280 48" role="img" aria-label="近 6 年真题权重上升折线">
+              <line x1="12" y1="40" x2="268" y2="40" stroke="var(--border-subtle)" stroke-width="1"/>
+              <polyline points="18,35 68,31 118,26 168,20 218,14 262,8" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="118" cy="26" r="3.5" fill="var(--surface-card)" stroke="var(--accent)" stroke-width="2"/>
+              <circle cx="262" cy="8" r="4" fill="var(--accent)"/>
+            </svg>
+          </div>
+          <div class="rule-gate-note">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.8L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0z"/></svg>
+            <span>规则版本闸门已自动隔离 3 道依据旧《合同法》的旧题。</span>
+          </div>
+          <button class="btn-secondary-full" type="button">
+            进入完整考情报告与导入真题 →
+          </button>
+        </section>
+
+        <section class="card" aria-label="抽背与模考排程">
+          <div class="section-head">
+            <h2>今日巩固与模考排程</h2>
+          </div>
+          <div class="compact-item">
+            <div>
+              <strong>到期法条挖空闪卡 · 18 张</strong>
+              <span>FSRS 间隔复习 · 约 8 分钟</span>
+            </div>
+            <button class="btn-row" type="button">抽背</button>
+          </div>
+          <div class="compact-item">
+            <div>
+              <strong>全真定时模考（保留卷）</strong>
+              <span>排定于周六 · 2026 真题未拆封</span>
+            </div>
+            <button class="btn-row" type="button">查看</button>
+          </div>
+          <div class="compact-item">
+            <div>
+              <strong>大纲对比与新增考点</strong>
+              <span>2027 新大纲变动已同步至权重</span>
+            </div>
+            <button class="btn-row" type="button">对照</button>
+          </div>
+        </section>
+
+        <div class="quiet-pref">
+          <span>连胜、贴纸与伴宠已按沉静主题默认静默</span>
+          <a href="#">按需开启</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="mobile-dock" aria-label="底部导航">
+    <a class="active" href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>今天</a>
+    <a href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 6-6"/></svg>考情</a>
+    <a href="#"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>自习</a>
+    <a href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>法条</a>
+  </nav>
+</body>
+</html>

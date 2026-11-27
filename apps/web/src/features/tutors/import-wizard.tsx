@@ -195,6 +195,12 @@ export function ImportTutorWizardDialog({
               description={copy.importDropHint}
               buttonLabel={copy.importChooseFile}
             />
+            <p
+              data-testid="import-copyright-notice"
+              className="rounded-md border border-line-subtle bg-surface-sunken px-3 py-2 text-caption text-fg-secondary"
+            >
+              {copy.importCopyrightHint}
+            </p>
             {upload.isError ? <Problem error={upload.error} /> : null}
           </div>
         ) : null}

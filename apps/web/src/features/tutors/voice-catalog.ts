@@ -500,6 +500,10 @@ export const TUTOR_THEME_CHOICES = [
   { id: "tangling", label: "薄荷青" },
   { id: "lumian", label: "奶茶金" },
   { id: "sufeiyu", label: "绯羽红" },
+  { id: "panda", label: "竹叶绿" },
+  { id: "rabbit", label: "莓果粉" },
+  { id: "hero", label: "星盾靛" },
+  { id: "robot", label: "深海青" },
   { id: "neutral", label: "静灰" },
 ] as const;
 

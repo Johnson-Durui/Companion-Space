@@ -1,0 +1,1178 @@
+<!doctype html>
+<html lang="zh-CN" data-audience="primary" data-tutor="tutor-lumian">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视觉蓝图 · 今天（童趣主题）</title>
+<!--
+  G4a 静态视觉样稿：童趣主题（小学同步 · data-audience="primary"）
+  设计原则：纯语义 CSS Token 驱动、专注视觉温度与学习清晰度、大字圆润友好、语音优先、温暖阳光房间氛围。
+-->
+<style>
+  /* === 1. Base Semantic Tokens (aligned with apps/web/src/styles/theme.css) === */
+  :root {
+    color-scheme: light;
+    --surface-page: #F6F5F2;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #EFEDE8;
+    --surface-overlay: #FFFFFF;
+    --text-primary: #1B2126;
+    --text-secondary: #55606A;
+    --text-tertiary: #66707A;
+    --text-disabled: #9AA2A9;
+    --border-subtle: #E4E1DA;
+    --border-default: #CFCAC0;
+    --border-control: #868D94;
+
+    --accent: #1F7A6E;
+    --accent-strong: #17625A;
+    --accent-soft: #E3F1EE;
+    --accent-on-dark: #8FD9CC;
+    --on-accent: #FFFFFF;
+
+    --ok: #1E7B4D;
+    --ok-soft: #E6F4EC;
+    --ok-text: #1E7B4D;
+    --retry: #A8480F;
+    --retry-soft: #FDEEE3;
+    --retry-text: #A8480F;
+    --warn: #8A5A00;
+    --warn-soft: #FFF4D6;
+    --warn-text: #8A5A00;
+    --danger: #B3261E;
+    --danger-soft: #FCEBEA;
+    --info: #1F5FA8;
+    --info-soft: #E7F0FB;
+
+    --mastery-unseen: #8E959C;
+    --mastery-learning: #4C84D9;
+    --mastery-fragile: #B47B06;
+    --mastery-mastered: #2E9B63;
+
+    --font-sans: "Geist Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    --font-display: "YouYuan", "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+    --font-hand: "LXGW WenKai", "STKaiti", "KaiTi", serif;
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
+    --radius-pill: 999px;
+
+    --elev-1: 0 1px 2px rgb(16 24 32 / 0.06), 0 1px 1px rgb(16 24 32 / 0.04);
+    --elev-2: 0 4px 12px rgb(16 24 32 / 0.08), 0 2px 4px rgb(16 24 32 / 0.05);
+    --elev-3: 0 16px 40px rgb(16 24 32 / 0.16), 0 4px 12px rgb(16 24 32 / 0.08);
+
+    --dur-instant: 80ms;
+    --dur-fast: 120ms;
+    --dur-base: 200ms;
+    --dur-slow: 320ms;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+    /* Scene & ornament tokens (default) */
+    --room-wall-top: #FFF7E8;
+    --room-wall-mid: #FCEFD9;
+    --room-wall-bottom: #F6E6CA;
+    --room-sunbeam: rgb(255 224 148 / 0.42);
+    --room-wood: #D9B482;
+    --room-wood-deep: #B58852;
+    --room-leaf: #6CA36D;
+    --room-leaf-soft: #96C48D;
+    --room-sky: #CFEBF8;
+    --room-sky-warm: #FFF2C9;
+    --star-lit: #F4A522;
+    --star-lit-deep: #D97E08;
+    --star-glow: rgb(244 165 34 / 0.28);
+    --star-empty: #EFE3CE;
+    --card-glass: rgb(255 253 248 / 0.90);
+    --card-border-warm: #EEDBC0;
+    --cta-gradient-start: #D97926;
+    --cta-gradient-end: #B95B14;
+    --cta-shadow: rgb(185 91 20 / 0.30);
+    --daisy-petal: #FFFDF8;
+    --daisy-core: #F5B427;
+    --pot-clay: #CF7C4E;
+    --pot-clay-rim: #DF9367;
+  }
+
+  /* === 2. Audience Theme Palettes ([data-audience="primary|teen|adult"]) === */
+  [data-audience="primary"] {
+    --surface-page: #FDF6E9;
+    --surface-card: #FFFDF8;
+    --surface-sunken: #F6EAD4;
+    --surface-overlay: #FFFDF8;
+    --text-primary: #2D2118;
+    --text-secondary: #685341;
+    --text-tertiary: #846D58;
+    --border-subtle: #EFE0C7;
+    --border-default: #DEC6A0;
+    --radius-card: 26px;
+    --radius-btn: 20px;
+    --elev-1: 0 3px 10px rgb(125 86 54 / 0.08), 0 1px 2px rgb(125 86 54 / 0.05);
+    --elev-2: 0 10px 28px rgb(125 86 54 / 0.13), 0 3px 8px rgb(125 86 54 / 0.06);
+    --elev-3: 0 20px 48px rgb(125 86 54 / 0.18), 0 6px 14px rgb(125 86 54 / 0.08);
+    --type-body: 1.0625rem;
+    --type-heading: 2rem;
+  }
+
+  [data-audience="teen"] {
+    --surface-page: #F8F4F7;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #F1EBF0;
+    --text-primary: #1D1E26;
+    --text-secondary: #585A6B;
+    --text-tertiary: #717385;
+    --border-subtle: #E8DFE6;
+    --border-default: #D4C7D2;
+    --radius-card: 20px;
+    --radius-btn: 14px;
+    --type-body: 0.9375rem;
+    --type-heading: 1.75rem;
+  }
+
+  [data-audience="adult"] {
+    --surface-page: #F4F3EF;
+    --surface-card: #FDFCFA;
+    --surface-sunken: #ECEAE3;
+    --text-primary: #1A2026;
+    --text-secondary: #4E5862;
+    --text-tertiary: #68727C;
+    --border-subtle: #E2DFD7;
+    --border-default: #CCC7BC;
+    --radius-card: 12px;
+    --radius-btn: 10px;
+    --type-body: 0.9375rem;
+    --type-heading: 1.625rem;
+  }
+
+  /* === 3. Tutor Accent Tokens (aligned with tutor-themes.ts) === */
+  [data-tutor="tutor-lumian"] {
+    --accent: #A85800;
+    --accent-strong: #854400;
+    --accent-soft: #FDF0DE;
+    --accent-on-dark: #F6BC73;
+    --on-accent: #FFFFFF;
+  }
+
+  /* === 4. Layout & Components (pure var(--*) references only) === */
+  * { box-sizing: border-box; margin: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--type-body);
+    line-height: 1.65;
+    color: var(--text-primary);
+    background: linear-gradient(180deg, var(--room-wall-top) 0%, var(--room-wall-mid) 46%, var(--surface-page) 100%);
+    min-height: 100dvh;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Sunlit Tutor Room Atmospheric Backdrop */
+  .room-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .room-backdrop svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+
+  button, a {
+    font: inherit;
+    color: inherit;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  button:focus-visible, a:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .icon {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+
+  /* Header — Friendly 4-Item Primary Nav */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 76px;
+    padding: 0 max(24px, calc((100% - 1140px) / 2));
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    background: color-mix(in srgb, var(--surface-card) 82%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 2px solid var(--border-subtle);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.25rem;
+    letter-spacing: 0.02em;
+  }
+  .brand-mark {
+    width: 42px;
+    height: 42px;
+    border-radius: 15px;
+    background: linear-gradient(135deg, var(--cta-gradient-start), var(--accent-strong));
+    color: var(--on-accent);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 12px var(--cta-shadow);
+  }
+  .brand-sub {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    line-height: 1.2;
+  }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: 12px;
+  }
+  .nav a {
+    height: 48px;
+    padding: 0 20px;
+    border-radius: var(--radius-pill);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out);
+  }
+  .nav a:hover {
+    background: var(--surface-sunken);
+    color: var(--text-primary);
+  }
+  .nav a.active {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+
+  .spacer { flex: 1; }
+
+  .tutor-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 48px;
+    padding: 4px 16px 4px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    border: 2px solid var(--card-border-warm);
+    box-shadow: var(--elev-1);
+    font-weight: 600;
+    font-size: 0.9375rem;
+  }
+  .tutor-pill img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 22%;
+    border: 2px solid var(--accent-soft);
+  }
+  .tutor-pill small {
+    color: var(--text-tertiary);
+    font-weight: 500;
+    font-size: 0.75rem;
+    margin-inline-start: 2px;
+  }
+
+  /* Main Container */
+  main {
+    position: relative;
+    z-index: 1;
+    width: min(100% - 48px, 1140px);
+    margin: 0 auto;
+    padding: 28px 0 64px;
+    display: grid;
+    gap: 24px;
+  }
+
+  /* Storybook Sunlit Hero Band */
+  .hero-room {
+    position: relative;
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    gap: 28px;
+    align-items: center;
+    padding: 28px 32px;
+    border-radius: 32px;
+    background: linear-gradient(135deg, var(--card-glass) 0%, color-mix(in srgb, var(--accent-soft) 55%, var(--surface-card)) 100%);
+    border: 2px solid var(--card-border-warm);
+    box-shadow: var(--elev-2);
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+  }
+  .hero-room::after {
+    content: "";
+    position: absolute;
+    inset: -40px -40px auto auto;
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--room-sunbeam) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* Arch Window Frame for Uncropped Tutor Portrait */
+  .portrait-arch {
+    position: relative;
+    width: 230px;
+    aspect-ratio: 3 / 3.85;
+    border-radius: 115px 115px 28px 28px;
+    padding: 7px;
+    background: linear-gradient(180deg, var(--surface-card), var(--accent-soft));
+    box-shadow: 0 12px 28px color-mix(in srgb, var(--accent-strong) 18%, transparent);
+  }
+  .portrait-arch img {
+    width: 100%;
+    height: 100%;
+    border-radius: 108px 108px 22px 22px;
+    object-fit: cover;
+    object-position: center 22%;
+    display: block;
+  }
+  .portrait-badge {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--surface-card) 94%, transparent);
+    border: 1.5px solid var(--card-border-warm);
+    box-shadow: var(--elev-1);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--accent-strong);
+    white-space: nowrap;
+  }
+  .live-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 0 4px var(--ok-soft);
+  }
+
+  .hero-copy {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 14px;
+  }
+  .hero-top-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .time-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    border: 1.5px solid var(--border-subtle);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .read-aloud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    border: 2px solid color-mix(in srgb, var(--accent) 45%, var(--border-default));
+    color: var(--accent-strong);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    box-shadow: var(--elev-1);
+    transition: transform var(--dur-instant) var(--ease-out), background var(--dur-fast);
+  }
+  .read-aloud-pill:hover {
+    background: var(--accent-soft);
+  }
+  .read-aloud-pill:active { transform: scale(0.97); }
+  .wave-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 2.5px;
+    height: 14px;
+  }
+  .wave-mini i {
+    width: 3px;
+    border-radius: 3px;
+    background: var(--accent);
+  }
+  .wave-mini i:nth-child(1) { height: 6px; }
+  .wave-mini i:nth-child(2) { height: 14px; }
+  .wave-mini i:nth-child(3) { height: 9px; }
+
+  .hero-copy h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 3vw, 2.35rem);
+    line-height: 1.25;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .speech-bubble {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px 20px;
+    border-radius: 6px 22px 22px 22px;
+    background: var(--surface-card);
+    border: 2px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    color: var(--text-primary);
+    max-width: 680px;
+  }
+  .speech-bubble strong {
+    color: var(--accent-strong);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* Voice-First Main Adventure Card */
+  .adventure-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 20px 32px;
+    align-items: center;
+    padding: 28px 32px;
+    border-radius: var(--radius-card);
+    background: var(--surface-card);
+    border: 2px solid var(--card-border-warm);
+    box-shadow: var(--elev-2);
+  }
+  .mission-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .pill-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  .pill-tag.soft {
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+  }
+  .adventure-card h2 {
+    font-family: var(--font-display);
+    font-size: 1.625rem;
+    line-height: 1.35;
+    font-weight: 700;
+  }
+  .adventure-sub {
+    margin-top: 6px;
+    color: var(--text-secondary);
+    font-size: 1.0625rem;
+  }
+  .adventure-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+
+  /* Single Solid Primary CTA — Voice-First Oversized Friendly Button */
+  .voice-cta {
+    min-height: 64px;
+    padding: 12px 30px;
+    border-radius: 22px;
+    background: linear-gradient(180deg, var(--cta-gradient-start) 0%, var(--cta-gradient-end) 100%);
+    color: var(--on-accent);
+    font-size: 1.1875rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 8px 22px var(--cta-shadow), inset 0 1px 0 color-mix(in srgb, var(--on-accent) 30%, transparent);
+    transition: transform var(--dur-instant) var(--ease-out);
+  }
+  .voice-cta:active { transform: scale(0.97); }
+  .voice-cta .mic-orb {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--on-accent) 22%, transparent);
+    display: grid;
+    place-items: center;
+  }
+  .helper-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--accent-strong);
+  }
+  .helper-link:hover { background: var(--accent-soft); }
+
+  /* Step Trail Inside Adventure Card */
+  .adventure-steps {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding-top: 18px;
+    border-top: 2px dashed var(--border-subtle);
+  }
+  .step-chip {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 18px;
+    background: var(--surface-sunken);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .step-chip.done {
+    background: var(--ok-soft);
+    color: var(--ok-text);
+  }
+  .step-chip.current {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .step-num {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--surface-card);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 0.875rem;
+    flex: none;
+  }
+
+  /* Weekly Star Goal Card (No Streak Anxiety!) */
+  .star-card {
+    padding: 24px 30px;
+    border-radius: var(--radius-card);
+    background: linear-gradient(90deg, var(--surface-card) 0%, color-mix(in srgb, var(--warn-soft) 65%, var(--surface-card)) 100%);
+    border: 2px solid var(--card-border-warm);
+    box-shadow: var(--elev-1);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 18px 28px;
+    align-items: center;
+  }
+  .star-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  .star-header h3 {
+    font-family: var(--font-display);
+    font-size: 1.3125rem;
+    font-weight: 700;
+  }
+  .star-card p {
+    color: var(--text-secondary);
+    font-size: 1rem;
+  }
+  .stars-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .star-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .star-badge {
+    width: 58px;
+    height: 58px;
+    border-radius: 20px;
+    display: grid;
+    place-items: center;
+    background: var(--surface-card);
+    border: 2px solid var(--border-subtle);
+  }
+  .star-badge.lit {
+    background: var(--warn-soft);
+    border-color: var(--star-lit);
+    box-shadow: 0 6px 16px var(--star-glow);
+  }
+  .star-badge.next {
+    border: 2px dashed var(--accent);
+    background: var(--accent-soft);
+  }
+  .star-badge svg {
+    width: 34px;
+    height: 34px;
+  }
+  .star-slot span {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-tertiary);
+  }
+  .star-slot.lit span { color: var(--accent-strong); }
+
+  /* Lower 2-Column Playful Cards + Tutor Peek */
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 24px;
+    align-items: stretch;
+  }
+
+  .play-card {
+    position: relative;
+    padding: 26px 28px;
+    border-radius: var(--radius-card);
+    background: var(--surface-card);
+    border: 2px solid var(--card-border-warm);
+    box-shadow: var(--elev-1);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .play-card h3 {
+    font-family: var(--font-display);
+    font-size: 1.3125rem;
+    line-height: 1.35;
+    font-weight: 700;
+  }
+  .play-card p {
+    color: var(--text-secondary);
+    font-size: 0.975rem;
+  }
+  .card-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mini-voice-btn {
+    height: 38px;
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-sunken);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mini-voice-btn:hover { background: var(--accent-soft); color: var(--accent-strong); }
+
+  .tactile-btn {
+    align-self: flex-start;
+    height: 48px;
+    padding: 0 22px;
+    border-radius: 16px;
+    background: var(--surface-sunken);
+    border: 2px solid var(--border-default);
+    color: var(--text-primary);
+    font-size: 1rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background var(--dur-fast), transform var(--dur-instant);
+  }
+  .tactile-btn:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-strong);
+  }
+  .tactile-btn:active { transform: scale(0.97); }
+
+  /* Daisy Garden Focus Growth Preview + Tutor Peek */
+  .garden-card {
+    position: relative;
+    overflow: visible;
+    background: linear-gradient(160deg, var(--surface-card) 0%, color-mix(in srgb, var(--ok-soft) 55%, var(--surface-card)) 100%);
+  }
+  .garden-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .garden-pot {
+    width: 112px;
+    height: 112px;
+    flex: none;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--surface-card) 85%, transparent);
+    border: 2px solid var(--border-subtle);
+    display: grid;
+    place-items: center;
+  }
+  .garden-pot svg { width: 96px; height: 96px; }
+
+  /* Tutor Peek Badge Peeking Over Card Edge */
+  .tutor-peek {
+    position: absolute;
+    top: -26px;
+    right: 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px 6px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    border: 2px solid var(--card-border-warm);
+    box-shadow: var(--elev-2);
+  }
+  .tutor-peek img {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 20%;
+    border: 2px solid var(--accent-soft);
+  }
+  .tutor-peek span {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--accent-strong);
+    line-height: 1.3;
+  }
+
+  /* Mobile Bottom Tab Bar (hidden on desktop) */
+  .mobile-dock {
+    display: none;
+  }
+
+  /* Responsive Mobile (390x844 — Zero Horizontal Overflow) */
+  @media (max-width: 767px) {
+    .topbar {
+      height: 64px;
+      padding: 0 16px;
+      gap: 10px;
+    }
+    .nav { display: none; }
+    .brand { font-size: 1.0625rem; }
+    .brand-mark { width: 36px; height: 36px; border-radius: 12px; }
+    .brand-sub { display: none; }
+    .tutor-pill {
+      height: 40px;
+      padding: 3px 12px 3px 4px;
+      font-size: 0.875rem;
+    }
+    .tutor-pill img { width: 30px; height: 30px; }
+    .tutor-pill small { display: none; }
+
+    main {
+      width: calc(100% - 24px);
+      padding: 16px 0 28px;
+      gap: 18px;
+    }
+
+    .hero-room {
+      grid-template-columns: 1fr;
+      padding: 20px 18px;
+      gap: 16px;
+      border-radius: 26px;
+      text-align: center;
+    }
+    .portrait-arch {
+      width: 154px;
+      margin: 0 auto;
+    }
+    .hero-top-row { justify-content: center; }
+    .hero-copy h1 { font-size: 1.5rem; }
+    .speech-bubble {
+      text-align: left;
+      padding: 14px 16px;
+      font-size: 0.975rem;
+      border-radius: 18px;
+    }
+
+    .adventure-card {
+      grid-template-columns: 1fr;
+      padding: 20px 18px;
+      gap: 16px;
+    }
+    .adventure-card h2 { font-size: 1.375rem; }
+    .adventure-actions {
+      align-items: stretch;
+    }
+    .voice-cta {
+      width: 100%;
+      justify-content: center;
+      font-size: 1.0625rem;
+      min-height: 58px;
+      padding: 10px 20px;
+    }
+    .helper-link { justify-content: center; }
+    .adventure-steps {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .star-header { flex-wrap: wrap; gap: 6px 10px; }
+    .star-card {
+      grid-template-columns: 1fr;
+      padding: 20px 18px;
+      gap: 14px;
+    }
+    .stars-row {
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .star-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+    }
+    .star-badge svg { width: 28px; height: 28px; }
+
+    .bottom-grid {
+      grid-template-columns: 1fr;
+      gap: 28px;
+    }
+    .play-card { padding: 22px 18px; }
+    .garden-row { gap: 14px; }
+    .garden-pot { width: 88px; height: 88px; }
+    .garden-pot svg { width: 74px; height: 74px; }
+    .tutor-peek {
+      top: -22px;
+      right: 14px;
+      padding: 4px 12px 4px 4px;
+    }
+    .tutor-peek img { width: 36px; height: 36px; }
+
+    .mobile-dock {
+      position: relative;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--surface-card) 96%, transparent);
+      backdrop-filter: blur(14px);
+      border-top: 2px solid var(--border-subtle);
+    }
+    .mobile-dock a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 4px;
+      border-radius: 14px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-tertiary);
+    }
+    .mobile-dock a.active {
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <!-- Warm Sunlit Tutor Room Scenic Backdrop (Token-Colored SVG) -->
+  <div class="room-backdrop" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="sunBeam" x1="0.85" y1="0" x2="0.2" y2="0.9">
+          <stop offset="0%" stop-color="var(--room-sky-warm)" stop-opacity="0.72"/>
+          <stop offset="55%" stop-color="var(--room-sunbeam)" stop-opacity="0.32"/>
+          <stop offset="100%" stop-color="var(--surface-page)" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="windowSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--room-sky)" stop-opacity="0.55"/>
+          <stop offset="100%" stop-color="var(--room-sky-warm)" stop-opacity="0.45"/>
+        </linearGradient>
+      </defs>
+      <!-- Arched sunlit window on the right -->
+      <path d="M1040 420 V170 A170 170 0 0 1 1380 170 V420 Z" fill="url(#windowSky)" opacity="0.65"/>
+      <g stroke="var(--room-wood)" stroke-width="10" fill="none" opacity="0.24">
+        <path d="M1040 420 V170 A170 170 0 0 1 1380 170 V420 Z"/>
+        <line x1="1210" y1="10" x2="1210" y2="420"/>
+        <line x1="1040" y1="240" x2="1380" y2="240"/>
+      </g>
+      <!-- Diagonal warm sunlight beam -->
+      <polygon points="1040,120 1440,60 1120,900 420,900" fill="url(#sunBeam)"/>
+      <!-- Soft bookshelf silhouette on far left -->
+      <g fill="var(--room-wood)" opacity="0.14">
+        <rect x="28" y="130" width="170" height="14" rx="7"/>
+        <rect x="44" y="88" width="22" height="42" rx="4"/>
+        <rect x="72" y="76" width="26" height="54" rx="4"/>
+        <rect x="104" y="94" width="20" height="36" rx="4"/>
+        <rect x="28" y="260" width="170" height="14" rx="7"/>
+      </g>
+      <!-- Gentle botanical leaves in top right -->
+      <g fill="var(--room-leaf-soft)" opacity="0.22">
+        <ellipse cx="1360" cy="86" rx="54" ry="24" transform="rotate(-24 1360 86)"/>
+        <ellipse cx="1310" cy="140" rx="42" ry="18" transform="rotate(14 1310 140)"/>
+        <ellipse cx="1400" cy="158" rx="48" ry="20" transform="rotate(-10 1400 158)"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Top Navigation (4 Friendly Primary Tabs) -->
+  <header class="topbar">
+    <a class="brand" href="#">
+      <span class="brand-mark">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 3l2.3 6.7L21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3z" fill="currentColor" stroke="none"/></svg>
+      </span>
+      <span>伴学空间<span class="brand-sub">阳光书桌 · 小学二年级</span></span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a class="active" href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>今天</a>
+      <a href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>学习</a>
+      <a href="#"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>老师</a>
+      <a href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>家长</a>
+    </nav>
+    <div class="spacer"></div>
+    <a class="tutor-pill" href="#">
+      <img src="../../../../assets/avatars/portraits/lumian.webp" alt="鹿眠老师">
+      <span>鹿眠老师<small>阳光陪伴</small></span>
+    </a>
+  </header>
+
+  <main>
+    <!-- Hero: Sunlit Tutor Room + Arch Portrait + Read-Aloud Pill -->
+    <section class="hero-room" aria-label="老师问候">
+      <div class="portrait-arch">
+        <img src="../../../../assets/avatars/portraits/lumian.webp" alt="鹿眠老师在阳光窗边微笑">
+        <span class="portrait-badge"><i class="live-dot" aria-hidden="true"></i>在书桌等你啦</span>
+      </div>
+      <div class="hero-copy">
+        <div class="hero-top-row">
+          <span class="time-chip">☀ 下午好 · 星期四</span>
+          <button class="read-aloud-pill" type="button">
+            <svg class="icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+            <span>读给我听</span>
+            <span class="wave-mini" aria-hidden="true"><i></i><i></i><i></i></span>
+          </button>
+        </div>
+        <h1>下午好，小满！今天去乘法王国探险吧</h1>
+        <div class="speech-bubble">
+          <strong>鹿眠老师：</strong>
+          <span>欢迎回来呀！上次你把 6 的口诀背得又快又稳，今天我们用 20 分钟一起玩转「7 的乘法口诀」，用说话就能答题哦！</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Voice-First Hero Adventure Card -->
+    <section class="adventure-card" aria-label="今天的课">
+      <div>
+        <div class="mission-tags">
+          <span class="pill-tag">今日主线小课</span>
+          <span class="pill-tag soft">二年级数学 · 表内乘法</span>
+          <span class="pill-tag soft">约 20 分钟</span>
+        </div>
+        <h2>7 的乘法口诀 · 找找七星瓢虫的小秘密</h2>
+        <p class="adventure-sub">边看白板动画、边大声读出来，答对 3 题就能点亮今天的小星星！</p>
+      </div>
+      <div class="adventure-actions">
+        <button class="voice-cta" type="button">
+          <span class="mic-orb">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </span>
+          <span>按住说话 · 开始上课</span>
+        </button>
+        <button class="helper-link" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          <span>听老师先读一读今天的内容</span>
+        </button>
+      </div>
+      <div class="adventure-steps">
+        <div class="step-chip done"><span class="step-num">✓</span><span>第 1 站：5 的口诀</span></div>
+        <div class="step-chip done"><span class="step-num">✓</span><span>第 2 站：6 的口诀</span></div>
+        <div class="step-chip current"><span class="step-num">3</span><span>第 3 站：7 的口诀（今天）</span></div>
+      </div>
+    </section>
+
+    <!-- Weekly Star Progress (No Daily Streak Guilt!) -->
+    <section class="star-card" aria-label="本周星星进度">
+      <div>
+        <div class="star-header">
+          <h3>本周小星星 · 已点亮 4 / 5 颗</h3>
+          <span class="pill-tag">还差 1 颗满星</span>
+        </div>
+        <p>只要这周认真学够 5 天，就能拿到「向阳小星星」贴纸，慢慢来就好～</p>
+      </div>
+      <div class="stars-row" role="img" aria-label="本周已完成 4 天，目标 5 天">
+        <div class="star-slot lit">
+          <div class="star-badge lit"><svg viewBox="0 0 36 36"><path d="M18 3l4.5 9.2 10.1 1.5-7.3 7.1 1.7 10.1L18 26.1 9 30.9l1.7-10.1-7.3-7.1 10.1-1.5z" fill="var(--star-lit)" stroke="var(--star-lit-deep)" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+          <span>周一</span>
+        </div>
+        <div class="star-slot lit">
+          <div class="star-badge lit"><svg viewBox="0 0 36 36"><path d="M18 3l4.5 9.2 10.1 1.5-7.3 7.1 1.7 10.1L18 26.1 9 30.9l1.7-10.1-7.3-7.1 10.1-1.5z" fill="var(--star-lit)" stroke="var(--star-lit-deep)" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+          <span>周二</span>
+        </div>
+        <div class="star-slot lit">
+          <div class="star-badge lit"><svg viewBox="0 0 36 36"><path d="M18 3l4.5 9.2 10.1 1.5-7.3 7.1 1.7 10.1L18 26.1 9 30.9l1.7-10.1-7.3-7.1 10.1-1.5z" fill="var(--star-lit)" stroke="var(--star-lit-deep)" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+          <span>周三</span>
+        </div>
+        <div class="star-slot lit">
+          <div class="star-badge lit"><svg viewBox="0 0 36 36"><path d="M18 3l4.5 9.2 10.1 1.5-7.3 7.1 1.7 10.1L18 26.1 9 30.9l1.7-10.1-7.3-7.1 10.1-1.5z" fill="var(--star-lit)" stroke="var(--star-lit-deep)" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+          <span>今天</span>
+        </div>
+        <div class="star-slot">
+          <div class="star-badge next"><svg viewBox="0 0 36 36"><path d="M18 4l4.2 8.6 9.5 1.4-6.9 6.7 1.6 9.5L18 25.7 9.6 30.2l1.6-9.5-6.9-6.7 9.5-1.4z" fill="var(--star-empty)" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="4 3" stroke-linejoin="round"/></svg></div>
+          <span>第 5 颗</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Cards: Voice Quiz + Focus Flower Pot with Tutor Peek -->
+    <section class="bottom-grid">
+      <article class="play-card">
+        <div>
+          <div class="card-head-row">
+            <span class="pill-tag soft">语文听写 &amp; 口算热身</span>
+            <button class="mini-voice-btn" type="button">
+              <svg class="icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+              读给我听
+            </button>
+          </div>
+          <h3 style="margin-top: 12px;">今日 5 分钟趣味听写</h3>
+          <p style="margin-top: 6px;">鹿眠老师会慢悠悠地读 8 个新词，写完拍张照给老师画小红花！</p>
+        </div>
+        <button class="tactile-btn" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+          <span>开始听写小游戏</span>
+        </button>
+      </article>
+
+      <article class="play-card garden-card">
+        <!-- Tutor Peek Floating Over Top Edge -->
+        <div class="tutor-peek" aria-label="鹿眠老师探头提醒">
+          <img src="../../../../assets/avatars/portraits/lumian.webp" alt="">
+          <span>“花盆又开一朵啦！”</span>
+        </div>
+        <div class="garden-row">
+          <div class="garden-pot" aria-hidden="true">
+            <svg viewBox="0 0 100 100">
+              <!-- Leaves -->
+              <path d="M50 66 C34 58 26 48 34 42 C42 46 47 54 50 66 Z" fill="var(--room-leaf)"/>
+              <path d="M50 66 C66 58 74 48 66 42 C58 46 53 54 50 66 Z" fill="var(--room-leaf-soft)"/>
+              <!-- Stems -->
+              <path d="M50 68 Q48 48 50 32" stroke="var(--room-leaf)" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+              <path d="M48 68 Q34 52 28 38" stroke="var(--room-leaf)" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <path d="M52 68 Q66 54 72 40" stroke="var(--room-leaf)" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <!-- Center Daisy -->
+              <g transform="translate(50 28)">
+                <circle cx="0" cy="-9" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="8" cy="-4" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="7" cy="6" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="-7" cy="6" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="-8" cy="-4" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="0" cy="0" r="6" fill="var(--daisy-core)"/>
+              </g>
+              <!-- Left Daisy -->
+              <g transform="translate(27 36) scale(0.75)">
+                <circle cx="0" cy="-9" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="8" cy="-3" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="6" cy="7" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="-6" cy="7" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="-8" cy="-3" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="0" cy="0" r="6" fill="var(--daisy-core)"/>
+              </g>
+              <!-- Right Bud -->
+              <g transform="translate(72 39) scale(0.72)">
+                <circle cx="0" cy="-8" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="7" cy="-2" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="5" cy="7" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="-5" cy="7" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="-7" cy="-2" r="5" fill="var(--daisy-petal)"/>
+                <circle cx="0" cy="0" r="6" fill="var(--daisy-core)"/>
+              </g>
+              <!-- Terracotta Pot -->
+              <path d="M30 68 H70 L64 90 A4 4 0 0 1 60 93 H40 A4 4 0 0 1 36 90 Z" fill="var(--pot-clay)"/>
+              <rect x="26" y="62" width="48" height="9" rx="4.5" fill="var(--pot-clay-rim)"/>
+            </svg>
+          </div>
+          <div>
+            <span class="pill-tag" style="background: var(--ok-soft); color: var(--ok-text);">窗台小花园 · 3 / 5 朵</span>
+            <h3 style="margin-top: 8px;">鹿眠的雏菊盆栽</h3>
+            <p style="margin-top: 4px;">每专心完成 1 次小课或 15 分钟自习，窗台上的雏菊就会新开一朵！</p>
+          </div>
+        </div>
+        <button class="tactile-btn" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>去阳光自习室浇浇水</span>
+        </button>
+      </article>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom 4-Tab Bar -->
+  <nav class="mobile-dock" aria-label="底部导航">
+    <a class="active" href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>今天</a>
+    <a href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>学习</a>
+    <a href="#"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>老师</a>
+    <a href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>家长</a>
+  </nav>
+</body>
+</html>

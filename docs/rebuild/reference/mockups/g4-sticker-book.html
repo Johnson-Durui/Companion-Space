@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="zh-CN" data-audience="teen" data-tutor="tutor-xiaxingye">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视觉蓝图 · 里程碑收藏册</title>
+<!--
+  G4a 静态视觉样稿：收藏页（g4-sticker-book）
+  设计原则：100% 确定性里程碑解锁（明码进度、绝不售卖）、贴纸册（含清晰进度条）、
+  老师纪念卡牌（完整未裁切立绘）、书桌装扮实时预览场景。
+-->
+<style>
+  /* === 1. Base Semantic Tokens (aligned with apps/web/src/styles/theme.css) === */
+  :root {
+    color-scheme: light;
+    --surface-page: #F6F5F2;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #EFEDE8;
+    --text-primary: #1B2126;
+    --text-secondary: #55606A;
+    --text-tertiary: #66707A;
+    --border-subtle: #E4E1DA;
+    --border-default: #CFCAC0;
+
+    --accent: #A85800;
+    --accent-strong: #854400;
+    --accent-soft: #FDF0DE;
+    --accent-on-dark: #F6BC73;
+    --on-accent: #FFFFFF;
+
+    --ok: #1E7B4D;
+    --ok-soft: #E6F4EC;
+    --ok-text: #1E7B4D;
+    --info: #1F5FA8;
+    --info-soft: #E7F0FB;
+    --info-text: #1F5FA8;
+
+    /* Scrapbook & Collectible Palette Tokens */
+    --album-cover: #F5EFE4;
+    --album-paper: #FFFDF8;
+    --album-dot: rgb(168 134 94 / 0.22);
+    --album-stitch: #D8C7AE;
+    --sticker-rim: #FFFFFF;
+    --sticker-shadow: rgb(62 42 18 / 0.14);
+    --sticker-sky: #4A82E8;
+    --sticker-gold: #F0A320;
+    --sticker-rose: #D95586;
+    --sticker-mint: #2D9D6B;
+    --sticker-plum: #7E56C2;
+    --sticker-coral: #E06B3B;
+    --foil-chutang: #C4497A;
+    --foil-xuechuan: #3F66D8;
+    --foil-lumian: #A86B32;
+    --foil-xingye: #C96A08;
+    --desk-wall: #F3E8D4;
+    --desk-window: #D2ECFA;
+    --desk-wood: #C4915C;
+    --desk-wood-top: #D9A975;
+    --desk-lamp-glow: rgb(255 215 128 / 0.55);
+
+    --font-sans: "Geist Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    --font-serif: "Noto Serif SC Variable", "Noto Serif SC", Georgia, serif;
+
+    --radius-sm: 6px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --radius-xl: 26px;
+    --radius-pill: 999px;
+
+    --elev-1: 0 2px 6px rgb(46 34 18 / 0.06);
+    --elev-2: 0 10px 26px rgb(46 34 18 / 0.10), 0 2px 6px rgb(46 34 18 / 0.05);
+    --dur-fast: 140ms;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  /* === 2. Audience Theme Palettes ([data-audience="primary|teen|adult"]) === */
+  [data-audience="primary"] {
+    --surface-page: #FDF6E9;
+    --surface-card: #FFFDF8;
+    --text-primary: #2D2118;
+    --text-secondary: #685341;
+    --border-subtle: #EFE0C7;
+  }
+  [data-audience="teen"] {
+    --surface-page: #F6F1E9;
+    --surface-card: #FFFDF9;
+    --surface-sunken: #EFE7DA;
+    --text-primary: #231D17;
+    --text-secondary: #5E5347;
+    --text-tertiary: #7A6E61;
+    --border-subtle: #E5D9C7;
+    --border-default: #CFC0A8;
+  }
+  [data-audience="adult"] {
+    --surface-page: #F3F1EC;
+    --surface-card: #FCFBF8;
+    --text-primary: #192027;
+    --text-secondary: #4D5762;
+    --border-subtle: #DFDCD2;
+  }
+
+  /* === 3. Tutor Accent Tokens (xiaxingye — Sunny Apricot Orange) === */
+  [data-tutor="tutor-xiaxingye"] {
+    --accent: #A85800;
+    --accent-strong: #854400;
+    --accent-soft: #FDF0DE;
+    --accent-on-dark: #F6BC73;
+    --on-accent: #FFFFFF;
+  }
+
+  /* === 4. Components (pure var(--*) references) === */
+  * { box-sizing: border-box; margin: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--text-primary);
+    background:
+      radial-gradient(50% 40% at 88% 4%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 70%),
+      var(--surface-page);
+    min-height: 100dvh;
+    font-variant-numeric: tabular-nums;
+    overflow-x: hidden;
+  }
+
+  button, a { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-decoration: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 64px;
+    padding: 0 max(24px, calc((100% - 1200px) / 2));
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: color-mix(in srgb, var(--surface-card) 86%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .back-btn {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .back-btn:hover { background: var(--surface-sunken); color: var(--text-primary); }
+  .topbar h1 { font-size: 1.0625rem; font-weight: 700; }
+  .spacer { flex: 1; }
+  .deterministic-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    background: var(--ok-soft);
+    color: var(--ok-text);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  main {
+    width: min(100% - 48px, 1200px);
+    margin: 0 auto;
+    padding: 24px 0 60px;
+    display: grid;
+    gap: 24px;
+  }
+
+  /* Album Header & Tabs */
+  .album-hero {
+    padding: 22px 26px;
+    border-radius: var(--radius-xl);
+    background: var(--surface-card);
+    border: 1.5px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+  }
+  .album-hero h2 { font-size: 1.5rem; font-weight: 800; line-height: 1.3; }
+  .album-hero p { margin-top: 4px; font-size: 0.875rem; color: var(--text-secondary); }
+  .tabs {
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--surface-sunken);
+    gap: 4px;
+  }
+  .tab {
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tab.active {
+    background: var(--surface-card);
+    color: var(--accent-strong);
+    box-shadow: var(--elev-1);
+  }
+  .tab small { font-size: 0.75rem; font-weight: 600; opacity: 0.8; }
+
+  /* Section 1: Open Scrapbook Sticker Sheet (Dot-Grid Paper) */
+  .scrapbook {
+    padding: 26px 28px;
+    border-radius: var(--radius-xl);
+    background-color: var(--album-paper);
+    background-image: radial-gradient(var(--album-dot) 1.5px, transparent 1.5px);
+    background-size: 20px 20px;
+    border: 2px solid var(--album-stitch);
+    box-shadow: var(--elev-2);
+    display: grid;
+    gap: 18px;
+  }
+  .section-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .section-bar h3 { font-size: 1.125rem; font-weight: 800; }
+  .section-bar span { font-size: 0.8125rem; color: var(--text-secondary); }
+
+  .sticker-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .sticker-slot {
+    padding: 18px 14px 16px;
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--surface-card) 86%, transparent);
+    border: 1.5px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    box-shadow: var(--elev-1);
+  }
+  .sticker-slot.locked {
+    background: color-mix(in srgb, var(--surface-sunken) 62%, transparent);
+    border-style: dashed;
+    border-color: var(--border-default);
+    box-shadow: none;
+  }
+  .sticker-diecut {
+    width: 96px;
+    height: 96px;
+    border-radius: 24px;
+    background: var(--sticker-rim);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 8px 18px var(--sticker-shadow), 0 0 0 3px var(--sticker-rim);
+    transform: rotate(-2deg);
+  }
+  .sticker-slot:nth-child(even) .sticker-diecut { transform: rotate(2deg); }
+  .sticker-slot.locked .sticker-diecut {
+    background: var(--surface-card);
+    box-shadow: none;
+    border: 2px dashed var(--border-default);
+    transform: none;
+    opacity: 0.72;
+  }
+  .sticker-diecut svg { width: 74px; height: 74px; }
+  .sticker-slot strong { font-size: 0.9375rem; font-weight: 700; }
+  .sticker-rule { font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; }
+  .earned-pill {
+    padding: 2px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--ok-soft);
+    color: var(--ok-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .prog-wrap {
+    width: 100%;
+    display: grid;
+    gap: 4px;
+  }
+  .prog-track {
+    width: 100%;
+    height: 7px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+  }
+  .prog-track i { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
+  .prog-txt { font-size: 0.72rem; font-weight: 700; color: var(--accent-strong); }
+
+  /* Lower Split: Tutor Collectible Cards + Desk Decor Preview */
+  .lower-split {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 22px;
+    align-items: start;
+  }
+  .panel {
+    padding: 22px 24px;
+    border-radius: var(--radius-xl);
+    background: var(--surface-card);
+    border: 1.5px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+    display: grid;
+    gap: 16px;
+  }
+
+  /* Tutor Collectible Foil Cards */
+  .cards-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .tutor-card {
+    border-radius: 18px;
+    padding: 7px 7px 12px;
+    background: var(--album-paper);
+    border: 2px solid var(--foil-xingye);
+    box-shadow: var(--elev-1);
+    display: grid;
+    gap: 8px;
+  }
+  .tutor-card.chutang { border-color: var(--foil-chutang); }
+  .tutor-card.xuechuan { border-color: var(--foil-xuechuan); }
+  .tc-art {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+  }
+  .tc-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+    display: block;
+  }
+  .tc-edition {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--surface-card) 92%, transparent);
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: var(--text-primary);
+  }
+  .tc-meta { padding: 0 4px; }
+  .tc-meta strong { display: block; font-size: 0.875rem; font-weight: 700; }
+  .tc-meta span { font-size: 0.72rem; color: var(--text-secondary); }
+
+  /* Desk Decor Diorama Preview */
+  .desk-diorama {
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1.5px solid var(--border-subtle);
+    background: var(--desk-wall);
+  }
+  .desk-diorama svg { width: 100%; height: auto; display: block; }
+  .decor-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .decor-item {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-sunken);
+    border: 1.5px solid transparent;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.8125rem;
+  }
+  .decor-item.equipped {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-strong);
+    font-weight: 700;
+  }
+  .decor-item small { display: block; font-size: 0.7rem; color: var(--text-tertiary); font-weight: 500; }
+
+  @media (max-width: 1020px) {
+    .sticker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lower-split { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 767px) {
+    .topbar { padding: 0 14px; height: 56px; gap: 8px; }
+    .deterministic-badge { display: none; }
+    main { width: calc(100% - 22px); padding: 14px 0 40px; gap: 16px; }
+    .album-hero { padding: 16px; }
+    .album-hero h2 { font-size: 1.25rem; }
+    .tabs { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .tab { justify-content: center; padding: 0 8px; font-size: 0.8rem; }
+    .scrapbook { padding: 16px 14px; }
+    .sticker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .sticker-slot { padding: 12px 10px; }
+    .sticker-diecut { width: 76px; height: 76px; border-radius: 18px; }
+    .sticker-diecut svg { width: 58px; height: 58px; }
+    .panel { padding: 16px 14px; }
+    .cards-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .decor-list { grid-template-columns: 1fr; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="back-btn" href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>今天</a>
+    <h1>里程碑收藏册</h1>
+    <div class="spacer"></div>
+    <span class="deterministic-badge">✓ 全部按学习里程碑确定解锁 · 无随机抽卡</span>
+  </header>
+
+  <main>
+    <!-- Header + Deterministic Collection Tabs -->
+    <section class="album-hero">
+      <div>
+        <h2>你的伴学纪念册 · 已点亮 15 / 30 项</h2>
+        <p>每一枚贴纸、卡牌与书桌物件都对应清晰可见的进步里程碑，付出就能稳稳拿到。</p>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" type="button">贴纸册 <small>5/8</small></button>
+        <button class="tab" type="button">老师卡牌 <small>3/12</small></button>
+        <button class="tab" type="button">书桌装扮 <small>3/6</small></button>
+      </div>
+    </section>
+
+    <!-- Section 1: Deterministic Milestone Sticker Book -->
+    <section class="scrapbook" aria-label="确定性里程碑贴纸册">
+      <div class="section-bar">
+        <h3>贴纸册 · 第一卷「稳步发光」</h3>
+        <span>5 枚已收入手账 · 3 枚进度推进中</span>
+      </div>
+
+      <div class="sticker-grid">
+        <!-- Unlocked 1 -->
+        <article class="sticker-slot">
+          <div class="sticker-diecut" aria-hidden="true">
+            <svg viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="30" fill="var(--accent-soft)"/>
+              <ellipse cx="40" cy="40" rx="28" ry="12" fill="none" stroke="var(--sticker-sky)" stroke-width="3" transform="rotate(-24 40 40)"/>
+              <path d="M40 16l4.2 12.2L56 32.5 44.2 36.8 40 49l-4.2-12.2L24 32.5l11.8-4.3z" fill="var(--sticker-gold)"/>
+              <circle cx="58" cy="24" r="4" fill="var(--sticker-sky)"/>
+            </svg>
+          </div>
+          <strong>星轨初绘</strong>
+          <p class="sticker-rule">完成首节 1v1 课程</p>
+          <span class="earned-pill">已解锁 · 11-12</span>
+        </article>
+
+        <!-- Unlocked 2 -->
+        <article class="sticker-slot">
+          <div class="sticker-diecut" aria-hidden="true">
+            <svg viewBox="0 0 80 80">
+              <rect x="14" y="14" width="52" height="52" rx="14" fill="var(--ok-soft)"/>
+              <path d="M24 42l10 10 22-24" fill="none" stroke="var(--sticker-mint)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="58" cy="56" r="7" fill="var(--sticker-gold)"/>
+            </svg>
+          </div>
+          <strong>错题毕业章</strong>
+          <p class="sticker-rule">5 道错题连续订正 3 次全对</p>
+          <span class="earned-pill">已解锁 · 11-19</span>
+        </article>
+
+        <!-- Unlocked 3 -->
+        <article class="sticker-slot">
+          <div class="sticker-diecut" aria-hidden="true">
+            <svg viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="28" fill="var(--accent-soft)"/>
+              <path d="M26 52 Q40 24 54 52 Z" fill="var(--sticker-coral)"/>
+              <circle cx="40" cy="30" r="10" fill="var(--sticker-gold)"/>
+              <path d="M22 54 H58" stroke="var(--accent-strong)" stroke-width="4" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <strong>晴阳伴读灯</strong>
+          <p class="sticker-rule">在陪伴自习室完成 3 次番茄钟</p>
+          <span class="earned-pill">已解锁 · 11-22</span>
+        </article>
+
+        <!-- Unlocked 4 -->
+        <article class="sticker-slot">
+          <div class="sticker-diecut" aria-hidden="true">
+            <svg viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="29" fill="var(--accent-soft)"/>
+              <!-- Red-pen badge & gold star -->
+              <path d="M22 52 L48 26 L56 34 L30 60 L20 62 Z" fill="var(--sticker-rose)"/>
+              <path d="M48 26 L53 21 L61 29 L56 34 Z" fill="var(--accent-strong)"/>
+              <path d="M28 22l2.4 5.4 5.8.7-4.4 3.8 1.2 5.7-5-2.9-5 2.9 1.2-5.7-4.4-3.8 5.8-.7z" fill="var(--sticker-gold)"/>
+            </svg>
+          </div>
+          <strong>红笔满星贴</strong>
+          <p class="sticker-rule">单节课 4/4 要点全部一次通关</p>
+          <span class="earned-pill">已解锁 · 11-24</span>
+        </article>
+
+        <!-- Unlocked 5 -->
+        <article class="sticker-slot">
+          <div class="sticker-diecut" aria-hidden="true">
+            <svg viewBox="0 0 80 80">
+              <rect x="16" y="18" width="48" height="44" rx="10" fill="var(--accent-soft)" stroke="var(--sticker-plum)" stroke-width="3"/>
+              <path d="M26 48 L36 36 L44 42 L56 28" fill="none" stroke="var(--sticker-plum)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="56" cy="28" r="4.5" fill="var(--sticker-gold)"/>
+            </svg>
+          </div>
+          <strong>超越上周的自己</strong>
+          <p class="sticker-rule">幽灵赛中刷新同组题个人最佳</p>
+          <span class="earned-pill">已解锁 · 11-26</span>
+        </article>
+
+        <!-- Deterministic Progress 6 -->
+        <article class="sticker-slot locked">
+          <div class="sticker-diecut" aria-hidden="true">
+            <svg viewBox="0 0 80 80">
+              <path d="M40 16l6 15 16 2-12 11 3 16-13-7-13 7 3-16-12-11 16-2z" fill="none" stroke="var(--text-tertiary)" stroke-width="2.8" stroke-dasharray="5 4"/>
+            </svg>
+          </div>
+          <strong>双周满星徽</strong>
+          <p class="sticker-rule">累计完成 10 节有效课程解锁</p>
+          <div class="prog-wrap">
+            <div class="prog-track"><i style="width: 70%;"></i></div>
+            <span class="prog-txt">进度 7 / 10 节</span>
+          </div>
+        </article>
+
+        <!-- Deterministic Progress 7 -->
+        <article class="sticker-slot locked">
+          <div class="sticker-diecut" aria-hidden="true">
+            <svg viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="24" fill="none" stroke="var(--text-tertiary)" stroke-width="2.8" stroke-dasharray="5 4"/>
+              <path d="M30 42l7 7 15-16" fill="none" stroke="var(--text-tertiary)" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <strong>百题精进章</strong>
+          <p class="sticker-rule">累计实测净对 100 道复核题解锁</p>
+          <div class="prog-wrap">
+            <div class="prog-track"><i style="width: 82%;"></i></div>
+            <span class="prog-txt">进度 82 / 100 题</span>
+          </div>
+        </article>
+
+        <!-- Deterministic Progress 8 -->
+        <article class="sticker-slot locked">
+          <div class="sticker-diecut" aria-hidden="true">
+            <svg viewBox="0 0 80 80">
+              <rect x="24" y="20" width="32" height="40" rx="14" fill="none" stroke="var(--text-tertiary)" stroke-width="2.8" stroke-dasharray="5 4"/>
+              <circle cx="40" cy="36" r="5" fill="none" stroke="var(--text-tertiary)" stroke-width="2.2"/>
+            </svg>
+          </div>
+          <strong>专注星云瓶</strong>
+          <p class="sticker-rule">完成 5 次 25 分钟陪伴自习解锁</p>
+          <div class="prog-wrap">
+            <div class="prog-track"><i style="width: 60%;"></i></div>
+            <span class="prog-txt">进度 3 / 5 次</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 2 & 3: Tutor Collectible Cards + Desk Decor Preview -->
+    <section class="lower-split">
+      <!-- Tutor Cards -->
+      <article class="panel" aria-label="老师纪念卡牌">
+        <div class="section-bar">
+          <h3>老师纪念卡牌</h3>
+          <span>按共学里程碑解锁 · 已收集 3 / 12</span>
+        </div>
+        <div class="cards-row">
+          <div class="tutor-card">
+            <div class="tc-art">
+              <img src="../../../../assets/avatars/portraits/xiaxingye.webp" alt="夏星野纪念卡">
+              <span class="tc-edition">NO.08</span>
+            </div>
+            <div class="tc-meta">
+              <strong>夏星野 · 晴阳</strong>
+              <span>共学满 5 节解锁 ✓</span>
+            </div>
+          </div>
+          <div class="tutor-card chutang">
+            <div class="tc-art">
+              <img src="../../../../assets/avatars/portraits/chutang.webp" alt="初棠纪念卡">
+              <span class="tc-edition">NO.04</span>
+            </div>
+            <div class="tc-meta">
+              <strong>初棠 · 樱窗</strong>
+              <span>完成阶段测评解锁 ✓</span>
+            </div>
+          </div>
+          <div class="tutor-card xuechuan">
+            <div class="tc-art">
+              <img src="../../../../assets/avatars/portraits/xuechuan.webp" alt="雪川纪念卡">
+              <span class="tc-edition">NO.01</span>
+            </div>
+            <div class="tc-meta">
+              <strong>雪川 · 星轨</strong>
+              <span>达成首周目标解锁 ✓</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Desk Decor Preview -->
+      <article class="panel" aria-label="书桌装扮预览">
+        <div class="section-bar">
+          <h3>老师房间书桌装扮预览</h3>
+          <span>已摆放 3 件物件</span>
+        </div>
+        <div class="desk-diorama" role="img" aria-label="书桌装扮实时预览：窗台绿植、暖光黄铜台灯与星轨仪已摆上桌面">
+          <svg viewBox="0 0 460 190">
+            <!-- Sunlit Window -->
+            <rect x="0" y="0" width="460" height="140" fill="var(--desk-wall)"/>
+            <rect x="135" y="14" width="190" height="114" rx="8" fill="var(--desk-window)" stroke="var(--surface-card)" stroke-width="6"/>
+            <line x1="230" y1="14" x2="230" y2="128" stroke="var(--surface-card)" stroke-width="5"/>
+            <line x1="135" y1="70" x2="325" y2="70" stroke="var(--surface-card)" stroke-width="5"/>
+            <!-- Warm Lamp Glow -->
+            <circle cx="96" cy="96" r="56" fill="var(--desk-lamp-glow)"/>
+            <!-- Wooden Desk -->
+            <rect x="0" y="132" width="460" height="18" fill="var(--desk-wood-top)"/>
+            <rect x="0" y="150" width="460" height="40" fill="var(--desk-wood)"/>
+            <!-- Item 1: Brass Desk Lamp (Equipped) -->
+            <g transform="translate(56 76)">
+              <rect x="20" y="54" width="32" height="6" rx="3" fill="var(--accent-strong)"/>
+              <path d="M36 54 L28 24 L48 16" fill="none" stroke="var(--accent-strong)" stroke-width="4" stroke-linecap="round"/>
+              <path d="M38 10 L62 22 L42 32 Z" fill="var(--sticker-gold)"/>
+            </g>
+            <!-- Item 2: Celestial Orrery (Equipped) -->
+            <g transform="translate(206 72)">
+              <rect x="10" y="56" width="28" height="6" rx="3" fill="var(--foil-xuechuan)"/>
+              <line x1="24" y1="44" x2="24" y2="56" stroke="var(--foil-xuechuan)" stroke-width="3"/>
+              <circle cx="24" cy="28" r="16" fill="none" stroke="var(--foil-xuechuan)" stroke-width="2.5"/>
+              <ellipse cx="24" cy="28" rx="22" ry="7" fill="none" stroke="var(--sticker-gold)" stroke-width="2" transform="rotate(-22 24 28)"/>
+              <circle cx="24" cy="28" r="5" fill="var(--sticker-gold)"/>
+            </g>
+            <!-- Item 3: Potted Plant (Equipped) -->
+            <g transform="translate(344 74)">
+              <path d="M24 44 C12 34 8 20 18 16 C24 20 26 32 24 44 Z" fill="var(--sticker-mint)"/>
+              <path d="M26 44 C38 34 44 22 34 16 C28 22 26 32 26 44 Z" fill="var(--ok)"/>
+              <path d="M12 42 H38 L34 62 H16 Z" fill="var(--sticker-coral)"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="decor-list">
+          <div class="decor-item equipped">
+            <div>暖光黄铜台灯<small>首次完成自习番茄解锁</small></div>
+            <span>已摆放</span>
+          </div>
+          <div class="decor-item equipped">
+            <div>黄铜星轨仪<small>掌握 10 个知识点解锁</small></div>
+            <span>已摆放</span>
+          </div>
+          <div class="decor-item equipped">
+            <div>向阳小盆栽<small>达成周目标解锁</small></div>
+            <span>已摆放</span>
+          </div>
+          <div class="decor-item">
+            <div>复古时间沙漏<small>完成 1 次全真模考解锁（0/1）</small></div>
+            <span style="color: var(--text-tertiary);">待解锁</span>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

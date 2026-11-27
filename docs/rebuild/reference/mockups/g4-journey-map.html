@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="zh-CN" data-audience="teen" data-tutor="tutor-xuechuan">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视觉蓝图 · 可视化学习地图</title>
+<!--
+  G4a 静态视觉样稿：可视化学习地图（g4-journey-map）
+  设计原则：纯语义 CSS Token 驱动、章节群岛、红→琥珀→翡翠掌握度着色（颜色+形状双编码）、阶段测评 Boss 关、清晰图例与站点详情抽屉。
+-->
+<style>
+  /* === 1. Base Semantic Tokens (aligned with apps/web/src/styles/theme.css) === */
+  :root {
+    color-scheme: light;
+    --surface-page: #F6F5F2;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #EFEDE8;
+    --text-primary: #1B2126;
+    --text-secondary: #55606A;
+    --text-tertiary: #66707A;
+    --border-subtle: #E4E1DA;
+    --border-default: #CFCAC0;
+
+    --accent: #3F66D8;
+    --accent-strong: #3355BC;
+    --accent-soft: #E7ECFB;
+    --accent-on-dark: #A9BCF7;
+    --on-accent: #FFFFFF;
+
+    /* Mastery progression spectrum (Red -> Amber -> Emerald + Unseen) */
+    --map-weak: #D64545;
+    --map-weak-soft: #FDECEC;
+    --map-weak-text: #A92828;
+    --map-amber: #C98212;
+    --map-amber-soft: #FEF4DF;
+    --map-amber-text: #8D5804;
+    --map-emerald: #238C58;
+    --map-emerald-soft: #E4F6EC;
+    --map-emerald-text: #166B41;
+    --map-unseen: #8E98A8;
+    --map-unseen-soft: #EFF2F7;
+
+    /* Cartographic Sea & Island Tokens */
+    --sea-top: #EAF1FC;
+    --sea-mid: #F3F6FC;
+    --sea-bottom: #E8F3F1;
+    --sea-grid: rgb(63 102 216 / 0.08);
+    --island-done: #E4F5EC;
+    --island-done-edge: #9FD9BA;
+    --island-active: #FFFDF7;
+    --island-active-edge: #B6C8F7;
+    --island-future: #EEF2F7;
+    --island-future-edge: #CFD8E6;
+    --trail-done: #238C58;
+    --trail-active: #3F66D8;
+    --trail-future: #B8C4D8;
+    --boss-gold: #C28310;
+    --boss-gold-soft: #FFF5D9;
+    --boss-purple: #5A4BB8;
+    --boss-purple-soft: #EFEBFD;
+
+    --font-sans: "Geist Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 18px;
+    --radius-xl: 26px;
+    --radius-pill: 999px;
+
+    --elev-1: 0 2px 8px rgb(24 40 78 / 0.06);
+    --elev-2: 0 12px 32px rgb(24 40 78 / 0.10), 0 3px 8px rgb(24 40 78 / 0.05);
+
+    --dur-instant: 80ms;
+    --dur-fast: 140ms;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  /* === 2. Audience Theme Palettes ([data-audience="primary|teen|adult"]) === */
+  [data-audience="primary"] {
+    --surface-page: #FDF6E9;
+    --surface-card: #FFFDF8;
+    --surface-sunken: #F6EAD4;
+    --text-primary: #2D2118;
+    --text-secondary: #685341;
+    --border-subtle: #EFE0C7;
+  }
+  [data-audience="teen"] {
+    --surface-page: #F2F5FB;
+    --surface-card: #FFFFFF;
+    --surface-sunken: #E9EFF9;
+    --text-primary: #182132;
+    --text-secondary: #4D5B72;
+    --text-tertiary: #68768E;
+    --border-subtle: #DCE4F2;
+    --border-default: #C3CFE4;
+  }
+  [data-audience="adult"] {
+    --surface-page: #F3F1EC;
+    --surface-card: #FCFBF8;
+    --surface-sunken: #EAE7DF;
+    --text-primary: #192027;
+    --text-secondary: #4D5762;
+    --border-subtle: #DFDCD2;
+  }
+
+  /* === 3. Tutor Accent Tokens (xuechuan — Cobalt Blue) === */
+  [data-tutor="tutor-xuechuan"] {
+    --accent: #3F66D8;
+    --accent-strong: #3355BC;
+    --accent-soft: #E7ECFB;
+    --accent-on-dark: #A9BCF7;
+    --on-accent: #FFFFFF;
+  }
+
+  /* === 4. Layout & Map Styling (strict var(--*) usage) === */
+  * { box-sizing: border-box; margin: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--text-primary);
+    background: linear-gradient(160deg, var(--sea-top) 0%, var(--sea-mid) 50%, var(--sea-bottom) 100%);
+    min-height: 100dvh;
+    font-variant-numeric: tabular-nums;
+    overflow-x: hidden;
+  }
+
+  button, a { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-decoration: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    height: 64px;
+    padding: 0 max(24px, calc((100% - 1280px) / 2));
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    background: color-mix(in srgb, var(--surface-card) 82%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .back-btn {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .back-btn:hover { background: var(--surface-sunken); color: var(--text-primary); }
+  .page-title { font-size: 1.0625rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .course-pill {
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .spacer { flex: 1; }
+  .progress-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .progress-pill strong { color: var(--map-emerald-text); }
+  .theme-switch {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-sunken);
+    border: 1px solid var(--border-subtle);
+    gap: 2px;
+  }
+  .theme-switch span {
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-tertiary);
+  }
+  .theme-switch span.on {
+    background: var(--surface-card);
+    color: var(--accent-strong);
+    box-shadow: var(--elev-1);
+  }
+
+  main {
+    width: min(100% - 48px, 1280px);
+    margin: 0 auto;
+    padding: 20px 0 48px;
+    display: grid;
+    gap: 18px;
+  }
+
+  /* Clear Mastery Legend Bar (Color + Shape Dual Encoding) */
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding: 12px 20px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface-card) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elev-1);
+  }
+  .legend-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+  .legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .sym {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 0.72rem;
+    font-weight: 800;
+    flex: none;
+  }
+  .sym.weak { background: var(--map-weak); color: var(--on-accent); }
+  .sym.amber { background: var(--map-amber); color: var(--on-accent); }
+  .sym.emerald { background: var(--map-emerald); color: var(--on-accent); }
+  .sym.unseen { background: var(--surface-card); border: 2px dashed var(--map-unseen); color: var(--map-unseen); }
+  .sym.boss { background: var(--boss-gold-soft); border: 2px solid var(--boss-gold); color: var(--boss-gold); border-radius: 7px; }
+  .legend-tip { font-size: 0.75rem; color: var(--text-tertiary); }
+
+  /* Workspace Split: Archipelago Map + Right Inspector Panel */
+  .map-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  /* Cartographic Map Board */
+  .map-board {
+    position: relative;
+    border-radius: var(--radius-xl);
+    padding: 28px;
+    background-color: color-mix(in srgb, var(--surface-card) 68%, var(--sea-top));
+    background-image:
+      linear-gradient(var(--sea-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--sea-grid) 1px, transparent 1px);
+    background-size: 40px 40px;
+    border: 1.5px solid var(--border-subtle);
+    box-shadow: var(--elev-2);
+    display: grid;
+    gap: 24px;
+    overflow: hidden;
+  }
+
+  /* Decorative Compass Watermark */
+  .compass-mark {
+    position: absolute;
+    top: 18px;
+    right: 22px;
+    width: 68px;
+    height: 68px;
+    opacity: 0.22;
+    pointer-events: none;
+  }
+
+  /* Chapter Island Card */
+  .island {
+    position: relative;
+    padding: 22px 24px;
+    border-radius: 26px;
+    border: 2px solid var(--island-active-edge);
+    background: var(--island-active);
+    box-shadow: var(--elev-1);
+    display: grid;
+    gap: 18px;
+  }
+  .island.completed {
+    background: linear-gradient(135deg, var(--island-done) 0%, var(--surface-card) 100%);
+    border-color: var(--island-done-edge);
+  }
+  .island.active-island {
+    background: linear-gradient(135deg, var(--surface-card) 0%, color-mix(in srgb, var(--accent-soft) 55%, var(--surface-card)) 100%);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent), var(--elev-2);
+  }
+  .island.upcoming {
+    background: linear-gradient(135deg, var(--island-future) 0%, var(--surface-card) 100%);
+    border-color: var(--island-future-edge);
+    border-style: dashed;
+  }
+
+  .island-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .island-title-group { display: flex; align-items: center; gap: 10px; }
+  .chapter-num {
+    padding: 4px 11px;
+    border-radius: var(--radius-pill);
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--accent);
+    color: var(--on-accent);
+    white-space: nowrap;
+    flex: none;
+  }
+  .island.completed .chapter-num { background: var(--map-emerald); }
+  .island.upcoming .chapter-num { background: var(--map-unseen); }
+  .island h2 { font-size: 1.125rem; font-weight: 700; }
+  .island-status {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  /* KP Stop Trail Inside Island */
+  .stop-trail {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 146px;
+    gap: 12px;
+    align-items: center;
+  }
+  .stop-trail::before {
+    content: "";
+    position: absolute;
+    top: 26px;
+    left: 44px;
+    right: 76px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--trail-future);
+    z-index: 0;
+  }
+  .island.completed .stop-trail::before { background: var(--trail-done); }
+  .island.active-island .stop-trail::before {
+    background: linear-gradient(90deg, var(--map-emerald) 0%, var(--map-amber) 42%, var(--map-weak) 68%, var(--trail-future) 100%);
+  }
+
+  .kp-stop {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+  }
+  .stop-orb {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 0.9375rem;
+    font-weight: 800;
+    border: 3px solid var(--surface-card);
+    box-shadow: var(--elev-1);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  .stop-orb.emerald { background: var(--map-emerald); color: var(--on-accent); }
+  .stop-orb.amber { background: var(--map-amber); color: var(--on-accent); }
+  .stop-orb.weak {
+    background: var(--map-weak);
+    color: var(--on-accent);
+    box-shadow: 0 0 0 4px var(--surface-card), 0 0 0 8px color-mix(in srgb, var(--map-weak) 28%, transparent);
+  }
+  .stop-orb.unseen {
+    background: var(--surface-card);
+    border: 2.5px dashed var(--map-unseen);
+    color: var(--map-unseen);
+  }
+  .tutor-pin {
+    position: absolute;
+    top: -16px;
+    right: -14px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 2.5px solid var(--surface-card);
+    box-shadow: var(--elev-2);
+    overflow: hidden;
+  }
+  .tutor-pin img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+  }
+  .stop-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.3;
+  }
+  .stop-pct {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+  }
+  .stop-pct.emerald { background: var(--map-emerald-soft); color: var(--map-emerald-text); }
+  .stop-pct.amber { background: var(--map-amber-soft); color: var(--map-amber-text); }
+  .stop-pct.weak { background: var(--map-weak-soft); color: var(--map-weak-text); }
+  .stop-pct.unseen { background: var(--map-unseen-soft); color: var(--text-tertiary); }
+
+  /* Stage Assessment Boss Gate */
+  .boss-gate {
+    position: relative;
+    z-index: 1;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 2px solid var(--boss-gold);
+    background: linear-gradient(180deg, var(--boss-gold-soft), var(--surface-card));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+    box-shadow: var(--elev-1);
+  }
+  .boss-gate.locked {
+    border-color: var(--boss-purple);
+    background: linear-gradient(180deg, var(--boss-purple-soft), var(--surface-card));
+  }
+  .boss-gate.future {
+    border-color: var(--border-default);
+    border-style: dashed;
+    background: var(--surface-card);
+  }
+  .boss-gate .boss-crown {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--boss-gold);
+    color: var(--on-accent);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .boss-crown svg, .sym.boss svg { width: 17px; height: 17px; display: block; }
+  .sym.boss svg { width: 13px; height: 13px; }
+  .boss-gate.locked .boss-crown { background: var(--boss-purple); }
+  .boss-gate.future .boss-crown { background: var(--map-unseen); }
+  .boss-gate strong { font-size: 0.8125rem; font-weight: 700; color: var(--text-primary); }
+  .boss-gate span { font-size: 0.7rem; color: var(--text-secondary); }
+
+  /* Connector Bridge Between Islands */
+  .island-bridge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: -12px 0;
+    color: var(--accent-strong);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .bridge-line {
+    width: 4px;
+    height: 22px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    opacity: 0.45;
+  }
+
+  /* Right Selected-Stop Inspector Panel */
+  .inspector {
+    position: sticky;
+    top: 84px;
+    padding: 22px;
+    border-radius: 22px;
+    background: var(--surface-card);
+    border: 1.5px solid var(--border-subtle);
+    box-shadow: var(--elev-2);
+    display: grid;
+    gap: 16px;
+  }
+  .insp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .insp-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--map-weak-soft);
+    color: var(--map-weak-text);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .inspector h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.35; }
+  .insp-desc { font-size: 0.875rem; color: var(--text-secondary); }
+
+  .mastery-meter-box {
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--surface-sunken);
+    display: grid;
+    gap: 8px;
+  }
+  .mm-top { display: flex; justify-content: space-between; font-size: 0.8125rem; font-weight: 600; }
+  .mm-track {
+    height: 10px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    overflow: hidden;
+    position: relative;
+  }
+  .mm-fill {
+    height: 100%;
+    width: 28%;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, var(--map-weak), var(--map-amber));
+  }
+  .mm-goal {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 80%;
+    width: 2px;
+    background: var(--map-emerald);
+  }
+  .mm-legend { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-tertiary); }
+
+  .prereq-chain {
+    display: grid;
+    gap: 8px;
+  }
+  .prereq-title { font-size: 0.75rem; font-weight: 700; color: var(--text-tertiary); }
+  .chain-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; }
+  .cpill {
+    padding: 4px 9px;
+    border-radius: 8px;
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+  }
+  .cpill.done { background: var(--map-emerald-soft); color: var(--map-emerald-text); }
+  .cpill.now { background: var(--map-weak-soft); color: var(--map-weak-text); box-shadow: inset 0 0 0 1.5px var(--map-weak); }
+
+  .tutor-note-mini {
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--accent-soft);
+    align-items: flex-start;
+  }
+  .tutor-note-mini img {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 20%;
+    flex: none;
+    border: 2px solid var(--surface-card);
+  }
+  .tutor-note-mini p { font-size: 0.8125rem; color: var(--accent-strong); line-height: 1.5; }
+
+  .btn-primary {
+    width: 100%;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .btn-primary:hover { background: var(--accent-strong); }
+  .btn-ghost {
+    width: 100%;
+    height: 40px;
+    border-radius: 11px;
+    border: 1.5px solid var(--border-default);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  @media (max-width: 1040px) {
+    .map-workspace { grid-template-columns: 1fr; }
+    .inspector { position: static; }
+  }
+
+  @media (max-width: 767px) {
+    .topbar { padding: 0 14px; height: 58px; gap: 8px; }
+    .theme-switch, .progress-pill { display: none; }
+    .page-title { font-size: 0.9375rem; }
+
+    main { width: calc(100% - 24px); padding: 14px 0 36px; gap: 14px; }
+    .legend-bar { padding: 12px 14px; }
+    .legend-items { gap: 10px 14px; }
+    .legend-tip { display: none; }
+
+    .map-board { padding: 16px 14px; gap: 18px; border-radius: 20px; }
+    .island { padding: 16px 14px; border-radius: 20px; }
+
+    /* Vertical trail on mobile — zero horizontal overflow */
+    .stop-trail {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .stop-trail::before {
+      top: 26px;
+      bottom: 60px;
+      left: 25px;
+      right: auto;
+      width: 3px;
+      height: auto;
+    }
+    .kp-stop {
+      flex-direction: row;
+      text-align: left;
+      gap: 12px;
+      padding: 6px 10px 6px 0;
+    }
+    .stop-orb { width: 48px; height: 48px; flex: none; }
+    .stop-meta-mobile { display: flex; flex-direction: column; gap: 3px; }
+    .boss-gate {
+      flex-direction: row;
+      text-align: left;
+      gap: 12px;
+      padding: 12px 14px;
+    }
+    .inspector { padding: 18px 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="back-btn" href="#"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>今天</a>
+    <div class="page-title">
+      <span>学习旅程地图</span>
+      <span class="course-pill">高一数学 · 函数全览</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="progress-pill">已点亮 <strong>7 / 12</strong> 站 · 掌握度 58%</div>
+    <div class="theme-switch" aria-label="地图主题样式预览">
+      <span>童趣群岛</span>
+      <span class="on">青春星图</span>
+      <span>沉静脉络</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Crystal-Clear Mastery Legend (Color + Shape Dual Encoding) -->
+    <section class="legend-bar" aria-label="掌握度图例">
+      <div class="legend-items">
+        <span class="legend-chip"><i class="sym weak">!</i>薄弱待攻克（&lt;40%）</span>
+        <span class="legend-chip"><i class="sym amber">~</i>还不稳（40–75%）</span>
+        <span class="legend-chip"><i class="sym emerald">✓</i>已掌握（≥75%）</span>
+        <span class="legend-chip"><i class="sym unseen">○</i>未开启</span>
+        <span class="legend-chip"><i class="sym boss" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4z"/></svg></i>阶段测评 Boss 关</span>
+      </div>
+      <span class="legend-tip">掌握度全部由实测作答证据驱动，从红到绿一步步点亮</span>
+    </section>
+
+    <section class="map-workspace">
+      <!-- Archipelago Chapter Islands -->
+      <div class="map-board" aria-label="章节群岛地图">
+        <svg class="compass-mark" viewBox="0 0 80 80" aria-hidden="true">
+          <circle cx="40" cy="40" r="34" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <path d="M40 8 L46 34 L72 40 L46 46 L40 72 L34 46 L8 40 L34 34 Z" fill="var(--accent)"/>
+        </svg>
+
+        <!-- Island 1: Completed Chapter -->
+        <article class="island completed">
+          <div class="island-head">
+            <div class="island-title-group">
+              <span class="chapter-num">第一岛</span>
+              <h2>函数的概念与基本性质</h2>
+            </div>
+            <span class="island-status" style="color: var(--map-emerald-text);">✓ 4 / 4 站已掌握 · 阶段通关</span>
+          </div>
+          <div class="stop-trail">
+            <div class="kp-stop">
+              <div class="stop-orb emerald">✓</div>
+              <div>
+                <div class="stop-label">1.1 定义域求法</div>
+                <span class="stop-pct emerald">92% 已掌握</span>
+              </div>
+            </div>
+            <div class="kp-stop">
+              <div class="stop-orb emerald">✓</div>
+              <div>
+                <div class="stop-label">1.2 解析式换元</div>
+                <span class="stop-pct emerald">86% 已掌握</span>
+              </div>
+            </div>
+            <div class="kp-stop">
+              <div class="stop-orb emerald">✓</div>
+              <div>
+                <div class="stop-label">1.3 单调性证明</div>
+                <span class="stop-pct emerald">81% 已掌握</span>
+              </div>
+            </div>
+            <div class="kp-stop">
+              <div class="stop-orb emerald">✓</div>
+              <div>
+                <div class="stop-label">1.4 奇偶性综合</div>
+                <span class="stop-pct emerald">84% 已掌握</span>
+              </div>
+            </div>
+            <div class="boss-gate">
+              <span class="boss-crown" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4z"/></svg></span>
+              <div>
+                <strong>阶段关 · 已通关</strong>
+                <span style="display: block;">实测 92 / 100 分</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <div class="island-bridge" aria-hidden="true"><span class="bridge-line"></span><span>主线航道已连通</span></div>
+
+        <!-- Island 2: Active Chapter Showing Red -> Amber -> Emerald Progression -->
+        <article class="island active-island">
+          <div class="island-head">
+            <div class="island-title-group">
+              <span class="chapter-num">第二岛 · 当前主攻</span>
+              <h2>二次函数与一元二次不等式</h2>
+            </div>
+            <span class="island-status">正在攻克第 3 站 · 考情权重最高章</span>
+          </div>
+          <div class="stop-trail">
+            <div class="kp-stop">
+              <div class="stop-orb emerald">✓</div>
+              <div>
+                <div class="stop-label">2.1 图像与系数</div>
+                <span class="stop-pct emerald">88% 已掌握</span>
+              </div>
+            </div>
+            <div class="kp-stop">
+              <div class="stop-orb amber">~</div>
+              <div>
+                <div class="stop-label">2.2 配方法与顶点式</div>
+                <span class="stop-pct amber">64% 还不稳</span>
+              </div>
+            </div>
+            <div class="kp-stop">
+              <div class="stop-orb weak">
+                !
+                <span class="tutor-pin" title="雪川老师推荐今天攻克">
+                  <img src="../../../../assets/avatars/portraits/xuechuan.webp" alt="雪川">
+                </span>
+              </div>
+              <div>
+                <div class="stop-label" style="color: var(--map-weak-text);">2.3 含参区间最值</div>
+                <span class="stop-pct weak">28% 今日主攻</span>
+              </div>
+            </div>
+            <div class="kp-stop">
+              <div class="stop-orb amber">~</div>
+              <div>
+                <div class="stop-label">2.4 三个二次转化</div>
+                <span class="stop-pct amber">48% 还不稳</span>
+              </div>
+            </div>
+            <div class="boss-gate locked">
+              <span class="boss-crown" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4z"/></svg></span>
+              <div>
+                <strong>第二章 Boss 关</strong>
+                <span style="display: block;">2.3 变绿后开启</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <div class="island-bridge" aria-hidden="true"><span class="bridge-line"></span><span>下一航段</span></div>
+
+        <!-- Island 3: Upcoming Horizon Chapter -->
+        <article class="island upcoming">
+          <div class="island-head">
+            <div class="island-title-group">
+              <span class="chapter-num">第三岛</span>
+              <h2>指数函数与对数函数</h2>
+            </div>
+            <span class="island-status">待探索 · 期中后半程重点</span>
+          </div>
+          <div class="stop-trail">
+            <div class="kp-stop">
+              <div class="stop-orb unseen">○</div>
+              <div>
+                <div class="stop-label">3.1 指数运算律</div>
+                <span class="stop-pct unseen">未开始</span>
+              </div>
+            </div>
+            <div class="kp-stop">
+              <div class="stop-orb unseen">○</div>
+              <div>
+                <div class="stop-label">3.2 对数恒等变形</div>
+                <span class="stop-pct unseen">未开始</span>
+              </div>
+            </div>
+            <div class="kp-stop">
+              <div class="stop-orb unseen">○</div>
+              <div>
+                <div class="stop-label">3.3 图像比大小</div>
+                <span class="stop-pct unseen">未开始</span>
+              </div>
+            </div>
+            <div class="kp-stop">
+              <div class="stop-orb unseen">○</div>
+              <div>
+                <div class="stop-label">3.4 零点存在定理</div>
+                <span class="stop-pct unseen">未开始</span>
+              </div>
+            </div>
+            <div class="boss-gate future">
+              <span class="boss-crown" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4z"/></svg></span>
+              <div>
+                <strong>期中终极试炼</strong>
+                <span style="display: block;">全真定时 40 分钟</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Right Selected-Node Inspector -->
+      <aside class="inspector" aria-label="当前站点详情">
+        <div class="insp-head">
+          <span class="insp-status-pill">! 薄弱红点 · 优先攻克</span>
+          <span style="font-size: 0.75rem; color: var(--text-tertiary);">第 2 章 · 站点 3</span>
+        </div>
+        <div>
+          <h3>2.3 含参区间最值讨论</h3>
+          <p class="insp-desc" style="margin-top: 6px;">根据对称轴与给定区间左、中、右位置关系分类讨论，近 3 年期中真题出现 4 次。</p>
+        </div>
+
+        <div class="mastery-meter-box">
+          <div class="mm-top">
+            <span>当前掌握度</span>
+            <span style="color: var(--map-weak-text);">28% → 目标 80%</span>
+          </div>
+          <div class="mm-track" role="img" aria-label="当前掌握 28%，绿色掌握线 80%">
+            <div class="mm-fill"></div>
+            <div class="mm-goal"></div>
+          </div>
+          <div class="mm-legend">
+            <span>薄弱 0%</span>
+            <span>不稳 40%</span>
+            <span style="color: var(--map-emerald-text); font-weight: 700;">已掌握 80%</span>
+          </div>
+        </div>
+
+        <div class="prereq-chain">
+          <span class="prereq-title">知识依赖链路</span>
+          <div class="chain-pills">
+            <span class="cpill done">2.1 图像 ✓</span>
+            <span>→</span>
+            <span class="cpill">2.2 配方 ~</span>
+            <span>→</span>
+            <span class="cpill now">2.3 含参最值</span>
+            <span>→</span>
+            <span class="cpill">Boss 关</span>
+          </div>
+        </div>
+
+        <div class="tutor-note-mini">
+          <img src="../../../../assets/avatars/portraits/xuechuan.webp" alt="雪川老师">
+          <p><strong>雪川：</strong>把这一站从红色点亮成绿色，第二章守关测评就能立刻解锁，我们用 25 分钟画三张草图就能理清。</p>
+        </div>
+
+        <button class="btn-primary" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/></svg>
+          从这一站开始上课
+        </button>
+        <button class="btn-ghost" type="button">查看关联真题（4 道）</button>
+      </aside>
+    </section>
+  </main>
+</body>
+</html>

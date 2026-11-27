@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="zh-CN" data-surface="stage" data-audience="teen" data-tutor="tutor-chutang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视觉蓝图 · 课堂克制时刻</title>
+<!--
+  G4a 静态视觉样稿：克制课堂时刻（g4-classroom-moments）
+  设计原则：“外面丰富，课堂克制”。保留深色专注舞台与柔和纸面白板主体，同时优雅呈现两类有意义的课堂反馈：
+  1) 伴宠小玩偶在舞台左下角送出温和的 L2 轻唤（无羞辱、无压迫、不写 evidence）；
+  2) 答对后在作答托盘触发克制的微交互庆祝迸发（不遮挡公式推导、完全遵守 prefers-reduced-motion）。
+-->
+<style>
+  /* === 1. Base Semantic Tokens (aligned with apps/web/src/styles/theme.css) === */
+  :root {
+    --font-sans: "Geist Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    --font-math: "Cambria Math", "Times New Roman", var(--font-sans);
+
+    --accent: #C4497A;
+    --accent-strong: #A93A66;
+    --accent-soft: #FBE9F0;
+    --accent-on-dark: #F3A9C4;
+    --on-accent: #FFFFFF;
+
+    --dur-instant: 80ms;
+    --dur-fast: 120ms;
+    --dur-base: 200ms;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+    /* Sidekick pet & micro-burst ornament tokens */
+    --pet-fur: #FFF8F2;
+    --pet-ear-inner: #F6B9CE;
+    --pet-cheek: #F5A3BE;
+    --pet-outline: #5E4A53;
+    --pet-scarf: #73B896;
+    --burst-gold: #E4A326;
+    --burst-ok: #269B62;
+    --burst-sakura: #DA6A96;
+  }
+
+  /* === 2. Audience Theme Palettes ([data-audience="primary|teen|adult"]) === */
+  [data-audience="primary"] { --radius-stage: 28px; --radius-paper: 22px; }
+  [data-audience="teen"] { --radius-stage: 24px; --radius-paper: 16px; }
+  [data-audience="adult"] { --radius-stage: 16px; --radius-paper: 12px; }
+
+  /* === 3. Classroom Dark Stage Surface (exact match with theme.css) === */
+  [data-surface="stage"] {
+    color-scheme: dark;
+    --surface-page: #0E1116;
+    --surface-card: #171B22;
+    --surface-sunken: #0A0D11;
+    --surface-overlay: #1F242D;
+    --text-primary: #F3F5F7;
+    --text-secondary: #A7B0BA;
+    --text-tertiary: #8C96A1;
+    --border-subtle: rgb(255 255 255 / 0.12);
+    --border-default: #3A424D;
+    --scrim: rgb(11 14 18 / 0.72);
+    --ok: #5FCB93;
+    --ok-soft: color-mix(in srgb, #5FCB93 16%, #171B22);
+    --ok-text: #5FCB93;
+    --danger: #B3261E;
+  }
+
+  /* === 4. Dimmed Classroom Paper Surface (exact match with theme.css) === */
+  [data-surface="stage"] [data-surface="paper"] {
+    color-scheme: light;
+    --surface-page: #F6F2E6;
+    --surface-card: #F6F2E6;
+    --surface-sunken: #ECE6D6;
+    --surface-overlay: #FAF7EE;
+    --text-primary: #1F2A30;
+    --text-secondary: #5A656C;
+    --text-tertiary: #6C767D;
+    --border-subtle: #DED7C4;
+    --border-default: #C4BBA6;
+    --border-control: #8A9298;
+    --ok: #1E7B4D;
+    --ok-soft: #E3F3EA;
+    --ok-text: #1E7B4D;
+    --board-focus: color-mix(in srgb, var(--accent) 12%, #F6F2E6);
+  }
+
+  [data-tutor="tutor-chutang"] {
+    --accent: #C4497A;
+    --accent-strong: #A93A66;
+    --accent-soft: #FBE9F0;
+    --accent-on-dark: #F3A9C4;
+    --on-accent: #FFFFFF;
+  }
+
+  /* === 5. Restrained Classroom Layout (pure var(--*) references) === */
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text-primary);
+    background-color: var(--surface-page);
+    background-image: radial-gradient(56% 60% at 16% 42%, color-mix(in srgb, var(--accent-on-dark) 13%, transparent), transparent 72%);
+    display: grid;
+    grid-template-rows: 48px minmax(0, 1fr) 76px;
+    height: 100dvh;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent-on-dark); outline-offset: 2px; }
+  .icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* Top Restrained Bar */
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 16px;
+    color: var(--text-secondary);
+  }
+  .top h1 { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    color: var(--text-secondary);
+  }
+  .icon-btn:hover { background: var(--surface-overlay); color: var(--text-primary); }
+  .progress { display: flex; align-items: center; gap: 10px; font-size: 0.75rem; }
+  .segments { display: flex; gap: 4px; }
+  .segments i { width: 26px; height: 4px; border-radius: 2px; background: var(--border-subtle); }
+  .segments i.done { background: var(--accent-on-dark); }
+  .segments i.now { background: linear-gradient(90deg, var(--accent-on-dark) 68%, var(--border-subtle) 68%); }
+  .spacer { flex: 1; }
+  .focus-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+  }
+  .focus-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .timer { font-size: 0.75rem; color: var(--text-tertiary); }
+
+  /* Main Stage + Whiteboard Grid */
+  .main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 14px;
+    padding: 0 14px 12px;
+    min-height: 0;
+  }
+
+  /* Left Tutor Stage */
+  .stage {
+    position: relative;
+    height: 100%;
+    aspect-ratio: 9 / 15.5;
+    min-width: 310px;
+    max-width: 440px;
+    border-radius: var(--radius-stage);
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--surface-sunken);
+    box-shadow: 0 0 0 1px var(--border-subtle), 0 0 0 4px color-mix(in srgb, var(--accent-on-dark) 22%, transparent), 0 24px 56px rgb(0 0 0 / 0.52);
+  }
+  .stage > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+  }
+  .stage::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 20%;
+    z-index: 1;
+    background: linear-gradient(180deg, var(--scrim), transparent);
+  }
+  .stage::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 44%;
+    z-index: 1;
+    background: linear-gradient(0deg, color-mix(in srgb, var(--surface-sunken) 94%, transparent), color-mix(in srgb, var(--surface-sunken) 52%, transparent) 58%, transparent);
+  }
+  .who {
+    position: absolute;
+    z-index: 2;
+    top: 14px;
+    left: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px 6px 9px;
+    border-radius: 999px;
+    background: var(--scrim);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  .who-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+
+  /* Gentle Companion Sidekick Pet Delivering Non-Intrusive L2 Focus Nudge */
+  .sidekick-dock {
+    position: absolute;
+    z-index: 3;
+    inset: auto 14px 66px 14px;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .pet-avatar {
+    width: 58px;
+    height: 58px;
+    flex: none;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--surface-card) 86%, transparent);
+    backdrop-filter: blur(10px);
+    border: 1.5px solid color-mix(in srgb, var(--accent-on-dark) 45%, transparent);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 8px 20px rgb(0 0 0 / 0.36);
+  }
+  .pet-avatar svg { width: 50px; height: 50px; }
+  .pet-bubble {
+    flex: 1;
+    padding: 10px 13px;
+    border-radius: 14px 14px 14px 4px;
+    background: color-mix(in srgb, var(--surface-card) 92%, transparent);
+    backdrop-filter: blur(12px);
+    border: 1px solid color-mix(in srgb, var(--accent-on-dark) 36%, transparent);
+    box-shadow: 0 10px 26px rgb(0 0 0 / 0.42);
+  }
+  .pet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 3px;
+  }
+  .pet-head strong { font-size: 0.72rem; color: var(--accent-on-dark); font-weight: 700; }
+  .pet-head span {
+    font-size: 0.65rem;
+    color: var(--text-tertiary);
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--surface-overlay);
+  }
+  .pet-bubble p { font-size: 0.8125rem; line-height: 1.45; color: var(--text-primary); }
+
+  .caption {
+    position: absolute;
+    z-index: 2;
+    inset: auto 16px 16px 16px;
+    font-size: 0.975rem;
+    line-height: 1.5;
+    font-weight: 500;
+    color: var(--text-primary);
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.65);
+  }
+
+  /* Right Column: Clear Whiteboard Focus + Restrained Celebratory Answer Tray */
+  .board-col {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 12px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .paper {
+    background: var(--surface-card);
+    color: var(--text-primary);
+    border-radius: var(--radius-paper);
+    overflow: auto;
+    padding: 20px 34px 22px;
+    font-size: 1rem;
+    line-height: 1.75;
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.34);
+  }
+  .paper > * { max-width: 720px; margin-inline: auto; }
+  .section-rule {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+  .section-rule::after { content: ""; flex: 1; height: 1px; background: var(--border-subtle); }
+
+  .steps { display: grid; gap: 3px; margin-block: 6px 10px; }
+  .steps div {
+    display: flex;
+    gap: 14px;
+    padding: 3px 12px;
+    border-radius: 8px;
+    border-inline-start: 3px solid transparent;
+    font-family: var(--font-math);
+    font-size: 1.15rem;
+  }
+  .steps small { width: 16px; color: var(--text-secondary); font-family: var(--font-sans); font-size: 0.75rem; line-height: 30px; }
+  .steps .past { color: var(--text-secondary); }
+  .steps .now { background: var(--board-focus); border-inline-start-color: var(--accent); font-weight: 600; }
+
+  .plot { display: block; width: 100%; max-width: 540px; height: auto; margin-block: 4px 10px; }
+
+  /* Answer Tray with Subtle Celebratory Micro-Burst (Non-Blocking!) */
+  .tray {
+    position: relative;
+    background: var(--surface-card);
+    color: var(--text-primary);
+    border-radius: var(--radius-paper);
+    padding: 15px 20px;
+    box-shadow: 0 -2px 0 var(--ok) inset, 0 16px 40px rgb(0 0 0 / 0.36);
+    display: grid;
+    gap: 11px;
+    overflow: hidden;
+  }
+  .tray-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .tray-q { display: flex; align-items: baseline; gap: 10px; }
+  .tray-q em {
+    font-style: normal;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--ok-text);
+    background: var(--ok-soft);
+    padding: 2px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .tray-q p { font-size: 0.95rem; font-weight: 600; }
+
+  /* Restrained Celebratory Micro-Burst Pill */
+  .celebrate-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    background: var(--ok-soft);
+    border: 1px solid color-mix(in srgb, var(--ok) 36%, transparent);
+    color: var(--ok-text);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .micro-burst {
+    position: absolute;
+    inset: -14px -18px auto auto;
+    width: 66px;
+    height: 50px;
+    pointer-events: none;
+  }
+
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 8px 13px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border-default);
+    text-align: start;
+    font-size: 0.875rem;
+    background: var(--surface-overlay);
+    color: var(--text-secondary);
+  }
+  .choice kbd {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    font-size: 0.78rem;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+    flex: none;
+  }
+  .choice.correct {
+    border-color: var(--ok);
+    background: var(--ok-soft);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: 0 0 0 1px var(--ok) inset;
+  }
+  .choice.correct kbd { background: var(--ok); color: var(--on-accent); }
+
+  .tray-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .verdict-line {
+    font-size: 0.8125rem;
+    color: var(--ok-text);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-next {
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.875rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  /* Bottom Control Dock */
+  .dock {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 18px;
+    padding: 0 16px;
+    background: var(--surface-card);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .voice, .write, .session { display: flex; align-items: center; gap: 10px; }
+  .mic {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .pill {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .compose {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 0 6px 0 14px;
+    border-radius: 12px;
+    background: var(--surface-page);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-tertiary);
+    font-size: 0.84rem;
+  }
+  .compose span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .send-mini {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--surface-overlay);
+    color: var(--text-primary);
+    display: grid;
+    place-items: center;
+  }
+  .round {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--surface-overlay);
+    color: var(--text-primary);
+    display: grid;
+    place-items: center;
+  }
+  .round.on { background: color-mix(in srgb, var(--accent-on-dark) 22%, var(--surface-overlay)); color: var(--accent-on-dark); }
+  .end {
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: var(--on-accent);
+    font-size: 0.84rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Responsive Mobile (390x844 — Clean Vertical Split, Zero Horizontal Overflow) */
+  @media (max-width: 860px) {
+    html, body { height: auto; }
+    body {
+      display: flex;
+      flex-direction: column;
+      height: auto;
+      min-height: 100dvh;
+      overflow-y: auto;
+    }
+    .top { height: 48px; padding: 0 10px; gap: 8px; }
+    .progress, .focus-pill { display: none; }
+    .main {
+      grid-template-columns: 1fr;
+      padding: 0 10px 14px;
+      gap: 10px;
+    }
+    .stage {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      height: auto;
+      aspect-ratio: auto;
+      border-radius: 18px;
+      display: grid;
+      grid-template-rows: 268px auto;
+    }
+    .stage > img {
+      position: static;
+      width: 100%;
+      height: 268px;
+      object-fit: cover;
+      object-position: center 22%;
+    }
+    .stage::before, .stage::after { display: none; }
+    .sidekick-dock {
+      position: static;
+      padding: 10px 12px 6px;
+      background: var(--surface-card);
+      border-top: 1px solid var(--border-subtle);
+    }
+    .pet-avatar { width: 46px; height: 46px; border-radius: 14px; }
+    .pet-avatar svg { width: 38px; height: 38px; }
+    .pet-bubble { padding: 8px 10px; }
+    .caption {
+      position: static;
+      padding: 6px 14px 12px;
+      background: var(--surface-card);
+      font-size: 0.875rem;
+      text-shadow: none;
+    }
+
+    .paper { padding: 14px 14px 16px; font-size: 0.9375rem; }
+    .steps div { font-size: 1rem; gap: 8px; padding: 3px 8px; }
+    .tray { padding: 14px 14px; }
+    .choices { grid-template-columns: 1fr; gap: 8px; }
+    .tray-foot { flex-direction: column; align-items: stretch; }
+    .btn-next { justify-content: center; }
+
+    .dock {
+      position: relative;
+      z-index: 30;
+      height: 68px;
+      padding: 0 12px;
+      grid-template-columns: auto 1fr auto;
+      gap: 10px;
+    }
+    .voice .pill, .write .pill, .session .round { display: none; }
+    .mic { width: 46px; height: 46px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <header class="top">
+    <button class="icon-btn" type="button" aria-label="返回课程"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1>二次函数的顶点式与最值</h1>
+    <div class="progress">
+      <div class="segments" aria-hidden="true"><i class="done"></i><i class="done"></i><i class="now"></i><i></i></div>
+      <span>要点 3/4 · 区间最值</span>
+    </div>
+    <div class="spacer"></div>
+    <span class="focus-pill"><i class="focus-dot" aria-hidden="true"></i>专注督学 · 标准</span>
+    <span class="timer">14:22</span>
+  </header>
+
+  <main class="main">
+    <!-- Left Tutor Stage + Companion Sidekick Pet Gentle L2 Nudge -->
+    <section class="stage" aria-label="初棠老师课堂画面">
+      <img src="../../../../assets/avatars/packs/tutor-chutang/stills/praise.webp" alt="初棠老师竖起大拇指表扬答对">
+      <div class="who"><i class="who-dot" aria-hidden="true"></i><span>初棠 · 赞许回应</span></div>
+
+      <!-- Original Plush Companion Sidekick Pet Delivering Gentle L2 Nudge -->
+      <div class="sidekick-dock" aria-label="伴宠温和轻唤">
+        <div class="pet-avatar" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <!-- Original Plush Mint-Sakura Bunny Sidekick -->
+            <ellipse cx="22" cy="17" rx="6" ry="13" fill="var(--pet-fur)" stroke="var(--pet-outline)" stroke-width="2" transform="rotate(-10 22 17)"/>
+            <ellipse cx="22" cy="18" rx="3" ry="8" fill="var(--pet-ear-inner)" transform="rotate(-10 22 18)"/>
+            <ellipse cx="42" cy="17" rx="6" ry="13" fill="var(--pet-fur)" stroke="var(--pet-outline)" stroke-width="2" transform="rotate(10 42 17)"/>
+            <ellipse cx="42" cy="18" rx="3" ry="8" fill="var(--pet-ear-inner)" transform="rotate(10 42 18)"/>
+            <circle cx="32" cy="37" r="17" fill="var(--pet-fur)" stroke="var(--pet-outline)" stroke-width="2"/>
+            <!-- Stitched eyes & happy smile -->
+            <circle cx="26" cy="35" r="2.2" fill="var(--pet-outline)"/>
+            <circle cx="38" cy="35" r="2.2" fill="var(--pet-outline)"/>
+            <ellipse cx="21" cy="39" rx="3" ry="1.8" fill="var(--pet-cheek)"/>
+            <ellipse cx="43" cy="39" rx="3" ry="1.8" fill="var(--pet-cheek)"/>
+            <path d="M29 40 Q32 43 35 40" fill="none" stroke="var(--pet-outline)" stroke-width="2" stroke-linecap="round"/>
+            <!-- Little Mint Scarf -->
+            <path d="M19 50 Q32 56 45 50 L43 57 Q32 61 21 57 Z" fill="var(--pet-scarf)"/>
+          </svg>
+        </div>
+        <div class="pet-bubble">
+          <div class="pet-head">
+            <strong>伴宠团团 · 轻唤</strong>
+            <span>L2 温和回神</span>
+          </div>
+          <p>“嘿，欢迎回来～刚才切走 30 秒，我们正好讲到第 3 步顶点式，试试下面这道小题吧！”</p>
+        </div>
+      </div>
+
+      <p class="caption">对啦！先认出对称轴 x = 1，最值一眼就能读出来。</p>
+    </section>
+
+    <!-- Right Column: Clear Serene Whiteboard Focus + Celebratory Micro-Burst Answer Tray -->
+    <section class="board-col">
+      <div class="paper" data-surface="paper" aria-label="课堂白板">
+        <div class="section-rule">核心推导 · 保持清晰不被遮挡</div>
+        <p>把一般式配方为顶点式，即可直接读出抛物线的对称轴与最值：</p>
+        <div class="steps">
+          <div class="past"><small>1</small><span>y = ½x² − x</span></div>
+          <div class="past"><small>2</small><span>y = ½(x² − 2x)</span></div>
+          <div class="now"><small>3</small><span>y = ½(x − 1)² − ½</span></div>
+        </div>
+        <svg class="plot" viewBox="0 0 560 220" role="img" aria-label="开口向上的抛物线，顶点在 (1, -1/2)">
+          <g stroke="var(--border-subtle)" stroke-width="1">
+            <path d="M40 28H540M40 76H540M40 124H540M40 172H540M110 18V200M210 18V200M310 18V200M410 18V200M510 18V200"/>
+          </g>
+          <path d="M40 148H540M210 18V200" stroke="var(--border-control)" stroke-width="1.3"/>
+          <path d="M118 20 C190 152 250 172 310 172 S430 152 502 20" fill="none" stroke="var(--accent-strong)" stroke-width="2.6"/>
+          <line x1="310" y1="24" x2="310" y2="196" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="5 4"/>
+          <circle cx="310" cy="172" r="5.5" fill="var(--accent-strong)" stroke="var(--surface-card)" stroke-width="2"/>
+          <g fill="var(--text-secondary)" font-size="12" font-family="var(--font-sans)">
+            <text x="203" y="214" text-anchor="middle">0</text>
+            <text x="310" y="214" text-anchor="middle">1</text>
+            <text x="410" y="214" text-anchor="middle">2</text>
+            <text x="510" y="214" text-anchor="middle">3</text>
+            <text x="322" y="188" fill="var(--accent-strong)" font-weight="700">顶点 (1, −½)</text>
+            <text x="352" y="38" fill="var(--accent-strong)" font-weight="600">对称轴 x = 1</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Restrained Answer Tray with Subtle Celebratory Micro-Burst -->
+      <div class="tray" data-surface="paper" aria-label="作答反馈">
+        <div class="tray-head">
+          <div class="tray-q">
+            <em>✓ 答对了</em>
+            <p>对于函数 y = ½(x − 1)² − ½，它的对称轴和最小值分别是？</p>
+          </div>
+          <div class="celebrate-chip" role="status">
+            <span>✦ 净对连击 ×3 · +5 经验</span>
+            <!-- Subtle Celebratory Geometric Micro-Burst (Zero Clutter) -->
+            <svg class="micro-burst" viewBox="0 0 70 52" aria-hidden="true">
+              <line x1="36" y1="16" x2="40" y2="4" stroke="var(--burst-gold)" stroke-width="2.2" stroke-linecap="round"/>
+              <line x1="48" y1="20" x2="60" y2="12" stroke="var(--burst-ok)" stroke-width="2.2" stroke-linecap="round"/>
+              <line x1="50" y1="30" x2="64" y2="30" stroke="var(--burst-sakura)" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="24" cy="9" r="2.6" fill="var(--burst-sakura)"/>
+              <circle cx="54" cy="6" r="2.4" fill="var(--burst-gold)"/>
+              <circle cx="62" cy="22" r="2.2" fill="var(--burst-ok)"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="choices" role="radiogroup">
+          <button class="choice" type="button" role="radio" aria-checked="false"><kbd>A</kbd><span>对称轴 x = −1，最小值 −½</span></button>
+          <button class="choice correct" type="button" role="radio" aria-checked="true"><kbd>✓</kbd><span>对称轴 x = 1，最小值 −½</span></button>
+          <button class="choice" type="button" role="radio" aria-checked="false"><kbd>C</kbd><span>对称轴 x = 1，最小值 ½</span></button>
+        </div>
+
+        <div class="tray-foot">
+          <span class="verdict-line">✓ 一次作答正确，已更新掌握度证据（伴宠提醒不扣分、不记错）</span>
+          <button class="btn-next" type="button">继续下一步推导 →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="dock">
+    <div class="voice">
+      <button class="mic" type="button" aria-label="按住说话"><svg class="icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+      <button class="pill" type="button">免提</button>
+      <button class="pill" type="button">打断</button>
+    </div>
+    <div class="write">
+      <div class="compose">
+        <span>输入你的想法或追问…</span>
+        <button class="send-mini" type="button" aria-label="发送"><svg class="icon" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7-7-1z"/></svg></button>
+      </div>
+      <button class="pill" type="button">没听懂</button>
+      <button class="pill" type="button">举个例子</button>
+    </div>
+    <div class="session">
+      <button class="round on" type="button" aria-label="字幕开"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.5a2 2 0 1 0 0 3M16.5 10.5a2 2 0 1 0 0 3"/></svg></button>
+      <button class="round" type="button" aria-label="暂停"><svg class="icon" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+      <button class="end" type="button">下课</button>
+    </div>
+  </footer>
+</body>
+</html>

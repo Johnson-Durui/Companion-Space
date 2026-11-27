@@ -12,6 +12,10 @@ export type TutorThemeId =
   | "tangling"
   | "lumian"
   | "sufeiyu"
+  | "panda"
+  | "rabbit"
+  | "hero"
+  | "robot"
   | "neutral";
 
 export interface TutorThemePalette {
@@ -170,6 +174,50 @@ export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
     onAccent: "#FFFFFF",
     themeColor: "#FBF0F4",
   },
+  panda: {
+    id: "panda",
+    tutorId: "tutor-panda",
+    label: "团团（竹叶翠绿）",
+    accent: "#1B732B",
+    accentStrong: "#12581F",
+    accentSoft: "#E3F5E6",
+    accentOnDark: "#84E296",
+    onAccent: "#FFFFFF",
+    themeColor: "#EFF8F0",
+  },
+  rabbit: {
+    id: "rabbit",
+    tutorId: "tutor-rabbit",
+    label: "绒绒（莓果蔷薇）",
+    accent: "#B22A9E",
+    accentStrong: "#8D1D7C",
+    accentSoft: "#F9E8F6",
+    accentOnDark: "#F29EE5",
+    onAccent: "#FFFFFF",
+    themeColor: "#FBF0F9",
+  },
+  hero: {
+    id: "hero",
+    tutorId: "tutor-hero",
+    label: "星盾侠（星盾靛蓝）",
+    accent: "#4E27BF",
+    accentStrong: "#3B1B99",
+    accentSoft: "#ECE7FA",
+    accentOnDark: "#B9A3FF",
+    onAccent: "#FFFFFF",
+    themeColor: "#F2EFFC",
+  },
+  robot: {
+    id: "robot",
+    tutorId: "tutor-robot",
+    label: "滴答（深海青钛）",
+    accent: "#0A5366",
+    accentStrong: "#063E4D",
+    accentSoft: "#E0F1F5",
+    accentOnDark: "#7CD4E8",
+    onAccent: "#FFFFFF",
+    themeColor: "#EDF6F8",
+  },
   neutral: {
     id: "neutral",
     tutorId: "neutral",
@@ -197,6 +245,10 @@ export const TUTOR_THEME_IDS: TutorThemeId[] = [
   "tangling",
   "lumian",
   "sufeiyu",
+  "panda",
+  "rabbit",
+  "hero",
+  "robot",
   "neutral",
 ];
 
@@ -213,6 +265,10 @@ export const BUILTIN_TUTOR_THEME_IDS: TutorThemeId[] = [
   "tangling",
   "lumian",
   "sufeiyu",
+  "panda",
+  "rabbit",
+  "hero",
+  "robot",
 ];
 
 export interface SurfacePalette {
@@ -292,6 +348,92 @@ export const SURFACE_PALETTES: SurfacePalette[] = [
     ],
   },
 ];
+
+export type AudienceThemeBand = "primary" | "teen" | "adult";
+
+export interface AudienceThemePalette {
+  band: AudienceThemeBand;
+  surfacePage: string;
+  surfaceCard: string;
+  surfaceSunken: string;
+  textPrimary: string;
+  textSecondary: string;
+  textTertiary: string;
+  borderControl: string;
+  radiusSm: string;
+  radiusMd: string;
+  radiusLg: string;
+  bodySize: string;
+  motionBaseMs: number;
+}
+
+export const AUDIENCE_THEME_BANDS: AudienceThemeBand[] = ["primary", "teen", "adult"];
+
+export const AUDIENCE_THEMES: Record<AudienceThemeBand, AudienceThemePalette> = {
+  primary: {
+    band: "primary",
+    surfacePage: "#FBF7EE",
+    surfaceCard: "#FFFDF8",
+    surfaceSunken: "#F4ECDC",
+    textPrimary: "#1F2224",
+    textSecondary: "#51585F",
+    textTertiary: "#60676E",
+    borderControl: "#7B756A",
+    radiusSm: "10px",
+    radiusMd: "16px",
+    radiusLg: "22px",
+    bodySize: "1.0625rem",
+    motionBaseMs: 240,
+  },
+  teen: {
+    band: "teen",
+    surfacePage: "#F4F6FA",
+    surfaceCard: "#FFFFFF",
+    surfaceSunken: "#EAEEF5",
+    textPrimary: "#17202A",
+    textSecondary: "#4C5866",
+    textTertiary: "#5E6A78",
+    borderControl: "#788394",
+    radiusSm: "8px",
+    radiusMd: "12px",
+    radiusLg: "18px",
+    bodySize: "1rem",
+    motionBaseMs: 190,
+  },
+  adult: {
+    band: "adult",
+    surfacePage: "#F5F5F3",
+    surfaceCard: "#FFFFFF",
+    surfaceSunken: "#ECECE8",
+    textPrimary: "#1A1E22",
+    textSecondary: "#505860",
+    textTertiary: "#616970",
+    borderControl: "#7C8288",
+    radiusSm: "4px",
+    radiusMd: "8px",
+    radiusLg: "12px",
+    bodySize: "0.9375rem",
+    motionBaseMs: 150,
+  },
+};
+
+export function resolveAudienceThemeBand(themeBand?: string | null): AudienceThemeBand | null {
+  if (themeBand === "primary" || themeBand === "teen" || themeBand === "adult") {
+    return themeBand;
+  }
+  return null;
+}
+
+export function applyAudienceTheme(themeBand?: string | null, root?: HTMLElement): void {
+  const target = root ?? (typeof document !== "undefined" ? document.documentElement : null);
+  if (!target) return;
+  const resolved = resolveAudienceThemeBand(themeBand);
+  if (resolved) {
+    target.dataset.audience = resolved;
+  } else {
+    delete target.dataset.audience;
+  }
+}
 
 export function resolveTutorThemeId(theme?: string | null): TutorThemeId {
   if (theme && theme in TUTOR_THEMES) {

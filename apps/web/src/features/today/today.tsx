@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate } from "react-router";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, Navigate, useNavigate } from "react-router";
 import clsx from "clsx";
 import {
   charactersKey,
@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   Clock,
   Compass,
+  FileUp,
   Flame,
   GraduationCap,
   Layers,
@@ -29,9 +30,22 @@ import {
   Sparkles,
   Target,
   Volume2,
+  VolumeX,
   WeightBar,
+  Zap,
+  toast,
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
+import { applyAudienceTheme } from "../../styles/tutor-themes";
+import {
+  fetchOptionalFocusGrowth,
+  fetchOptionalFreshStart,
+  getCourseSprint,
+  sprintKeys,
+  toggleCourseSprint,
+  type ExtendedCourseDashboard,
+  type SprintChecklistItem,
+} from "../analysis/api";
 import { TeacherPreview } from "../characters/teacher-preview";
 import { resolveCharacterStill } from "../characters/video-config";
 import { courseKeys, listCourseDashboard, listCourses } from "../courses/api";
@@ -45,9 +59,18 @@ import { fetchSample, sampleKey } from "../replay/sample-api";
 import { ConnectWizardDialog } from "../settings/connect-wizard";
 import { useReadiness } from "../settings/use-readiness";
 import { tutorGreeting, tutorLine } from "../tutors/use-active-tutor";
+import {
+  FestivalBanner,
+  FocusGrowthWidget,
+  TutorPeek,
+  TutorRoomBackdrop,
+  resolveTimeOfDay,
+} from "../visuals";
 import { useTutorSpeech } from "../voice/use-tutor-speech";
 
 const copy = t.today;
+const sprintCopy = t.sprint;
+const trackCopy = t.tracks;
 
 function timePeriodKey(): "morning" | "afternoon" | "evening" {
   const hour = new Date().getHours();
@@ -62,11 +85,11 @@ function timePeriodGreeting(): string {
 }
 
 function sortByExamDate(
-  entries: Array<{ course: Course; summary?: CourseDashboard }>,
-): Array<{ course: Course; summary?: CourseDashboard }> {
+  entries: Array<{ course: Course; summary?: ExtendedCourseDashboard }>,
+): Array<{ course: Course; summary?: ExtendedCourseDashboard }> {
   return [...entries].sort((a, b) => {
-    const aDays = a.summary?.remaining_days;
-    const bDays = b.summary?.remaining_days;
+    const aDays = a.summary?.effective_remaining_days ?? a.summary?.remaining_days;
+    const bDays = b.summary?.effective_remaining_days ?? b.summary?.remaining_days;
     if (aDays != null && bDays != null) return aDays - bDays;
     if (aDays != null) return -1;
     if (bDays != null) return 1;
@@ -88,6 +111,13 @@ function weekdayShortLabel(isoDate: string): string {
   if (Number.isNaN(parsed.getTime())) return "";
   const idx = (parsed.getDay() + 6) % 7;
   return t.richUi.weekDaysShort[idx] ?? "";
+}
+
+function sprintStepLabel(item: SprintChecklistItem): string {
+  if (item.kind === "due_review") return sprintCopy.steps.due_reviews;
+  if (item.kind === "mistake_redo") return sprintCopy.steps.high_freq_mistakes;
+  if (item.kind === "timed_practice") return sprintCopy.steps.timed_practice;
+  return item.kp_name ? `${sprintCopy.steps.focus_review} · ${item.kp_name}` : sprintCopy.steps.focus_review;
 }
 
 function WhyBarsRow({ entry }: { entry: NonNullable<CourseDashboard["today_lesson_why"]>[number] }) {
@@ -118,16 +148,68 @@ function WhyBarsRow({ entry }: { entry: NonNullable<CourseDashboard["today_lesso
 }
 
 export default function TodayPage() {
+  const navigate = useNavigate();
+  const queries = useQueryClient();
   const [connectOpen, setConnectOpen] = useState(false);
   const settings = useQuery({ queryKey: settingsKey, queryFn: fetchSettings });
   const courses = useQuery({ queryKey: courseKeys.all, queryFn: listCourses });
-  const dashboard = useQuery({ queryKey: courseKeys.dashboard, queryFn: listCourseDashboard });
+  const dashboard = useQuery({
+    queryKey: courseKeys.dashboard,
+    queryFn: () => listCourseDashboard() as Promise<ExtendedCourseDashboard[]>,
+  });
   const characters = useQuery({ queryKey: charactersKey, queryFn: fetchCharacters });
   const profile = useQuery({ queryKey: learnerKeys.profile, queryFn: getLearnerProfile });
   const weekSummary = useQuery({ queryKey: progressKeys.weekSummary, queryFn: fetchLearnerWeekSummary });
   const sample = useQuery({ queryKey: sampleKey, queryFn: fetchSample, staleTime: Infinity });
+  const freshStart = useQuery({
+    queryKey: ["rewards", "fresh-start"],
+    queryFn: fetchOptionalFreshStart,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
   const readiness = useReadiness();
   const speech = useTutorSpeech();
+
+  useEffect(() => {
+    applyAudienceTheme(profile.data?.theme_band ?? null);
+  }, [profile.data?.theme_band]);
+
+  const summaryByCourse = new Map((dashboard.data ?? []).map((entry) => [entry.course_id, entry]));
+  const combined = (courses.data ?? []).map((course) => ({
+    course,
+    summary: summaryByCourse.get(course.id),
+  }));
+  const plannedCourses = sortByExamDate(combined.filter((entry) => entry.summary?.has_plan));
+  const primaryEntry = plannedCourses[0] ?? null;
+  const primaryCourseId = primaryEntry?.course.id ?? courses.data?.[0]?.id ?? "";
+
+  const sprintQuery = useQuery({
+    queryKey: sprintKeys.one(primaryCourseId),
+    queryFn: () => getCourseSprint(primaryCourseId),
+    enabled: Boolean(primaryCourseId),
+    retry: false,
+  });
+
+  const allCharacters = characters.data ?? [];
+  const teacher =
+    allCharacters.find((entry) => entry.id === settings.data?.default_character_id) ?? allCharacters[0] ?? null;
+
+  const focusGrowthQuery = useQuery({
+    queryKey: ["rewards", "focus-growth", teacher?.id ?? "default"],
+    queryFn: () => fetchOptionalFocusGrowth(teacher?.id),
+    enabled: Boolean(teacher),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const toggleSprint = useMutation({
+    mutationFn: (enabled: boolean) => toggleCourseSprint(primaryCourseId, enabled),
+    onSuccess: (updated) => {
+      queries.setQueryData(sprintKeys.one(primaryCourseId), updated);
+      void queries.invalidateQueries({ queryKey: courseKeys.dashboard });
+      toast.success(t.common.saved);
+    },
+  });
 
   if (settings.isPending || courses.isPending || dashboard.isPending) {
     return <Loading />;
@@ -142,23 +224,12 @@ export default function TodayPage() {
     return <Navigate to="/welcome" replace />;
   }
 
-  const allCharacters = characters.data ?? [];
-  const teacher =
-    allCharacters.find((entry) => entry.id === settings.data.default_character_id) ?? allCharacters[0] ?? null;
-
   const nickname = resolveLearnerNickname(profile.data?.nickname, teacher?.persona.address_user_as);
   const period = timePeriodGreeting();
   const greetingHeading = nickname
     ? copy.greetingWithName.replace("{period}", period).replace("{name}", nickname)
     : copy.greetingPlain.replace("{period}", period);
 
-  const summaryByCourse = new Map(dashboard.data.map((entry) => [entry.course_id, entry]));
-  const combined = courses.data.map((course) => ({
-    course,
-    summary: summaryByCourse.get(course.id),
-  }));
-  const plannedCourses = sortByExamDate(combined.filter((entry) => entry.summary?.has_plan));
-  const primaryEntry = plannedCourses[0] ?? null;
   const secondaryEntries = combined.filter((entry) => entry.course.id !== primaryEntry?.course.id);
 
   const totalDueLessons = dashboard.data.filter((entry) => Boolean(entry.today_lesson)).length;
@@ -226,6 +297,16 @@ export default function TodayPage() {
   const primaryWhy = primarySummary?.today_lesson_why?.[0];
   const primaryJourney = primarySummary?.journey;
 
+  const sprintData = sprintQuery.data;
+  const sprintActive = Boolean(sprintData?.sprint_mode ?? primarySummary?.sprint_mode);
+  const sprintEligible = Boolean(sprintData?.eligible ?? primarySummary?.sprint_eligible);
+  const hideGamification = Boolean(sprintData?.hide_gamification ?? primarySummary?.hide_gamification ?? sprintActive);
+  const examEveActive = Boolean(sprintData?.exam_eve_checklist ?? primarySummary?.exam_eve_checklist);
+
+  const effectiveTargetDate = primarySummary?.effective_target_date ?? primarySummary?.exam_date ?? null;
+  const effectiveTargetName = primarySummary?.effective_target_name ?? primarySummary?.exam_name ?? null;
+  const effectiveDaysLeft = primarySummary?.effective_remaining_days ?? primarySummary?.remaining_days ?? null;
+
   const teacherQuote = tutorGreeting(teacher) || tutorLine(teacher, timePeriodKey(), "");
   const doneChecklistCount = checklist.filter((item) => item.done).length;
   const weekMinutes = weekSummary.data?.total_minutes ?? 0;
@@ -235,175 +316,382 @@ export default function TodayPage() {
     ...(weekSummary.data?.days.map((d) => d.minutes) ?? [30]),
   );
 
+  const readAloudText = [
+    greetingHeading,
+    summaryLine,
+    primarySummary?.today_lesson ? `${copy.todayLesson}：${primarySummary.today_lesson.title}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  function handleReadAloud() {
+    if (speech.speaking) {
+      speech.stop();
+      return;
+    }
+    if (teacher) {
+      void speech.speak({ characterId: teacher.id, text: readAloudText });
+    } else if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(readAloudText));
+      } catch {
+        // Ignore browser TTS restriction errors
+      }
+    }
+  }
+
+  const showLegacyTrackPrompt = Boolean(profile.data && !profile.data.track_id);
+  const quickImportCourseId = primaryEntry?.course.id ?? firstCourse?.id ?? "";
+
   return (
-    <div className="grid min-w-0 gap-4 py-4 sm:gap-6 sm:py-8" data-testid="today-page">
-      {/* Companion Studio Hero Stage */}
-      <section className="cs-hero-stage cs-enter-1 rounded-xl p-4 sm:p-7">
-        {/* Decorative orbital rings & coordinate stars (independent atmospheric layer) */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 420 260"
-          fill="none"
-          className="pointer-events-none absolute -top-6 -right-8 hidden h-[280px] w-[440px] opacity-50 md:block"
-        >
-          <circle cx="310" cy="130" r="118" stroke="var(--accent)" strokeOpacity="0.16" strokeDasharray="4 6" />
-          <circle cx="310" cy="130" r="78" stroke="var(--accent)" strokeOpacity="0.22" />
-          <circle cx="310" cy="130" r="40" stroke="var(--border-default)" strokeOpacity="0.45" strokeDasharray="2 5" />
-          <path d="M168 190 C230 142 276 168 352 72" stroke="var(--accent)" strokeOpacity="0.22" strokeDasharray="3 5" />
-          <circle cx="232" cy="86" r="3" fill="var(--accent)" fillOpacity="0.45" />
-          <circle cx="352" cy="72" r="4" fill="var(--accent)" fillOpacity="0.6" />
-          <circle cx="268" cy="176" r="2.5" fill="var(--accent)" fillOpacity="0.38" />
-        </svg>
+    <div className="grid min-w-0 gap-4 py-4 sm:gap-6 sm:py-8" data-testid="today-page" data-sprint-mode={sprintActive ? "true" : "false"}>
+      {/* Seasonal / Fresh-Start Non-Collectible Banner (G4b) */}
+      {freshStart.data ? (
+        <FestivalBanner
+          event={freshStart.data}
+          dismissLabel={t.common.cancel}
+        />
+      ) : null}
 
-        <div className="relative z-10 grid min-w-0 items-center gap-3.5 sm:grid-cols-[auto_1fr] lg:grid-cols-[auto_1fr_auto] sm:gap-7">
-          <div className="flex min-w-0 items-center gap-3.5 sm:contents">
-            {teacher ? (
-              <div className="relative shrink-0">
-                <div aria-hidden="true" className="cs-stage-aura" />
-                <div
-                  className="relative aspect-[9/16] w-[76px] sm:w-[126px] overflow-hidden rounded-xl bg-surface-sunken shadow-2 ring-3 sm:ring-4 ring-surface-card"
-                  data-still={resolveCharacterStill(teacher, "today_greeting").still}
-                >
-                  <TeacherPreview
-                    key={teacher.id}
-                    character={teacher}
-                    pose={speech.speaking ? "lecturing" : "greeting"}
-                    emotion="cheerful"
-                    gen={speech.speaking ? 2 : 1}
-                    disableIdleScheduler
-                  />
-                </div>
-                <span className="hidden sm:inline-flex absolute -bottom-2.5 left-1/2 -translate-x-1/2 items-center gap-1 rounded-full border border-line-subtle bg-surface-card/95 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-fg-primary shadow-1">
-                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
-                  <span>{t.richUi.companionOnline}</span>
-                </span>
-              </div>
-            ) : null}
+      {/* Gentle Track Picker Prompt for Legacy Profiles without track_id */}
+      {showLegacyTrackPrompt ? (
+        <div data-testid="legacy-track-prompt">
+          <TutorPeek
+            tutorName={teacher?.name ?? t.app.name}
+            avatarUrl={teacher?.appearance.src}
+            variant="inline"
+            badge={trackCopy.legacyPromptTitle}
+            message={trackCopy.legacyPromptBody}
+            actionLabel={trackCopy.legacyPromptCta}
+            onAction={() => navigate("/welcome")}
+          />
+        </div>
+      ) : null}
 
-            <div className="grid min-w-0 flex-1 gap-1.5 sm:gap-2.5">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-caption">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft/85 px-2.5 py-0.5 font-semibold text-accent-strong">
-                  <Sparkles size={12} aria-hidden="true" />
-                  <span>{t.richUi.todayStudioKicker}</span>
-                </span>
-                {teacher ? (
-                  <span className="inline-flex sm:hidden items-center gap-1 rounded-full border border-line-subtle bg-surface-card/85 px-2 py-0.5 text-[11px] font-semibold text-fg-primary">
+      {/* Companion Studio Hero Stage wrapped in G4b TutorRoomBackdrop */}
+      <TutorRoomBackdrop timeOfDay={resolveTimeOfDay()} intensity="subtle" className="rounded-xl">
+        <section className="cs-hero-stage cs-enter-1 rounded-xl p-4 sm:p-7">
+          {/* Decorative orbital rings & coordinate stars */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 420 260"
+            fill="none"
+            className="pointer-events-none absolute -top-6 -right-8 hidden h-[280px] w-[440px] opacity-50 md:block"
+          >
+            <circle cx="310" cy="130" r="118" stroke="var(--accent)" strokeOpacity="0.16" strokeDasharray="4 6" />
+            <circle cx="310" cy="130" r="78" stroke="var(--accent)" strokeOpacity="0.22" />
+            <circle cx="310" cy="130" r="40" stroke="var(--border-default)" strokeOpacity="0.45" strokeDasharray="2 5" />
+            <path d="M168 190 C230 142 276 168 352 72" stroke="var(--accent)" strokeOpacity="0.22" strokeDasharray="3 5" />
+            <circle cx="232" cy="86" r="3" fill="var(--accent)" fillOpacity="0.45" />
+            <circle cx="352" cy="72" r="4" fill="var(--accent)" fillOpacity="0.6" />
+            <circle cx="268" cy="176" r="2.5" fill="var(--accent)" fillOpacity="0.38" />
+          </svg>
+
+          <div className="relative z-10 grid min-w-0 items-center gap-3.5 sm:grid-cols-[auto_1fr] lg:grid-cols-[auto_1fr_auto] sm:gap-7">
+            <div className="flex min-w-0 items-center gap-3.5 sm:contents">
+              {teacher ? (
+                <div className="relative shrink-0">
+                  <div aria-hidden="true" className="cs-stage-aura" />
+                  <div
+                    className="relative aspect-[9/16] w-[76px] sm:w-[126px] overflow-hidden rounded-xl bg-surface-sunken shadow-2 ring-3 sm:ring-4 ring-surface-card"
+                    data-still={resolveCharacterStill(teacher, "today_greeting").still}
+                  >
+                    <TeacherPreview
+                      key={teacher.id}
+                      character={teacher}
+                      pose={speech.speaking ? "lecturing" : "greeting"}
+                      emotion="cheerful"
+                      gen={speech.speaking ? 2 : 1}
+                      disableIdleScheduler
+                    />
+                  </div>
+                  <span className="hidden sm:inline-flex absolute -bottom-2.5 left-1/2 -translate-x-1/2 items-center gap-1 rounded-full border border-line-subtle bg-surface-card/95 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-fg-primary shadow-1">
                     <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
                     <span>{t.richUi.companionOnline}</span>
                   </span>
-                ) : null}
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-card/75 px-2.5 py-0.5 text-fg-secondary">
-                  <Calendar size={12} aria-hidden="true" />
-                  <span>{todayDateFmt.format(new Date())}</span>
-                </span>
-                {streakDays > 0 ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2.5 py-0.5 font-semibold text-warn-text">
-                    <Flame size={12} aria-hidden="true" />
-                    <span>{t.loopViz.todayWeekStreak.replace("{days}", String(streakDays))}</span>
+                </div>
+              ) : null}
+
+              <div className="grid min-w-0 flex-1 gap-1.5 sm:gap-2.5">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-caption">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft/85 px-2.5 py-0.5 font-semibold text-accent-strong">
+                    <Sparkles size={12} aria-hidden="true" />
+                    <span>{t.richUi.todayStudioKicker}</span>
                   </span>
-                ) : null}
-              </div>
-
-              <h1 className="text-title sm:text-display font-semibold tracking-tight text-fg-primary">
-                {greetingHeading}
-              </h1>
-              <p className="text-ui sm:text-body text-fg-secondary">{summaryLine}</p>
-
-              {teacher && teacherQuote ? (
-                <div className="mt-0.5 hidden sm:flex min-w-0 flex-wrap items-center gap-2.5">
-                  <div className="inline-flex max-w-full flex-wrap items-center gap-2.5 rounded-tl-sm rounded-tr-xl rounded-br-xl rounded-bl-xl border border-line-subtle/90 bg-surface-card/92 px-4 py-2.5 text-ui text-fg-secondary shadow-1 backdrop-blur-sm">
-                    <span className="inline-flex items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-0.5 text-caption font-semibold text-accent-strong">
-                      {teacher.name}
+                  {sprintActive ? (
+                    <Badge tone="warn" data-testid="today-sprint-badge">
+                      <Zap size={12} aria-hidden="true" />
+                      <span>{sprintCopy.badge}</span>
+                    </Badge>
+                  ) : null}
+                  {teacher ? (
+                    <span className="inline-flex sm:hidden items-center gap-1 rounded-full border border-line-subtle bg-surface-card/85 px-2 py-0.5 text-[11px] font-semibold text-fg-primary">
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
+                      <span>{t.richUi.companionOnline}</span>
                     </span>
-                    <span className="min-w-0 break-words text-fg-primary">{teacherQuote}</span>
-                    {speech.speaking ? (
-                      <span className="inline-flex h-3.5 items-end gap-0.5 px-1" aria-hidden="true">
-                        <span className="cs-eq-bar h-2 w-0.5 rounded-full bg-accent" />
-                        <span className="cs-eq-bar h-3.5 w-0.5 rounded-full bg-accent" />
-                        <span className="cs-eq-bar h-2.5 w-0.5 rounded-full bg-accent" />
-                      </span>
-                    ) : null}
-                    <button
-                      type="button"
-                      aria-label={t.speech.replay}
-                      onClick={() => void speech.speak({ characterId: teacher.id, text: teacherQuote })}
-                      className="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft/75 text-accent-strong transition-transform duration-fast hover:scale-105 hover:bg-accent-soft active:scale-95"
+                  ) : null}
+                  <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-card/75 px-2.5 py-0.5 text-fg-secondary">
+                    <Calendar size={12} aria-hidden="true" />
+                    <span>{todayDateFmt.format(new Date())}</span>
+                  </span>
+                  {!hideGamification && streakDays > 0 ? (
+                    <span
+                      data-testid="today-hero-streak"
+                      className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2.5 py-0.5 font-semibold text-warn-text"
                     >
-                      <Volume2 size={16} aria-hidden="true" />
-                    </button>
-                  </div>
-                  {speech.unavailable ? (
-                    <span role="status" className="text-caption text-fg-tertiary">
-                      {t.speech.unavailable}
+                      <Flame size={12} aria-hidden="true" />
+                      <span>{t.loopViz.todayWeekStreak.replace("{days}", String(streakDays))}</span>
                     </span>
                   ) : null}
                 </div>
-              ) : null}
+
+                <h1 className="text-title sm:text-display font-semibold tracking-tight text-fg-primary">
+                  {greetingHeading}
+                </h1>
+                <p className="text-ui sm:text-body text-fg-secondary">{summaryLine}</p>
+
+                {/* Quick actions: Read Aloud + Import Questions */}
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={
+                      speech.speaking ? (
+                        <VolumeX size={14} aria-hidden="true" />
+                      ) : (
+                        <Volume2 size={14} aria-hidden="true" />
+                      )
+                    }
+                    onClick={handleReadAloud}
+                    data-testid="today-read-aloud-btn"
+                  >
+                    {speech.speaking ? trackCopy.stopReadAloud : trackCopy.readAloud}
+                  </Button>
+                  {quickImportCourseId ? (
+                    <Link
+                      className="button quiet min-h-9 px-3 text-caption"
+                      to={`/courses/${quickImportCourseId}/analysis?tab=import`}
+                      data-testid="today-import-questions-link"
+                    >
+                      <FileUp size={14} aria-hidden="true" />
+                      <span>{trackCopy.importQuestions}</span>
+                    </Link>
+                  ) : null}
+                </div>
+
+                {teacher && teacherQuote ? (
+                  <div className="mt-0.5 hidden sm:flex min-w-0 flex-wrap items-center gap-2.5">
+                    <div className="inline-flex max-w-full flex-wrap items-center gap-2.5 rounded-tl-sm rounded-tr-xl rounded-br-xl rounded-bl-xl border border-line-subtle/90 bg-surface-card/92 px-4 py-2.5 text-ui text-fg-secondary shadow-1 backdrop-blur-sm">
+                      <span className="inline-flex items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-0.5 text-caption font-semibold text-accent-strong">
+                        {teacher.name}
+                      </span>
+                      <span className="min-w-0 break-words text-fg-primary">{teacherQuote}</span>
+                      {speech.speaking ? (
+                        <span className="inline-flex h-3.5 items-end gap-0.5 px-1" aria-hidden="true">
+                          <span className="cs-eq-bar h-2 w-0.5 rounded-full bg-accent" />
+                          <span className="cs-eq-bar h-3.5 w-0.5 rounded-full bg-accent" />
+                          <span className="cs-eq-bar h-2.5 w-0.5 rounded-full bg-accent" />
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-label={t.speech.replay}
+                        onClick={() => void speech.speak({ characterId: teacher.id, text: teacherQuote })}
+                        className="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft/75 text-accent-strong transition-transform duration-fast hover:scale-105 hover:bg-accent-soft active:scale-95"
+                      >
+                        <Volume2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                    {speech.unavailable ? (
+                      <span role="status" className="text-caption text-fg-tertiary">
+                        {t.speech.unavailable}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            {teacher && teacherQuote ? (
+              <div className="flex sm:hidden min-w-0 items-center justify-between gap-2 rounded-lg border border-line-subtle/90 bg-surface-card/92 px-3 py-2 text-ui shadow-1">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="shrink-0 rounded-sm bg-accent-soft px-1.5 py-0.5 text-caption font-semibold text-accent-strong">
+                    {teacher.name}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-fg-primary">{teacherQuote}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label={t.speech.replay}
+                  onClick={() => void speech.speak({ characterId: teacher.id, text: teacherQuote })}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft/75 text-accent-strong active:scale-95"
+                >
+                  <Volume2 size={17} aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
+
+            {/* Right-side Telemetry Cluster */}
+            <div className="grid grid-cols-3 gap-2 sm:col-span-2 sm:gap-2.5 lg:col-span-1 lg:w-[306px]">
+              <div className="grid gap-1 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-2.5 sm:gap-1.5 sm:p-3 shadow-1 backdrop-blur-sm">
+                <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-accent-soft text-accent-strong">
+                  <BookOpen size={14} aria-hidden="true" />
+                </span>
+                <div className="flex items-baseline gap-1 whitespace-nowrap">
+                  <strong className="text-body sm:text-title font-semibold tabular-nums text-fg-primary">
+                    {totalDueLessons}
+                  </strong>
+                  <span className="text-caption text-fg-tertiary">{t.richUi.statUnitLesson}</span>
+                </div>
+                <span className="truncate text-caption text-fg-secondary">{t.richUi.statDueLessons}</span>
+              </div>
+
+              <div className="grid gap-1 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-2.5 sm:gap-1.5 sm:p-3 shadow-1 backdrop-blur-sm">
+                <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-info-soft text-info">
+                  <Layers size={14} aria-hidden="true" />
+                </span>
+                <div className="flex items-baseline gap-1 whitespace-nowrap">
+                  <strong className="text-body sm:text-title font-semibold tabular-nums text-fg-primary">
+                    {totalDueReviews}
+                  </strong>
+                  <span className="text-caption text-fg-tertiary">{t.richUi.statUnitCard}</span>
+                </div>
+                <span className="truncate text-caption text-fg-secondary">{t.richUi.statDueReviews}</span>
+              </div>
+
+              <div className="grid gap-1 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-2.5 sm:gap-1.5 sm:p-3 shadow-1 backdrop-blur-sm">
+                <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-ok-soft text-ok">
+                  <Clock size={14} aria-hidden="true" />
+                </span>
+                <div className="flex items-baseline gap-1 whitespace-nowrap">
+                  <strong className="text-body sm:text-title font-semibold tabular-nums text-fg-primary">
+                    {weekMinutes}
+                  </strong>
+                  <span className="text-caption text-fg-tertiary">{t.richUi.statUnitMin}</span>
+                </div>
+                <span className="truncate text-caption text-fg-secondary">{t.richUi.statWeekFocus}</span>
+              </div>
             </div>
           </div>
+        </section>
+      </TutorRoomBackdrop>
 
-          {teacher && teacherQuote ? (
-            <div className="flex sm:hidden min-w-0 items-center justify-between gap-2 rounded-lg border border-line-subtle/90 bg-surface-card/92 px-3 py-2 text-ui shadow-1">
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <span className="shrink-0 rounded-sm bg-accent-soft px-1.5 py-0.5 text-caption font-semibold text-accent-strong">
-                  {teacher.name}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-fg-primary">{teacherQuote}</span>
+      {/* G0.5 Sprint Mode Card & Deterministic 4-Step Checklist */}
+      {primaryCourseId && (sprintEligible || sprintActive) ? (
+        <Card padding="lg" className="grid gap-4 border-warn/40" data-testid="today-sprint-card">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="grid gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="warn">
+                  <Zap size={12} aria-hidden="true" />
+                  <span>{sprintCopy.badge}</span>
+                </Badge>
+                {sprintData?.days_left != null ? (
+                  <span className="text-caption font-semibold text-fg-secondary">
+                    {sprintCopy.autoHint.replace("{days}", String(sprintData.days_left))}
+                  </span>
+                ) : null}
               </div>
-              <button
-                type="button"
-                aria-label={t.speech.replay}
-                onClick={() => void speech.speak({ characterId: teacher.id, text: teacherQuote })}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft/75 text-accent-strong active:scale-95"
-              >
-                <Volume2 size={17} aria-hidden="true" />
-              </button>
+              <h2 className="text-title font-semibold text-fg-primary">{sprintCopy.title}</h2>
+              <p className="text-ui text-fg-secondary">
+                {sprintActive ? sprintCopy.gamificationHidden : sprintCopy.subtitle}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant={sprintActive ? "secondary" : "primary"}
+              size="sm"
+              pending={toggleSprint.isPending}
+              onClick={() => toggleSprint.mutate(!sprintActive)}
+              data-testid="sprint-toggle-btn"
+            >
+              {sprintActive ? sprintCopy.toggleOff : sprintCopy.toggleOn}
+            </Button>
+          </div>
+
+          {sprintData?.final_review_only ? (
+            <div className="rounded-md border border-warn/35 bg-warn-soft px-3.5 py-2 text-ui text-warn-text">
+              {sprintCopy.finalWindowNote}
             </div>
           ) : null}
 
-          {/* Right-side Telemetry Cluster (Talvex-inspired balanced stat blocks) */}
-          <div className="grid grid-cols-3 gap-2 sm:col-span-2 sm:gap-2.5 lg:col-span-1 lg:w-[306px]">
-            <div className="grid gap-1 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-2.5 sm:gap-1.5 sm:p-3 shadow-1 backdrop-blur-sm">
-              <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-accent-soft text-accent-strong">
-                <BookOpen size={14} aria-hidden="true" />
-              </span>
-              <div className="flex items-baseline gap-1 whitespace-nowrap">
-                <strong className="text-body sm:text-title font-semibold tabular-nums text-fg-primary">
-                  {totalDueLessons}
-                </strong>
-                <span className="text-caption text-fg-tertiary">{t.richUi.statUnitLesson}</span>
+          {sprintData && sprintData.items.length > 0 ? (
+            <div className="grid gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-ui font-semibold text-fg-primary">{sprintCopy.checklistTitle}</h3>
+                <span className="text-caption font-medium text-fg-secondary" data-testid="sprint-recitation-progress">
+                  {sprintCopy.recitationProgress
+                    .replace("{done}", String(sprintData.recitation.today_recited_count))
+                    .replace("{total}", String(sprintData.recitation.recite_target))}
+                </span>
               </div>
-              <span className="truncate text-caption text-fg-secondary">{t.richUi.statDueLessons}</span>
+              <ol className="grid gap-2 sm:grid-cols-2" data-testid="sprint-checklist">
+                {sprintData.items.map((item) => (
+                  <li
+                    key={`${item.order}-${item.kind}`}
+                    data-sprint-kind={item.kind}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-page px-3.5 py-2.5"
+                  >
+                    <div className="grid min-w-0 gap-0.5">
+                      <strong className="truncate text-ui font-medium text-fg-primary">
+                        {`${item.order}. ${sprintStepLabel(item)}`}
+                      </strong>
+                      <span className="text-caption text-fg-tertiary tabular-nums">
+                        {copy.estMinutes.replace("{min}", String(item.est_minutes))}
+                      </span>
+                    </div>
+                    {item.available ? (
+                      <Link className="button quiet shrink-0 text-caption" to={item.target_route}>
+                        {sprintCopy.stepTodo}
+                      </Link>
+                    ) : (
+                      <Badge tone="ok">{sprintCopy.stepDone}</Badge>
+                    )}
+                  </li>
+                ))}
+              </ol>
             </div>
+          ) : null}
 
-            <div className="grid gap-1 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-2.5 sm:gap-1.5 sm:p-3 shadow-1 backdrop-blur-sm">
-              <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-info-soft text-info">
-                <Layers size={14} aria-hidden="true" />
-              </span>
-              <div className="flex items-baseline gap-1 whitespace-nowrap">
-                <strong className="text-body sm:text-title font-semibold tabular-nums text-fg-primary">
-                  {totalDueReviews}
-                </strong>
-                <span className="text-caption text-fg-tertiary">{t.richUi.statUnitCard}</span>
-              </div>
-              <span className="truncate text-caption text-fg-secondary">{t.richUi.statDueReviews}</span>
+          {examEveActive ? (
+            <div
+              className="grid gap-2 rounded-lg border border-accent/35 bg-accent-soft/45 p-3.5"
+              data-testid="sprint-exam-eve"
+            >
+              <strong className="text-ui font-semibold text-fg-primary">{sprintCopy.examEveTitle}</strong>
+              <p className="text-caption text-fg-secondary">{sprintCopy.examEveRest}</p>
+              <ul className="grid gap-1 text-caption text-fg-primary">
+                {sprintCopy.examEveItems.map((line) => (
+                  <li key={line} className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 size={14} className="text-accent-strong shrink-0" aria-hidden="true" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
+          ) : null}
+        </Card>
+      ) : null}
 
-            <div className="grid gap-1 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-2.5 sm:gap-1.5 sm:p-3 shadow-1 backdrop-blur-sm">
-              <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-ok-soft text-ok">
-                <Clock size={14} aria-hidden="true" />
-              </span>
-              <div className="flex items-baseline gap-1 whitespace-nowrap">
-                <strong className="text-body sm:text-title font-semibold tabular-nums text-fg-primary">
-                  {weekMinutes}
-                </strong>
-                <span className="text-caption text-fg-tertiary">{t.richUi.statUnitMin}</span>
-              </div>
-              <span className="truncate text-caption text-fg-secondary">{t.richUi.statWeekFocus}</span>
-            </div>
-          </div>
+      {/* G4b Focus Growth Widget (automatically hidden when sprint_mode / hideGamification is active!) */}
+      {!hideGamification && teacher && focusGrowthQuery.data ? (
+        <div data-testid="today-focus-growth">
+          <FocusGrowthWidget
+            title={focusGrowthQuery.data.title}
+            tutorName={teacher.name}
+            visualKind={focusGrowthQuery.data.visual_kind}
+            focusBlocks={focusGrowthQuery.data.focus_blocks}
+            stage={focusGrowthQuery.data.stage}
+            stages={focusGrowthQuery.data.stages}
+            gamificationEnabled={!hideGamification}
+            compact
+            actionLabel={t.studyRoom.enterRoom}
+            onAction={() => navigate("/study-room")}
+          />
         </div>
-      </section>
+      ) : null}
 
       {/* First-use Checklist Mode when no course has a plan yet */}
       {!primaryEntry ? (
@@ -644,7 +932,7 @@ export default function TodayPage() {
             )}
           </Card>
 
-          {/* Secondary Bento Row: Due Reviews + Exam Countdown / Mastery */}
+          {/* Secondary Bento Row: Due Reviews + Track / School-Exam Countdown */}
           <section className="cs-enter-3 grid min-w-0 gap-5 md:grid-cols-[1fr_1.45fr]">
             <Card padding="lg" className="cs-bento-card grid content-between gap-4">
               <div className="flex items-start justify-between gap-3">
@@ -668,7 +956,6 @@ export default function TodayPage() {
                   )}
                 </div>
 
-                {/* Decorative stacked flashcard deck visual */}
                 <div aria-hidden="true" className="relative hidden sm:block h-14 w-12 shrink-0">
                   <span className="absolute top-1 left-2 h-11 w-9 rotate-6 rounded-sm border border-line-default bg-surface-sunken" />
                   <span className="absolute top-0.5 left-1 h-11 w-9 -rotate-3 rounded-sm border border-accent/30 bg-accent-soft/60" />
@@ -685,8 +972,8 @@ export default function TodayPage() {
               </div>
             </Card>
 
-            <Card padding="lg" className="cs-bento-card grid content-between gap-4">
-              {primarySummary.exam_date && !primaryJourney?.exam_passed ? (
+            <Card padding="lg" className="cs-bento-card grid content-between gap-4" data-testid="today-countdown-card">
+              {effectiveTargetDate && !primaryJourney?.exam_passed ? (
                 <>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="grid gap-2">
@@ -695,14 +982,23 @@ export default function TodayPage() {
                           <Target size={16} aria-hidden="true" />
                         </span>
                         <span className="text-caption font-semibold text-fg-secondary">
-                          {primarySummary.remaining_days === 0
+                          {effectiveDaysLeft === 0
                             ? copy.examToday
-                            : primarySummary.exam_name
+                            : effectiveTargetName
                               ? copy.daysLeft
-                                  .replace("{exam}", primarySummary.exam_name)
-                                  .replace("{days}", String(primarySummary.remaining_days ?? 0))
-                              : copy.daysLeftPlain.replace("{days}", String(primarySummary.remaining_days ?? 0))}
+                                  .replace("{exam}", effectiveTargetName)
+                                  .replace("{days}", String(effectiveDaysLeft ?? 0))
+                              : copy.daysLeftPlain.replace("{days}", String(effectiveDaysLeft ?? 0))}
                         </span>
+                        {primarySummary.next_school_exam_name &&
+                        primarySummary.next_school_exam_days != null &&
+                        primarySummary.next_school_exam_name !== effectiveTargetName ? (
+                          <Badge tone="info">
+                            {trackCopy.countdownTitle
+                              .replace("{name}", primarySummary.next_school_exam_name)
+                              .replace("{days}", String(primarySummary.next_school_exam_days))}
+                          </Badge>
+                        ) : null}
                       </div>
                       {primarySummary.secured_score !== null && primarySummary.score_scale !== null ? (
                         <h3 className="text-headline font-semibold tabular-nums text-fg-primary">
@@ -781,7 +1077,7 @@ export default function TodayPage() {
             </Card>
           </section>
 
-          {/* This week rhythm strip (U5 + Vitalis bar rhythm) */}
+          {/* This week rhythm strip */}
           {weekSummary.data ? (
             <Card
               padding="md"
@@ -839,8 +1135,11 @@ export default function TodayPage() {
                     <span className="inline-flex items-center rounded-full border border-line-subtle bg-surface-page px-3 py-1 tabular-nums">
                       {t.loopViz.todayWeekLessons.replace("{count}", String(weekSummary.data.lessons_completed))}
                     </span>
-                    {weekSummary.data.streak_days > 0 ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-3 py-1 font-semibold text-accent-strong">
+                    {!hideGamification && weekSummary.data.streak_days > 0 ? (
+                      <span
+                        data-testid="today-week-streak"
+                        className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-3 py-1 font-semibold text-accent-strong"
+                      >
                         <Flame size={13} aria-hidden="true" />
                         <span>{t.loopViz.todayWeekStreak.replace("{days}", String(weekSummary.data.streak_days))}</span>
                       </span>

@@ -15,7 +15,7 @@ test("welcome, connection roles, and diagnostics use the same local session", as
   await expect(page.getByTestId("tutor-showcase")).toBeVisible();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
   const roster = page.getByRole("region", { name: t.tutorsGallery.rosterLabel });
-  await expect(roster.locator('[data-testid^="tutor-tile-"]')).toHaveCount(6);
+  await expect(roster.locator('[data-testid^="tutor-tile-"]')).toHaveCount(16);
   const teacherStageImg = page.getByTestId("teacher-stage").getByRole("img");
   await expect(teacherStageImg).toBeVisible();
   await expect.poll(() => teacherStageImg.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
