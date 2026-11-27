@@ -133,6 +133,42 @@ export function StudyRoomPage({
   onSyncSession = defaultSyncSession,
   className,
 }: StudyRoomPageProps) {
+  const [liveTutor, setLiveTutor] = useState<{
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (tutorAvatarUrl || typeof fetch !== "function") return;
+    let cancelled = false;
+    fetch("/api/v2/tutors", { credentials: "include", cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { active_tutor_id?: string; items?: Array<{ id?: string; name?: string; appearance?: { src?: string } }> } | null) => {
+        if (cancelled || !data?.items?.length) return;
+        const active =
+          data.items.find((item) => item.id === data.active_tutor_id)
+          ?? data.items[0];
+        if (active?.appearance?.src) {
+          setLiveTutor({
+            id: active.id ?? tutorId,
+            name: active.name ?? tutorName,
+            avatarUrl: active.appearance.src,
+          });
+        }
+      })
+      .catch(() => {
+        // Offline or unit-test environment
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tutorAvatarUrl, tutorId, tutorName]);
+
+  const effectiveTutorId = liveTutor?.id ?? tutorId;
+  const effectiveTutorName = liveTutor?.name ?? tutorName;
+  const effectiveAvatarUrl = tutorAvatarUrl ?? liveTutor?.avatarUrl ?? null;
+
   const workMinutes = themeBand === "primary" ? 15 : 25;
   const breakMinutes = 5;
   const totalSeconds = workMinutes * 60;
@@ -226,7 +262,7 @@ export function StudyRoomPage({
     if (!activeSessionId) {
       const created = await onSyncSession("create", {
         space_id: courseId,
-        tutor_id: tutorId,
+        tutor_id: effectiveTutorId,
         mode: "pomodoro",
         planned_minutes: workMinutes,
         tasks,
@@ -311,19 +347,19 @@ export function StudyRoomPage({
           {/* Left: Tutor Seated + Sidekick Companion */}
           <aside className="flex flex-col gap-4 rounded-xl border border-line-subtle bg-surface-card p-4 shadow-1">
             <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-surface-sunken">
-              {tutorAvatarUrl ? (
+              {effectiveAvatarUrl ? (
                 <img
-                  src={tutorAvatarUrl}
-                  alt={tutorName}
+                  src={effectiveAvatarUrl}
+                  alt={effectiveTutorName}
                   className="h-full w-full object-cover object-[50%_20%]"
                 />
               ) : (
                 <div className="grid h-full w-full place-items-center">
-                  <TutorAvatar name={tutorName} size="xl" ring />
+                  <TutorAvatar name={effectiveTutorName} size="xl" ring />
                 </div>
               )}
               <span className="absolute bottom-2.5 left-2.5 rounded-full bg-surface-card/90 px-2.5 py-1 text-caption font-semibold text-accent-strong shadow-1">
-                {running ? `${tutorName}正在陪你安静自习` : `${tutorName}在书桌旁等你开工`}
+                {running ? `${effectiveTutorName}正在陪你安静自习` : `${effectiveTutorName}在书桌旁等你开工`}
               </span>
             </div>
 

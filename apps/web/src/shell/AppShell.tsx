@@ -202,26 +202,26 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
         </a>
 
         <header className="sticky top-0 z-sticky border-b border-line-subtle/80 bg-surface-card/86 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-          <div className="mx-auto grid min-h-14 md:min-h-16 max-w-[1220px] grid-cols-[1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-2.5 md:gap-4 px-3.5 md:px-8">
+          <div className="mx-auto flex min-h-14 md:min-h-16 max-w-[1220px] items-center justify-between gap-2 md:gap-3 px-3.5 md:px-6 lg:px-8">
             <Link
               to="/"
-              className="group inline-flex items-center gap-2.5 sm:gap-3 justify-self-start min-h-11"
+              className="group inline-flex shrink-0 items-center gap-2.5 sm:gap-3 min-h-11"
             >
               <span className="inline-flex rounded-md p-0.5 ring-1 ring-accent/20 transition-transform duration-fast group-hover:scale-[1.03]">
                 <BrandMark size={32} className="sm:h-[34px] sm:w-[34px]" />
               </span>
               <span className="grid leading-tight">
-                <strong className="text-ui sm:text-body font-semibold tracking-wide text-fg-primary">
+                <strong className="whitespace-nowrap text-ui sm:text-body font-semibold tracking-wide text-fg-primary">
                   {t.app.name}
                 </strong>
-                <small className="hidden min-[390px]:block text-caption text-fg-secondary">
+                <small className="hidden min-[390px]:block md:hidden xl:block whitespace-nowrap text-caption text-fg-secondary">
                   {t.richUi.studioSubtitle}
                 </small>
               </span>
             </Link>
 
             <nav
-              className="cs-glass-nav hidden md:flex items-center gap-1 rounded-full p-1"
+              className="cs-glass-nav hidden md:flex shrink-0 items-center gap-1 rounded-full p-1"
               aria-label={t.app.name}
             >
               {DESK_NAV.map(({ to, label, icon: Icon }) => {
@@ -232,7 +232,7 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
                     to={to}
                     aria-current={active ? "page" : undefined}
                     className={clsx(
-                      "relative inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-ui transition-[background-color,color,box-shadow] duration-fast ease-out",
+                      "relative inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1.5 lg:gap-2 rounded-full px-2.5 lg:px-3.5 text-ui transition-[background-color,color,box-shadow] duration-fast ease-out",
                       active
                         ? "bg-surface-card font-semibold text-accent-strong shadow-1 ring-1 ring-accent/25"
                         : "font-medium text-fg-secondary hover:bg-surface-card/55 hover:text-fg-primary",
@@ -250,12 +250,12 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
                 );
               })}
 
-              {/* Direct Study Room quick link on desktop */}
+              {/* Direct Study Room quick link on wide desktop */}
               <Link
                 to="/study-room"
                 aria-current={navActive("/study-room", location.pathname) ? "page" : undefined}
                 className={clsx(
-                  "relative hidden lg:inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-ui transition-[background-color,color,box-shadow] duration-fast ease-out",
+                  "relative hidden xl:inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-3.5 text-ui transition-[background-color,color,box-shadow] duration-fast ease-out",
                   navActive("/study-room", location.pathname)
                     ? "bg-surface-card font-semibold text-accent-strong shadow-1 ring-1 ring-accent/25"
                     : "font-medium text-fg-secondary hover:bg-surface-card/55 hover:text-fg-primary",
@@ -266,12 +266,12 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
               </Link>
             </nav>
 
-            <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 justify-self-end min-w-0">
+            <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 min-w-0">
               {isParentReadOnly ? (
                 <Link
                   to="/parent"
                   data-testid="parent-ro-pill"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-accent/35 bg-accent-soft px-2.5 text-caption font-semibold text-accent-strong whitespace-nowrap"
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-accent/35 bg-accent-soft px-2.5 text-caption font-semibold text-accent-strong whitespace-nowrap"
                 >
                   <Shield size={14} aria-hidden="true" />
                   <span>{t.parent.readonlyBadge}</span>
@@ -291,7 +291,7 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
                     aria-label={t.courseHub.more}
                     aria-expanded={spacesOpen}
                     className={clsx(
-                      "inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-caption font-medium transition-colors duration-fast",
+                      "inline-flex min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-caption font-medium transition-colors duration-fast",
                       companionSpaceActive
                         ? "border-accent/40 bg-accent-soft text-accent-strong"
                         : "border-line-subtle bg-surface-card/85 text-fg-secondary hover:text-fg-primary",
@@ -335,7 +335,7 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
                 <span
                   data-testid="readiness-indicator"
                   data-ready="true"
-                  className="hidden sm:inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-subtle bg-surface-card/85 px-3 text-caption font-medium text-fg-secondary whitespace-nowrap shadow-1"
+                  className="hidden lg:inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line-subtle bg-surface-card/85 px-3 text-caption font-medium text-fg-secondary whitespace-nowrap shadow-1"
                 >
                   <span aria-hidden="true" className="h-2 w-2 rounded-full bg-ok ring-3 ring-ok-soft" />
                   <span>{t.app.local}</span>
@@ -346,11 +346,11 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
                   data-testid="readiness-indicator"
                   data-ready="false"
                   aria-label={t.app.aiNotReady}
-                  className="inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 rounded-full border border-warn/35 bg-warn-soft px-2.5 sm:px-3 text-caption font-semibold text-warn-text whitespace-nowrap shadow-1 transition-colors duration-fast ease-out hover:bg-warn-soft/80"
+                  className="inline-flex min-h-11 sm:min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-warn/35 bg-warn-soft px-2.5 sm:px-3 text-caption font-semibold text-warn-text whitespace-nowrap shadow-1 transition-colors duration-fast ease-out hover:bg-warn-soft/80"
                 >
                   <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-warn" />
-                  <span className="sm:hidden">{t.app.aiNotReadyShort}</span>
-                  <span className="hidden sm:inline">{t.app.aiNotReady}</span>
+                  <span className="lg:hidden">{t.app.aiNotReadyShort}</span>
+                  <span className="hidden lg:inline">{t.app.aiNotReady}</span>
                 </Link>
               )}
               {tutor ? (
@@ -358,12 +358,12 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
                   to="/tutors"
                   data-testid="header-tutor-chip"
                   aria-label={`${t.tutorsGallery.currentTeacher}：${tutor.name}`}
-                  className="inline-flex min-h-11 sm:min-h-9 items-center rounded-full transition-transform duration-fast hover:scale-[1.02] active:scale-[0.98]"
+                  className="inline-flex min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap items-center rounded-full transition-transform duration-fast hover:scale-[1.02] active:scale-[0.98]"
                 >
                   <TutorChip
                     name={tutor.name}
                     src={tutor.appearance.src}
-                    subtitle={tutor.tagline ? <span className="hidden lg:inline">{tutor.tagline}</span> : undefined}
+                    subtitle={tutor.tagline ? <span className="hidden xl:inline">{tutor.tagline}</span> : undefined}
                   />
                 </Link>
               ) : null}
