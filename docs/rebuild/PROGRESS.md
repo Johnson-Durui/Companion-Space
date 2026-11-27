@@ -1,5 +1,16 @@
 # 重塑进度
 
+## 所有者验收欠账（未验证 / 待亲测清单）
+
+> 以下历史里程碑与近期交付均已通过本地自动化测试，但**真实模型实测或真机手工验收尚未完成**，集中挂账于此，供所有者按节奏逐项销项：
+
+- [ ] **M2 资料理解（真实模型评测）**：配置 `.env.eval` 运行示例集与运动学留出集的真实模型分析、缓存重跑零调用校验，并用真实教材（含扫描件）与真题核对考情统计。
+- [ ] **M4 教学引擎（真实模型正式评测）**：配置独立评分模型跑通 20 例（两课 × 两节 × 五人设）`evals/tutor_eval.py` 矩阵，并由所有者用真实资料上完一节 25 分钟文字课。
+- [ ] **M5 开口说话（真实语音与延迟实测）**：戴耳机全程语音上课实测麦克风转写、四项延迟指标（每场景 ≥ 20 次中位数与 P90）、真实停播听感及可选离线/云端 TTS 引擎。
+- [ ] **UM-2 老师素材扩展（真机观感验收）**：逐段观看 6 位老内置老师 162/162 H3 短片自然度、配饰稳定性、P1/P2 轮换体感、减少动态效果实测、观感五问，并拍板 DM-3 `intro_voice` 是否启用；同步核对 6 位新内置老师动态与苏绯羽余下 18/27 槽位补齐计划。
+- [ ] **DeepTutor 融合 Phase 1–4（真实模型联调）**：连接真实 API Key 实测树形目录路由、`plot` `<board_param>` 互动、手机实拍错题转写与双轮独立验算、真题同构仿写、L2/L3 记忆提炼、PDF 扫描页伴读与 Anki 导入。
+- [ ] **手机适配版（真机同 Wi-Fi 实测与终验收口）**：用真实 iOS Safari / Android Chrome 同 Wi-Fi 扫码配对、PWA 添加主屏、后置相机拍题、HTTPS 麦克风上课，并核对全站多视口终验结果。
+
 ## M0 止血与地基 — 所有者验收通过（2026-11-17）
 
 **待验收与已知问题**
@@ -774,3 +785,42 @@
 
 - 后端：`ruff check services/api` PASS、`pytest services/api/tests -q` **526 passed / 2 skipped**（含新增 `services/api/tests/test_mobile_lan_access.py` 9 组测试）、`npm run generate:api:check` PASS、`npm run test:startup` PASS。
 - 前端与防空壳：`scripts/check_no_fakes.py` PASS、`tsc --noEmit` PASS、`eslint` PASS、Vitest **21 文件 / 132 项通过**（含新增 `mobile-study.test.tsx` 6/6 与 `mobile-shell-pwa.test.tsx` 8/8 及 `styles-tokens.test.ts` 全绿）、`vite build`（1.01s）PASS、`360×780` 6 路由实屏自检 0 水平溢出且 `manifest.webmanifest` / `sw.js` 响应头达标。
+
+## G 阶段 · 一对一升级
+
+### G0 收口与交接 — 代码完成（自动化通过）（2026-11-27）
+
+**待完成与待验证（坏消息在前）**
+
+- **所有者历史验收欠账未销项**：顶部「所有者验收欠账」所列的 6 项真实模型评测与真机手工验收（M2/M4/M5 真实模型实测、UM-2 真机逐段观看、Phase 1–4 真实模型联调、手机真机同 Wi-Fi 实测）均仍处于未验证状态。
+- **6 位新内置老师资产缺口**：`tutor-sufeiyu`（苏绯羽）当前仅入库 **9/27** 段 H3 动态短片（`lingyao`/`xiaxingye`/`guqingyan`/`tangling`/`lumian` 均已 27/27 满配，6 位新老师合计 144 段短片 + 6 张锚点立绘 + 6 条干声参考）；6 位新老师的 `stills` 表情差分图当前均为空（`{}`），依赖锚图与短片槽位回退。`content/characters/{7..12}-*.json` 的 `loop_pack.clips` 保留 `{}`，由 `TutorCatalog._normalize_recipe` 运行时从 `assets/avatars/packs/tutor-*/manifest.json` 刷新挂载。
+- **仅跑本地门禁，未重跑浏览器 E2E 与真机观感**：本轮 G0 仅执行了 `scripts/gate.ps1 -Frontend -Contract` 与 `test_avatar_asset_licenses.py`；Playwright E2E、6 位新老师真机观感抽检与手机真机实测尚未在此轮重跑；GitHub CI 未在远端执行（本地分支 `rebuild/tutor` 不推送）。
+- **对抗评审原文未入版本库**：`outputs/一对一升级计划-20261127/评审/` 下的 5 份评审文档（`R1–R4` 与 `处理记录.md`）已复制到被 `.gitignore` 忽略的 `docs/rebuild/review/G-plan-review/`，不提交到 Git。
+- **所有者终审确认待完成**：G0 分组提交、G 阶段计划入库及 `DECISIONS.md` 中 D1–D16（含 v3 指令「去掉所有年龄法律相关限制，先完美再限制」）待所有者复核确认。
+
+**怎么验收**
+
+1. 执行 `git log -n 8 --oneline`，确认 151 项基线改动已按 6 个独立关注点分提交落地，且 G0 计划与文档入库为独立提交。
+2. 审阅 `docs/rebuild/G-PLAN.md`、`docs/rebuild/TASK-G.md`（核对顶部 v3 补充指令）、`docs/rebuild/research/`（6 份调研报告）及本地 `docs/rebuild/review/G-plan-review/`（5 份评审归档）。
+3. 核对 `AGENTS.md` 顶部 G 阶段导读与冲突顺序、`docs/rebuild/DECISIONS.md` 的 D1–D16 记录及 `docs/rebuild/PLAN.md` §6 的 D7/D13 细化。
+4. 核对 `assets/avatars/LICENSES.md` 中 6 位新老师资产登记（MiniMax H3 短片与干声全部标明 `allow_redistribution: false`）与本页顶部的「所有者验收欠账」清单。
+
+**已落地**
+
+- **151 项前期未提交改动（303 个文件）按 6 个关注点分提交至 `rebuild/tutor`**：
+  1. `bc97f2d`：`feat(mobile)` — 局域网显式启动脚本（`start.bat`/`start.ps1`/`start.sh`/`build-portable.ps1`）、后端配对/扫码/PIN 与纯 Python QR 编码器（16 文件）。
+  2. `2ec5b17`：`feat(web)` — PWA 清单/图标/Service Worker、移动端外壳与 `/settings/mobile` 连接中心（27 文件）。
+  3. `9e9433d`：`feat(classroom)` — 手机端课堂、白板分屏牌组与学习页精修（35 文件）。
+  4. `b3fd273`：`feat(voice,avatar)` — Gemini TTS / 声音克隆 / 韵律、课堂 `<cue>` 人设提示词与具身编排引擎（29 文件）。
+  5. `805c2b1`：`feat(tutors)` — 6 位新内置老师（凌曜、夏星野、顾清晏、唐零、鹿眠、苏绯羽）配方、立绘、干声、短片包、主题色、`LICENSES.md` 与 `tools/tutorpack` 工具更新（188 文件）。
+  6. `d11c5dd`：`docs(baseline)` — OpenAPI 契约、中文文案、`README`/`CHANGELOG`/Sidecar 文档及前期 `DECISIONS.md`/`PROGRESS.md` 基线同步（8 文件）。
+- **G0 计划入库与仓库约定更新**：
+  - 将 `outputs/一对一升级计划-20261127/计划书.md` 与 `任务单-给Gemini.md` 复制并修正交叉引用为 `docs/rebuild/G-PLAN.md`、`docs/rebuild/TASK-G.md`（顶部追加 v3 补充指令，明确所有年龄/法律限制延后至 G10，G0–G9 + G0.5 + GM 完整交付）。
+  - 将 6 份调研报告复制到 `docs/rebuild/research/` 并纳入提交；将 5 份评审文档归档至本地忽略目录 `docs/rebuild/review/G-plan-review/`。
+  - 更新 `AGENTS.md` 顶部 G 阶段导读与冲突优先级、`docs/rebuild/DECISIONS.md`（D1–D16）、`docs/rebuild/PLAN.md` §6（D7/D13）及 `docs/rebuild/PROGRESS.md`（顶部欠账清单 + 本节）。
+
+**本地验证**
+
+- 资产与许可校验：`.venv\Scripts\python.exe -m pytest services/api/tests/test_avatar_asset_licenses.py -v` 通过（含全部 12 位内置老师立绘、干声与短片包，`allow_redistribution: false` 约束全过）。
+- 基线完整门禁：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gate.ps1 -Frontend -Contract` 退出码 `0`：Ruff 通过；后端 Pytest **543 passed / 2 skipped**；OpenAPI 契约与 `check_no_fakes.py` 通过；前端 `tsc`/`eslint`/Vitest **22 文件 / 137 项通过**、`vite build`（1.20s）通过。
+- G0 文档提交后复跑完整门禁验证见最终汇报记录。
