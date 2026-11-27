@@ -56,6 +56,8 @@ const IDLE_FIDGET_MIN_MS = 22_000;
 const IDLE_FIDGET_SPAN_MS = 14_000;
 const RECENT_BOARD_CONTEXT_MS = 12_000;
 const MID_SPEECH_ONESHOT_COOLDOWN_MS = 3_200;
+const ROLLING_WINDOW_MS = 60_000;
+const MAX_CLIP_PER_ROLLING_WINDOW = 2;
 
 const SPEAK_GROUP_SLOTS = [
   "speak_calm",
@@ -121,11 +123,13 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   private currentEmotion: TutorEmotion = "neutral";
   private prosody = new SpeechProsodyTracker();
   private speakHistory: ClipSlot[] = [];
+  private clipWindowHistory: Array<{ slot: ClipSlot; atMs: number }> = [];
   private lastNonSpeakSituation: Situation = "idle";
   private recentBoardAtMs = -60_000;
   private pendingCueSpeakSlot: ClipSlot | null = null;
   private lastCueSeq = -1;
   private lastMidSpeechOneShotAtMs = -10_000;
+  private lastCadenceShiftAtMs = -10_000;
   private activeOneShotSlot: ClipSlot | null = null;
   private activeOneShotKind: OneShotKind | null = null;
   private activeOneShotStartMs = 0;
@@ -186,11 +190,13 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     this.currentEmotion = "neutral";
     this.prosody.resetTurn(0);
     this.speakHistory = [];
+    this.clipWindowHistory = [];
     this.lastNonSpeakSituation = "idle";
     this.recentBoardAtMs = -60_000;
     this.pendingCueSpeakSlot = null;
     this.lastCueSeq = -1;
     this.lastMidSpeechOneShotAtMs = -10_000;
+    this.lastCadenceShiftAtMs = -10_000;
     this.activeOneShotSlot = null;
     this.activeOneShotKind = null;
     this.activeOneShotPostAction = null;
@@ -802,6 +808,23 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     return picked;
   }
 
+  private getRollingWindowCounts(nowMs = Date.now()): Map<ClipSlot, number> {
+    const cutoff = nowMs - ROLLING_WINDOW_MS;
+    this.clipWindowHistory = this.clipWindowHistory.filter((entry) => entry.atMs > cutoff);
+    const counts = new Map<ClipSlot, number>();
+    for (const entry of this.clipWindowHistory) {
+      counts.set(entry.slot, (counts.get(entry.slot) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  private recordWindowClip(slot: ClipSlot): void {
+    const nowMs = Date.now();
+    const cutoff = nowMs - ROLLING_WINDOW_MS;
+    this.clipWindowHistory = this.clipWindowHistory.filter((entry) => entry.atMs > cutoff);
+    this.clipWindowHistory.push({ slot, atMs: nowMs });
+  }
+
   private recordSpeakHistory(slot: ClipSlot): void {
     this.lastSpeakSlot = slot;
     this.speakHistory = [slot, ...this.speakHistory.filter((item) => item !== slot)].slice(0, 4);
@@ -829,8 +852,18 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
 
   private shiftSpeakingClipFromCadence(): void {
     if (this.countAvailableSpeakClips() <= 1) return;
+    const counts = this.getRollingWindowCounts();
+    const underCapAlts = SPEAK_GROUP_SLOTS.filter(
+      (slot) =>
+        Boolean(this.clips[slot]) &&
+        slot !== this.currentSlot &&
+        (counts.get(slot) ?? 0) < MAX_CLIP_PER_ROLLING_WINDOW,
+    );
+    const hasFreshAlt = underCapAlts.some((slot) => (counts.get(slot) ?? 0) === 0);
+    if (!hasFreshAlt && underCapAlts.length < 2) return;
     const next = this.chooseSpeakClip(this.currentSentenceSeq, { intraSentence: true });
     if (next && next !== this.currentSlot) {
+      this.lastCadenceShiftAtMs = Date.now();
       this.startSpeakingSlot(next, true);
     }
   }
@@ -895,10 +928,13 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
           ? [this.lastSpeakSlot]
           : [];
 
+    const rollingWindowCounts = this.getRollingWindowCounts();
     const selected = selectNextSpeakClip({
       availableClips: this.clips,
       isFirstSentenceOfTurn: isFirstSentence,
       recentHistory: history,
+      rollingWindowCounts,
+      maxPerWindow: MAX_CLIP_PER_ROLLING_WINDOW,
       energyBand: this.prosody.getEnergyBand(),
       emotion: this.currentEmotion,
       bridgedFrom,
@@ -954,7 +990,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
         return;
       case "wait":
         this.exitIdleScheduler();
-        this.enterBridgedLoop("wait", "wait_gentle", ["listen_tilt", "idle_glance"]);
+        this.enterBridgedLoop("wait", "wait_gentle", ["idle_glance", "listen_tilt"]);
         return;
       case "review":
         this.exitIdleScheduler();
@@ -978,6 +1014,30 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
         ) {
           return;
         }
+        // When already speaking with >= 3 speak clips, hold the active clip if a prosody cadence
+        // shift just happened (< 2s ago) or if all alternative speak clips have hit the 60s cap (GM).
+        if (
+          this.inSpeakTurn &&
+          this.currentSlot &&
+          (SPEAK_GROUP_SLOTS as readonly ClipSlot[]).includes(this.currentSlot) &&
+          this.countAvailableSpeakClips() >= 3
+        ) {
+          if (Date.now() - this.lastCadenceShiftAtMs < 2_000) {
+            this.lastSpeakSentenceSeq = sentenceSeq;
+            return;
+          }
+          const counts = this.getRollingWindowCounts();
+          const hasUnderCap = SPEAK_GROUP_SLOTS.some(
+            (slot) =>
+              Boolean(this.clips[slot]) &&
+              slot !== this.currentSlot &&
+              (counts.get(slot) ?? 0) < MAX_CLIP_PER_ROLLING_WINDOW,
+          );
+          if (!hasUnderCap) {
+            this.lastSpeakSentenceSeq = sentenceSeq;
+            return;
+          }
+        }
         const wasInSpeakTurn = this.inSpeakTurn;
         if (!wasInSpeakTurn && settledFromKind === "hint") {
           this.lastNonSpeakSituation = "thinking";
@@ -993,15 +1053,17 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
         this.recentBoardAtMs = Date.now();
         if (this.clips.speak_board) {
           const wasInSpeakTurn = this.inSpeakTurn;
+          const boardCount = this.getRollingWindowCounts().get("speak_board") ?? 0;
           if (
-            wasInSpeakTurn &&
-            this.currentSlot === "speak_board" &&
-            sentenceSeq !== this.lastSpeakSentenceSeq &&
+            ((wasInSpeakTurn &&
+              this.currentSlot === "speak_board" &&
+              sentenceSeq !== this.lastSpeakSentenceSeq) ||
+              boardCount >= MAX_CLIP_PER_ROLLING_WINDOW) &&
             this.countAvailableSpeakClips() >= 2
           ) {
-            // Avoid freezing on speak_board across consecutive board sentences: glance back at student then return
+            // Avoid repeating speak_board > 2x in 60s or freezing across consecutive board sentences
             const varied = this.chooseSpeakClip(sentenceSeq, { intraSentence: true });
-            if (varied) {
+            if (varied && varied !== "speak_board") {
               this.startSpeakingSlot(varied, true);
               return;
             }
@@ -1040,11 +1102,25 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       return;
     }
 
+    const counts = this.getRollingWindowCounts();
+    let effectivePrimary = primarySlot;
+    if ((counts.get(primarySlot) ?? 0) >= MAX_CLIP_PER_ROLLING_WINDOW) {
+      const sortedBridges = [...bridges].sort(
+        (a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0),
+      );
+      const freshBridge = sortedBridges.find(
+        (slot) => (counts.get(slot) ?? 0) < MAX_CLIP_PER_ROLLING_WINDOW,
+      );
+      if (freshBridge) {
+        effectivePrimary = freshBridge;
+      }
+    }
+
     let roundsOnPrimary = 0;
     let targetPrimaryRounds = 1 + (this.random() < 0.5 ? 0 : 1);
 
     const playPrimary = (smooth: boolean) => {
-      this.switchToClip(primarySlot, false, {
+      this.switchToClip(effectivePrimary, false, {
         forceNonLoop: true,
         smoothBridge: smooth,
         onLoopEnded: () => {
@@ -1053,7 +1129,11 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
           if (roundsOnPrimary >= targetPrimaryRounds) {
             roundsOnPrimary = 0;
             targetPrimaryRounds = 1 + (this.random() < 0.5 ? 0 : 1);
-            const bridge = bridges[Math.floor(this.random() * bridges.length)] ?? bridges[0]!;
+            const curCounts = this.getRollingWindowCounts();
+            const altPool = [primarySlot, ...bridges].filter((slot) => slot !== effectivePrimary && Boolean(this.clips[slot]));
+            const underCap = altPool.filter((slot) => (curCounts.get(slot) ?? 0) < MAX_CLIP_PER_ROLLING_WINDOW);
+            const pickPool = underCap.length > 0 ? underCap : altPool;
+            const bridge = pickPool[Math.floor(this.random() * pickPool.length)] ?? bridges[0]!;
             this.switchToClip(bridge, false, {
               forceNonLoop: true,
               smoothBridge: true,
@@ -1084,7 +1164,25 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       return;
     }
     const last = group === "listen" ? this.lastListenSlot : this.lastThinkSlot;
-    const initial = available.find((slot) => slot !== last) ?? available[0];
+    const counts = this.getRollingWindowCounts();
+    const byLeastUsed = [...available].sort((a, b) => {
+      const diff = (counts.get(a) ?? 0) - (counts.get(b) ?? 0);
+      if (diff !== 0) return diff;
+      if (a !== last && b === last) return -1;
+      if (a === last && b !== last) return 1;
+      return 0;
+    });
+    const underCapNonLast = byLeastUsed.filter(
+      (slot) => slot !== last && (counts.get(slot) ?? 0) < MAX_CLIP_PER_ROLLING_WINDOW,
+    );
+    const underCapAny = byLeastUsed.filter(
+      (slot) => (counts.get(slot) ?? 0) < MAX_CLIP_PER_ROLLING_WINDOW,
+    );
+    const initial =
+      underCapNonLast[0] ??
+      underCapAny[0] ??
+      available.find((slot) => slot !== last) ??
+      available[0]!;
     if (group === "listen") this.lastListenSlot = initial;
     else this.lastThinkSlot = initial;
     this.groupRoundCount = 0;
@@ -1393,8 +1491,12 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     }
 
     const seq = ++this.transitionSeq;
+    const prevSlot = this.currentSlot;
     this.currentSlot = resolved.slot;
     this.root.dataset.clip = resolved.slot;
+    if (resolved.slot !== prevSlot) {
+      this.recordWindowClip(resolved.slot);
+    }
     const nextIndex: 0 | 1 = this.activeSlotIndex === 0 ? 1 : 0;
     const prevVideo = this.players[this.activeSlotIndex];
     const nextVideo = this.players[nextIndex];

@@ -48,6 +48,10 @@ type TutorThemeId = Literal[
     "tangling",
     "lumian",
     "sufeiyu",
+    "panda",
+    "rabbit",
+    "hero",
+    "robot",
     "neutral",
 ]
 _VALID_THEMES: frozenset[str] = frozenset({
@@ -64,6 +68,10 @@ _VALID_THEMES: frozenset[str] = frozenset({
     "tangling",
     "lumian",
     "sufeiyu",
+    "panda",
+    "rabbit",
+    "hero",
+    "robot",
     "neutral",
 })
 _MANIFEST_NUM_RE = re.compile(r"^(\d+)-")
@@ -117,17 +125,22 @@ class CloudLiveAvatarConfig(BaseModel):
     action_prompts: dict[str, str] = Field(default_factory=dict, max_length=16)
 
 
+class PuppetAvatarConfig(BaseModel):
+    manifest_url: str | None = Field(default=None, max_length=240)
+
+
 class VideoAvatarConfig(BaseModel):
     aspect_ratio: Literal["9:16", "3:4"] = "9:16"
     preferred_tier: VideoTier = "static"
     anchor_image: str
     loop_pack: LoopPackConfig = Field(default_factory=LoopPackConfig)
+    puppet: PuppetAvatarConfig | None = None
     local_sidecar: LocalSidecarAvatarConfig = Field(default_factory=LocalSidecarAvatarConfig)
     cloud_live: CloudLiveAvatarConfig = Field(default_factory=CloudLiveAvatarConfig)
 
 
 class Appearance(BaseModel):
-    kind: Literal["portrait", "video_pack"]
+    kind: Literal["portrait", "video_pack", "puppet"]
     src: str
     framing: dict[str, str | float] = Field(default_factory=dict)
 
@@ -296,10 +309,15 @@ class TutorCatalog:
                     "media": discovered.media.model_dump() if discovered.media else None,
                 }
                 has_speak = any(slot in discovered.clips for slot in ("speak_calm", "speak_explain_a", "speak_explain_b"))
+                if discovered.puppet_manifest_url:
+                    video_raw["puppet"] = {"manifest_url": discovered.puppet_manifest_url}
                 if not normalized.get("_tier_explicit"):
-                    video_raw["preferred_tier"] = (
-                        "loop_pack" if ("idle_breathe" in discovered.clips and has_speak) else "static"
-                    )
+                    if discovered.puppet_manifest_url and not ("idle_breathe" in discovered.clips and has_speak):
+                        video_raw["preferred_tier"] = "puppet"
+                    else:
+                        video_raw["preferred_tier"] = (
+                            "loop_pack" if ("idle_breathe" in discovered.clips and has_speak) else "static"
+                        )
                 if discovered.license_info is not None:
                     pack_meta_raw["author"] = discovered.license_info.author.strip() or pack_meta_raw.get("author") or "Companion Space"
                     pack_meta_raw["terms"] = discovered.license_info.terms.strip() or pack_meta_raw.get("terms") or ""
@@ -308,11 +326,14 @@ class TutorCatalog:
                     normalized["license"] = pack_meta_raw["terms"]
             else:
                 video_raw["loop_pack"] = {"crossfade_ms": 180, "clips": {}, "clip_meta": {}, "stills": {}}
-                if not normalized.get("_tier_explicit"):
+                if not normalized.get("_tier_explicit") and video_raw.get("preferred_tier") != "puppet":
                     video_raw["preferred_tier"] = "static"
 
         clips_dict = (video_raw.get("loop_pack") or {}).get("clips") if isinstance(video_raw.get("loop_pack"), dict) else {}
-        appearance_kind: Literal["portrait", "video_pack"] = "video_pack" if clips_dict else "portrait"
+        has_puppet = isinstance(video_raw.get("puppet"), dict) and bool(video_raw["puppet"].get("manifest_url"))
+        appearance_kind: Literal["portrait", "video_pack", "puppet"] = (
+            "video_pack" if clips_dict else ("puppet" if has_puppet else "portrait")
+        )
         normalized["appearance"] = {
             "kind": appearance_kind,
             "src": str(video_raw.get("anchor_image") or src),

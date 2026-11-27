@@ -24,7 +24,7 @@ def load_tutor_media_catalog() -> dict:
 
 _CATALOG = load_tutor_media_catalog()
 
-VideoTier = Literal["static", "loop_pack", "local_sidecar", "cloud_live"]
+VideoTier = Literal["static", "puppet", "loop_pack", "local_sidecar", "cloud_live"]
 CLIP_SLOTS: tuple[str, ...] = tuple(entry["id"] for entry in _CATALOG["clips"])
 STILL_SLOTS: tuple[str, ...] = tuple(_CATALOG["stills"])
 ClipSlot = Literal[*CLIP_SLOTS]
@@ -147,6 +147,7 @@ class DiscoveredBuiltinPack:
     stills: dict[StillSlot, str]
     media: PackMediaInfo | None
     license_info: PackLicenseInput | None
+    puppet_manifest_url: str | None = None
 
 
 def sanitize_anchor_image(data: bytes) -> bytes:
@@ -405,6 +406,7 @@ def _discover_pack_from_dir(pack_dir: Path, url_prefix: str) -> DiscoveredBuilti
         slot: meta for slot, meta in manifest.clip_meta.items() if slot in resolved_clips
     }
     license_info = manifest.license if "license" in raw else None
+    puppet_manifest_url = f"{url_prefix}/puppet.json" if (pack_dir / "puppet.json").is_file() else None
     return DiscoveredBuiltinPack(
         crossfade_ms=manifest.crossfade_ms,
         canvas=manifest.canvas,
@@ -413,6 +415,7 @@ def _discover_pack_from_dir(pack_dir: Path, url_prefix: str) -> DiscoveredBuilti
         stills=resolved_stills,
         media=manifest.media,
         license_info=license_info,
+        puppet_manifest_url=puppet_manifest_url,
     )
 
 
@@ -450,6 +453,7 @@ def discover_builtin_pack(
         stills=merged_stills,
         media=data_pack.media or repo_pack.media,
         license_info=data_pack.license_info or repo_pack.license_info,
+        puppet_manifest_url=data_pack.puppet_manifest_url or repo_pack.puppet_manifest_url,
     )
 
 

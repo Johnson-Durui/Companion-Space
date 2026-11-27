@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Companion Space · Puppet Layer Audition Studio</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --panel: #171d27;
+      --border: #2a3342;
+      --text: #eef2f7;
+      --muted: #98a4b5;
+      --accent: #38b2ac;
+      --accent-soft: rgba(56, 178, 172, 0.16);
+      --warn: #eab308;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: minmax(300px, 430px) 1fr;
+      gap: 20px;
+      padding: 20px;
+    }
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; }
+    }
+    .stage-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .viewport {
+      position: relative;
+      width: min(100%, 360px);
+      aspect-ratio: 9 / 16;
+      border-radius: 18px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, rgba(56, 178, 172, 0.25), #0c1016 80%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .viewport img,
+    .viewport canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .hud-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 4;
+      background: rgba(12, 16, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .controls {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    h2 { margin: 0 0 8px; font-size: 0.9rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #a7f3d0;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    input[type="range"] { flex: 1; min-width: 160px; accent-color: var(--accent); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+    }
+    .metric-box {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+    .metric-box strong { display: block; font-size: 1.05rem; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .note { color: var(--muted); font-size: 0.8rem; line-height: 1.5; margin: 0; }
+    code { color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <section class="stage-card">
+    <div class="viewport" id="viewport">
+      <span class="hud-pill" id="hud-pill">Loading...</span>
+      <img id="still-img" alt="Reduced motion still" style="opacity: 0; z-index: 2;" />
+      <canvas id="stage" width="1080" height="1920" style="z-index: 3;"></canvas>
+    </div>
+    <p class="note" id="pack-path-note">
+      Serve from repo root: <code>python -m http.server 8765</code> and open <code>/tools/puppet/audition.html</code>.
+    </p>
+  </section>
+
+  <section class="controls">
+    <div>
+      <h1>Puppet Layer Audition Studio (G5)</h1>
+      <p class="note">Interactive Canvas 2D rig audition: breathing, blinking, speech squash-and-stretch, situation poses, companion actions, mood variants, and <code>prefers-reduced-motion</code> static still fallback.</p>
+    </div>
+
+    <div>
+      <h2>1. Original Puppet Character</h2>
+      <div class="btn-row" id="char-buttons"></div>
+    </div>
+
+    <div>
+      <h2>2. Classroom Situation Pose</h2>
+      <div class="btn-row" id="situation-buttons"></div>
+    </div>
+
+    <div>
+      <h2>3. One-Shot &amp; Companion Actions</h2>
+      <div class="btn-row" id="action-buttons"></div>
+    </div>
+
+    <div>
+      <h2>4. Mood Expression</h2>
+      <div class="btn-row" id="mood-buttons"></div>
+    </div>
+
+    <div>
+      <h2>5. Speech Level &amp; Accessibility</h2>
+      <div class="slider-row">
+        <label for="speech-range">Speech RMS:</label>
+        <input id="speech-range" type="range" min="0" max="1" step="0.01" value="0" />
+        <span id="speech-val">0.00</span>
+        <button type="button" id="sim-speech-btn">Auto Speech Wave</button>
+        <button type="button" id="reduced-btn">prefers-reduced-motion: OFF</button>
+        <button type="button" id="pivots-btn">Show Pivots: OFF</button>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric-box">Active Layers<strong id="m-layers">0</strong></div>
+      <div class="metric-box">Render Time (Avg)<strong id="m-avg-ms">0.0 ms</strong></div>
+      <div class="metric-box">Render Time (P95)<strong id="m-p95-ms">0.0 ms</strong></div>
+      <div class="metric-box">Active Action<strong id="m-action">none</strong></div>
+    </div>
+  </section>
+
+  <script>
+    const CHARACTERS = [
+      { id: "tutor-panda", label: "团团 · 毛绒熊猫", bg: "radial-gradient(circle at 50% 35%, rgba(66,146,102,0.34), #0e1612 82%)" },
+      { id: "tutor-rabbit", label: "绒绒 · 毛绒兔子", bg: "radial-gradient(circle at 50% 35%, rgba(232,142,126,0.34), #1a1211 82%)" },
+      { id: "tutor-hero", label: "星盾侠 · 原创英雄", bg: "radial-gradient(circle at 50% 35%, rgba(62,158,236,0.36), #0b1020 82%)" },
+      { id: "tutor-robot", label: "滴答 · LED 机器人", bg: "radial-gradient(circle at 50% 35%, rgba(34,158,168,0.36), #0c161a 82%)" }
+    ];
+    const SITUATIONS = ["idle", "speaking", "speaking_board", "listening", "thinking", "wait", "preparing", "review"];
+    const ACTIONS = ["celebrate", "comfort", "curious", "ack", "hint", "greet", "farewell", "transform", "sleepy"];
+    const MOODS = ["neutral", "warm", "cheerful", "curious", "focused", "playful", "concerned"];
+
+    const state = {
+      charId: "tutor-panda",
+      baseUrl: "",
+      manifest: null,
+      images: new Map(),
+      situation: "idle",
+      mood: "neutral",
+      action: null,
+      actionStartSec: 0,
+      actionDurSec: 1.6,
+      speechTarget: 0,
+      speechSmooth: 0,
+      autoSpeech: false,
+      reducedMotion: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      showPivots: false,
+      timeSec: 0,
+      nextBlinkSec: 2.8,
+      blinkEndSec: -1,
+      frameTimes: [],
+      smoothLeanY: 0, smoothLeanScale: 1, smoothLeanX: 0, smoothHeadTilt: 0, smoothHeadNod: 0, smoothEyeX: 0, smoothEyeY: 0, smoothEarPerk: 0, smoothArmRaise: 0
+    };
+
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const stillImg = document.getElementById("still-img");
+    const viewport = document.getElementById("viewport");
+    const hudPill = document.getElementById("hud-pill");
+
+    function buildButtons(containerId, items, attrName, onClick) {
+      const box = document.getElementById(containerId);
+      box.innerHTML = "";
+      for (const item of items) {
+        const val = typeof item === "string" ? item : item.id;
+        const label = typeof item === "string" ? item : item.label;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = label;
+        btn.setAttribute(attrName, val);
+        btn.onclick = () => onClick(val);
+        box.appendChild(btn);
+      }
+    }
+
+    function syncActiveButtons() {
+      document.querySelectorAll("[data-char-btn]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-char-btn") === state.charId));
+      document.querySelectorAll("[data-situation-btn]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-situation-btn") === state.situation));
+      document.querySelectorAll("[data-mood-btn]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-mood-btn") === state.mood));
+      document.querySelectorAll("[data-action-btn]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-action-btn") === state.action));
+      document.getElementById("reduced-btn").textContent = `prefers-reduced-motion: ${state.reducedMotion ? "ON" : "OFF"}`;
+      document.getElementById("reduced-btn").classList.toggle("active", state.reducedMotion);
+      document.getElementById("pivots-btn").textContent = `Show Pivots: ${state.showPivots ? "ON" : "OFF"}`;
+      document.getElementById("pivots-btn").classList.toggle("active", state.showPivots);
+      document.getElementById("sim-speech-btn").classList.toggle("active", state.autoSpeech);
+    }
+
+    async function loadCharacter(charId) {
+      state.charId = charId;
+      const meta = CHARACTERS.find((c) => c.id === charId);
+      if (meta) viewport.style.background = meta.bg;
+      syncActiveButtons();
+
+      const candidates = [
+        `../../assets/avatars/packs/${charId}`,
+        `./staged/packs/${charId}`
+      ];
+      let loadedManifest = null;
+      let chosenBase = "";
+      for (const base of candidates) {
+        try {
+          const res = await fetch(`${base}/puppet.json`);
+          if (res.ok) {
+            loadedManifest = await res.json();
+            chosenBase = base;
+            break;
+          }
+        } catch {}
+      }
+      if (!loadedManifest) {
+        hudPill.textContent = `Missing puppet.json for ${charId} (run render_original_puppets.py)`;
+        return;
+      }
+      state.manifest = loadedManifest;
+      state.baseUrl = chosenBase;
+      state.images.clear();
+      canvas.width = loadedManifest.canvas.width;
+      canvas.height = loadedManifest.canvas.height;
+      document.getElementById("m-layers").textContent = String(loadedManifest.layers.length);
+      document.getElementById("pack-path-note").textContent = `Loaded: ${chosenBase}/puppet.json`;
+
+      for (const layer of loadedManifest.layers) {
+        const img = new Image();
+        img.src = `${chosenBase}/${layer.src}`;
+        state.images.set(layer.id, img);
+      }
+      updateStillImage();
+    }
+
+    function updateStillImage() {
+      if (!state.manifest) return;
+      const stills = state.manifest.stills || {};
+      let slot = "anchor";
+      if (state.action === "celebrate") slot = "praise";
+      else if (state.action === "comfort" || state.action === "sleepy") slot = "caring";
+      else if (state.action === "hint") slot = "playful";
+      else if (state.action === "curious") slot = "curious";
+      else if (state.mood === "cheerful") slot = "cheerful";
+      else if (state.mood === "concerned" || state.mood === "warm") slot = "caring";
+      else if (state.situation === "thinking") slot = "thinking";
+      const rel = slot !== "anchor" && stills[slot] ? stills[slot] : "anchor.webp";
+      stillImg.src = `${state.baseUrl}/${rel}`;
+      stillImg.style.opacity = state.reducedMotion ? "1" : "0";
+      canvas.style.opacity = state.reducedMotion ? "0" : "1";
+    }
+
+    function ancestorChain(id, layerMap) {
+      const chain = [];
+      let cur = id;
+      const seen = new Set();
+      while (cur && !seen.has(cur)) {
+        seen.add(cur);
+        chain.unshift(cur);
+        cur = layerMap.get(cur)?.parent || null;
+      }
+      return chain;
+    }
+
+    let lastNow = performance.now();
+    function renderLoop(now) {
+      const dt = Math.min(0.1, Math.max(0, (now - lastNow) / 1000));
+      lastNow = now;
+      const t0 = performance.now();
+
+      if (state.manifest && !state.reducedMotion) {
+        state.timeSec += dt;
+        const t = state.timeSec;
+        if (state.autoSpeech) {
+          state.speechTarget = 0.25 + 0.55 * Math.abs(Math.sin(t * 6.2) * Math.cos(t * 2.1));
+          document.getElementById("speech-range").value = state.speechTarget.toFixed(2);
+          document.getElementById("speech-val").textContent = state.speechTarget.toFixed(2);
+        }
+        state.speechSmooth += (state.speechTarget - state.speechSmooth) * Math.min(1, dt * 14);
+        const speaking = state.situation === "speaking" || state.situation === "speaking_board";
+        const effectiveSpeech = Math.max(state.speechSmooth, speaking ? 0.22 + 0.14 * Math.abs(Math.sin(t * 7.2)) : 0);
+        const mouthOpenRatio = Math.min(1, effectiveSpeech * 1.25);
+
+        if (t >= state.nextBlinkSec) {
+          state.blinkEndSec = t + 0.14;
+          const [lo, hi] = state.manifest.motion.blink_interval_s;
+          state.nextBlinkSec = t + 0.14 + lo + Math.random() * (hi - lo);
+        }
+        let blinkClosed = t < state.blinkEndSec;
+
+        let leanY = 0, leanScale = 1, leanX = 0, headTilt = 0, headNod = 0, eyeX = 0, eyeY = 0, earPerk = 0, armRaise = 0;
+        if (state.situation === "speaking") { leanY = -12; leanScale = 1.032; headTilt = Math.sin(t * 2.1) * 2.8; headNod = Math.sin(t * 4.2) * 2.2; earPerk = 3.5; }
+        else if (state.situation === "speaking_board") { leanY = -10; leanScale = 1.028; leanX = 16; headTilt = 3.8; eyeX = 11; armRaise = 14; }
+        else if (state.situation === "listening") { leanY = -5; leanScale = 1.018; headTilt = -2.5; headNod = Math.sin(t * 3.1) * 5.2; earPerk = 8.5; }
+        else if (state.situation === "thinking" || state.situation === "preparing" || state.situation === "review") { headTilt = 7.5; eyeX = -9; eyeY = -12; earPerk = -4.5; }
+
+        const k = Math.min(1, dt * 8);
+        state.smoothLeanY += (leanY - state.smoothLeanY) * k;
+        state.smoothLeanScale += (leanScale - state.smoothLeanScale) * k;
+        state.smoothLeanX += (leanX - state.smoothLeanX) * k;
+        state.smoothHeadTilt += (headTilt - state.smoothHeadTilt) * k;
+        state.smoothHeadNod += (headNod - state.smoothHeadNod) * k;
+        state.smoothEyeX += (eyeX - state.smoothEyeX) * k;
+        state.smoothEyeY += (eyeY - state.smoothEyeY) * k;
+        state.smoothEarPerk += (earPerk - state.smoothEarPerk) * k;
+        state.smoothArmRaise += (armRaise - state.smoothArmRaise) * k;
+
+        const actionDelta = new Map();
+        const addA = (id, patch) => {
+          const prev = actionDelta.get(id) || { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
+          actionDelta.set(id, {
+            dx: prev.dx + (patch.dx || 0),
+            dy: prev.dy + (patch.dy || 0),
+            rot: prev.rot + (patch.rot || 0),
+            sx: prev.sx * (patch.sx || 1),
+            sy: prev.sy * (patch.sy || 1)
+          });
+        };
+        let particle = null;
+        let actionP = 0;
+        if (state.action) {
+          const elapsed = t - state.actionStartSec;
+          if (elapsed >= state.actionDurSec) {
+            state.action = null;
+            syncActiveButtons();
+          } else {
+            actionP = elapsed / state.actionDurSec;
+            const env = Math.sin(actionP * Math.PI);
+            if (state.action === "celebrate") {
+              const hops = Math.abs(Math.sin(actionP * Math.PI * 2));
+              addA("root", { dy: -hops * 64, sx: 1 - 0.04 * hops, sy: 1 + 0.04 * hops });
+              addA("arm_l", { rot: 32 * env });
+              addA("arm_r", { rot: -32 * env });
+              particle = "confetti";
+            } else if (state.action === "comfort") {
+              addA("root", { dy: 14 * env, sx: 1 + 0.048 * env, sy: 1 + 0.048 * env });
+              addA("head", { dy: 18 * env, rot: -6.5 * env });
+              particle = "hearts";
+            } else if (state.action === "curious") {
+              addA("head", { rot: 11 * env, dy: -6 * env });
+              addA("ear_l", { rot: -12 * env });
+            } else if (state.action === "ack") {
+              const nod = Math.sin(actionP * Math.PI * 2);
+              addA("head", { dy: Math.max(0, nod) * 22, rot: nod * 4.5 });
+            } else if (state.action === "hint") {
+              addA("arm_r", { rot: -42 * env, dy: -26 * env });
+              particle = "idea";
+            } else if (state.action === "greet" || state.action === "farewell") {
+              const wave = Math.sin(actionP * Math.PI * 6) * env;
+              addA("arm_r", { rot: -38 * env + wave * 18, dy: -22 * env });
+            } else if (state.action === "transform") {
+              const surge = Math.sin(actionP * Math.PI);
+              addA("root", { dy: -56 * surge, sx: 1 + 0.04 * surge, sy: 1 + 0.06 * surge });
+              addA("arm_l", { rot: 38 * surge, dy: -24 * surge });
+              addA("arm_r", { rot: -36 * surge, dy: -22 * surge });
+              particle = "hex_pulse";
+            } else if (state.action === "sleepy") {
+              if (actionP > 0.15 && actionP < 0.88) blinkClosed = true;
+              addA("head", { dy: 24 * env, rot: 10 * env + Math.sin(actionP * Math.PI * 2) * 5 * env });
+              addA("ear_l", { rot: 16 * env });
+              addA("ear_r", { rot: -16 * env });
+              particle = "zzz";
+            }
+          }
+        }
+
+        const motion = state.manifest.motion;
+        const omega = 2 * Math.PI * motion.breathe_hz * (state.action === "sleepy" ? 0.52 : 1);
+        const bSin = Math.sin(t * omega);
+        const bFollow = Math.sin(t * omega - 0.55);
+        const spWave = effectiveSpeech * (0.62 + 0.38 * Math.abs(Math.sin(t * 11.5)));
+        const stretchY = 1 + bSin * motion.breathe_amp + spWave * motion.squash_max;
+        const squashX = 1 / Math.sqrt(Math.max(0.75, stretchY));
+        const hopY = -spWave * motion.bounce_px;
+        const earJig = effectiveSpeech * Math.sin(t * 14.5) * 6.5;
+
+        const ordered = [...state.manifest.layers].sort((a, b) => a.z - b.z);
+        const layerMap = new Map(ordered.map((l) => [l.id, l]));
+        const moodVariant = state.manifest.moods?.[state.mood];
+        const hasMoodEye = ordered.some((l) => l.id.startsWith("eyes_") && l.id !== "eyes_open" && l.id !== "eyes_closed" && (moodVariant?.showLayers?.includes(l.id) || l.moods?.includes(state.mood)));
+
+        const tf = new Map();
+        const rootA = actionDelta.get("root") || { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
+        for (const l of ordered) {
+          const [px, py] = l.pivot || [540, 960];
+          let dx = 0, dy = 0, rot = 0, sx = 1, sy = 1;
+          let visible = l.visible !== false;
+          if (l.id === "eyes_closed") visible = blinkClosed;
+          else if (l.id === "eyes_open") visible = !blinkClosed && !hasMoodEye;
+          else if (l.id.startsWith("eyes_")) visible = !blinkClosed && Boolean(moodVariant?.showLayers?.includes(l.id) || l.moods?.includes(state.mood));
+          else if (l.id === "mouth_open") visible = mouthOpenRatio > 0.08;
+          else if (l.id === "mouth_closed") visible = mouthOpenRatio <= 0.14;
+
+          if (l.id === "body") { dx = state.smoothLeanX + rootA.dx; dy = state.smoothLeanY + hopY - bSin * 5 + rootA.dy; sx = state.smoothLeanScale * squashX * rootA.sx; sy = state.smoothLeanScale * stretchY * rootA.sy; }
+          else if (l.id === "head") { dy = state.smoothHeadNod * 0.9 - bFollow * 3.5; rot = state.smoothHeadTilt + state.smoothHeadNod * 0.35; }
+          else if (l.id === "ear_l") rot = -state.smoothEarPerk - bFollow * 2.4 - earJig;
+          else if (l.id === "ear_r") rot = state.smoothEarPerk + bFollow * 2.4 + earJig;
+          else if (l.id === "arm_r") rot = -state.smoothArmRaise - bFollow * 2.0;
+          else if (l.id === "arm_l") rot = bFollow * 2.0;
+          else if (l.id.startsWith("eyes_")) { dx = state.smoothEyeX; dy = state.smoothEyeY; }
+          else if (l.id === "mouth_open") { sy = 0.55 + mouthOpenRatio * 0.65; }
+
+          const sp = actionDelta.get(l.id);
+          if (sp) { dx += sp.dx; dy += sp.dy; rot += sp.rot; sx *= sp.sx; sy *= sp.sy; }
+          tf.set(l.id, { px, py, dx, dy, rot, sx, sy, visible });
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const l of ordered) {
+          const st = tf.get(l.id);
+          const img = state.images.get(l.id);
+          if (!st?.visible || !img || !img.complete || !img.naturalWidth) continue;
+          ctx.save();
+          for (const aid of ancestorChain(l.id, layerMap)) {
+            const a = tf.get(aid);
+            if (!a) continue;
+            ctx.translate(a.px + a.dx, a.py + a.dy);
+            if (a.rot) ctx.rotate((a.rot * Math.PI) / 180);
+            if (a.sx !== 1 || a.sy !== 1) ctx.scale(a.sx, a.sy);
+            ctx.translate(-a.px, -a.py);
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          ctx.restore();
+        }
+
+        if (particle && actionP > 0 && actionP < 1) {
+          const fade = Math.sin(actionP * Math.PI);
+          if (particle === "confetti") {
+            for (let i = 0; i < 16; i++) {
+              const ang = (i / 16) * Math.PI * 2;
+              const x = 540 + Math.cos(ang) * (180 + (i % 4) * 55) * actionP;
+              const y = 600 + Math.sin(ang) * 140 * actionP - 110 * actionP + 210 * actionP * actionP;
+              ctx.fillStyle = `hsla(${(i * 47) % 360}, 88%, 64%, ${fade.toFixed(2)})`;
+              ctx.fillRect(x - 10, y - 6, 20, 12);
+            }
+          } else if (particle === "hex_pulse") {
+            for (let ring = 0; ring < 3; ring++) {
+              const rp = Math.max(0, Math.min(1, actionP * 1.3 - ring * 0.16));
+              if (rp <= 0 || rp >= 1) continue;
+              const rad = 140 + rp * 320;
+              ctx.strokeStyle = ring % 2 === 0 ? `hsla(192,95%,64%,${(Math.sin(rp * Math.PI) * 0.8).toFixed(2)})` : `hsla(44,96%,62%,${(Math.sin(rp * Math.PI) * 0.8).toFixed(2)})`;
+              ctx.lineWidth = 10 - ring * 2;
+              ctx.beginPath();
+              for (let s = 0; s < 6; s++) {
+                const a = (s / 6) * Math.PI * 2 - Math.PI / 6;
+                const hx = 540 + Math.cos(a) * rad;
+                const hy = 920 + Math.sin(a) * rad;
+                if (s === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+              }
+              ctx.closePath();
+              ctx.stroke();
+            }
+          } else if (particle === "zzz") {
+            ctx.font = "700 48px system-ui, sans-serif";
+            for (let i = 0; i < 3; i++) {
+              const lp = (actionP + i * 0.3) % 1;
+              ctx.fillStyle = `hsla(220,70%,80%,${(Math.sin(lp * Math.PI) * 0.85).toFixed(2)})`;
+              ctx.fillText("Z", 730 + i * 34, 650 - lp * 170);
+            }
+          }
+        }
+
+        if (state.showPivots) {
+          ctx.save();
+          ctx.font = "600 24px monospace";
+          for (const l of ordered) {
+            if (!l.pivot) continue;
+            ctx.fillStyle = "rgba(255, 92, 92, 0.9)";
+            ctx.beginPath();
+            ctx.arc(l.pivot[0], l.pivot[1], 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+            ctx.fillText(l.id, l.pivot[0] + 14, l.pivot[1] + 8);
+          }
+          ctx.restore();
+        }
+      }
+
+      const elapsedMs = performance.now() - t0;
+      state.frameTimes.push(elapsedMs);
+      if (state.frameTimes.length > 120) state.frameTimes.shift();
+      const sorted = [...state.frameTimes].sort((a, b) => a - b);
+      const avg = state.frameTimes.reduce((a, b) => a + b, 0) / Math.max(1, state.frameTimes.length);
+      const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] || 0;
+      document.getElementById("m-avg-ms").textContent = `${avg.toFixed(2)} ms`;
+      document.getElementById("m-p95-ms").textContent = `${p95.toFixed(2)} ms`;
+      document.getElementById("m-action").textContent = state.action || "none";
+      hudPill.textContent = `${state.manifest?.name || state.charId} · ${state.situation} · ${state.mood}${state.reducedMotion ? " · reduced" : ""}`;
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    buildButtons("char-buttons", CHARACTERS, "data-char-btn", (id) => loadCharacter(id));
+    buildButtons("situation-buttons", SITUATIONS, "data-situation-btn", (s) => {
+      state.situation = s;
+      syncActiveButtons();
+      updateStillImage();
+    });
+    buildButtons("action-buttons", ACTIONS, "data-action-btn", (a) => {
+      state.action = a;
+      state.actionStartSec = state.timeSec;
+      state.actionDurSec = a === "sleepy" ? 3.4 : a === "transform" ? 2.3 : 1.65;
+      syncActiveButtons();
+      updateStillImage();
+    });
+    buildButtons("mood-buttons", MOODS, "data-mood-btn", (m) => {
+      state.mood = m;
+      syncActiveButtons();
+      updateStillImage();
+    });
+
+    document.getElementById("speech-range").addEventListener("input", (e) => {
+      state.autoSpeech = false;
+      state.speechTarget = Number(e.target.value);
+      document.getElementById("speech-val").textContent = state.speechTarget.toFixed(2);
+      syncActiveButtons();
+    });
+    document.getElementById("sim-speech-btn").addEventListener("click", () => {
+      state.autoSpeech = !state.autoSpeech;
+      if (!state.autoSpeech) state.speechTarget = 0;
+      syncActiveButtons();
+    });
+    document.getElementById("reduced-btn").addEventListener("click", () => {
+      state.reducedMotion = !state.reducedMotion;
+      syncActiveButtons();
+      updateStillImage();
+    });
+    document.getElementById("pivots-btn").addEventListener("click", () => {
+      state.showPivots = !state.showPivots;
+      syncActiveButtons();
+    });
+
+    loadCharacter("tutor-panda");
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>

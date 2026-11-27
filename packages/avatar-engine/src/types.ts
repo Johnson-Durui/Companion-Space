@@ -1,4 +1,5 @@
 import type { ClipSlot, StillSlot } from "./catalog";
+import type { PuppetRuntimeConfig } from "./puppet-types";
 
 export {
   ACTIVE_CLIP_SLOTS,
@@ -16,7 +17,7 @@ export {
   type StillSlot,
 } from "./catalog";
 
-export type VideoAvatarTier = "static" | "loop_pack" | "local_sidecar" | "cloud_live";
+export type VideoAvatarTier = "static" | "puppet" | "loop_pack" | "local_sidecar" | "cloud_live";
 
 export type TutorPose =
   | "greeting"
@@ -141,6 +142,7 @@ export interface VideoAvatarRuntimeConfig {
   preferredTier: VideoAvatarTier;
   anchorImage: string;
   loopPack: LoopPackConfig;
+  puppet?: PuppetRuntimeConfig;
   localSidecar?: LocalSidecarConfig;
   cloudLive?: CloudLiveConfig;
   reducedMotion?: boolean;
@@ -159,6 +161,7 @@ export interface VideoDriverCapabilities {
 }
 
 export type VideoDriverDegradedCode =
+  | "puppet_manifest_unavailable"
   | "loop_pack_empty"
   | "loop_pack_playback_failed"
   | "sidecar_timeout"

@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { VideoDriverManager } from "./driver-manager";
+import type { PuppetActionName } from "./puppet-types";
 import { tutorVideoCoordinator } from "./video-coordinator";
 import type {
   ClipSlot,
@@ -35,6 +36,7 @@ export interface TutorVideoBoxHandle {
   pushSpeechChunk: (chunk: DecodedSpeechChunk) => void;
   triggerInstantAction: (action: InstantAction, gen: number) => void;
   triggerOneShot: (kind: OneShotKind, gen: number) => void;
+  triggerPuppetAction: (action: PuppetActionName, gen: number) => void;
   applySemanticCue: (cue: SemanticCueDirective, gen: number) => void;
   playClip: (slot: ClipSlot, gen: number) => void;
   showStill: (still: StillSlot | "anchor") => void;
@@ -116,6 +118,7 @@ export function TutorVideoBox({
     preferredTier: config.preferredTier,
     anchorImage: config.anchorImage,
     loopPack: config.loopPack,
+    puppet: config.puppet ? { manifestUrl: config.puppet.manifestUrl, baseUrl: config.puppet.baseUrl } : undefined,
     localSidecar: config.localSidecar,
     reducedMotion: config.reducedMotion,
   });
@@ -134,6 +137,9 @@ export function TutorVideoBox({
       },
       triggerOneShot(kind: OneShotKind, actionGen: number) {
         managerRef.current?.triggerOneShot(kind, actionGen);
+      },
+      triggerPuppetAction(action: PuppetActionName, actionGen: number) {
+        managerRef.current?.triggerPuppetAction(action, actionGen);
       },
       applySemanticCue(cue: SemanticCueDirective, cueGen: number) {
         managerRef.current?.applySemanticCue(cue, cueGen);

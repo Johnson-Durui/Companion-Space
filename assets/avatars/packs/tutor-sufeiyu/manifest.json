@@ -13,7 +13,25 @@
     "react_praise": "clips/react_praise.webm",
     "speak_explain_a": "clips/speak_explain_a.webm",
     "speak_explain_b": "clips/speak_explain_b.webm",
-    "think_chin": "clips/think_chin.webm"
+    "think_chin": "clips/think_chin.webm",
+    "board_glance": "clips/board_glance.webm",
+    "farewell_wave": "clips/farewell_wave.webm",
+    "greet_wave": "clips/greet_wave.webm",
+    "hint_finger": "clips/hint_finger.webm",
+    "idle_fidget": "clips/idle_fidget.webm",
+    "idle_glance": "clips/idle_glance.webm",
+    "listen_tilt": "clips/listen_tilt.webm",
+    "nod_yes": "clips/nod_yes.webm",
+    "prepare_notes": "clips/prepare_notes.webm",
+    "react_celebrate": "clips/react_celebrate.webm",
+    "react_clap": "clips/react_clap.webm",
+    "react_encourage": "clips/react_encourage.webm",
+    "react_surprise": "clips/react_surprise.webm",
+    "read_answer": "clips/read_answer.webm",
+    "speak_board": "clips/speak_board.webm",
+    "speak_calm": "clips/speak_calm.webm",
+    "think_gaze": "clips/think_gaze.webm",
+    "wait_gentle": "clips/wait_gentle.webm"
   },
   "persona": {
     "relationship": "明艳飒爽的高马尾王牌学姐少女，擅长高效提炼采分主干、治好拖延症并带你稳准冲刺",
@@ -54,11 +72,33 @@
     "fps": 24
   },
   "clip_meta": {
+    "board_glance": {
+      "duration_ms": 4125,
+      "settle_ms": 3958
+    },
     "board_point": {
       "duration_ms": 3500,
       "settle_ms": 3333
     },
+    "farewell_wave": {
+      "duration_ms": 3750,
+      "settle_ms": 3583
+    },
+    "greet_wave": {
+      "duration_ms": 3667,
+      "settle_ms": 3500
+    },
+    "hint_finger": {
+      "duration_ms": 3667,
+      "settle_ms": 3500
+    },
     "idle_breathe": {
+      "duration_ms": 6583
+    },
+    "idle_fidget": {
+      "duration_ms": 6583
+    },
+    "idle_glance": {
       "duration_ms": 6583
     },
     "intro_voice": {
@@ -68,13 +108,48 @@
     "listen_nod": {
       "duration_ms": 5167
     },
+    "listen_tilt": {
+      "duration_ms": 5167
+    },
+    "nod_yes": {
+      "duration_ms": 3542,
+      "settle_ms": 3375
+    },
+    "prepare_notes": {
+      "duration_ms": 8000
+    },
+    "react_celebrate": {
+      "duration_ms": 4333,
+      "settle_ms": 4167
+    },
+    "react_clap": {
+      "duration_ms": 2958,
+      "settle_ms": 2792
+    },
     "react_comfort": {
       "duration_ms": 3500,
       "settle_ms": 3333
     },
+    "react_encourage": {
+      "duration_ms": 3708,
+      "settle_ms": 3542
+    },
     "react_praise": {
       "duration_ms": 3542,
       "settle_ms": 3375
+    },
+    "react_surprise": {
+      "duration_ms": 4167,
+      "settle_ms": 4000
+    },
+    "read_answer": {
+      "duration_ms": 5167
+    },
+    "speak_board": {
+      "duration_ms": 5875
+    },
+    "speak_calm": {
+      "duration_ms": 5167
     },
     "speak_explain_a": {
       "duration_ms": 5167
@@ -84,6 +159,12 @@
     },
     "think_chin": {
       "duration_ms": 5875
+    },
+    "think_gaze": {
+      "duration_ms": 5167
+    },
+    "wait_gentle": {
+      "duration_ms": 6583
     }
   }
 }

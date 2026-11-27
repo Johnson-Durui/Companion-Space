@@ -52,3 +52,21 @@ def test_active_avatar_assets_exclude_retired_vrm_and_have_license_entries() -> 
             assert lic.get("allow_redistribution") is False, (
                 f"{manifest_file}: MiniMax H3 pack must have allow_redistribution=false"
             )
+
+    # G-I15: Every built-in puppet pack must be covered in tools/puppet/originality-checklists.md
+    # and stay strictly under the 2 MB per-puppet asset budget.
+    puppet_packs = sorted((assets / "packs").glob("tutor-*/puppet.json"))
+    if puppet_packs:
+        checklist_path = Path(__file__).resolve().parents[3] / "tools" / "puppet" / "originality-checklists.md"
+        assert checklist_path.is_file(), "Missing tools/puppet/originality-checklists.md for G-I15"
+        checklist_text = checklist_path.read_text(encoding="utf-8")
+        for puppet_file in puppet_packs:
+            pack_dir = puppet_file.parent
+            assert pack_dir.name in checklist_text, (
+                f"Puppet pack {pack_dir.name} is missing from originality-checklists.md"
+            )
+            total_bytes = sum(f.stat().st_size for f in pack_dir.rglob("*") if f.is_file())
+            assert total_bytes < 2 * 1024 * 1024, (
+                f"Puppet pack {pack_dir.name} exceeds 2 MB budget ({total_bytes:,} bytes)"
+            )
+

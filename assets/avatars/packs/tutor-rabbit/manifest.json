@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "name": "绒绒",
+  "aspect_ratio": "9:16",
+  "crossfade_ms": 180,
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 60
+  },
+  "anchor": "anchor.webp",
+  "clips": {},
+  "stills": {
+    "cheerful": "stills/cheerful.webp",
+    "caring": "stills/caring.webp",
+    "curious": "stills/curious.webp",
+    "focused": "stills/focused.webp",
+    "playful": "stills/playful.webp",
+    "thinking": "stills/thinking.webp",
+    "praise": "stills/praise.webp"
+  },
+  "media": {
+    "generator": "OpenAI Images 2.6",
+    "ai_generated": true,
+    "image_generator": "OpenAI Images 2.6",
+    "video_generator": null
+  },
+  "license": {
+    "author": "Companion Space (AI-generated)",
+    "terms": "OpenAI Images 2.6 (Apache-2.0)",
+    "license_url": null,
+    "allow_redistribution": true
+  }
+}

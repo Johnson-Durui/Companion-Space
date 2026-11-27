@@ -143,6 +143,15 @@
   pointer-events: none;
 }
 
+.tvb-puppet-canvas {
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.tvb-puppet[data-reduced-motion="true"] .tvb-puppet-canvas {
+  opacity: 0;
+}
+
 /* Audio-reactive ambient edge glow for BOTH static portrait and loop_pack tiers */
 .tvb-halo {
   position: absolute;

@@ -1,5 +1,7 @@
 import { oneShotToInstantAction, situationToTutorPose } from "./choreographer";
 import { LoopPackVideoDriver, resolveClipUrl } from "./loop-pack-driver";
+import { PuppetVideoDriver } from "./puppet-driver";
+import type { PuppetActionName } from "./puppet-types";
 import { LocalSidecarVideoDriver } from "./sidecar-driver";
 import { StaticPortraitDriver } from "./static-driver";
 import type {
@@ -58,7 +60,11 @@ export class VideoDriverManager {
     code: VideoDriverDegradedCode = "switched_to_free",
   ): Promise<void> {
     if (!this.config || !this.container) return;
-    const target = this.hasPlayableClips(this.config) ? "loop_pack" : "static";
+    const target = this.hasPlayableClips(this.config)
+      ? "loop_pack"
+      : this.hasPuppetRig(this.config)
+        ? "puppet"
+        : "static";
     const version = ++this.mountVersion;
     await this.activateTier(target, version, reason, code);
   }
@@ -150,6 +156,14 @@ export class VideoDriverManager {
     }
   }
 
+  triggerPuppetAction(action: PuppetActionName, gen: number): void {
+    if (gen > 0 && gen < this.lastGen) return;
+    this.lastGen = Math.max(this.lastGen, gen);
+    if (this.driver instanceof PuppetVideoDriver) {
+      this.driver.triggerPuppetAction(action, this.lastGen);
+    }
+  }
+
   playClip(slot: ClipSlot, gen: number): void {
     if (gen > 0 && gen < this.lastGen) return;
     this.lastGen = Math.max(this.lastGen, gen);
@@ -171,12 +185,19 @@ export class VideoDriverManager {
     return Boolean(resolveClipUrl(config.loopPack.clips, "idle_breathe"));
   }
 
+  private hasPuppetRig(config: VideoAvatarRuntimeConfig): boolean {
+    return Boolean(config.puppet?.manifest || config.puppet?.manifestUrl || config.preferredTier === "puppet");
+  }
+
   private selectStartTier(config: VideoAvatarRuntimeConfig): VideoAvatarTier {
     if (config.preferredTier === "cloud_live" && this.options.cloudDriverFactory) {
       return "cloud_live";
     }
     if (config.preferredTier === "local_sidecar" && this.options.sidecarConnector) {
       return "local_sidecar";
+    }
+    if (config.preferredTier === "puppet" && this.hasPuppetRig(config)) {
+      return "puppet";
     }
     if (
       (config.preferredTier === "loop_pack" ||
@@ -186,15 +207,26 @@ export class VideoDriverManager {
     ) {
       return "loop_pack";
     }
+    if (
+      (config.preferredTier === "local_sidecar" || config.preferredTier === "cloud_live") &&
+      this.hasPuppetRig(config)
+    ) {
+      return "puppet";
+    }
     return "static";
   }
 
   private nextFallbackTier(failed: VideoAvatarTier, config: VideoAvatarRuntimeConfig): VideoAvatarTier {
     if (failed === "cloud_live") {
       if (this.options.sidecarConnector && config.localSidecar?.driverId) return "local_sidecar";
-      return this.hasPlayableClips(config) ? "loop_pack" : "static";
+      if (this.hasPlayableClips(config)) return "loop_pack";
+      return this.hasPuppetRig(config) ? "puppet" : "static";
     }
     if (failed === "local_sidecar") {
+      if (this.hasPlayableClips(config)) return "loop_pack";
+      return this.hasPuppetRig(config) ? "puppet" : "static";
+    }
+    if (failed === "puppet") {
       return this.hasPlayableClips(config) ? "loop_pack" : "static";
     }
     return "static";
@@ -206,6 +238,9 @@ export class VideoDriverManager {
     }
     if (tier === "local_sidecar" && this.options.sidecarConnector) {
       return new LocalSidecarVideoDriver(this.options.sidecarConnector);
+    }
+    if (tier === "puppet") {
+      return new PuppetVideoDriver();
     }
     if (tier === "loop_pack") {
       return new LoopPackVideoDriver();

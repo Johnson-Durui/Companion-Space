@@ -442,6 +442,10 @@ def test_builtin_themes_default_merge_and_preserve_user_edits(client, owner_toke
         "tutor-tangling": "tangling",
         "tutor-lumian": "lumian",
         "tutor-sufeiyu": "sufeiyu",
+        "tutor-panda": "panda",
+        "tutor-rabbit": "rabbit",
+        "tutor-hero": "hero",
+        "tutor-robot": "robot",
     }
 
     # Simulate an existing installation where stored built-in recipe JSON lacks "theme"
@@ -638,7 +642,7 @@ def test_builtin_packs_i22a_invariants():
 
     packs_root = APP_ROOT / "assets" / "avatars" / "packs"
     pack_dirs = sorted(packs_root.glob("tutor-*"))
-    assert len(pack_dirs) in {6, 12}
+    assert len(pack_dirs) in {6, 12, 16}
     for pack_dir in pack_dirs:
         manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8-sig"))
         anchor = pack_dir / manifest.get("anchor", "anchor.webp")
@@ -726,6 +730,28 @@ def test_tutorpack_cli_i17_catalog_validation_and_still_registration(tmp_path):
     dx, dy = media_ops.estimate_head_shift(base, shifted, [0.15, 0.15, 0.85, 0.55])
     assert abs(dx - 5.0) <= 1.0
     assert abs(dy - (-4.0)) <= 1.0
+
+
+def test_builtin_four_puppet_tutors_discover_puppet_tier_and_layers(client, owner_token):
+    auth = {"Authorization": f"Bearer {owner_token}"}
+    roster = client.get("/api/v2/characters", headers=auth).json()
+    by_id = {entry["id"]: entry for entry in roster}
+    puppet_ids = ("tutor-panda", "tutor-rabbit", "tutor-hero", "tutor-robot")
+    for char_id in puppet_ids:
+        assert char_id in by_id, f"Missing built-in puppet tutor {char_id}"
+        teacher = by_id[char_id]
+        assert teacher["appearance"]["kind"] == "puppet"
+        assert teacher["video_avatar"]["preferred_tier"] == "puppet"
+        manifest_url = teacher["video_avatar"]["puppet"]["manifest_url"]
+        assert manifest_url == f"/static/avatars/packs/{char_id}/puppet.json"
+        res = client.get(manifest_url)
+        assert res.status_code == 200
+        payload = res.json()
+        assert payload["schema_version"] == 1
+        assert len(payload["layers"]) >= 10
+        assert len(teacher["video_avatar"]["loop_pack"]["stills"]) == 7
+        assert teacher["pack_metadata"]["allow_redistribution"] is True
+
 
 
 

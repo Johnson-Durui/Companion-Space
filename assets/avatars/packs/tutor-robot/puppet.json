@@ -1,0 +1,484 @@
+{
+  "schema_version": 1,
+  "character_id": "tutor-robot",
+  "name": "滴答",
+  "archetype": "robot",
+  "canvas": {
+    "width": 1080,
+    "height": 1920
+  },
+  "layers": [
+    {
+      "id": "body",
+      "src": "layers/body.webp",
+      "pivot": [
+        540,
+        1500
+      ],
+      "z": 0,
+      "role": "body"
+    },
+    {
+      "id": "arm_l",
+      "src": "layers/arm_l.webp",
+      "pivot": [
+        330,
+        1190
+      ],
+      "parent": "body",
+      "z": 1,
+      "role": "arm",
+      "channels": [
+        "swing"
+      ]
+    },
+    {
+      "id": "arm_r",
+      "src": "layers/arm_r.webp",
+      "pivot": [
+        750,
+        1190
+      ],
+      "parent": "body",
+      "z": 1,
+      "role": "arm",
+      "channels": [
+        "wave"
+      ]
+    },
+    {
+      "id": "ear_l",
+      "src": "layers/ear_l.webp",
+      "pivot": [
+        300,
+        765
+      ],
+      "parent": "head",
+      "z": 2,
+      "role": "ear",
+      "channels": [
+        "swing"
+      ]
+    },
+    {
+      "id": "ear_r",
+      "src": "layers/ear_r.webp",
+      "pivot": [
+        780,
+        765
+      ],
+      "parent": "head",
+      "z": 2,
+      "role": "ear",
+      "channels": [
+        "swing"
+      ]
+    },
+    {
+      "id": "head",
+      "src": "layers/head.webp",
+      "pivot": [
+        540,
+        985
+      ],
+      "parent": "body",
+      "z": 3,
+      "role": "head"
+    },
+    {
+      "id": "accessory",
+      "src": "layers/accessory.webp",
+      "pivot": [
+        728,
+        481
+      ],
+      "parent": "head",
+      "z": 4,
+      "role": "accessory",
+      "channels": [
+        "swing"
+      ]
+    },
+    {
+      "id": "eyes_open",
+      "src": "layers/eyes_open.webp",
+      "pivot": [
+        540,
+        765
+      ],
+      "parent": "head",
+      "z": 5,
+      "role": "eyes_open",
+      "channels": [
+        "blink"
+      ]
+    },
+    {
+      "id": "eyes_closed",
+      "src": "layers/eyes_closed.webp",
+      "pivot": [
+        540,
+        765
+      ],
+      "parent": "head",
+      "z": 5,
+      "visible": false,
+      "role": "eyes_closed",
+      "channels": [
+        "blink"
+      ]
+    },
+    {
+      "id": "eyes_happy",
+      "src": "layers/eyes_happy.webp",
+      "pivot": [
+        540,
+        765
+      ],
+      "parent": "head",
+      "z": 5,
+      "visible": false,
+      "role": "eyes_mood",
+      "moods": [
+        "cheerful",
+        "playful"
+      ]
+    },
+    {
+      "id": "eyes_caring",
+      "src": "layers/eyes_caring.webp",
+      "pivot": [
+        540,
+        765
+      ],
+      "parent": "head",
+      "z": 5,
+      "visible": false,
+      "role": "eyes_mood",
+      "moods": [
+        "warm",
+        "concerned"
+      ]
+    },
+    {
+      "id": "mouth_closed",
+      "src": "layers/mouth_closed.webp",
+      "pivot": [
+        540,
+        875
+      ],
+      "parent": "head",
+      "z": 5,
+      "role": "mouth_closed"
+    },
+    {
+      "id": "mouth_open",
+      "src": "layers/mouth_open.webp",
+      "pivot": [
+        540,
+        885
+      ],
+      "parent": "head",
+      "z": 5,
+      "optional": true,
+      "role": "mouth_open",
+      "channels": [
+        "mouth"
+      ]
+    }
+  ],
+  "motion": {
+    "breathe_hz": 0.28,
+    "breathe_amp": 0.01,
+    "blink_interval_s": [
+      2.5,
+      5.6
+    ],
+    "squash_max": 0.055,
+    "bounce_px": 18
+  },
+  "actions": {
+    "celebrate": [
+      {
+        "t": 0.0,
+        "layer": "root",
+        "dy": 0,
+        "scaleX": 1.0,
+        "scaleY": 1.0
+      },
+      {
+        "t": 0.25,
+        "layer": "root",
+        "dy": -52,
+        "scaleX": 0.96,
+        "scaleY": 1.05,
+        "particles": "confetti"
+      },
+      {
+        "t": 0.55,
+        "layer": "root",
+        "dy": -12,
+        "scaleX": 1.04,
+        "scaleY": 0.96
+      },
+      {
+        "t": 0.8,
+        "layer": "root",
+        "dy": -36,
+        "scaleX": 0.98,
+        "scaleY": 1.03
+      },
+      {
+        "t": 1.0,
+        "layer": "root",
+        "dy": 0,
+        "scaleX": 1.0,
+        "scaleY": 1.0
+      }
+    ],
+    "comfort": [
+      {
+        "t": 0.0,
+        "layer": "root",
+        "scaleX": 1.0,
+        "scaleY": 1.0
+      },
+      {
+        "t": 0.5,
+        "layer": "root",
+        "dy": 12,
+        "scaleX": 1.04,
+        "scaleY": 1.04,
+        "particles": "hearts"
+      },
+      {
+        "t": 1.0,
+        "layer": "root",
+        "dy": 0,
+        "scaleX": 1.0,
+        "scaleY": 1.0
+      }
+    ],
+    "curious": [
+      {
+        "t": 0.0,
+        "layer": "head",
+        "rotDeg": 0
+      },
+      {
+        "t": 0.45,
+        "layer": "head",
+        "rotDeg": 9,
+        "particles": "sparks"
+      },
+      {
+        "t": 1.0,
+        "layer": "head",
+        "rotDeg": 0
+      }
+    ],
+    "ack": [
+      {
+        "t": 0.0,
+        "layer": "head",
+        "dy": 0
+      },
+      {
+        "t": 0.35,
+        "layer": "head",
+        "dy": 18,
+        "rotDeg": 3
+      },
+      {
+        "t": 0.7,
+        "layer": "head",
+        "dy": 12,
+        "rotDeg": 2
+      },
+      {
+        "t": 1.0,
+        "layer": "head",
+        "dy": 0,
+        "rotDeg": 0
+      }
+    ],
+    "hint": [
+      {
+        "t": 0.0,
+        "layer": "arm_r",
+        "rotDeg": 0,
+        "dy": 0
+      },
+      {
+        "t": 0.45,
+        "layer": "arm_r",
+        "rotDeg": -34,
+        "dy": -20,
+        "particles": "idea"
+      },
+      {
+        "t": 1.0,
+        "layer": "arm_r",
+        "rotDeg": 0,
+        "dy": 0
+      }
+    ],
+    "greet": [
+      {
+        "t": 0.0,
+        "layer": "arm_r",
+        "rotDeg": 0
+      },
+      {
+        "t": 0.3,
+        "layer": "arm_r",
+        "rotDeg": -42,
+        "dy": -18,
+        "particles": "sparks"
+      },
+      {
+        "t": 0.55,
+        "layer": "arm_r",
+        "rotDeg": -22,
+        "dy": -16
+      },
+      {
+        "t": 0.8,
+        "layer": "arm_r",
+        "rotDeg": -44,
+        "dy": -18
+      },
+      {
+        "t": 1.0,
+        "layer": "arm_r",
+        "rotDeg": 0,
+        "dy": 0
+      }
+    ],
+    "farewell": [
+      {
+        "t": 0.0,
+        "layer": "arm_r",
+        "rotDeg": 0
+      },
+      {
+        "t": 0.35,
+        "layer": "arm_r",
+        "rotDeg": -36,
+        "dy": -14
+      },
+      {
+        "t": 0.65,
+        "layer": "arm_r",
+        "rotDeg": -18,
+        "dy": -12
+      },
+      {
+        "t": 1.0,
+        "layer": "arm_r",
+        "rotDeg": 0,
+        "dy": 0
+      }
+    ],
+    "transform": [
+      {
+        "t": 0.0,
+        "layer": "root",
+        "dy": 0,
+        "scaleX": 1.0,
+        "scaleY": 1.0
+      },
+      {
+        "t": 0.25,
+        "layer": "root",
+        "dy": 22,
+        "scaleX": 1.05,
+        "scaleY": 0.94
+      },
+      {
+        "t": 0.6,
+        "layer": "root",
+        "dy": -48,
+        "scaleX": 1.04,
+        "scaleY": 1.06,
+        "particles": "sparks"
+      },
+      {
+        "t": 1.0,
+        "layer": "root",
+        "dy": 0,
+        "scaleX": 1.0,
+        "scaleY": 1.0
+      }
+    ],
+    "sleepy": [
+      {
+        "t": 0.0,
+        "layer": "head",
+        "dy": 0,
+        "rotDeg": 0
+      },
+      {
+        "t": 0.5,
+        "layer": "head",
+        "dy": 20,
+        "rotDeg": 9,
+        "particles": "zzz"
+      },
+      {
+        "t": 1.0,
+        "layer": "head",
+        "dy": 0,
+        "rotDeg": 0
+      }
+    ]
+  },
+  "stills": {
+    "cheerful": "stills/cheerful.webp",
+    "caring": "stills/caring.webp",
+    "curious": "stills/curious.webp",
+    "focused": "stills/focused.webp",
+    "playful": "stills/playful.webp",
+    "thinking": "stills/thinking.webp",
+    "praise": "stills/praise.webp"
+  },
+  "moods": {
+    "cheerful": {
+      "showLayers": [
+        "eyes_happy"
+      ],
+      "hideLayers": [
+        "eyes_open"
+      ]
+    },
+    "playful": {
+      "showLayers": [
+        "eyes_happy"
+      ],
+      "hideLayers": [
+        "eyes_open"
+      ]
+    },
+    "warm": {
+      "showLayers": [
+        "eyes_caring"
+      ],
+      "hideLayers": [
+        "eyes_open"
+      ]
+    },
+    "concerned": {
+      "showLayers": [
+        "eyes_caring"
+      ],
+      "hideLayers": [
+        "eyes_open"
+      ]
+    }
+  },
+  "media": {
+    "generator": "Companion Space Procedural Puppet Renderer (Pillow/NumPy)",
+    "ai_generated": false,
+    "license": "Apache-2.0"
+  }
+}

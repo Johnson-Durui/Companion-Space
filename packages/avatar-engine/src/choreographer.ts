@@ -675,6 +675,10 @@ export interface SpeakTransitionInput {
   availableClips: Partial<Record<ClipSlot, string>>;
   isFirstSentenceOfTurn: boolean;
   recentHistory: readonly ClipSlot[];
+  /** Optional 60-second rolling window clip occurrence counts for GM anti-repetition enforcement. */
+  rollingWindowCounts?: ReadonlyMap<ClipSlot, number>;
+  /** Maximum appearances per clip within a 60-second rolling window when alternatives exist (default 2). */
+  maxPerWindow?: number;
   energyBand?: ProsodyEnergyBand;
   emotion?: TutorEmotion;
   bridgedFrom?: "thinking" | "board" | "hint" | null;
@@ -739,6 +743,8 @@ export function selectNextSpeakClip(input: SpeakTransitionInput): ClipSlot | nul
     availableClips,
     isFirstSentenceOfTurn,
     recentHistory,
+    rollingWindowCounts,
+    maxPerWindow = 2,
     energyBand = "calm",
     emotion = "neutral",
     bridgedFrom = null,
@@ -747,11 +753,22 @@ export function selectNextSpeakClip(input: SpeakTransitionInput): ClipSlot | nul
     random = Math.random,
   } = input;
 
+  const countOf = (slot: ClipSlot): number => rollingWindowCounts?.get(slot) ?? 0;
+
   if (preferredSlot && availableClips[preferredSlot]) {
     return preferredSlot;
   }
 
-  const includeBoard = Boolean(availableClips.speak_board) && (hasRecentBoardContext || bridgedFrom === "board");
+  const corePool = CORE_SPEAK_ORDER.filter((slot) => Boolean(availableClips[slot]));
+  const allCoreSaturated =
+    Boolean(rollingWindowCounts) &&
+    corePool.length > 0 &&
+    corePool.every((slot) => countOf(slot) >= maxPerWindow);
+  const includeBoard =
+    Boolean(availableClips.speak_board) &&
+    (hasRecentBoardContext ||
+      bridgedFrom === "board" ||
+      (allCoreSaturated && countOf("speak_board") < maxPerWindow));
   const orderedSlots: SpeakClipSlot[] = includeBoard
     ? [...CORE_SPEAK_ORDER, "speak_board"]
     : [...CORE_SPEAK_ORDER];
@@ -777,13 +794,14 @@ export function selectNextSpeakClip(input: SpeakTransitionInput): ClipSlot | nul
     return lastSlot === "speak_explain_a" ? "speak_explain_b" : "speak_explain_a";
   }
 
-  // Opening sentence of a turn: calm anchor start unless bridged from thinking/hint/board with energetic prosody
+  // Opening sentence of a turn: calm anchor start unless bridged from thinking/hint/board or window-capped
   if (isFirstSentenceOfTurn && bridgedFrom !== "board") {
     if (bridgedFrom === "thinking" || bridgedFrom === "hint") {
-      // Natural think_up -> speak_* bridge: allow opening with speak_calm (index 0 at random=0) or speak_explain_a
-      const bridgeCandidates = (["speak_calm", "speak_explain_a", "speak_explain_b"] as const).filter(
+      const bridgePool = (["speak_calm", "speak_explain_a", "speak_explain_b"] as const).filter(
         (slot) => Boolean(availableClips[slot]),
       );
+      const freshBridge = bridgePool.filter((slot) => countOf(slot) < maxPerWindow);
+      const bridgeCandidates = freshBridge.length > 0 ? freshBridge : bridgePool;
       if (bridgeCandidates.length === 1) return bridgeCandidates[0]!;
       const weights = bridgeCandidates.map((slot) => {
         if (slot === "speak_calm") return energyBand === "emphatic" ? 1.1 : 1.8;
@@ -792,12 +810,25 @@ export function selectNextSpeakClip(input: SpeakTransitionInput): ClipSlot | nul
       });
       return pickWeighted(bridgeCandidates, weights, random);
     }
+    if (availableClips.speak_calm && countOf("speak_calm") < maxPerWindow) return "speak_calm";
+    const freshOpening = pool.filter((slot) => slot !== lastSlot && countOf(slot) < maxPerWindow);
+    if (freshOpening.length > 0) return freshOpening[0]!;
+    const anyFreshOpening = pool.filter((slot) => countOf(slot) < maxPerWindow);
+    if (anyFreshOpening.length > 0) return anyFreshOpening[0]!;
     if (availableClips.speak_calm) return "speak_calm";
     if (availableClips.speak_explain_a) return "speak_explain_a";
     return pool[0]!;
   }
 
-  const candidates = pool.filter((slot) => slot !== lastSlot);
+  const nonImmediate = pool.filter((slot) => slot !== lastSlot);
+  const underCap = nonImmediate.filter((slot) => countOf(slot) < maxPerWindow);
+  const anyUnderCap = pool.filter((slot) => countOf(slot) < maxPerWindow);
+  const candidates =
+    underCap.length > 0
+      ? underCap
+      : anyUnderCap.length > 0
+        ? anyUnderCap
+        : nonImmediate;
   if (candidates.length === 1) {
     return candidates[0]!;
   }
@@ -846,6 +877,13 @@ export function selectNextSpeakClip(input: SpeakTransitionInput): ClipSlot | nul
       w *= 0.65;
     } else if (!recentHistory.includes(slot)) {
       w *= 1.35;
+    }
+
+    // Rolling-window balance: strongly prefer unused slots in the current 60s window
+    if (rollingWindowCounts) {
+      const seen = countOf(slot);
+      if (seen === 0) w *= 1.8;
+      else if (seen >= maxPerWindow) w *= 0.1;
     }
 
     return Math.max(0.05, w);

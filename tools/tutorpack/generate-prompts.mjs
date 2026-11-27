@@ -384,6 +384,69 @@ writeFileSync(join(outRoot, "jobs.json"), jobsPayload, "utf8");
 writeFileSync(join(VID_DIR, "jobs.json"), jobsPayload, "utf8");
 writeFileSync(join(IMG_DIR, "image-jobs.json"), JSON.stringify(imageJobs, null, 2) + "\n", "utf8");
 
+// ───────────────────────────── 非二次元木偶原型模板（G5：玩偶 / 原创英雄 / LED 机器人） ─────────────────────────────
+// 严格遵循 MiniMax H3 官方 FL2VA 格式（单镜头、单动作、零否定词、零画外物件、首尾帧对齐）。
+const NON_ANIME_ARCHETYPE_TEMPLATES = {
+  plush: {
+    id: "plush",
+    label: "毛绒玩偶原型（团团 / 绒绒）",
+    style: "tactile storybook handmade plush illustration with soft matte fleece grain and gentle stitched seams",
+    soundscape: "Quiet indoor room tone with a very soft muffled rustle of wool felt.",
+    slots: {
+      idle_breathe: (who, room, locks) =>
+        `[Shot 1] Tactile storybook handmade plush illustration, a vertical medium shot of ${who}, seated facing the camera in ${room}, as established by Picture 1. The camera stays static at eye level while the room stays still. ${locks}. The plush character breathes with a soft, squishy rhythm: its round torso gently swells and settles twice, its fluffy ears sway lightly with soft follow-through, and its glossy stitched eyes blink calmly twice while staying warm on the viewer. Both plush paws rest relaxed at its sides. Well before the end it settles completely still, finishing in the exact pose, framing and lighting established by Picture 2.`,
+      speak_calm: (who, room, locks, voiceDesc, line) =>
+        `[Shot 1] Tactile storybook handmade plush illustration, a vertical medium shot of ${who}, seated facing the camera in ${room}, as established by Picture 1. The camera stays static at eye level while the room stays still. ${locks}. Leaning slightly forward with soft elastic bounce, its head bobs gently and its plush ears jiggle softly in rhythm with the phrasing. The ${voiceDesc} (S1) says: <d>[Chinese] ${line}</d> Its stitched mouth opens and closes gently in sync with each syllable and settles into a cozy closed smile after the last word. Both plush paws rest relaxed at its sides. Well before the end it is still again, finishing in the exact pose, framing and lighting established by Picture 2.`,
+      react_praise: (who, room, locks) =>
+        `[Shot 1] Tactile storybook handmade plush illustration, a vertical medium shot of ${who}, seated facing the camera in ${room}, as established by Picture 1. The camera stays static at eye level while the room stays still. ${locks}. Delighted with happy energy, the plush character gives one soft elastic hop upward with its eyes curving into joyful crescents, raises both rounded paws briefly in a cheering gesture as its ears bounce playfully, then lands softly back into its seated pose with a warm closed smile. Well before the end it is still again, finishing in the exact pose, framing and lighting established by Picture 2.`,
+    },
+  },
+  hero: {
+    id: "hero",
+    label: "原创面罩英雄原型（星盾侠）",
+    style: "clean cel-shaded sci-fi sentinel illustration with metallic cobalt-gold sheen and luminous cyan hexagonal energy accents",
+    soundscape: "Quiet indoor room tone with a faint crystalline hum of a hexagonal energy shield.",
+    slots: {
+      idle_breathe: (who, room, locks) =>
+        `[Shot 1] Clean cel-shaded sci-fi sentinel illustration, a vertical medium shot of ${who}, standing poised facing the camera in ${room}, as established by Picture 1. The camera stays static at eye level while the room stays still. ${locks}. Its armored shoulders rise and settle smoothly with calm heroic breathing, the twin lateral golden helmet ear-fins catch a soft glint of light, and the angular cyan hexagonal visor dims once in a crisp optical blink before brightening steadily back on the viewer. Both armored gauntlets stay composed as in Picture 1. Well before the end it is still again, finishing in the exact pose, framing and lighting established by Picture 2.`,
+      speak_calm: (who, room, locks, voiceDesc, line) =>
+        `[Shot 1] Clean cel-shaded sci-fi sentinel illustration, a vertical medium shot of ${who}, standing poised facing the camera in ${room}, as established by Picture 1. The camera stays static at eye level while the room stays still. ${locks}. Inclining its smooth cobalt helmet slightly forward with steady encouraging presence, the luminous cyan-gold chin acoustic bars pulse cleanly in time with each word while the angular cyan visor shines steadily. The ${voiceDesc} (S1) says: <d>[Chinese] ${line}</d> After the last word the acoustic bars settle calmly into standby glow. Well before the end it is still again, finishing in the exact pose, framing and lighting established by Picture 2.`,
+      react_praise: (who, room, locks) =>
+        `[Shot 1] Clean cel-shaded sci-fi sentinel illustration, a vertical medium shot of ${who}, standing poised facing the camera in ${room}, as established by Picture 1. The camera stays static at eye level while the room stays still. ${locks}. The angular cyan visor lights up with cheerful upward golden chevrons, it raises its right armored gauntlet smoothly in a crisp approving thumbs-up while the translucent hexagonal forearm shield emits one brief bright cyan shimmer, then lowers its gauntlet cleanly back into the starting stance. Well before the end it is still again, finishing in the exact pose, framing and lighting established by Picture 2.`,
+    },
+  },
+  robot: {
+    id: "robot",
+    label: "LED 表情脸小机器人原型（滴答）",
+    style: "sleek friendly industrial-design ceramic desk-companion illustration with glossy teal-pearl shell and glowing pixel-LED faceplate",
+    soundscape: "Quiet indoor room tone with a gentle soft servo whirr and a warm tiny electronic chime.",
+    slots: {
+      idle_breathe: (who, room, locks) =>
+        `[Shot 1] Sleek friendly ceramic desk-companion illustration, a vertical medium shot of ${who}, poised facing the camera in ${room}, as established by Picture 1. The camera stays static at eye level while the room stays still. ${locks}. Its glossy rounded torso floats smoothly up and down by a few millimeters in a calm hover breath, both spring-mounted amber antenna tips bob lightly, and the bright cyan pixel-LED eyes blink twice into crisp horizontal bars before lighting back up cleanly. Both stubby ceramic arms rest neatly at its sides. Well before the end it is still again, finishing in the exact pose, framing and lighting established by Picture 2.`,
+      speak_calm: (who, room, locks, voiceDesc, line) =>
+        `[Shot 1] Sleek friendly ceramic desk-companion illustration, a vertical medium shot of ${who}, poised facing the camera in ${room}, as established by Picture 1. The camera stays static at eye level while the room stays still. ${locks}. Tilting its rounded monitor head a few degrees with bright attentive energy, its dual amber antennae sway lightly and the amber pixel-LED waveform mouth animates crisply across the obsidian glass faceplate. The ${voiceDesc} (S1) says: <d>[Chinese] ${line}</d> After the last word the pixel display settles back into a neat cyan dot smile. Well before the end it is still again, finishing in the exact pose, framing and lighting established by Picture 2.`,
+      react_praise: (who, room, locks) =>
+        `[Shot 1] Sleek friendly ceramic desk-companion illustration, a vertical medium shot of ${who}, poised facing the camera in ${room}, as established by Picture 1. The camera stays static at eye level while the room stays still. ${locks}. Its obsidian glass faceplate flashes joyful glowing amber pixel chevron eyes and a wide pixel smile as the little robot hops eagerly upward, gives a lively double wiggle of both stubby arms and spring antennae, then settles smoothly back down to center. Well before the end it is still again, finishing in the exact pose, framing and lighting established by Picture 2.`,
+    },
+  },
+};
+
+function buildArchetypeH3Prompt(archetypeKey, slotId, params) {
+  const tpl = NON_ANIME_ARCHETYPE_TEMPLATES[archetypeKey];
+  if (!tpl || !tpl.slots[slotId]) return null;
+  const frames = slotId === "idle_breathe" ? 158 : 124;
+  const align = `How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the ${seconds(frames)}-second mark of the target video.`;
+  const desc = tpl.slots[slotId](params.who, params.room, params.locks, params.voice, params.line);
+  return `${align}\n\nintegrated_multimodal_description: ${desc}\n\noverall_soundscape: ${tpl.soundscape}\n\nnon_diegetic_music: N/A`;
+}
+
+if (process.argv.includes("--with-archetypes")) {
+  const archetypeOut = Object.fromEntries(
+    Object.entries(NON_ANIME_ARCHETYPE_TEMPLATES).map(([k, v]) => [k, { id: v.id, label: v.label, style: v.style, slots: Object.keys(v.slots) }]),
+  );
+  writeFileSync(join(outRoot, "archetype-templates.json"), JSON.stringify(archetypeOut, null, 2) + "\n", "utf8");
+}
+
 // ───────────────────────────── 自检 ─────────────────────────────
 const problems = [];
 for (const j of videoJobs) {

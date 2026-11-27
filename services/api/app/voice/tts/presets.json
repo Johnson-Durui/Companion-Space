@@ -52,7 +52,11 @@
       "tutor-guqingyan": "Orus",
       "tutor-tangling": "Zephyr",
       "tutor-lumian": "Leda",
-      "tutor-sufeiyu": "Kore"
+      "tutor-sufeiyu": "Kore",
+      "tutor-panda": "Leda",
+      "tutor-rabbit": "Zephyr",
+      "tutor-hero": "Fenrir",
+      "tutor-robot": "Puck"
     }
   },
   "edge_anime_aliases": {
