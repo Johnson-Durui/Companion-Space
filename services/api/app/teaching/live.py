@@ -14,7 +14,8 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from app.core.errors import CodedValueError
 from app.providers.errors import ProviderError, provider_error_code
 from app.teaching.director import VALID_STYLES
-from app.teaching.lsp_parser import LspEvent
+from app.teaching.lsp_parser import CANONICAL_CUE_GESTURES, LspEvent, normalize_cue_data, normalize_emotion
+from app.teaching.realizer import Realizer
 from app.teaching.runtime import LessonRuntime, PreparedBeat
 from app.teaching.timers import lesson_time_limit_ms, silence_delay_ms
 from app.teaching.understanding import InvalidAnswer
@@ -27,10 +28,25 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 _QUICK = {"confused", "example", "hint", "show_answer", "repeat", "skip", "slower", "faster", "break", "continue"}
-_AVATAR_ACTIONS = {
-    "greet", "empathy_nod", "think_chin", "praise_thumbs_up",
-    "praise_clap", "gentle_encourage", "board_point", "farewell",
-}
+_AVATAR_ACTIONS = frozenset({
+    "greet",
+    "empathy_nod",
+    "think_chin",
+    "praise_thumbs_up",
+    "praise_clap",
+    "gentle_encourage",
+    "board_point",
+    "farewell",
+    "praise",
+    "surprise",
+    "comfort",
+    "encourage",
+    "hint",
+    "ack",
+    "board_glance",
+    "celebrate",
+    *CANONICAL_CUE_GESTURES,
+})
 
 
 def _with_avatar_action(payload: dict, data: dict) -> dict:
@@ -38,6 +54,30 @@ def _with_avatar_action(payload: dict, data: dict) -> dict:
     if isinstance(action, str) and action in _AVATAR_ACTIONS:
         return {**payload, "recent_avatar_action": action}
     return payload
+
+
+def _point_to_cue_payload(point_data: dict) -> dict[str, str]:
+    cue = normalize_cue_data({"gesture": "point_board", "look": "board", "emotion": "focused"}) or {
+        "gesture": "point_board",
+        "look": "board",
+        "emotion": "focused",
+    }
+    target = point_data.get("target")
+    if isinstance(target, str) and target.strip():
+        cue["target"] = target.strip()
+    return cue
+
+
+def _sanitize_outbound_row(row: dict) -> dict | None:
+    if row.get("type") != "cue":
+        return row
+    data = row.get("data")
+    if not isinstance(data, dict) or data.get("_invalid"):
+        return None
+    normalized = normalize_cue_data(data)
+    if normalized is None:
+        return None
+    return {**row, "data": normalized}
 
 
 def _student_event(command: str, data: dict) -> dict:
@@ -83,6 +123,11 @@ class LiveLesson:
         self.container = container
         self.repository = container.repository
         self.runtime = LessonRuntime(self.repository, container.gateway, space_id, lesson_id, jobs=container.jobs)
+        self.runtime.realizer = Realizer(
+            container.gateway,
+            repository=self.repository,
+            space_id=space_id,
+        )
         self.space_id = space_id
         self.id = lesson_id
         self.lesson: dict = {}
@@ -128,6 +173,55 @@ class LiveLesson:
             else:
                 self._arm("silence", limit / 1000)
 
+    def _restore_parked_ask_sync(self, event: dict) -> None:
+        with self.repository.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT status, state_json FROM lessons WHERE space_id = ? AND id = ?",
+                (self.space_id, self.id),
+            ).fetchone()
+            if row is None or row["status"] != "active":
+                return
+            state = json.loads(row["state_json"] or "{}")
+            if state.get("active_ask"):
+                return
+            queued = state.get("queued")
+            if not isinstance(queued, list) or not queued:
+                return
+            items_done = state.get("items_done") or {}
+            match_idx = None
+            for idx, entry in enumerate(queued):
+                if not isinstance(entry, dict) or entry.get("move") != "RESUME":
+                    continue
+                ask = entry.get("ask")
+                if not isinstance(ask, dict):
+                    continue
+                if (
+                    event.get("type") == "student_answer"
+                    and ask.get("kind") == "item"
+                    and ask.get("item_id") == event.get("item_id")
+                    and event.get("item_id") not in items_done
+                ) or (
+                    event.get("type") == "ask_reply"
+                    and ask.get("kind") != "item"
+                    and ask.get("purpose") == event.get("purpose")
+                ):
+                    match_idx = idx
+                    break
+            if match_idx is None:
+                return
+            restored_entry = queued.pop(match_idx)
+            restored_ask = dict(restored_entry["ask"])
+            restored_ask["nudged"] = False
+            state["queued"] = queued
+            state["active_ask"] = restored_ask
+            state.pop("playback_after_seq", None)
+            state.pop("pending_beat", None)
+            conn.execute(
+                "UPDATE lessons SET state_json = ? WHERE space_id = ? AND id = ?",
+                (json.dumps(state, ensure_ascii=False), self.space_id, self.id),
+            )
+
     async def _step(self, event: dict) -> None:
         prepared = None
         if self.prepared is not None:
@@ -140,6 +234,9 @@ class LiveLesson:
             else:
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
+        if event.get("type") in {"student_answer", "ask_reply"}:
+            await asyncio.to_thread(self._restore_parked_ask_sync, event)
+            await self._reload()
         elapsed = round((monotonic() - self.waiting) * 1000) if self.waiting else 0
         self.waiting = 0.0
         self.deadline = None
@@ -148,11 +245,45 @@ class LiveLesson:
         speaker: asyncio.Task[None] | None = None
         sayings: dict[int, dict] = {}
         preview_gen = self.lesson["gen"] + 1
+        latest_emotion = "neutral"
+        pending_cue: dict[str, str] | None = None
+
+        prepared_seg_meta: dict[int, tuple[str, dict[str, str] | None]] = {}
+        if prepared is not None:
+            staged_cue: dict[str, str] | None = None
+            seg_counter = 0
+            for item_ev in prepared.events:
+                if item_ev.type == "cue":
+                    staged_cue = normalize_cue_data(item_ev.data)
+                elif item_ev.type == "point":
+                    staged_cue = _point_to_cue_payload(item_ev.data)
+                elif item_ev.type == "say":
+                    em = normalize_emotion(item_ev.data.get("emotion"), default="neutral")
+                    for _part in split_speech(item_ev.data.get("text", "")):
+                        seg_counter += 1
+                        prepared_seg_meta[seg_counter] = (em, staged_cue)
+                        staged_cue = None
+
+        async def observe_stream_event(ev: LspEvent) -> None:
+            nonlocal latest_emotion, pending_cue
+            if not self.audio:
+                return
+            if ev.type == "cue":
+                normalized = normalize_cue_data(ev.data)
+                if normalized is not None:
+                    pending_cue = normalized
+                    await self._send("cue.preview", dict(normalized), gen=preview_gen)
+            elif ev.type == "point":
+                point_cue = _point_to_cue_payload(ev.data)
+                pending_cue = point_cue
+                await self._send("cue.preview", dict(point_cue), gen=preview_gen)
+            elif ev.type == "say":
+                latest_emotion = normalize_emotion(ev.data.get("emotion"), default="neutral")
 
         async def prefetch(
             seg: int, text: str, *, row: dict | None = None, send_preview: bool = True,
         ) -> None:
-            nonlocal queue, voice, speaker
+            nonlocal queue, voice, speaker, pending_cue
             if queue is None:
                 service, voice = await resolve_tts(self.container, self.lesson["character_id"])
                 pace = self.lesson["state"].get("pace")
@@ -160,10 +291,37 @@ class LiveLesson:
                 voice = replace(voice, rate=max(0.5, min(2.0, voice.rate * multiplier)))
                 queue = SpeechQueue(service)
                 speaker = asyncio.create_task(self._speak(sayings, queue, voice))
-            sayings[seg] = row or {"gen": preview_gen, "seq": 0, "data": {"seg": seg, "text": text}}
+
+            seg_emotion = latest_emotion
+            seg_cue = pending_cue
+            pending_cue = None
+            if seg in prepared_seg_meta:
+                seg_emotion, prepared_cue = prepared_seg_meta[seg]
+                if seg_cue is None and prepared_cue is not None:
+                    seg_cue = prepared_cue
+                    if send_preview:
+                        await self._send("cue.preview", dict(prepared_cue), gen=preview_gen)
+
+            preview_payload: dict = {"seg": seg, "text": text, "emotion": seg_emotion}
+            if seg_cue is not None:
+                preview_payload["cue"] = dict(seg_cue)
+
+            sayings[seg] = row or {"gen": preview_gen, "seq": 0, "data": preview_payload}
             if send_preview:
-                await self._send("say.preview", {"seg": seg, "text": text}, gen=preview_gen)
-            await queue.enqueue(seg, text, voice)
+                await self._send("say.preview", preview_payload, gen=preview_gen)
+            seg_voice = voice
+            cue_gesture = (seg_cue or {}).get("gesture", "")
+            mood_hint = (
+                "comfort" if cue_gesture in {"comfort", "encourage"}
+                else "hint" if cue_gesture == "hint"
+                else "praise" if cue_gesture in {"praise", "cheer"}
+                else "greeting" if cue_gesture == "wave"
+                else seg_emotion if seg_emotion != "neutral"
+                else ""
+            )
+            if mood_hint and "emotion" not in voice.options:
+                seg_voice = replace(voice, options={**voice.options, "mood": mood_hint, "emotion": seg_emotion})
+            await queue.enqueue(seg, text, seg_voice)
 
         async def preview_visual(event: LspEvent) -> None:
             await self._send("board.preview", {"type": event.type, "event": event.data}, gen=preview_gen)
@@ -171,6 +329,10 @@ class LiveLesson:
         async def preview_judge(verdict: str) -> None:
             await self._send("judge.preview", {"verdict": verdict}, gen=preview_gen)
 
+        realizer = self.runtime.realizer
+        has_observer_hook = isinstance(realizer, Realizer)
+        if has_observer_hook and self.audio:
+            realizer.set_stream_observer(observe_stream_event)
         try:
             rows = await self.runtime.step(
                 event, elapsed_ms=elapsed, split_speech=split_speech, on_say=prefetch if self.audio else None,
@@ -183,30 +345,35 @@ class LiveLesson:
                 await self._waiting_for_student()
                 return
             await self._reload()
-            if any(row["type"] in {"beat.start", "ask"} for row in rows):
-                self.beat = rows
+            sanitized_rows = [
+                clean_row
+                for raw_row in rows
+                if (clean_row := _sanitize_outbound_row(raw_row)) is not None
+            ]
+            if any(row["type"] in {"beat.start", "ask"} for row in sanitized_rows):
+                self.beat = sanitized_rows
                 self.waiting = monotonic()
-            for row in rows:
+            for row in sanitized_rows:
                 await self.socket.send_json({"v": 1, **row})
             if (
                 self.lesson["status"] == "active"
                 and "playback_after_seq" in self.lesson["state"]
-                and not any(row["type"] == "ask" for row in rows)
+                and not any(row["type"] == "ask" for row in sanitized_rows)
             ):
                 self.prepared = asyncio.create_task(self.runtime.prepare_next())
             if self.audio and self.lesson["status"] != "paused":
                 if queue is None:
-                    for row in rows:
+                    for row in sanitized_rows:
                         if row["type"] == "say":
                             await prefetch(
                                 row["data"]["seg"], row["data"]["text"], row=row, send_preview=False,
                             )
                 if queue is not None and voice is not None:
-                    sayings.update({row["data"]["seg"]: row for row in rows if row["type"] == "say"})
+                    sayings.update({row["data"]["seg"]: row for row in sanitized_rows if row["type"] == "say"})
                     await queue.close()
                     if speaker is not None:
                         await speaker
-            if any(row["type"] == "ask" for row in rows) and not any(row["type"] == "say" for row in rows):
+            if any(row["type"] == "ask" for row in sanitized_rows) and not any(row["type"] == "say" for row in sanitized_rows):
                 await self._waiting_for_student()
             if self.lesson["status"] == "done":
                 await self._send("recap", self.lesson["recap"] or {})
@@ -219,6 +386,8 @@ class LiveLesson:
         except ValueError:
             await self._send("error", {"code": "lesson_action_failed", "recoverable": True})
         finally:
+            if has_observer_hook:
+                realizer.set_stream_observer(None)
             if queue is not None:
                 await queue.cancel()
             if speaker is not None and not speaker.done():
@@ -396,8 +565,13 @@ class LiveLesson:
                         continue
                     interrupt = kind == "student.interrupt"
                     event = None if interrupt else _student_event(kind, data)
+                    preempts_work = (
+                        interrupt
+                        or event == {"type": "control", "action": "pause"}
+                        or (event is not None and event.get("type") in {"student_answer", "ask_reply"})
+                    )
                     if work is not None:
-                        if not interrupt and event != {"type": "control", "action": "pause"}:
+                        if not preempts_work:
                             await self._send("error", {"code": "lesson_busy", "recoverable": True})
                             continue
                         work.cancel()

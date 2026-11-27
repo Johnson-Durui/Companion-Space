@@ -1,0 +1,215 @@
+{
+  "gemini_tts": {
+    "default_model": "gemini-2.5-flash-preview-tts",
+    "default_base_url": "https://generativelanguage.googleapis.com",
+    "sample_rate_hz": 24000,
+    "voices": {
+      "Puck": {
+        "archetype": "anime_boy",
+        "edge_fallback": "anime-boy-sunny",
+        "director_persona": "bright, energetic young anime boy tutor with a warm, approachable smile"
+      },
+      "Fenrir": {
+        "archetype": "anime_boy",
+        "edge_fallback": "anime-boy-rebel",
+        "director_persona": "spirited, confident young anime boy senpai with crisp, lively phrasing"
+      },
+      "Orus": {
+        "archetype": "anime_boy",
+        "edge_fallback": "anime-boy-cool",
+        "director_persona": "calm, clear-voiced young anime student-council boy with composed warmth"
+      },
+      "Leda": {
+        "archetype": "anime_girl",
+        "edge_fallback": "anime-girl-healing",
+        "director_persona": "sweet, gentle young anime girl desk-mate with a soft, encouraging smile"
+      },
+      "Zephyr": {
+        "archetype": "anime_girl",
+        "edge_fallback": "anime-girl-genki",
+        "director_persona": "breezy, cheerful young anime girl with lively, playful expressiveness"
+      },
+      "Aoede": {
+        "archetype": "anime_girl",
+        "edge_fallback": "anime-girl-tsundere",
+        "director_persona": "expressive, articulate young anime girl senpai with vivid storytelling cadence"
+      },
+      "Kore": {
+        "archetype": "anime_girl",
+        "edge_fallback": "anime-girl-cool",
+        "director_persona": "crisp, poised young anime girl senpai with clear, focused rhythm"
+      }
+    },
+    "character_defaults": {
+      "tutor-xuechuan": "Puck",
+      "tutor-shenyan": "Orus",
+      "tutor-lanyue": "Aoede",
+      "tutor-chutang": "Leda",
+      "tutor-qingheng": "Fenrir",
+      "tutor-lanyin": "Kore",
+      "tutor-lingyao": "Fenrir",
+      "tutor-xiaxingye": "Puck",
+      "tutor-guqingyan": "Orus",
+      "tutor-tangling": "Zephyr",
+      "tutor-lumian": "Leda",
+      "tutor-sufeiyu": "Kore"
+    }
+  },
+  "edge_anime_aliases": {
+    "anime-girl-genki": {
+      "edge_voice": "zh-CN-XiaoxiaoNeural",
+      "archetype": "anime_girl",
+      "rate_mult": 1.05,
+      "pitch_hz": 6,
+      "volume_pct": 2
+    },
+    "anime-girl-tsundere": {
+      "edge_voice": "zh-CN-XiaoyiNeural",
+      "archetype": "anime_girl",
+      "rate_mult": 1.06,
+      "pitch_hz": 5,
+      "volume_pct": 2
+    },
+    "anime-girl-healing": {
+      "edge_voice": "zh-TW-HsiaoYuNeural",
+      "archetype": "anime_girl",
+      "rate_mult": 0.99,
+      "pitch_hz": 4,
+      "volume_pct": 0
+    },
+    "anime-girl-cool": {
+      "edge_voice": "zh-TW-HsiaoChenNeural",
+      "archetype": "anime_girl",
+      "rate_mult": 1.03,
+      "pitch_hz": 3,
+      "volume_pct": 1
+    },
+    "anime-boy-sunny": {
+      "edge_voice": "zh-CN-YunxiNeural",
+      "archetype": "anime_boy",
+      "rate_mult": 1.05,
+      "pitch_hz": 5,
+      "volume_pct": 2
+    },
+    "anime-boy-rebel": {
+      "edge_voice": "zh-CN-YunxiaNeural",
+      "archetype": "anime_boy",
+      "rate_mult": 1.06,
+      "pitch_hz": -2,
+      "volume_pct": 2
+    },
+    "anime-boy-cool": {
+      "edge_voice": "zh-CN-YunxiNeural",
+      "archetype": "anime_boy",
+      "rate_mult": 1.0,
+      "pitch_hz": 2,
+      "volume_pct": 0
+    }
+  },
+  "presets": [
+    {
+      "id": "geminiflow-native-tts",
+      "label": "GeminiFlow · Native Anime TTS",
+      "engine": "gemini_tts",
+      "provider": "openai-compatible",
+      "base_url": "https://generativelanguage.googleapis.com",
+      "model": "gemini-2.5-flash-preview-tts",
+      "supports_zero_shot_reference": false,
+      "qualify_model_voice": false,
+      "sample_rate_hz": 24000,
+      "default_voice_id": "gemini_Leda",
+      "system_voices": ["Puck", "Fenrir", "Orus", "Leda", "Zephyr", "Aoede", "Kore"]
+    },
+    {
+      "id": "local-gpt-sovits",
+      "label": "Local GPU · MiniMax H3 WAV + GPT-SoVITS v2",
+      "engine": "gpt_sovits",
+      "provider": "gpt-sovits",
+      "base_url": "http://127.0.0.1:9880",
+      "model": "",
+      "supports_zero_shot_reference": true,
+      "qualify_model_voice": false,
+      "sample_rate_hz": 32000,
+      "default_voice_id": "auto",
+      "system_voices": []
+    },
+    {
+      "id": "local-neural-qwen3",
+      "label": "Local GPU · Qwen3-TTS Sidecar",
+      "engine": "local_neural",
+      "provider": "local-neural",
+      "base_url": "http://127.0.0.1:8001",
+      "model": "qwen3-tts-0.6b-customvoice",
+      "supports_zero_shot_reference": false,
+      "qualify_model_voice": false,
+      "sample_rate_hz": 24000,
+      "default_voice_id": "Chelsie",
+      "system_voices": ["Chelsie", "Ethan", "Serena", "Cherry"]
+    },
+    {
+      "id": "siliconflow-cosyvoice2",
+      "label": "SiliconFlow · CosyVoice2-0.5B",
+      "engine": "openai_compat",
+      "provider": "openai-compatible",
+      "base_url": "https://api.siliconflow.cn/v1",
+      "model": "FunAudioLLM/CosyVoice2-0.5B",
+      "supports_zero_shot_reference": true,
+      "qualify_model_voice": true,
+      "sample_rate_hz": 24000,
+      "default_voice_id": "anna",
+      "system_voices": ["anna", "alex", "bella", "benjamin", "charles", "claire", "david", "diana"]
+    },
+    {
+      "id": "siliconflow-indextts2",
+      "label": "SiliconFlow · IndexTTS-2",
+      "engine": "openai_compat",
+      "provider": "openai-compatible",
+      "base_url": "https://api.siliconflow.cn/v1",
+      "model": "IndexTeam/IndexTTS-2",
+      "supports_zero_shot_reference": true,
+      "qualify_model_voice": true,
+      "sample_rate_hz": 24000,
+      "default_voice_id": "anna",
+      "system_voices": ["anna", "alex", "bella", "benjamin", "charles", "claire", "david", "diana"]
+    },
+    {
+      "id": "siliconflow-fish-speech",
+      "label": "SiliconFlow · Fish-Speech-1.5",
+      "engine": "openai_compat",
+      "provider": "openai-compatible",
+      "base_url": "https://api.siliconflow.cn/v1",
+      "model": "fishaudio/fish-speech-1.5",
+      "supports_zero_shot_reference": true,
+      "qualify_model_voice": true,
+      "sample_rate_hz": 24000,
+      "default_voice_id": "anna",
+      "system_voices": ["anna", "alex", "bella", "benjamin", "charles", "claire", "david", "diana"]
+    },
+    {
+      "id": "dashscope-cosyvoice",
+      "label": "DashScope · CosyVoice-v2 / Qwen-TTS",
+      "engine": "openai_compat",
+      "provider": "openai-compatible",
+      "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "model": "cosyvoice-v2",
+      "supports_zero_shot_reference": false,
+      "qualify_model_voice": false,
+      "sample_rate_hz": 24000,
+      "default_voice_id": "longxiaochun_v2",
+      "system_voices": ["longxiaochun_v2", "longwan_v2", "longcheng_v2", "Cherry", "Serena", "Ethan"]
+    },
+    {
+      "id": "minimax-speech-02",
+      "label": "MiniMax · Speech-02-HD",
+      "engine": "openai_compat",
+      "provider": "openai-compatible",
+      "base_url": "https://api.minimaxi.com/v1",
+      "model": "speech-02-hd",
+      "supports_zero_shot_reference": false,
+      "qualify_model_voice": false,
+      "sample_rate_hz": 24000,
+      "default_voice_id": "female-shaonv",
+      "system_voices": ["female-shaonv", "male-qn-qingse", "female-yujie", "presenter_male"]
+    }
+  ]
+}

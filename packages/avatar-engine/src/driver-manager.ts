@@ -8,6 +8,7 @@ import type {
   InstantAction,
   ITutorVideoDriver,
   OneShotKind,
+  SemanticCueDirective,
   SidecarSessionConnector,
   Situation,
   StillSlot,
@@ -126,6 +127,26 @@ export class VideoDriverManager {
     const downgraded = oneShotToInstantAction(kind);
     if (downgraded) {
       this.driver?.triggerInstantAction(downgraded, this.lastGen);
+    }
+  }
+
+  applySemanticCue(cue: SemanticCueDirective, gen: number): void {
+    if (gen > 0 && gen < this.lastGen) return;
+    this.lastGen = Math.max(this.lastGen, gen);
+    if (cue.emotion) {
+      this.lastEmotion = cue.emotion;
+      this.driver?.setMood(cue.emotion, 1, this.lastGen);
+    }
+    if (this.driver?.applySemanticCue) {
+      this.driver.applySemanticCue(cue, this.lastGen);
+      return;
+    }
+    if (cue.oneShot) {
+      this.triggerOneShot(cue.oneShot, this.lastGen);
+    } else if (cue.instantAction) {
+      this.triggerInstantAction(cue.instantAction, this.lastGen);
+    } else if (cue.pose && !this.driver?.setSituation) {
+      this.setPose(cue.pose, this.lastGen);
     }
   }
 

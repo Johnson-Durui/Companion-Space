@@ -1,11 +1,13 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { VideoDriverManager } from "./driver-manager";
+import { tutorVideoCoordinator } from "./video-coordinator";
 import type {
   ClipSlot,
   DecodedSpeechChunk,
   InstantAction,
   LessonPhase,
   OneShotKind,
+  SemanticCueDirective,
   SidecarSessionConnector,
   Situation,
   StillSlot,
@@ -33,6 +35,7 @@ export interface TutorVideoBoxHandle {
   pushSpeechChunk: (chunk: DecodedSpeechChunk) => void;
   triggerInstantAction: (action: InstantAction, gen: number) => void;
   triggerOneShot: (kind: OneShotKind, gen: number) => void;
+  applySemanticCue: (cue: SemanticCueDirective, gen: number) => void;
   playClip: (slot: ClipSlot, gen: number) => void;
   showStill: (still: StillSlot | "anchor") => void;
   interrupt: (gen: number) => void;
@@ -132,6 +135,9 @@ export function TutorVideoBox({
       triggerOneShot(kind: OneShotKind, actionGen: number) {
         managerRef.current?.triggerOneShot(kind, actionGen);
       },
+      applySemanticCue(cue: SemanticCueDirective, cueGen: number) {
+        managerRef.current?.applySemanticCue(cue, cueGen);
+      },
       playClip(slot: ClipSlot, clipGen: number) {
         managerRef.current?.playClip(slot, clipGen);
       },
@@ -189,12 +195,19 @@ export function TutorVideoBox({
       manager.setPose(pose, gen);
     }
     void manager.mount(container, config);
+    const unregisterCue =
+      stageMode && !compact
+        ? tutorVideoCoordinator.registerCueReceiver((cue, cueGen) => {
+            manager.applySemanticCue(cue, cueGen);
+          })
+        : null;
     return () => {
+      unregisterCue?.();
       if (managerRef.current === manager) managerRef.current = null;
       void manager.unmount();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [configKey]);
+  }, [configKey, stageMode, compact]);
 
   useLayoutEffect(() => {
     managerRef.current?.setMood(emotion, 1, gen);

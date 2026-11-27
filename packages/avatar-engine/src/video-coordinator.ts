@@ -1,7 +1,10 @@
+import type { SemanticCueDirective } from "./types";
+
 /**
  * Global single-active-video coordinator ensuring I16:
  * at most one tutor <video> plays at any instant on any page,
- * and hidden tabs pause playback cleanly.
+ * hidden tabs pause playback cleanly, and semantic classroom cues
+ * reach the primary stage driver without tight coupling.
  */
 export interface VideoPlaybackOwner {
   pause: () => void;
@@ -9,9 +12,12 @@ export interface VideoPlaybackOwner {
   isVisible?: () => boolean;
 }
 
+export type SemanticCueReceiver = (cue: SemanticCueDirective, gen: number) => void;
+
 class TutorVideoCoordinator {
   private active: VideoPlaybackOwner | null = null;
   private primary: VideoPlaybackOwner | null = null;
+  private cueReceivers = new Set<SemanticCueReceiver>();
   private visibilityBound = false;
 
   private ensureVisibilityHook(): void {
@@ -73,6 +79,19 @@ class TutorVideoCoordinator {
 
   getActiveOwner(): VideoPlaybackOwner | null {
     return this.active;
+  }
+
+  registerCueReceiver(receiver: SemanticCueReceiver): () => void {
+    this.cueReceivers.add(receiver);
+    return () => {
+      this.cueReceivers.delete(receiver);
+    };
+  }
+
+  dispatchCue(cue: SemanticCueDirective, gen: number): void {
+    for (const receiver of this.cueReceivers) {
+      receiver(cue, gen);
+    }
   }
 }
 

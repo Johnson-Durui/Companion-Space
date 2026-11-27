@@ -1,4 +1,4 @@
-{{ classroom_context }}
+{{? persona_context }}{{? learner_context }}{{ classroom_context }}
 
 导演指令：
-{{ classroom_instruction }}
+{{ classroom_instruction }}{{? choreography_guide }}

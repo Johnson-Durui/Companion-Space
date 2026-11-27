@@ -10,7 +10,9 @@ import {
   poseToClipSlot,
   resolveDesiredStill,
   resolveStillUrl,
-  situationToTutorPose,
+  selectNextSpeakClip,
+   situationToTutorPose,
+  SpeechProsodyTracker,
 } from "./choreographer";
 import { tutorVideoCoordinator, type VideoPlaybackOwner } from "./video-coordinator";
 import type {
@@ -19,6 +21,7 @@ import type {
   InstantAction,
   ITutorVideoDriver,
   OneShotKind,
+  SemanticCueDirective,
   Situation,
   StillSlot,
   TutorEmotion,
@@ -47,16 +50,19 @@ const ONE_SHOT_SAFETY_MARGIN_MS = 400;
 const ONE_SHOT_FALLBACK_DURATION_MS = 9000;
 /** Max extra time a reaction clip may hold after teacher speech begins (§4.4). */
 const REACTION_SPEECH_MAX_WAIT_MS = 1500;
-const IDLE_GLANCE_MIN_MS = 12_000;
-const IDLE_GLANCE_SPAN_MS = 8_000;
-const IDLE_FIDGET_MIN_MS = 45_000;
-const IDLE_FIDGET_SPAN_MS = 30_000;
+const IDLE_GLANCE_MIN_MS = 9_500;
+const IDLE_GLANCE_SPAN_MS = 7_500;
+const IDLE_FIDGET_MIN_MS = 22_000;
+const IDLE_FIDGET_SPAN_MS = 14_000;
+const RECENT_BOARD_CONTEXT_MS = 12_000;
+const MID_SPEECH_ONESHOT_COOLDOWN_MS = 3_200;
 
-const SPEAK_WEIGHTS: Record<"speak_calm" | "speak_explain_a" | "speak_explain_b", number> = {
-  speak_calm: 2,
-  speak_explain_a: 1,
-  speak_explain_b: 1,
-};
+const SPEAK_GROUP_SLOTS = [
+  "speak_calm",
+  "speak_explain_a",
+  "speak_explain_b",
+  "speak_board",
+] as const;
 
 export function resolveClipUrl(
   clips: Partial<Record<ClipSlot, string>>,
@@ -111,7 +117,15 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   private prefetchedUrls = new Set<string>();
   private transitionSeq = 0;
 
-  // Rotation & one-shot state
+  // Rotation, prosody & multi-beat bridge state
+  private currentEmotion: TutorEmotion = "neutral";
+  private prosody = new SpeechProsodyTracker();
+  private speakHistory: ClipSlot[] = [];
+  private lastNonSpeakSituation: Situation = "idle";
+  private recentBoardAtMs = -60_000;
+  private pendingCueSpeakSlot: ClipSlot | null = null;
+  private lastCueSeq = -1;
+  private lastMidSpeechOneShotAtMs = -10_000;
   private activeOneShotSlot: ClipSlot | null = null;
   private activeOneShotKind: OneShotKind | null = null;
   private activeOneShotStartMs = 0;
@@ -128,6 +142,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   // Idle scheduler state (§4.2)
   private idleScheduleActive = false;
   private idleMustCompleteBreathe = false;
+  private lastIdleInsertSlot: "idle_glance" | "idle_fidget" | null = null;
   private nextGlanceAtMs = 0;
   private nextFidgetAtMs = 0;
 
@@ -168,6 +183,14 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     this.currentSituation = "idle";
     this.currentSentenceSeq = 0;
     this.useSituationMode = false;
+    this.currentEmotion = "neutral";
+    this.prosody.resetTurn(0);
+    this.speakHistory = [];
+    this.lastNonSpeakSituation = "idle";
+    this.recentBoardAtMs = -60_000;
+    this.pendingCueSpeakSlot = null;
+    this.lastCueSeq = -1;
+    this.lastMidSpeechOneShotAtMs = -10_000;
     this.activeOneShotSlot = null;
     this.activeOneShotKind = null;
     this.activeOneShotPostAction = null;
@@ -181,6 +204,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     this.groupRoundCount = 0;
     this.idleScheduleActive = false;
     this.idleMustCompleteBreathe = false;
+    this.lastIdleInsertSlot = null;
     this.frozen = false;
     this.showingStillOverride = false;
 
@@ -190,7 +214,9 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     root.dataset.pose = this.basePose;
     root.dataset.emotion = "neutral";
     root.dataset.still = "anchor";
+    root.dataset.reducedMotion = this.reducedMotion ? "true" : "false";
     root.style.setProperty("--speech-level", "0");
+    root.style.setProperty("--speech-presence", "0");
     root.style.setProperty("--tvb-fade-ms", `${this.crossfadeMs}ms`);
 
     const anchorA = document.createElement("img");
@@ -280,6 +306,37 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     if (!this.root) return;
     const clamped = Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0;
     this.root.style.setProperty("--speech-level", clamped.toFixed(3));
+    if (this.reducedMotion) {
+      this.root.style.setProperty("--speech-presence", "0");
+      return;
+    }
+
+    const nowMs = Date.now();
+    const isSpeaking =
+      (this.useSituationMode
+        ? this.currentSituation === "speaking" || this.currentSituation === "speaking_board"
+        : this.basePose === "lecturing" || this.basePose === "greeting") &&
+      this.activeOneShotSlot === null &&
+      !this.frozen &&
+      !this.showingStillOverride;
+
+    const decision = this.prosody.pushLevel(clamped, nowMs, {
+      isSpeaking,
+      currentSlot: this.currentSlot,
+      emotion: this.currentEmotion,
+      hasHintClip: Boolean(this.clips.hint_finger),
+      hasAckClip: Boolean(this.clips.nod_yes),
+    });
+    this.root.style.setProperty("--speech-presence", decision.presenceLevel.toFixed(3));
+
+    if (!isSpeaking || !this.useSituationMode) return;
+    if (decision.suggestion === "interject_hint" && this.clips.hint_finger) {
+      this.playMidSpeechInterjection("hint_finger", "hint");
+    } else if (decision.suggestion === "interject_ack" && this.clips.nod_yes) {
+      this.playMidSpeechInterjection("nod_yes", "ack");
+    } else if (decision.suggestion === "shift_speak_clip") {
+      this.shiftSpeakingClipFromCadence();
+    }
   }
 
   setPose(pose: TutorPose, gen: number): void {
@@ -309,6 +366,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   setMood(emotion: TutorEmotion, _intensity: number, gen: number): void {
     if (gen > 0 && gen < this.currentGen) return;
     this.currentGen = Math.max(this.currentGen, gen);
+    this.currentEmotion = emotion;
     if (this.root) this.root.dataset.emotion = emotion;
   }
 
@@ -381,6 +439,8 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       this.clearActiveOneShotState();
       this.exitIdleScheduler();
       this.inSpeakTurn = false;
+      this.lastNonSpeakSituation = "paused";
+      if (this.root) this.root.style.setProperty("--speech-presence", "0");
       this.switchToClip("idle_breathe", false);
       return;
     }
@@ -450,6 +510,9 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     this.clearSpeechSettleTimer();
     this.exitIdleScheduler();
     this.inSpeakTurn = false;
+    if (kind === "board_glance" || kind === "board_point") {
+      this.recentBoardAtMs = Date.now();
+    }
 
     const chosen = this.chooseOneShotClip(kind);
     if (!chosen) {
@@ -467,6 +530,139 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
         ? () => this.applyContinuousSituation("thinking", this.currentSentenceSeq)
         : null;
     this.playOneShotSlot(chosen);
+  }
+
+  applySemanticCue(cue: SemanticCueDirective, gen: number): void {
+    if (gen > 0 && gen < this.currentGen) return;
+    this.currentGen = Math.max(this.currentGen, gen);
+    if (typeof cue.seq === "number" && cue.seq === this.lastCueSeq) return;
+    if (typeof cue.seq === "number") this.lastCueSeq = cue.seq;
+
+    if (cue.emotion) {
+      this.currentEmotion = cue.emotion;
+      if (this.root) this.root.dataset.emotion = cue.emotion;
+    }
+    if (cue.look === "board") {
+      this.recentBoardAtMs = Date.now();
+    } else if (cue.look === "student") {
+      this.recentBoardAtMs = -60_000;
+    }
+
+    if (this.reducedMotion) {
+      const stillShot = cue.oneShot ?? this.activeOneShotKind;
+      this.applyStill(resolveDesiredStill(this.currentSituation, stillShot));
+      if (cue.oneShot) {
+        this.activeOneShotKind = cue.oneShot;
+        this.armReducedStillReset();
+      }
+      return;
+    }
+
+    if (this.frozen || this.showingStillOverride) return;
+
+    const nowMs = Date.now();
+    if (cue.oneShot) {
+      if (!this.inSpeakTurn) {
+        // Multi-beat board look -> point bridge when silent and both clips exist
+        if (
+          cue.oneShot === "board_point" &&
+          cue.look === "board" &&
+          this.clips.board_glance &&
+          this.clips.board_point &&
+          this.currentSlot !== "board_glance" &&
+          this.currentSlot !== "board_point" &&
+          this.activeOneShotSlot === null
+        ) {
+          this.useSituationMode = true;
+          this.exitIdleScheduler();
+          this.activeOneShotKind = "board_glance";
+          this.activeOneShotPostAction = () => {
+            if (this.currentSituation === "speaking" || this.currentSituation === "speaking_board") {
+              this.applyContinuousSituation(this.currentSituation, this.currentSentenceSeq);
+              return;
+            }
+            this.activeOneShotKind = "board_point";
+            this.activeOneShotPostAction = null;
+            this.playOneShotSlot("board_point");
+          };
+          this.playOneShotSlot("board_glance");
+          return;
+        }
+        this.triggerOneShot(cue.oneShot, this.currentGen);
+        return;
+      }
+
+      // Currently speaking: smoothly weave cue into ongoing explanation
+      if (cue.oneShot === "board_glance") {
+        if (this.clips.speak_board && this.currentSlot !== "speak_board") {
+          this.recordSpeakHistory("speak_board");
+          this.startSpeakingSlot("speak_board", true);
+        }
+        return;
+      }
+      if (cue.oneShot === "board_point") {
+        if (
+          this.clips.board_point &&
+          this.activeOneShotSlot === null &&
+          nowMs - this.lastMidSpeechOneShotAtMs >= MID_SPEECH_ONESHOT_COOLDOWN_MS
+        ) {
+          this.lastMidSpeechOneShotAtMs = nowMs;
+          this.activeOneShotKind = "board_point";
+          this.activeOneShotPostAction = () => {
+            if (this.currentSituation === "speaking" || this.currentSituation === "speaking_board") {
+              if (this.clips.speak_board) {
+                this.recordSpeakHistory("speak_board");
+                this.startSpeakingSlot("speak_board", true);
+              } else {
+                const next = this.chooseSpeakClip(this.currentSentenceSeq, { intraSentence: true });
+                if (next) this.startSpeakingSlot(next, true);
+              }
+            }
+          };
+          this.playOneShotSlot("board_point");
+        } else if (this.clips.speak_board && this.currentSlot !== "speak_board") {
+          this.recordSpeakHistory("speak_board");
+          this.startSpeakingSlot("speak_board", true);
+        }
+        return;
+      }
+
+      const midSlot = this.chooseOneShotClip(cue.oneShot);
+      if (
+        midSlot &&
+        this.activeOneShotSlot === null &&
+        nowMs - this.lastMidSpeechOneShotAtMs >= MID_SPEECH_ONESHOT_COOLDOWN_MS
+      ) {
+        this.playMidSpeechInterjection(midSlot, cue.oneShot);
+      }
+      return;
+    }
+
+    if (cue.preferredSpeakSlot) {
+      if (
+        this.inSpeakTurn &&
+        this.activeOneShotSlot === null &&
+        this.clips[cue.preferredSpeakSlot] &&
+        this.currentSlot !== cue.preferredSpeakSlot
+      ) {
+        this.recordSpeakHistory(cue.preferredSpeakSlot);
+        this.startSpeakingSlot(cue.preferredSpeakSlot, true);
+      } else {
+        this.pendingCueSpeakSlot = cue.preferredSpeakSlot;
+      }
+      return;
+    }
+
+    if (
+      cue.preferredLoopSlot &&
+      !this.inSpeakTurn &&
+      this.activeOneShotSlot === null &&
+      this.clips[cue.preferredLoopSlot] &&
+      this.currentSlot !== cue.preferredLoopSlot
+    ) {
+      this.exitIdleScheduler();
+      this.switchToClip(cue.preferredLoopSlot, false, { smoothBridge: true });
+    }
   }
 
   playClip(slot: ClipSlot, gen: number): void {
@@ -508,7 +704,9 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       this.root.dataset.pose = "listening_empathy";
       if (this.useSituationMode) this.root.dataset.situation = "listening";
       this.root.style.setProperty("--speech-level", "0");
+      this.root.style.setProperty("--speech-presence", "0");
     }
+    this.prosody.resetTurn(Date.now());
     if (this.reducedMotion) {
       this.applyStill("anchor");
       return;
@@ -604,48 +802,123 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     return picked;
   }
 
-  private chooseSpeakClip(sentenceSeq: number): ClipSlot | null {
-    const isFirstSentence = !this.inSpeakTurn;
+  private recordSpeakHistory(slot: ClipSlot): void {
+    this.lastSpeakSlot = slot;
+    this.speakHistory = [slot, ...this.speakHistory.filter((item) => item !== slot)].slice(0, 4);
+  }
+
+  private countAvailableSpeakClips(): number {
+    let count = 0;
+    for (const slot of SPEAK_GROUP_SLOTS) {
+      if (this.clips[slot]) count += 1;
+    }
+    return count;
+  }
+
+  private playMidSpeechInterjection(slot: ClipSlot, kind: OneShotKind): void {
+    this.lastMidSpeechOneShotAtMs = Date.now();
+    this.activeOneShotKind = kind;
+    this.activeOneShotPostAction = () => {
+      if (this.currentSituation === "speaking" || this.currentSituation === "speaking_board") {
+        const next = this.chooseSpeakClip(this.currentSentenceSeq, { intraSentence: true });
+        if (next) this.startSpeakingSlot(next, true);
+      }
+    };
+    this.playOneShotSlot(slot);
+  }
+
+  private shiftSpeakingClipFromCadence(): void {
+    if (this.countAvailableSpeakClips() <= 1) return;
+    const next = this.chooseSpeakClip(this.currentSentenceSeq, { intraSentence: true });
+    if (next && next !== this.currentSlot) {
+      this.startSpeakingSlot(next, true);
+    }
+  }
+
+  private startSpeakingSlot(slot: ClipSlot, smoothBridge: boolean): void {
+    this.prosody.markClipSwitched(Date.now());
+    if (this.countAvailableSpeakClips() <= 1) {
+      this.switchToClip(slot, false, { smoothBridge });
+      return;
+    }
+    this.switchToClip(slot, false, {
+      forceNonLoop: true,
+      smoothBridge,
+      onLoopEnded: () => {
+        if (
+          (this.currentSituation !== "speaking" && this.currentSituation !== "speaking_board") ||
+          this.activeOneShotSlot !== null
+        ) {
+          return;
+        }
+        const next = this.chooseSpeakClip(this.currentSentenceSeq, { intraSentence: true });
+        if (next && next !== this.currentSlot) {
+          this.startSpeakingSlot(next, true);
+        } else {
+          this.replayActiveVideo();
+        }
+      },
+    });
+  }
+
+  private chooseSpeakClip(
+    sentenceSeq: number,
+    options?: { intraSentence?: boolean },
+  ): ClipSlot | null {
+    const isFirstSentence = !this.inSpeakTurn && !options?.intraSentence;
+    if (isFirstSentence) {
+      this.prosody.resetTurn(Date.now());
+    }
     this.inSpeakTurn = true;
     this.lastSpeakSentenceSeq = sentenceSeq;
 
-    const pool = (["speak_calm", "speak_explain_a", "speak_explain_b"] as const).filter(
-      (slot) => Boolean(this.clips[slot]),
-    );
-    if (pool.length === 0) {
-      return resolveClipUrl(this.clips, "speak_calm")?.slot ?? null;
+    const preferred = this.pendingCueSpeakSlot;
+    this.pendingCueSpeakSlot = null;
+
+    const bridgedFrom =
+      this.currentSituation === "speaking_board"
+        ? ("board" as const)
+        : isFirstSentence && this.lastNonSpeakSituation === "thinking"
+          ? ("thinking" as const)
+          : isFirstSentence && this.activeOneShotKind === "hint"
+            ? ("hint" as const)
+            : null;
+
+    const hasRecentBoardContext =
+      this.currentSituation === "speaking_board" ||
+      Date.now() - this.recentBoardAtMs <= RECENT_BOARD_CONTEXT_MS;
+
+    const history =
+      this.speakHistory.length > 0
+        ? this.speakHistory
+        : this.lastSpeakSlot
+          ? [this.lastSpeakSlot]
+          : [];
+
+    const selected = selectNextSpeakClip({
+      availableClips: this.clips,
+      isFirstSentenceOfTurn: isFirstSentence,
+      recentHistory: history,
+      energyBand: this.prosody.getEnergyBand(),
+      emotion: this.currentEmotion,
+      bridgedFrom,
+      hasRecentBoardContext,
+      preferredSlot: preferred,
+      random: this.random,
+    });
+
+    if (!selected) {
+      const resolved = resolveClipUrl(this.clips, "speak_calm");
+      if (resolved) this.recordSpeakHistory(resolved.slot);
+      return resolved?.slot ?? null;
     }
-    if (pool.length === 1) {
-      this.lastSpeakSlot = pool[0];
-      return pool[0];
-    }
-    if (isFirstSentence) {
-      const first: ClipSlot = this.clips.speak_calm
-        ? "speak_calm"
-        : (this.clips.speak_explain_a ? "speak_explain_a" : pool[0]);
-      this.lastSpeakSlot = first;
-      return first;
-    }
-    const candidates = pool.filter((slot) => slot !== this.lastSpeakSlot);
-    if (candidates.length === 1) {
-      this.lastSpeakSlot = candidates[0];
-      return candidates[0];
-    }
-    const totalWeight = candidates.reduce((acc, slot) => acc + SPEAK_WEIGHTS[slot], 0);
-    let r = this.random() * totalWeight;
-    for (const slot of candidates) {
-      r -= SPEAK_WEIGHTS[slot];
-      if (r < 0) {
-        this.lastSpeakSlot = slot;
-        return slot;
-      }
-    }
-    const fallback = candidates[candidates.length - 1];
-    this.lastSpeakSlot = fallback;
-    return fallback;
+
+    this.recordSpeakHistory(selected);
+    return selected;
   }
 
   private applyContinuousSituation(situation: Situation, sentenceSeq: number): void {
+    const settledFromKind = this.activeOneShotKind;
     this.clearSpeechSettleTimer();
     this.clearOneShotTimer();
     this.activeOneShotSlot = null;
@@ -654,6 +927,8 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
 
     if (situation !== "speaking" && situation !== "speaking_board") {
       this.inSpeakTurn = false;
+      this.lastNonSpeakSituation = situation;
+      if (this.root) this.root.style.setProperty("--speech-presence", "0");
     }
 
     switch (situation) {
@@ -675,15 +950,15 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
         return;
       case "preparing":
         this.exitIdleScheduler();
-        this.switchToClip("prepare_notes", false);
+        this.enterBridgedLoop("preparing", "prepare_notes", ["think_gaze"]);
         return;
       case "wait":
         this.exitIdleScheduler();
-        this.switchToClip("wait_gentle", false);
+        this.enterBridgedLoop("wait", "wait_gentle", ["listen_tilt", "idle_glance"]);
         return;
       case "review":
         this.exitIdleScheduler();
-        this.switchToClip("read_answer", false);
+        this.enterBridgedLoop("review", "read_answer", ["think_gaze"]);
         return;
       case "listening":
         this.exitIdleScheduler();
@@ -695,35 +970,106 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
         return;
       case "speaking": {
         this.exitIdleScheduler();
-        if (this.inSpeakTurn && sentenceSeq === this.lastSpeakSentenceSeq && this.currentSlot && this.lastSpeakSlot === this.currentSlot) {
+        if (
+          this.inSpeakTurn &&
+          sentenceSeq === this.lastSpeakSentenceSeq &&
+          this.currentSlot &&
+          this.lastSpeakSlot === this.currentSlot
+        ) {
           return;
         }
+        const wasInSpeakTurn = this.inSpeakTurn;
+        if (!wasInSpeakTurn && settledFromKind === "hint") {
+          this.lastNonSpeakSituation = "thinking";
+        }
         const speakSlot = this.chooseSpeakClip(sentenceSeq);
-        if (speakSlot) this.switchToClip(speakSlot, false);
+        if (speakSlot) {
+          this.startSpeakingSlot(speakSlot, wasInSpeakTurn || settledFromKind !== null);
+        }
         return;
       }
       case "speaking_board": {
         this.exitIdleScheduler();
+        this.recentBoardAtMs = Date.now();
         if (this.clips.speak_board) {
+          const wasInSpeakTurn = this.inSpeakTurn;
+          if (
+            wasInSpeakTurn &&
+            this.currentSlot === "speak_board" &&
+            sentenceSeq !== this.lastSpeakSentenceSeq &&
+            this.countAvailableSpeakClips() >= 2
+          ) {
+            // Avoid freezing on speak_board across consecutive board sentences: glance back at student then return
+            const varied = this.chooseSpeakClip(sentenceSeq, { intraSentence: true });
+            if (varied) {
+              this.startSpeakingSlot(varied, true);
+              return;
+            }
+          }
           this.inSpeakTurn = true;
           this.lastSpeakSentenceSeq = sentenceSeq;
-          this.switchToClip("speak_board", false);
+          this.recordSpeakHistory("speak_board");
+          this.startSpeakingSlot("speak_board", wasInSpeakTurn || settledFromKind !== null);
         } else if (this.clips.board_point) {
           // §2 table: speak_board missing -> play board_point once, then return to speak group
           this.activeOneShotPostAction = () => {
             if (this.currentSituation === "speaking" || this.currentSituation === "speaking_board") {
               const nextSpeak = this.chooseSpeakClip(this.currentSentenceSeq);
-              if (nextSpeak) this.switchToClip(nextSpeak, false);
+              if (nextSpeak) this.startSpeakingSlot(nextSpeak, true);
             }
           };
           this.playOneShotSlot("board_point");
         } else {
+          const wasInSpeakTurn = this.inSpeakTurn;
           const speakSlot = this.chooseSpeakClip(sentenceSeq);
-          if (speakSlot) this.switchToClip(speakSlot, false);
+          if (speakSlot) this.startSpeakingSlot(speakSlot, wasInSpeakTurn);
         }
         return;
       }
     }
+  }
+
+  private enterBridgedLoop(
+    expectedSit: Situation,
+    primarySlot: ClipSlot,
+    bridgeCandidates: readonly ClipSlot[],
+  ): void {
+    const bridges = bridgeCandidates.filter((slot) => Boolean(this.clips[slot]));
+    if (!this.clips[primarySlot] || bridges.length === 0) {
+      this.switchToClip(primarySlot, false);
+      return;
+    }
+
+    let roundsOnPrimary = 0;
+    let targetPrimaryRounds = 1 + (this.random() < 0.5 ? 0 : 1);
+
+    const playPrimary = (smooth: boolean) => {
+      this.switchToClip(primarySlot, false, {
+        forceNonLoop: true,
+        smoothBridge: smooth,
+        onLoopEnded: () => {
+          if (this.currentSituation !== expectedSit || this.activeOneShotSlot !== null) return;
+          roundsOnPrimary += 1;
+          if (roundsOnPrimary >= targetPrimaryRounds) {
+            roundsOnPrimary = 0;
+            targetPrimaryRounds = 1 + (this.random() < 0.5 ? 0 : 1);
+            const bridge = bridges[Math.floor(this.random() * bridges.length)] ?? bridges[0]!;
+            this.switchToClip(bridge, false, {
+              forceNonLoop: true,
+              smoothBridge: true,
+              onLoopEnded: () => {
+                if (this.currentSituation !== expectedSit || this.activeOneShotSlot !== null) return;
+                playPrimary(true);
+              },
+            });
+          } else {
+            this.replayActiveVideo();
+          }
+        },
+      });
+    };
+
+    playPrimary(false);
   }
 
   private enterRotatingGroup(
@@ -742,27 +1088,30 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     if (group === "listen") this.lastListenSlot = initial;
     else this.lastThinkSlot = initial;
     this.groupRoundCount = 0;
+    let targetRounds = this.random() < 0.65 ? 1 : 2;
 
-    const playMember = (slot: ClipSlot) => {
+    const playMember = (slot: ClipSlot, smooth: boolean) => {
       this.switchToClip(slot, false, {
         forceNonLoop: true,
+        smoothBridge: smooth,
         onLoopEnded: () => {
           const expectedSit: Situation = group === "listen" ? "listening" : "thinking";
           if (this.currentSituation !== expectedSit || this.activeOneShotSlot !== null) return;
           this.groupRoundCount += 1;
-          if (this.groupRoundCount >= 2) {
+          if (this.groupRoundCount >= targetRounds) {
             this.groupRoundCount = 0;
+            targetRounds = this.random() < 0.65 ? 1 : 2;
             const next = available.find((candidate) => candidate !== slot) ?? available[0];
             if (group === "listen") this.lastListenSlot = next;
             else this.lastThinkSlot = next;
-            playMember(next);
+            playMember(next, true);
           } else {
             this.replayActiveVideo();
           }
         },
       });
     };
-    playMember(initial);
+    playMember(initial, false);
   }
 
   private enterIdlePlayback(allowInserts: boolean): void {
@@ -782,9 +1131,10 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     this.playIdleBreatheRound();
   }
 
-  private playIdleBreatheRound(): void {
+  private playIdleBreatheRound(smooth = false): void {
     this.switchToClip("idle_breathe", false, {
       forceNonLoop: true,
+      smoothBridge: smooth,
       onLoopEnded: () => {
         if (!this.idleScheduleActive || this.currentSituation !== "idle" || this.activeOneShotSlot !== null) return;
         const now = Date.now();
@@ -792,11 +1142,19 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
           // One full breathe round has just finished since the previous insert; now eligible on next check
           this.idleMustCompleteBreathe = false;
         }
-        if (this.clips.idle_fidget && now >= this.nextFidgetAtMs) {
+        const fidgetDue = Boolean(this.clips.idle_fidget && now >= this.nextFidgetAtMs);
+        const glanceDue = Boolean(this.clips.idle_glance && now >= this.nextGlanceAtMs);
+        if (fidgetDue && glanceDue) {
+          // Anti-repetition across idle_glance (shift) and idle_fidget (habit)
+          const pick = this.lastIdleInsertSlot === "idle_fidget" ? "idle_glance" : "idle_fidget";
+          this.playIdleInsert(pick);
+          return;
+        }
+        if (fidgetDue) {
           this.playIdleInsert("idle_fidget");
           return;
         }
-        if (this.clips.idle_glance && now >= this.nextGlanceAtMs) {
+        if (glanceDue) {
           this.playIdleInsert("idle_glance");
           return;
         }
@@ -806,8 +1164,10 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   }
 
   private playIdleInsert(slot: "idle_glance" | "idle_fidget"): void {
+    this.lastIdleInsertSlot = slot;
     this.switchToClip(slot, false, {
       forceNonLoop: true,
+      smoothBridge: true,
       onLoopEnded: () => {
         if (!this.idleScheduleActive || this.currentSituation !== "idle" || this.activeOneShotSlot !== null) return;
         const now = Date.now();
@@ -817,7 +1177,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
           this.nextGlanceAtMs = now + IDLE_GLANCE_MIN_MS + Math.round(this.random() * IDLE_GLANCE_SPAN_MS);
         }
         this.idleMustCompleteBreathe = true;
-        this.playIdleBreatheRound();
+        this.playIdleBreatheRound(true);
       },
     });
   }
@@ -847,6 +1207,10 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     video.className = "tvb-video";
     video.muted = true;
     video.playsInline = true;
+    video.setAttribute("playsinline", "true");
+    video.setAttribute("webkit-playsinline", "true");
+    video.disablePictureInPicture = true;
+    video.disableRemotePlayback = true;
     video.preload = "auto";
     video.setAttribute("aria-hidden", "true");
     video.style.opacity = "0";
@@ -1002,7 +1366,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   private switchToClip(
     desired: ClipSlot,
     oneShot: boolean,
-    opts?: { forceNonLoop?: boolean; onLoopEnded?: () => void },
+    opts?: { forceNonLoop?: boolean; onLoopEnded?: () => void; smoothBridge?: boolean },
   ): void {
     if (!this.players || !this.root) return;
     const resolved = resolveClipUrl(this.clips, desired);
@@ -1010,6 +1374,13 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
 
     this.clearOneShotTimer();
     this.clearRevealTimer();
+
+    const effectiveFadeMs = this.reducedMotion
+      ? 0
+      : opts?.smoothBridge && this.crossfadeMs > 0
+        ? Math.min(600, Math.round(this.crossfadeMs * 1.35))
+        : this.crossfadeMs;
+    this.root.style.setProperty("--tvb-fade-ms", `${effectiveFadeMs}ms`);
 
     const shouldLoop = !oneShot && !opts?.forceNonLoop;
     if (resolved.url === this.currentUrl && !oneShot && !opts?.forceNonLoop && !this.showingStillOverride) {
@@ -1066,6 +1437,8 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       if (revealed || seq !== this.transitionSeq || !this.players || !this.root) return;
       revealed = true;
       this.clearRevealTimer();
+      nextVideo.dataset.active = "true";
+      prevVideo.dataset.active = "false";
       nextVideo.style.zIndex = "3";
       prevVideo.style.zIndex = "2";
       nextVideo.style.opacity = "1";
@@ -1092,7 +1465,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
           // Ignore reset errors on unloaded buffers.
         }
         this.fadeTimer = null;
-      }, this.crossfadeMs + 20);
+      }, effectiveFadeMs + 30);
 
       if (oneShot) {
         if (!this.activeOneShotStartMs) {

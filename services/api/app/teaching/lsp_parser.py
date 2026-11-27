@@ -1,15 +1,213 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 _NAME = r"say|board_param|board|mark|point|cue|pause|ask"
 _TAG_START = re.compile(rf"</?(?:{_NAME})(?=[\s/>])")
-_TAG = re.compile(rf"""<(?P<end>/)?(?P<name>{_NAME})(?=[\s/>])(?P<attrs>(?:[^<>"'“‘]|"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’)*)>""")
+_TAG = re.compile(
+    rf"""<(?P<end>/)?(?P<name>{_NAME})(?=[\s/>])(?P<attrs>(?:[^<>"'“‘]|"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’)*)>"""
+)
 _ATTR = re.compile(r"""([a-z_]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|“([^”]*)”|‘([^’]*)’|([^\s>]+))""")
-_SENTENCES = re.compile(r"(?<=[。！？；…])")
+_SENTENCES = re.compile(r"(?<=[。！？；…])|(?<=[.!?])\s+")
+
+CANONICAL_EMOTIONS: frozenset[str] = frozenset({
+    "neutral", "warm", "cheerful", "curious", "focused", "playful", "concerned",
+})
+CANONICAL_CUE_LOOKS: frozenset[str] = frozenset({
+    "student", "board", "thinking",
+})
+CANONICAL_CUE_GESTURES: frozenset[str] = frozenset({
+    "wave",
+    "farewell",
+    "explain",
+    "point_list",
+    "point_board",
+    "glance_board",
+    "write",
+    "nod",
+    "check_in",
+    "think",
+    "hint",
+    "praise",
+    "cheer",
+    "comfort",
+    "encourage",
+    "shrug",
+})
+
+_EMOTION_ALIASES: dict[str, str] = {
+    "calm": "warm",
+    "caring": "warm",
+    "gentle": "warm",
+    "comfort": "warm",
+    "comforting": "warm",
+    "empathy": "warm",
+    "reassuring": "warm",
+    "happy": "cheerful",
+    "praise": "cheerful",
+    "proud": "cheerful",
+    "excited": "cheerful",
+    "surprise": "cheerful",
+    "celebrate": "cheerful",
+    "thinking": "curious",
+    "questioning": "curious",
+    "wondering": "curious",
+    "attentive": "curious",
+    "serious": "focused",
+    "rigorous": "focused",
+    "analytical": "focused",
+    "hint": "playful",
+    "witty": "playful",
+    "lively": "playful",
+    "teasing": "playful",
+    "worried": "concerned",
+    "sorry": "concerned",
+}
+
+_LOOK_ALIASES: dict[str, str] = {
+    "camera": "student",
+    "learner": "student",
+    "user": "student",
+    "front": "student",
+    "eye_contact": "student",
+    "whiteboard": "board",
+    "screen": "board",
+    "notes": "board",
+    "right": "board",
+    "left": "board",
+    "up": "thinking",
+    "away": "thinking",
+    "ponder": "thinking",
+    "sky": "thinking",
+}
+
+_GESTURE_ALIASES: dict[str, str] = {
+    "greet": "wave",
+    "greet_wave": "wave",
+    "hello": "wave",
+    "farewell_wave": "farewell",
+    "bye": "farewell",
+    "open_hand": "explain",
+    "hand": "explain",
+    "speak_hand": "explain",
+    "speak_calm": "explain",
+    "speak_explain_a": "explain",
+    "speak_explain_b": "explain",
+    "gesture": "explain",
+    "list": "point_list",
+    "count": "point_list",
+    "enumerate": "point_list",
+    "speak_point_list": "point_list",
+    "board_point": "point_board",
+    "point": "point_board",
+    "speak_board": "point_board",
+    "board_glance": "glance_board",
+    "speak_glance_board": "glance_board",
+    "board_write": "write",
+    "draw": "write",
+    "ack": "nod",
+    "ack_nod": "nod",
+    "nod_yes": "nod",
+    "empathy_nod": "nod",
+    "listen_nod": "nod",
+    "invite": "check_in",
+    "tilt": "check_in",
+    "listen_tilt": "check_in",
+    "ask_check": "check_in",
+    "think_chin": "think",
+    "think_gaze": "think",
+    "think_up": "think",
+    "ponder": "think",
+    "hint_finger": "hint",
+    "nudge_hint": "hint",
+    "thumbs_up": "praise",
+    "praise_thumbs_up": "praise",
+    "react_praise": "praise",
+    "clap": "cheer",
+    "praise_clap": "cheer",
+    "react_clap": "cheer",
+    "celebrate": "cheer",
+    "react_celebrate": "cheer",
+    "surprise": "cheer",
+    "react_surprise": "cheer",
+    "react_comfort": "comfort",
+    "reassure": "comfort",
+    "soothe": "comfort",
+    "gentle_encourage": "encourage",
+    "react_encourage": "encourage",
+    "cheer_on": "encourage",
+    "relax": "shrug",
+}
+
+_GESTURE_DEFAULTS: dict[str, dict[str, str]] = {
+    "wave": {
+        "look": "student", "emotion": "cheerful",
+        "oneshot": "greet", "action": "greet", "pose": "greeting",
+    },
+    "farewell": {
+        "look": "student", "emotion": "warm",
+        "oneshot": "farewell", "action": "farewell", "pose": "idle_companion",
+    },
+    "explain": {
+        "look": "student", "emotion": "focused",
+        "pose": "lecturing",
+    },
+    "point_list": {
+        "look": "student", "emotion": "focused",
+        "pose": "lecturing",
+    },
+    "point_board": {
+        "look": "board", "emotion": "focused",
+        "oneshot": "board_point", "action": "board_point", "pose": "board_guiding",
+    },
+    "glance_board": {
+        "look": "board", "emotion": "focused",
+        "oneshot": "board_glance", "pose": "board_guiding",
+    },
+    "write": {
+        "look": "board", "emotion": "focused",
+        "oneshot": "board_point", "action": "board_point", "pose": "board_guiding",
+    },
+    "nod": {
+        "look": "student", "emotion": "warm",
+        "oneshot": "ack", "action": "empathy_nod", "pose": "listening_empathy",
+    },
+    "check_in": {
+        "look": "student", "emotion": "curious",
+        "pose": "listening_empathy",
+    },
+    "think": {
+        "look": "thinking", "emotion": "curious",
+        "action": "think_chin", "pose": "thinking",
+    },
+    "hint": {
+        "look": "student", "emotion": "playful",
+        "oneshot": "hint", "action": "think_chin", "pose": "thinking",
+    },
+    "praise": {
+        "look": "student", "emotion": "cheerful",
+        "oneshot": "praise", "action": "praise_thumbs_up", "pose": "feedback_reaction",
+    },
+    "cheer": {
+        "look": "student", "emotion": "cheerful",
+        "oneshot": "celebrate", "action": "praise_clap", "pose": "feedback_reaction",
+    },
+    "comfort": {
+        "look": "student", "emotion": "warm",
+        "oneshot": "comfort", "action": "gentle_encourage", "pose": "feedback_reaction",
+    },
+    "encourage": {
+        "look": "student", "emotion": "warm",
+        "oneshot": "encourage", "action": "gentle_encourage", "pose": "feedback_reaction",
+    },
+    "shrug": {
+        "look": "student", "emotion": "warm",
+        "pose": "lecturing",
+    },
+}
 
 
 @dataclass(frozen=True)
@@ -18,9 +216,94 @@ class LspEvent:
     data: dict[str, Any]
 
 
+def normalize_emotion(raw: object, *, default: str = "neutral") -> str:
+    if not isinstance(raw, str):
+        return default
+    token = raw.strip().lower()
+    if token in CANONICAL_EMOTIONS:
+        return token
+    return _EMOTION_ALIASES.get(token, default)
+
+
+def normalize_cue_data(attrs: Mapping[str, Any]) -> dict[str, str] | None:
+    raw_gesture = attrs.get("gesture") or attrs.get("oneshot") or attrs.get("action")
+    gesture: str | None = None
+    raw_gesture_token = str(raw_gesture).strip().lower() if isinstance(raw_gesture, str) else ""
+    if raw_gesture_token:
+        if raw_gesture_token in CANONICAL_CUE_GESTURES:
+            gesture = raw_gesture_token
+        else:
+            gesture = _GESTURE_ALIASES.get(raw_gesture_token)
+
+    raw_look = attrs.get("look")
+    look: str | None = None
+    if isinstance(raw_look, str) and raw_look.strip():
+        look_token = raw_look.strip().lower()
+        if look_token in CANONICAL_CUE_LOOKS:
+            look = look_token
+        else:
+            look = _LOOK_ALIASES.get(look_token)
+
+    raw_emotion = attrs.get("emotion")
+    emotion: str | None = None
+    if isinstance(raw_emotion, str) and raw_emotion.strip():
+        em_token = raw_emotion.strip().lower()
+        if em_token in CANONICAL_EMOTIONS:
+            emotion = em_token
+        elif em_token in _EMOTION_ALIASES:
+            emotion = _EMOTION_ALIASES[em_token]
+
+    if gesture is None and look is None and emotion is None:
+        return None
+
+    defaults = _GESTURE_DEFAULTS.get(gesture or "", {})
+    resolved_look = look or defaults.get("look") or "student"
+    resolved_emotion = emotion or defaults.get("emotion") or ("focused" if resolved_look == "board" else "warm")
+
+    result: dict[str, str] = {
+        "look": resolved_look,
+        "emotion": resolved_emotion,
+    }
+    if gesture is not None:
+        result["gesture"] = gesture
+    elif resolved_look == "board":
+        result["gesture"] = "glance_board"
+
+    oneshot = defaults.get("oneshot")
+    if raw_gesture_token in {"surprise", "react_surprise"}:
+        oneshot = "surprise"
+    elif gesture is None and resolved_look == "board":
+        oneshot = "board_glance"
+    if oneshot:
+        result["oneshot"] = oneshot
+
+    action = defaults.get("action")
+    if action:
+        result["action"] = action
+
+    pose = defaults.get("pose") or ("board_guiding" if resolved_look == "board" else "")
+    if pose:
+        result["pose"] = pose
+
+    if isinstance(attrs.get("target"), str) and attrs["target"].strip():
+        result["target"] = attrs["target"].strip()
+    return result
+
+
+def normalize_pause_data(attrs: Mapping[str, Any]) -> dict[str, int] | None:
+    raw_ms = attrs.get("ms", "350")
+    try:
+        ms = int(float(str(raw_ms).strip()))
+    except (TypeError, ValueError):
+        return None
+    if ms <= 0:
+        return None
+    return {"ms": max(80, min(2000, ms))}
+
+
 def split_speech(content: str) -> Iterator[str]:
     for sentence in _SENTENCES.split(content.strip()):
-        if not sentence.strip():
+        if not sentence or not sentence.strip():
             continue
         parts = re.split(r"(?<=[，、,])", sentence) if len(sentence) > 28 else [sentence]
         yield from (part.strip() for part in parts if part.strip())
@@ -104,12 +387,44 @@ class LspParser:
             self._next_id += 1
         return f"b{self._next_id}"
 
+    def _resolve_target(self, raw_target: str) -> str:
+        block_id, separator, line = raw_target.partition(".")
+        return self._aliases.get(block_id, block_id) + separator + line
+
     def _emit(self, name: str, attrs: dict[str, str], content: str) -> Iterator[LspEvent]:
         if name == "ask":
             return
         if name == "say":
-            for text in split_speech(content):
-                yield LspEvent("say", {"text": text, "emotion": attrs.get("emotion", "neutral")})
+            clauses = list(split_speech(content))
+            if not clauses:
+                return
+            if any(key in attrs for key in ("gesture", "look", "action", "oneshot")):
+                inline_cue = normalize_cue_data(attrs)
+                if inline_cue is not None:
+                    if "target" in inline_cue:
+                        inline_cue["target"] = self._resolve_target(inline_cue["target"])
+                    yield LspEvent("cue", inline_cue)
+            emotion = normalize_emotion(attrs.get("emotion"), default="neutral")
+            for text in clauses:
+                yield LspEvent("say", {"text": text, "emotion": emotion})
+            return
+
+        if name == "cue":
+            normalized = normalize_cue_data(attrs)
+            if normalized is None:
+                yield LspEvent("cue", {"_invalid": True})
+                return
+            if "target" in normalized:
+                normalized["target"] = self._resolve_target(normalized["target"])
+            yield LspEvent("cue", normalized)
+            return
+
+        if name == "pause":
+            pause_data = normalize_pause_data(attrs)
+            if pause_data is None:
+                yield LspEvent("pause", {"_invalid": True})
+                return
+            yield LspEvent("pause", pause_data)
             return
 
         data = dict(attrs)
@@ -127,6 +442,5 @@ class LspParser:
             if op != "clear":
                 data["content"] = content.strip()
         if "target" in attrs:
-            block_id, separator, line = attrs["target"].partition(".")
-            data["target"] = self._aliases.get(block_id, block_id) + separator + line
+            data["target"] = self._resolve_target(attrs["target"])
         yield LspEvent(name, data)

@@ -134,6 +134,10 @@ export class LocalSidecarVideoDriver implements ITutorVideoDriver {
     video.className = "tvb-video";
     video.muted = true;
     video.playsInline = true;
+    video.setAttribute("playsinline", "true");
+    video.setAttribute("webkit-playsinline", "true");
+    video.disablePictureInPicture = true;
+    video.disableRemotePlayback = true;
     video.autoplay = true;
     video.style.opacity = "0";
     video.setAttribute("aria-hidden", "true");

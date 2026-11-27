@@ -3,6 +3,9 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "vitest run --config ../../apps/web/vite.config.ts src"
+  },
   "peerDependencies": {
     "react": "^19.1.0"
   },

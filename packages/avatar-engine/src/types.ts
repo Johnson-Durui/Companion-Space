@@ -192,6 +192,25 @@ export interface DecodedSpeechChunk {
   last?: boolean;
 }
 
+export interface SemanticCueDirective {
+  /** Optional mood / expression shift. */
+  emotion?: TutorEmotion;
+  /** Optional compatibility pose hint (e.g. board_guiding vs lecturing). */
+  pose?: TutorPose;
+  /** Optional gaze target hint ("board" | "student"). */
+  look?: "board" | "student";
+  /** Optional immediate one-shot gesture or reaction. */
+  oneShot?: OneShotKind;
+  /** Optional preferred speaking clip for current or upcoming speech clause. */
+  preferredSpeakSlot?: ClipSlot;
+  /** Optional preferred continuous loop variant (e.g. think_gaze, listen_tilt). */
+  preferredLoopSlot?: ClipSlot;
+  /** Optional legacy instant action compatibility token. */
+  instantAction?: InstantAction | null;
+  /** Optional event sequence number for deduplication. */
+  seq?: number;
+}
+
 export interface SidecarSessionHandle {
   sessionId: string;
   transport: "webrtc" | "ws_frames";
@@ -224,6 +243,7 @@ export interface ITutorVideoDriver {
   triggerInstantAction(action: InstantAction, gen: number): void;
   setSituation?(situation: Situation, sentenceSeq: number, gen: number): void;
   triggerOneShot?(kind: OneShotKind, gen: number): void;
+  applySemanticCue?(cue: SemanticCueDirective, gen: number): void;
   playClip?(slot: ClipSlot, gen: number): void;
   showStill?(still: StillSlot | "anchor"): void;
   interrupt(gen: number): void;

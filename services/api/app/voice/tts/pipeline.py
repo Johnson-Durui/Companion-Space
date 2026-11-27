@@ -7,9 +7,12 @@ from contextlib import aclosing
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
+from app.teaching.speech_text import clean_speech
+from app.voice.tts.prosody import derive_prosody
+
 AudioFormat = Literal["pcm_s16le", "mp3"]
-_SENTENCE = re.compile(r".*?[.!?。！？；;\n]+|.+$", re.DOTALL)
-_CLAUSE = re.compile(r".*?[,，]|.+$", re.DOTALL)
+_SENTENCE = re.compile(r".*?[.!?。！？；;…\n]+|.+$", re.DOTALL)
+_CLAUSE = re.compile(r".*?[,，、]|.+$", re.DOTALL)
 _END = object()
 
 
@@ -63,20 +66,69 @@ class SpeechSynthesisError(RuntimeError):
         super().__init__(f"{engine}: {public_detail}")
 
 
-def split_speech(text: str, *, soft_limit: int = 80) -> list[str]:
+def split_speech(
+    text: str,
+    *,
+    soft_limit: int = 80,
+    first_clause_limit: int | None = None,
+) -> list[str]:
     """Split spoken text at sentence boundaries and long comma clauses."""
     if soft_limit < 1:
         raise ValueError("soft_limit must be positive")
+    if first_clause_limit is not None and first_clause_limit < 1:
+        raise ValueError("first_clause_limit must be positive")
     result: list[str] = []
     for match in _SENTENCE.finditer(text.strip()):
         sentence = match.group().strip()
         if not sentence:
             continue
-        if len(sentence) <= soft_limit:
+        active_limit = (
+            min(soft_limit, first_clause_limit)
+            if not result and first_clause_limit is not None
+            else soft_limit
+        )
+        if len(sentence) <= active_limit:
             result.append(sentence)
             continue
         result.extend(part for clause in _CLAUSE.finditer(sentence) if (part := clause.group().strip()))
     return result
+
+
+def _apply_prosody(text: str, voice: VoiceSpec, *, segment_index: int) -> VoiceSpec:
+    profile = derive_prosody(
+        text,
+        base_rate=voice.rate,
+        base_pitch=voice.pitch,
+        voice_id=voice.voice_id,
+        options=voice.options,
+        segment_index=segment_index,
+    )
+    rate_changed = abs(profile.rate - voice.rate) > 1e-6
+    pitch_changed = profile.pitch != voice.pitch
+    volume_changed = profile.volume != 0
+    emotion_needed = profile.mood != "neutral" and "emotion" not in voice.options
+    if not (rate_changed or pitch_changed or volume_changed or emotion_needed):
+        return voice
+
+    next_options = dict(voice.options)
+    if volume_changed:
+        next_options["_prosody_volume"] = profile.volume
+    if emotion_needed:
+        next_options["_prosody_emotion"] = profile.companion_emotion
+    if next_options == voice.options:
+        return replace(voice, rate=profile.rate, pitch=profile.pitch)
+    return replace(voice, rate=profile.rate, pitch=profile.pitch, options=next_options)
+
+
+def _promote_gemini_voice_if_needed(voice: VoiceSpec, engines: dict[str, SpeechEngine]) -> VoiceSpec:
+    from app.voice.tts.gemini_tts import is_gemini_voice_token
+
+    if voice.engine in {"browser", "gemini_tts"}:
+        return voice
+    if is_gemini_voice_token(voice.voice_id, model=voice.model, options=voice.options):
+        if "gemini_tts" in engines or voice.voice_id.strip().lower().startswith(("gemini_", "gemini:")):
+            return replace(voice, engine="gemini_tts")
+    return voice
 
 
 class TTSService:
@@ -91,15 +143,24 @@ class TTSService:
         self.default_engine = default_engine
         self.engine_defaults = dict(engine_defaults or {})
 
-    async def stream(self, text: str, voice: VoiceSpec) -> AsyncIterator[SpeechChunk]:
-        if not text.strip():
+    async def stream(
+        self,
+        text: str,
+        voice: VoiceSpec,
+        *,
+        segment_index: int = 0,
+    ) -> AsyncIterator[SpeechChunk]:
+        raw = text.strip()
+        if not raw:
             raise ValueError("Speech text is required")
+        spoken_text = clean_speech(raw) or raw
         if voice.engine == "browser":
             yield SpeechChunk(
                 kind="fallback", engine="browser", reason="Browser speech was selected.",
             )
             return
-        candidates = list(dict.fromkeys((voice.engine, self.default_engine)))
+        promoted = _promote_gemini_voice_if_needed(voice, self.engines)
+        candidates = list(dict.fromkeys((promoted.engine, self.default_engine)))
         last_reason = "No server speech engine is configured."
         attempted = False
         for index, name in enumerate(candidates):
@@ -112,19 +173,22 @@ class TTSService:
                 continue
             attempted = True
             fallback_voice = self.engine_defaults.get(name)
-            if name == voice.engine:
+            if name == promoted.engine:
                 selected = replace(
-                    voice,
-                    model=voice.model or (fallback_voice.model if fallback_voice else ""),
+                    promoted,
+                    model=promoted.model or (fallback_voice.model if fallback_voice else ""),
                 )
             else:
-                selected = fallback_voice or replace(voice, engine=name)
+                selected = fallback_voice or replace(promoted, engine=name)
+            modulated = _apply_prosody(spoken_text, selected, segment_index=segment_index)
             yielded = False
             try:
-                async with aclosing(engine.synthesize(text, selected)) as chunks:
+                async with aclosing(engine.synthesize(spoken_text, modulated)) as chunks:
                     async for data in chunks:
                         payload = data.data if isinstance(data, EngineAudioChunk) else data
-                        sample_rate = data.sample_rate_hz if isinstance(data, EngineAudioChunk) else engine.sample_rate_hz
+                        sample_rate = (
+                            data.sample_rate_hz if isinstance(data, EngineAudioChunk) else engine.sample_rate_hz
+                        )
                         if not payload:
                             continue
                         yielded = True
@@ -144,7 +208,7 @@ class TTSService:
             if next_name is not None:
                 yield SpeechChunk(kind="fallback", engine=next_name, reason=last_reason)
         if not attempted:
-            last_reason = f"Speech engine {voice.engine!r} is unavailable."
+            last_reason = f"Speech engine {promoted.engine!r} is unavailable."
         yield SpeechChunk(kind="fallback", engine="browser", reason=last_reason)
 
 
@@ -170,10 +234,11 @@ class SpeechQueue:
                 raise RuntimeError("Speech queue is closed")
             if self._segments and seg <= self._segments[-1]:
                 raise ValueError("Speech segment numbers must be strictly increasing")
+            segment_index = len(self._segments)
             output: asyncio.Queue[SpeechChunk | BaseException | object] = asyncio.Queue(self._queue_size)
             self._segments.append(seg)
             self._queues[seg] = output
-            task = asyncio.create_task(self._produce(text, voice, output))
+            task = asyncio.create_task(self._produce(text, voice, segment_index, output))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
             self._changed.notify_all()
@@ -220,13 +285,14 @@ class SpeechQueue:
         self,
         text: str,
         voice: VoiceSpec,
+        segment_index: int,
         output: asyncio.Queue[SpeechChunk | BaseException | object],
     ) -> None:
         cancelled = False
         failed = False
         try:
             async with self._slots:
-                async with aclosing(self.service.stream(text, voice)) as chunks:
+                async with aclosing(self.service.stream(text, voice, segment_index=segment_index)) as chunks:
                     async for chunk in chunks:
                         await output.put(chunk)
         except asyncio.CancelledError:

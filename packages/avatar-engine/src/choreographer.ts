@@ -1,9 +1,10 @@
-import { ONE_SHOT_CLIPS } from "./catalog";
+import { isCatalogClipSlot, ONE_SHOT_CLIPS } from "./catalog";
 import type {
   ClipSlot,
   InstantAction,
   LessonPhase,
   OneShotKind,
+  SemanticCueDirective,
   Situation,
   StillSlot,
   TutorEmotion,
@@ -350,4 +351,729 @@ export function resolveStillUrl(
     return { still: "cheerful", url: stills.cheerful };
   }
   return { still: "anchor", url: anchorImage };
+}
+
+/**
+ * Short-drama motion archetype aliases mapped to canonical 27-slot catalog IDs.
+ * Bridges conceptual short-drama names (speak_hand, speak_point_list, speak_glance_board,
+ * ack_nod, think_up, board_look, idle_shift, idle_habit) to ingested pack clips.
+ */
+export const SHORT_DRAMA_CLIP_ALIASES: Readonly<Record<string, ClipSlot>> = {
+  // Speaking expressive archetypes
+  speak_calm: "speak_calm",
+  calm: "speak_calm",
+  soft_speak: "speak_calm",
+  speak_hand: "speak_explain_a",
+  hand: "speak_explain_a",
+  open_palm: "speak_explain_a",
+  explain: "speak_explain_a",
+  speak_explain_a: "speak_explain_a",
+  speak_point_list: "speak_explain_b",
+  point_list: "speak_explain_b",
+  list: "speak_explain_b",
+  list_points: "speak_explain_b",
+  enumerate: "speak_explain_b",
+  count: "speak_explain_b",
+  fingers: "speak_explain_b",
+  emphasis: "speak_explain_b",
+  speak_explain_b: "speak_explain_b",
+  speak_glance_board: "speak_board",
+  glance_board: "speak_board",
+  speak_board: "speak_board",
+  // Board & gaze bridges
+  board_look: "board_glance",
+  look_board: "board_glance",
+  board_glance: "board_glance",
+  board_point: "board_point",
+  point_board: "board_point",
+  write: "board_point",
+  board_write: "board_point",
+  shrug: "speak_explain_a",
+  // Thinking & listening bridges
+  think_up: "think_gaze",
+  look_up: "think_gaze",
+  ponder_up: "think_gaze",
+  think_gaze: "think_gaze",
+  think_chin: "think_chin",
+  chin: "think_chin",
+  listen_nod: "listen_nod",
+  listen_tilt: "listen_tilt",
+  tilt: "listen_tilt",
+  head_tilt: "listen_tilt",
+  // Idle micro-life
+  idle_breathe: "idle_breathe",
+  idle_shift: "idle_glance",
+  shift: "idle_glance",
+  idle_glance: "idle_glance",
+  idle_habit: "idle_fidget",
+  habit: "idle_fidget",
+  idle_fidget: "idle_fidget",
+  // Expressive one-shots
+  ack_nod: "nod_yes",
+  nod_yes: "nod_yes",
+  nod: "nod_yes",
+  ack: "nod_yes",
+  agree: "nod_yes",
+  check_in: "nod_yes",
+  hint_finger: "hint_finger",
+  hint: "hint_finger",
+  finger: "hint_finger",
+  key_point: "hint_finger",
+  insight: "hint_finger",
+  aha: "hint_finger",
+  greet_wave: "greet_wave",
+  wave: "greet_wave",
+  greet: "greet_wave",
+  farewell_wave: "farewell_wave",
+  farewell: "farewell_wave",
+  bye: "farewell_wave",
+  react_praise: "react_praise",
+  praise: "react_praise",
+  thumbs_up: "react_praise",
+  react_clap: "react_clap",
+  clap: "react_clap",
+  react_surprise: "react_surprise",
+  surprise: "react_surprise",
+  amazed: "react_surprise",
+  react_comfort: "react_comfort",
+  comfort: "react_comfort",
+  reassure: "react_comfort",
+  react_encourage: "react_encourage",
+  encourage: "react_encourage",
+  cheer_up: "react_encourage",
+  react_celebrate: "react_celebrate",
+  celebrate: "react_celebrate",
+  cheer: "react_celebrate",
+};
+
+export function resolveShortDramaClipAlias(token: string): ClipSlot | null {
+  const key = token.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (!key) return null;
+  if (SHORT_DRAMA_CLIP_ALIASES[key]) return SHORT_DRAMA_CLIP_ALIASES[key]!;
+  if (isCatalogClipSlot(key)) return key;
+  return null;
+}
+
+const EMOTION_ALIASES: Readonly<Record<string, TutorEmotion>> = {
+  neutral: "neutral",
+  calm: "neutral",
+  warm: "warm",
+  caring: "warm",
+  gentle: "warm",
+  empathetic: "warm",
+  patient: "warm",
+  encouraging: "warm",
+  soft: "warm",
+  cheerful: "cheerful",
+  happy: "cheerful",
+  bright: "cheerful",
+  excited: "cheerful",
+  proud: "cheerful",
+  praise: "cheerful",
+  curious: "curious",
+  thoughtful: "curious",
+  reflective: "curious",
+  questioning: "curious",
+  thinking: "curious",
+  surprised: "curious",
+  focused: "focused",
+  serious: "focused",
+  attentive: "focused",
+  concentrated: "focused",
+  earnest: "focused",
+  playful: "playful",
+  witty: "playful",
+  light: "playful",
+  concerned: "concerned",
+  worried: "concerned",
+  apologetic: "concerned",
+};
+
+export function normalizeCueEmotion(raw: unknown): TutorEmotion | undefined {
+  if (typeof raw !== "string") return undefined;
+  const key = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return EMOTION_ALIASES[key];
+}
+
+const CUE_ONE_SHOT_MAP: Readonly<Record<string, OneShotKind>> = {
+  nod: "ack",
+  nod_yes: "ack",
+  ack: "ack",
+  ack_nod: "ack",
+  empathy_nod: "ack",
+  agree: "ack",
+  check_in: "ack",
+  hint: "hint",
+  hint_finger: "hint",
+  finger: "hint",
+  key_point: "hint",
+  insight: "hint",
+  aha: "hint",
+  wave: "greet",
+  greet: "greet",
+  greet_wave: "greet",
+  welcome: "greet",
+  open_wave: "greet",
+  farewell: "farewell",
+  farewell_wave: "farewell",
+  bye: "farewell",
+  goodbye: "farewell",
+  praise: "praise",
+  praise_thumbs_up: "praise",
+  thumbs_up: "praise",
+  react_praise: "praise",
+  clap: "praise",
+  praise_clap: "praise",
+  react_clap: "praise",
+  surprise: "surprise",
+  react_surprise: "surprise",
+  amazed: "surprise",
+  celebrate: "celebrate",
+  react_celebrate: "celebrate",
+  cheer: "celebrate",
+  comfort: "comfort",
+  react_comfort: "comfort",
+  gentle_encourage: "comfort",
+  reassure: "comfort",
+  encourage: "encourage",
+  react_encourage: "encourage",
+  cheer_up: "encourage",
+  point: "board_point",
+  board_point: "board_point",
+  point_board: "board_point",
+  write: "board_point",
+  board_write: "board_point",
+  board_glance: "board_glance",
+  board_look: "board_glance",
+  look_board: "board_glance",
+  glance_board: "board_glance",
+};
+
+const VALID_ONE_SHOT_KINDS: ReadonlySet<string> = new Set<OneShotKind>([
+  "greet",
+  "praise",
+  "surprise",
+  "comfort",
+  "encourage",
+  "hint",
+  "ack",
+  "board_glance",
+  "board_point",
+  "farewell",
+  "celebrate",
+]);
+
+/**
+ * Parse a classroom `<cue>` or `<point>` payload into a structured motion directive.
+ */
+export function parseSemanticCue(
+  data: Record<string, unknown>,
+  seq?: number,
+): SemanticCueDirective {
+  const directive: SemanticCueDirective = {};
+  if (typeof seq === "number") directive.seq = seq;
+
+  const emotion = normalizeCueEmotion(data.emotion ?? data.mood);
+  if (emotion) directive.emotion = emotion;
+
+  const rawLook = typeof data.look === "string" ? data.look.trim().toLowerCase() : "";
+  if (
+    rawLook === "board" ||
+    rawLook === "blackboard" ||
+    rawLook === "whiteboard" ||
+    rawLook === "slide" ||
+    rawLook === "screen" ||
+    rawLook === "notes"
+  ) {
+    directive.look = "board";
+    directive.pose = "board_guiding";
+    directive.preferredSpeakSlot = "speak_board";
+  } else if (
+    rawLook === "student" ||
+    rawLook === "camera" ||
+    rawLook === "front" ||
+    rawLook === "user" ||
+    rawLook === "learner"
+  ) {
+    directive.look = "student";
+  } else if (
+    rawLook === "thinking" ||
+    rawLook === "up" ||
+    rawLook === "sky" ||
+    rawLook === "ceiling" ||
+    rawLook === "away"
+  ) {
+    directive.preferredLoopSlot = "think_gaze";
+    directive.pose = "thinking";
+  }
+
+  const explicitOneShot =
+    typeof data.oneshot === "string" ? data.oneshot.trim().toLowerCase() : "";
+  if (explicitOneShot && VALID_ONE_SHOT_KINDS.has(explicitOneShot)) {
+    directive.oneShot = explicitOneShot as OneShotKind;
+    directive.instantAction = oneShotToInstantAction(directive.oneShot);
+  }
+
+  const rawToken = [data.gesture, data.oneshot, data.action, data.kind, data.clip, data.pose, data.beat]
+    .find((val) => typeof val === "string" && val.trim().length > 0);
+  const token = typeof rawToken === "string" ? rawToken.trim().toLowerCase().replace(/[\s-]+/g, "_") : "";
+
+  if (token) {
+    const mappedOneShot = CUE_ONE_SHOT_MAP[token];
+    if (mappedOneShot && !directive.oneShot) {
+      directive.oneShot = mappedOneShot;
+      directive.instantAction = oneShotToInstantAction(mappedOneShot);
+    }
+    if (directive.oneShot === "board_point" || directive.oneShot === "board_glance") {
+      directive.look = "board";
+      directive.pose = "board_guiding";
+      directive.preferredSpeakSlot = "speak_board";
+    } else if (directive.oneShot === "hint") {
+      directive.emotion = directive.emotion ?? "focused";
+    }
+
+    const aliasedSlot = resolveShortDramaClipAlias(token);
+    if (aliasedSlot) {
+      if (
+        aliasedSlot === "speak_calm" ||
+        aliasedSlot === "speak_explain_a" ||
+        aliasedSlot === "speak_explain_b" ||
+        aliasedSlot === "speak_board"
+      ) {
+        directive.preferredSpeakSlot = aliasedSlot;
+        if (aliasedSlot === "speak_board") {
+          directive.look = "board";
+          directive.pose = "board_guiding";
+        }
+      } else if (
+        aliasedSlot === "think_gaze" ||
+        aliasedSlot === "think_chin" ||
+        aliasedSlot === "listen_nod" ||
+        aliasedSlot === "listen_tilt"
+      ) {
+        directive.preferredLoopSlot = aliasedSlot;
+        if (aliasedSlot === "think_gaze" || aliasedSlot === "think_chin") {
+          directive.pose = directive.pose ?? "thinking";
+        }
+      }
+    } else if (token === "think" || token === "thinking" || token === "ponder" || token === "reflect") {
+      directive.preferredLoopSlot = "think_gaze";
+      directive.pose = directive.pose ?? "thinking";
+    }
+  } else if (directive.look === "board") {
+    directive.oneShot = "board_glance";
+  }
+
+  return directive;
+}
+
+export type SpeakClipSlot = "speak_calm" | "speak_explain_a" | "speak_explain_b" | "speak_board";
+
+export type ProsodyEnergyBand = "calm" | "active" | "emphatic";
+
+export interface SpeakTransitionInput {
+  availableClips: Partial<Record<ClipSlot, string>>;
+  isFirstSentenceOfTurn: boolean;
+  recentHistory: readonly ClipSlot[];
+  energyBand?: ProsodyEnergyBand;
+  emotion?: TutorEmotion;
+  bridgedFrom?: "thinking" | "board" | "hint" | null;
+  hasRecentBoardContext?: boolean;
+  preferredSlot?: ClipSlot | null;
+  random?: () => number;
+}
+
+/**
+ * Base transition affinity matrix across speaking clips.
+ * Models short-drama conversational flow:
+ * calm opening -> single-hand gesture -> point-listing -> board glance -> calm return.
+ */
+const SPEAK_TRANSITION_MATRIX: Readonly<
+  Record<SpeakClipSlot | "start", Readonly<Record<SpeakClipSlot, number>>>
+> = {
+  start: {
+    speak_calm: 2.6,
+    speak_explain_a: 1.4,
+    speak_explain_b: 0.8,
+    speak_board: 0.5,
+  },
+  speak_calm: {
+    speak_calm: 0,
+    speak_explain_a: 2.2,
+    speak_explain_b: 1.5,
+    speak_board: 0.75,
+  },
+  speak_explain_a: {
+    speak_calm: 1.5,
+    speak_explain_a: 0,
+    speak_explain_b: 2.1,
+    speak_board: 0.85,
+  },
+  speak_explain_b: {
+    speak_calm: 1.8,
+    speak_explain_a: 1.6,
+    speak_explain_b: 0,
+    speak_board: 0.8,
+  },
+  speak_board: {
+    speak_calm: 1.7,
+    speak_explain_a: 2.1,
+    speak_explain_b: 1.2,
+    speak_board: 0,
+  },
+};
+
+const CORE_SPEAK_ORDER: readonly SpeakClipSlot[] = [
+  "speak_calm",
+  "speak_explain_a",
+  "speak_explain_b",
+];
+
+/**
+ * Weighted anti-repetition speaking transition selector.
+ * Preserves I18 (legacy 8-clip packs without speak_calm) and I19b (single-clip packs & deterministic random=0),
+ * while unlocking non-repetitive prosody-aware variety across 3- and 4-clip packs.
+ */
+export function selectNextSpeakClip(input: SpeakTransitionInput): ClipSlot | null {
+  const {
+    availableClips,
+    isFirstSentenceOfTurn,
+    recentHistory,
+    energyBand = "calm",
+    emotion = "neutral",
+    bridgedFrom = null,
+    hasRecentBoardContext = false,
+    preferredSlot = null,
+    random = Math.random,
+  } = input;
+
+  if (preferredSlot && availableClips[preferredSlot]) {
+    return preferredSlot;
+  }
+
+  const includeBoard = Boolean(availableClips.speak_board) && (hasRecentBoardContext || bridgedFrom === "board");
+  const orderedSlots: SpeakClipSlot[] = includeBoard
+    ? [...CORE_SPEAK_ORDER, "speak_board"]
+    : [...CORE_SPEAK_ORDER];
+  const pool = orderedSlots.filter((slot) => Boolean(availableClips[slot]));
+
+  if (pool.length === 0) {
+    return null;
+  }
+  if (pool.length === 1) {
+    return pool[0]!;
+  }
+
+  const lastSlot = recentHistory[0] ?? null;
+
+  // Legacy 8-clip pack compatibility (I18): only speak_explain_a & speak_explain_b exist
+  if (
+    !availableClips.speak_calm &&
+    pool.length === 2 &&
+    pool.includes("speak_explain_a") &&
+    pool.includes("speak_explain_b")
+  ) {
+    if (isFirstSentenceOfTurn) return "speak_explain_a";
+    return lastSlot === "speak_explain_a" ? "speak_explain_b" : "speak_explain_a";
+  }
+
+  // Opening sentence of a turn: calm anchor start unless bridged from thinking/hint/board with energetic prosody
+  if (isFirstSentenceOfTurn && bridgedFrom !== "board") {
+    if (bridgedFrom === "thinking" || bridgedFrom === "hint") {
+      // Natural think_up -> speak_* bridge: allow opening with speak_calm (index 0 at random=0) or speak_explain_a
+      const bridgeCandidates = (["speak_calm", "speak_explain_a", "speak_explain_b"] as const).filter(
+        (slot) => Boolean(availableClips[slot]),
+      );
+      if (bridgeCandidates.length === 1) return bridgeCandidates[0]!;
+      const weights = bridgeCandidates.map((slot) => {
+        if (slot === "speak_calm") return energyBand === "emphatic" ? 1.1 : 1.8;
+        if (slot === "speak_explain_a") return energyBand === "calm" ? 1.4 : 2.1;
+        return energyBand === "emphatic" ? 1.5 : 0.7;
+      });
+      return pickWeighted(bridgeCandidates, weights, random);
+    }
+    if (availableClips.speak_calm) return "speak_calm";
+    if (availableClips.speak_explain_a) return "speak_explain_a";
+    return pool[0]!;
+  }
+
+  const candidates = pool.filter((slot) => slot !== lastSlot);
+  if (candidates.length === 1) {
+    return candidates[0]!;
+  }
+
+  const fromKey: SpeakClipSlot | "start" =
+    lastSlot === "speak_calm" ||
+    lastSlot === "speak_explain_a" ||
+    lastSlot === "speak_explain_b" ||
+    lastSlot === "speak_board"
+      ? lastSlot
+      : "start";
+
+  const secondLast = recentHistory[1] ?? null;
+  const thirdLast = recentHistory[2] ?? null;
+
+  const weights = candidates.map((slot) => {
+    let w = SPEAK_TRANSITION_MATRIX[fromKey][slot] || 1.0;
+
+    // Prosody energy modulation
+    if (energyBand === "emphatic") {
+      if (slot === "speak_explain_b") w *= 1.85;
+      else if (slot === "speak_explain_a") w *= 1.35;
+      else if (slot === "speak_calm") w *= 0.55;
+    } else if (energyBand === "active") {
+      if (slot === "speak_explain_a") w *= 1.45;
+      else if (slot === "speak_explain_b") w *= 1.25;
+      else if (slot === "speak_calm") w *= 0.95;
+    } else {
+      if (slot === "speak_calm") w *= 1.55;
+      else if (slot === "speak_explain_b") w *= 0.75;
+    }
+
+    // Emotion modulation
+    if (emotion === "focused" || emotion === "curious") {
+      if (slot === "speak_explain_b" || slot === "speak_board") w *= 1.25;
+    } else if (emotion === "warm" || emotion === "concerned") {
+      if (slot === "speak_calm") w *= 1.3;
+    } else if (emotion === "cheerful" || emotion === "playful") {
+      if (slot === "speak_explain_a") w *= 1.3;
+    }
+
+    // Anti-repetition recency decay (prevents A-B-A-B mechanical ping-pong across >=3 clips)
+    if (candidates.length >= 2 && slot === secondLast) {
+      w *= 0.28;
+    } else if (slot === thirdLast) {
+      w *= 0.65;
+    } else if (!recentHistory.includes(slot)) {
+      w *= 1.35;
+    }
+
+    return Math.max(0.05, w);
+  });
+
+  return pickWeighted(candidates, weights, random);
+}
+
+function pickWeighted<T>(items: readonly T[], weights: readonly number[], random: () => number): T {
+  const total = weights.reduce((sum, v) => sum + v, 0);
+  if (total <= 0) return items[0]!;
+  let cursor = random() * total;
+  for (let i = 0; i < items.length; i += 1) {
+    cursor -= weights[i]!;
+    if (cursor < 0) return items[i]!;
+  }
+  return items[items.length - 1]!;
+}
+
+export interface ProsodyDecision {
+  /** Smoothed [0, 1] level for subtle visual micro-presence. */
+  presenceLevel: number;
+  /** Current prosodic energy band. */
+  energyBand: ProsodyEnergyBand;
+  /** True on rising emphasis crest. */
+  emphasisPeak: boolean;
+  /** True on natural breath pause between spoken clauses. */
+  clausePause: boolean;
+  /** Total detected spoken clauses in current turn. */
+  clauseCount: number;
+  /** Suggested choreography transition when speaking continuously. */
+  suggestion: "none" | "shift_speak_clip" | "interject_hint" | "interject_ack";
+}
+
+/** Minimum time a speaking clip stays visible before live prosody triggers an intra-sentence switch. */
+export const MIN_PROSODY_CLIP_DWELL_MS = 2_800;
+/** Cooldown between automatic prosodic one-shot interjections (hint_finger / nod_yes). */
+export const PROSODY_INTERJECT_COOLDOWN_MS = 12_000;
+
+/**
+ * Tracks real-time speech RMS energy, emphasis crests, clause breath valleys, and speaking duration
+ * to drive short-drama-style automatic gesture progression during continuous speech.
+ */
+export class SpeechProsodyTracker {
+  private fastRms = 0;
+  private slowRms = 0;
+  private presenceLevel = 0;
+  private lastSampleMs = 0;
+  private clipStartedMs = 0;
+  private voicedMsInClause = 0;
+  private silenceMsInValley = 0;
+  private highEnergyMs = 0;
+  private pauseFiredInValley = false;
+  private peakCooldownUntilMs = 0;
+  private lastInterjectAtMs = -PROSODY_INTERJECT_COOLDOWN_MS;
+  private clauseCount = 0;
+
+  resetTurn(nowMs = 0): void {
+    this.fastRms = 0;
+    this.slowRms = 0;
+    this.presenceLevel = 0;
+    this.lastSampleMs = nowMs;
+    this.clipStartedMs = nowMs;
+    this.voicedMsInClause = 0;
+    this.silenceMsInValley = 0;
+    this.highEnergyMs = 0;
+    this.pauseFiredInValley = false;
+    this.peakCooldownUntilMs = nowMs;
+    this.clauseCount = 0;
+  }
+
+  markClipSwitched(nowMs: number): void {
+    this.clipStartedMs = nowMs;
+    this.highEnergyMs = 0;
+  }
+
+  getEnergyBand(): ProsodyEnergyBand {
+    const ref = Math.max(this.fastRms, this.slowRms);
+    if (ref >= 0.52) return "emphatic";
+    if (ref >= 0.24) return "active";
+    return "calm";
+  }
+
+  getPresenceLevel(): number {
+    return this.presenceLevel;
+  }
+
+  pushLevel(
+    rawLevel: number,
+    nowMs: number,
+    ctx: {
+      isSpeaking: boolean;
+      currentSlot: ClipSlot | null;
+      emotion: TutorEmotion;
+      hasHintClip: boolean;
+      hasAckClip: boolean;
+    },
+  ): ProsodyDecision {
+    const level = Number.isFinite(rawLevel) ? Math.max(0, Math.min(1, rawLevel)) : 0;
+    const dtMs = this.lastSampleMs > 0 ? Math.max(0, Math.min(250, nowMs - this.lastSampleMs)) : 40;
+    this.lastSampleMs = nowMs;
+    if (this.clipStartedMs === 0) this.clipStartedMs = nowMs;
+
+    const prevSlow = this.slowRms;
+    this.fastRms = this.fastRms + (level - this.fastRms) * 0.42;
+    this.slowRms = this.slowRms + (level - this.slowRms) * 0.1;
+
+    // Fast attack, gentle release for organic visual micro-presence
+    const presenceAlpha = level > this.presenceLevel ? 0.38 : 0.14;
+    this.presenceLevel = Math.max(0, Math.min(1, this.presenceLevel + (level - this.presenceLevel) * presenceAlpha));
+
+    if (!ctx.isSpeaking) {
+      return {
+        presenceLevel: this.presenceLevel,
+        energyBand: this.getEnergyBand(),
+        emphasisPeak: false,
+        clausePause: false,
+        clauseCount: this.clauseCount,
+        suggestion: "none",
+      };
+    }
+
+    let emphasisPeak = false;
+    let clausePause = false;
+
+    if (this.fastRms >= 0.12) {
+      this.voicedMsInClause += dtMs;
+      this.silenceMsInValley = 0;
+      this.pauseFiredInValley = false;
+    } else {
+      this.silenceMsInValley += dtMs;
+      if (
+        !this.pauseFiredInValley &&
+        this.voicedMsInClause >= 420 &&
+        this.silenceMsInValley >= 150
+      ) {
+        clausePause = true;
+        this.pauseFiredInValley = true;
+        this.voicedMsInClause = 0;
+        this.clauseCount += 1;
+      }
+    }
+
+    if (this.fastRms >= 0.62) {
+      this.highEnergyMs += dtMs;
+    } else {
+      this.highEnergyMs = Math.max(0, this.highEnergyMs - dtMs * 0.5);
+    }
+
+    if (
+      nowMs >= this.peakCooldownUntilMs &&
+      ((this.fastRms >= 0.56 && this.fastRms - prevSlow >= 0.15) || this.highEnergyMs >= 220)
+    ) {
+      emphasisPeak = true;
+      this.highEnergyMs = 0;
+      this.peakCooldownUntilMs = nowMs + 1_600;
+    }
+
+    const energyBand = this.getEnergyBand();
+    const clipDwellMs = nowMs - this.clipStartedMs;
+    let suggestion: ProsodyDecision["suggestion"] = "none";
+
+    if (clipDwellMs >= MIN_PROSODY_CLIP_DWELL_MS) {
+      const canInterject = nowMs - this.lastInterjectAtMs >= PROSODY_INTERJECT_COOLDOWN_MS;
+      if (
+        emphasisPeak &&
+        canInterject &&
+        ctx.hasHintClip &&
+        (ctx.emotion === "focused" || ctx.emotion === "curious" || ctx.emotion === "playful") &&
+        (this.fastRms >= 0.68 || (this.fastRms >= 0.56 && level >= 0.72))
+      ) {
+        suggestion = "interject_hint";
+        this.lastInterjectAtMs = nowMs;
+      } else if (
+        clausePause &&
+        canInterject &&
+        ctx.hasAckClip &&
+        this.clauseCount >= 2 &&
+        (ctx.emotion === "warm" || ctx.emotion === "cheerful")
+      ) {
+        suggestion = "interject_ack";
+        this.lastInterjectAtMs = nowMs;
+      } else if (
+        clausePause ||
+        (emphasisPeak && (ctx.currentSlot === "speak_calm" || clipDwellMs >= 3_600)) ||
+        clipDwellMs >= 6_200
+      ) {
+        suggestion = "shift_speak_clip";
+      }
+    }
+
+    return {
+      presenceLevel: this.presenceLevel,
+      energyBand,
+      emphasisPeak,
+      clausePause,
+      clauseCount: this.clauseCount,
+      suggestion,
+    };
+  }
+}
+
+const CLAUSE_BREAK_CHARS = new Set([",", "，", "、", ";", "；", ":", "：", "—", "…", ".", "。", "!", "！", "?", "？"]);
+const EMPHASIS_CHARS = new Set(["!", "！", "?", "？"]);
+
+/**
+ * Deterministic text-prosody envelope [0, 1] for non-PCM speech modes (text dwell / browser TTS),
+ * producing realistic clause breath dips at punctuation and natural syllable cadence.
+ */
+export function computeTextSpeechEnvelope(text: string, progress01: number): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  const p = Math.max(0, Math.min(1, progress01));
+  if (p >= 0.96) return 0.04;
+
+  const chars = Array.from(trimmed);
+  const len = chars.length;
+  const idx = Math.min(len - 1, Math.floor(p * len));
+  const ch = chars[idx] ?? "";
+  const prev = idx > 0 ? (chars[idx - 1] ?? "") : "";
+
+  if (CLAUSE_BREAK_CHARS.has(ch) || CLAUSE_BREAK_CHARS.has(prev)) {
+    return 0.03;
+  }
+
+  const hasExclaim = chars.some((c) => EMPHASIS_CHARS.has(c));
+  const base = hasExclaim ? 0.44 : 0.34;
+  const syllableWave = Math.sin(p * Math.max(3, len * 0.85) * Math.PI) * 0.14;
+  const phraseArc = Math.sin(p * Math.PI) * (hasExclaim ? 0.24 : 0.14);
+  return Math.max(0.14, Math.min(0.86, base + syllableWave + phraseArc));
 }

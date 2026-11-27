@@ -1,17 +1,27 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import aclosing
+from typing import Any
 
 from app.core.config import APP_ROOT
+from app.learning.memory import build_compact_memory_summary
 from app.llm.gateway import LLMGateway
 from app.llm.prompts import data_block, render_prompt
 from app.providers.base import Message
+from app.services.tutor_catalog import TutorCatalog
 from app.teaching.director import Decision
-from app.teaching.lsp_parser import LspEvent, LspParser
+from app.teaching.lsp_parser import (
+    CANONICAL_EMOTIONS,
+    LspEvent,
+    LspParser,
+    normalize_cue_data,
+    normalize_emotion,
+)
 from app.teaching.speech_text import clean_speech
 from app.teaching.validators import answer_leaks, build_forbidden, validate_board
 
@@ -19,53 +29,354 @@ _BUDGET = {"slow": 90, "normal": 140, "fast": 200}
 _PRIVATE = {"HINT", "FEEDBACK_CORRECT", "FEEDBACK_PARTIAL", "SHOW_SOLUTION", "PROBE"}
 _PROTECTED = {"HINT", "FEEDBACK_PARTIAL", "PROBE", "NUDGE", "RESUME", "CLARIFY"}
 _ITEM_INTRO = {"CHECK", "PRACTICE_ITEM", "VERIFY_SKIP"}
+_TEACH_MOVES = {"EXPLAIN", "EXAMPLE", "REEXPLAIN", "REPEAT", "SHOW_SOLUTION", "BACKFILL", "ANSWER_QUESTION"}
+_ASKING_MOVES = {"PREDICT", "PROBE", "HINT", "FEEDBACK_PARTIAL", "STUDENT_SUMMARY", "CLARIFY", "NUDGE"}
+
 _STYLE = {
-    "guided": "Guide the learner with one focused step at a time.",
-    "direct": "Give the key idea first. Keep the explanation concise.",
-    "analogy": "Use comparisons from the prepared outline and state where they stop applying.",
-    "exam": "Connect to an assessed skill or marking requirement when supplied.",
-    "rigorous": "State conditions explicitly. Separate definitions from conclusions.",
+    "guided": (
+        "Style [guided]: Conversational Socratic micro-steps. Anchor on one visible condition first, "
+        "lead the learner step by step with natural spoken clauses, and leave room to follow along."
+    ),
+    "direct": (
+        "Style [direct]: Crisp takeaway-first cadence. State the core conclusion in the opening clause, "
+        "then pin down only the one or two decisive conditions without filler."
+    ),
+    "analogy": (
+        "Style [analogy]: Vivid intuition-first storytelling. Open with the concrete comparison from the "
+        "prepared outline, map it back to the exact concept, and state where the comparison stops applying."
+    ),
+    "exam": (
+        "Style [exam]: Focused exam-coach rhythm. Connect to the assessed skill or marking trigger when "
+        "supplied, highlight the trap contrast, and name the key verification step."
+    ),
+    "rigorous": (
+        "Style [rigorous]: Calm, explicit logical progression. Separate assumptions and domain conditions "
+        "from conclusions, stating why each step holds."
+    ),
+}
+_PACE = {
+    "slow": "Pace [slow]: Use extra-short, gentle oral clauses and unhurried transitions.",
+    "normal": "Pace [normal]: Use lively, conversational 1v1 video-call clauses with natural rhythm.",
+    "fast": "Pace [fast]: Keep clauses brisk, tight, and high-density without skipping conditions.",
+}
+_ENCOURAGEMENT = {
+    "more": "Encouragement [more]: Offer warm reassurance, normalize difficulty, and affirm concrete effort.",
+    "normal": "Encouragement [normal]: Keep tone naturally supportive and grounded in real steps.",
+    "direct": "Encouragement [direct]: Skip emotional padding; keep feedback crisp, respectful, and direct.",
+}
+_AVATAR_BRIDGE = {
+    "greet": "Your body just waved hello; let your opening clause flow straight from a warm greeting.",
+    "wave": "Your body just waved hello; let your opening clause flow straight from a warm greeting.",
+    "praise": "Your body just gave an affirming praise gesture; carry that warmth into naming what was right.",
+    "praise_thumbs_up": "Your body just gave a thumbs-up; carry that warmth into naming what was right.",
+    "praise_clap": "Your body just applauded; carry that celebratory energy into naming what worked.",
+    "cheer": "Your body just celebrated; let your first clause ride that genuine enthusiasm.",
+    "celebrate": "Your body just celebrated; let your first clause ride that genuine enthusiasm.",
+    "surprise": "Your body just reacted with pleasant surprise; acknowledge the clean breakthrough warmly.",
+    "comfort": "Your body just offered gentle comfort; soften pressure first before taking one small step.",
+    "gentle_encourage": "Your body just offered gentle reassurance; ease tension first, then guide one small step.",
+    "encourage": "Your body just leaned in to encourage retry; open with steady confidence in the learner.",
+    "think_chin": "Your body just paused in a thoughtful chin-rest; open like sharing a focused clue.",
+    "think": "Your body just shifted into a thinking pose; open with reflective curiosity.",
+    "hint": "Your body just raised a hint finger; deliver one focused directional nudge.",
+    "board_point": "Your hand just pointed to the board; tie your opening clause directly to that board line.",
+    "point_board": "Your hand just pointed to the board; tie your opening clause directly to that board line.",
+    "board_glance": "Your gaze just glanced at the board; connect your next clause to what is written there.",
+    "glance_board": "Your gaze just glanced at the board; connect your next clause to what is written there.",
+    "empathy_nod": "Your head just nodded attentively; pick up the learner's point naturally.",
+    "ack": "Your head just nodded attentively; pick up the learner's point naturally.",
+    "nod": "Your head just nodded attentively; pick up the learner's point naturally.",
 }
 _INSTRUCTIONS = {
-    "OPEN": "Welcome the learner. State the supplied objectives and the reason for this lesson.",
-    "PREDICT": "Ask for a prediction without giving away its result.",
-    "EXPLAIN": "Explain the current keypoint using the selected approach.",
-    "EXAMPLE": "Walk through the supplied verified example, without adding another example.",
-    "REEXPLAIN": "Use the selected new approach and break the keypoint into smaller steps.",
-    "REPEAT": "Repeat the current explanation more slowly.",
-    "HINT": "Help the learner find a next step. Never reveal the answer, solution, or confirming option.",
-    "FEEDBACK_CORRECT": "Explain which step of the learner's reasoning was right using the verified item.",
-    "FEEDBACK_PARTIAL": "Acknowledge the part that was right, then invite the learner to fill one gap.",
-    "SHOW_SOLUTION": "Walk through the supplied verified solution in order. Do not change it.",
-    "PROBE": "Ask for the learner's reasoning without revealing the expected reasoning.",
-    "BACKFILL": "Review the supplied prerequisite outline. Do not create questions or solutions.",
+    "OPEN": "Welcome the learner warmly in character. State the supplied objectives and why this lesson matters.",
+    "PREDICT": "Ask for a quick intuitive prediction in one lively spoken turn without giving away its result.",
+    "EXPLAIN": "Explain the current keypoint using the selected approach with short spoken clauses.",
+    "EXAMPLE": "Walk through the supplied verified example step by step without adding another example.",
+    "REEXPLAIN": "Switch cleanly to the selected new approach and break the keypoint into smaller, clearer steps.",
+    "REPEAT": "Walk through the current explanation again more slowly, pointing back to existing board lines.",
+    "HINT": "Help the learner spot a next step. Never reveal the answer, solution, or confirming option.",
+    "FEEDBACK_CORRECT": "Name which exact step of the learner's reasoning was right using the verified item.",
+    "FEEDBACK_PARTIAL": "Affirm the part that was right, then invite the learner to fill one specific gap.",
+    "SHOW_SOLUTION": "Walk through the supplied verified solution in order without changing numbers or conclusions.",
+    "PROBE": "Invite the learner's reasoning naturally without revealing the expected reasoning.",
+    "BACKFILL": "Review the supplied prerequisite outline clearly. Do not create questions or solutions.",
     "ANSWER_QUESTION": (
         "Answer the learner's question using the supplied excerpts and question_sources. "
         "When a relevant page has has_image=true and clarifies the answer, you may display it with an image block."
     ),
-    "RESUME": "Reconnect to the current activity in one sentence without giving away the answer.",
-    "ADJUST": "Confirm the requested adjustment briefly.",
-    "STUDENT_SUMMARY": "Invite the learner to summarize the segment in their own words.",
-    "TRANSITION": "Recap the previous segment and introduce the next activity.",
-    "CLARIFY": "Ask the learner to clarify what they meant.",
-    "NUDGE": "Offer time or a hint in one sentence without giving away the answer.",
-    "BREAK": "Acknowledge the request for a break.",
-    "WRAP": "Sum up only what happened and identify what still needs practice from the lesson record.",
-    **dict.fromkeys(_ITEM_INTRO, "Say one transition sentence only. Do not say the question or options."),
+    "RESUME": "Reconnect to the current activity smoothly in one sentence without giving away the answer.",
+    "ADJUST": "Confirm the requested pace or style adjustment briefly in character.",
+    "STUDENT_SUMMARY": "Invite the learner to sum up the segment in their own words.",
+    "TRANSITION": "Recap the finished segment briefly and bridge naturally into the next activity.",
+    "CLARIFY": "Gently ask the learner to clarify what they meant.",
+    "NUDGE": "Offer unhurried time or a hint in one warm sentence without giving away the answer.",
+    "BREAK": "Empathize with the effort and acknowledge the break options warmly.",
+    "WRAP": "Sum up only what happened and note what still needs practice from the lesson record.",
+    **dict.fromkeys(_ITEM_INTRO, "Say one natural transition sentence only. Do not say the question or options."),
 }
 _DEBRIEF_INSTRUCTIONS = {
     "SHOW_SOLUTION": "Explain the supplied verified solution in order.",
     "REEXPLAIN": "Explain the same supplied verified solution once more with smaller steps.",
     "CHECK": "Briefly explain why the submitted answer matches the supplied verified answer.",
 }
-_EMOTIONS = {"neutral", "warm", "cheerful", "curious", "focused", "playful", "concerned"}
+_EMOTIONS = CANONICAL_EMOTIONS
 _LOG = logging.getLogger(__name__)
+
+type StreamObserver = Callable[[LspEvent], Awaitable[None] | None]
+
+
+def _opening_cue_spec(move: str, *, saw_board: bool, recent_action: str | None) -> dict[str, str]:
+    if recent_action in {"comfort", "gentle_encourage", "encourage"} and move in {"HINT", "REEXPLAIN", "SHOW_SOLUTION"}:
+        return {"gesture": "comfort", "look": "student", "emotion": "warm"}
+    if move == "OPEN":
+        return {"gesture": "wave", "look": "student", "emotion": "cheerful"}
+    if move == "FEEDBACK_CORRECT":
+        return {"gesture": "praise", "look": "student", "emotion": "cheerful"}
+    if move in {"FEEDBACK_PARTIAL", "BREAK"}:
+        return {"gesture": "comfort", "look": "student", "emotion": "warm"}
+    if move == "HINT":
+        return {"gesture": "hint", "look": "student", "emotion": "playful"}
+    if move in _ASKING_MOVES:
+        return {"gesture": "check_in", "look": "student", "emotion": "curious"}
+    if move in _TEACH_MOVES:
+        if saw_board:
+            return {"gesture": "glance_board", "look": "board", "emotion": "focused"}
+        return {"gesture": "explain", "look": "student", "emotion": "focused"}
+    return {"gesture": "nod", "look": "student", "emotion": "warm"}
+
+
+def _followup_cue_spec(
+    move: str,
+    *,
+    say_index: int,
+    ask_after: bool,
+    has_board: bool,
+    last_gesture: str | None,
+) -> dict[str, str]:
+    if move in _TEACH_MOVES:
+        cycle = (
+            {"gesture": "point_list", "look": "student", "emotion": "focused"},
+            {"gesture": "think", "look": "thinking", "emotion": "curious"},
+            {"gesture": "glance_board" if has_board else "explain", "look": "board" if has_board else "student", "emotion": "focused"},
+            {"gesture": "nod", "look": "student", "emotion": "warm"},
+        )
+    elif ask_after or move in _ASKING_MOVES:
+        cycle = (
+            {"gesture": "check_in", "look": "student", "emotion": "curious"},
+            {"gesture": "encourage", "look": "student", "emotion": "warm"},
+            {"gesture": "think", "look": "thinking", "emotion": "curious"},
+        )
+    elif move == "FEEDBACK_CORRECT":
+        cycle = (
+            {"gesture": "nod", "look": "student", "emotion": "cheerful"},
+            {"gesture": "explain", "look": "student", "emotion": "warm"},
+        )
+    else:
+        cycle = (
+            {"gesture": "explain", "look": "student", "emotion": "warm"},
+            {"gesture": "nod", "look": "student", "emotion": "warm"},
+            {"gesture": "check_in", "look": "student", "emotion": "curious"},
+        )
+    chosen = cycle[(say_index - 1) % len(cycle)]
+    if chosen["gesture"] == last_gesture:
+        chosen = cycle[say_index % len(cycle)]
+    return dict(chosen)
+
+
+def _choreography_guide(move: str, *, ask_after: bool) -> str:
+    if move == "OPEN":
+        return (
+            "Choreography: Start with <cue gesture=\"wave\" look=\"student\" emotion=\"cheerful\"/>, "
+            "write the lesson goals on <board>, glance or <point> to the board, and reconnect to the learner."
+        )
+    if move in _TEACH_MOVES:
+        return (
+            "Choreography: Write or update <board> before speaking; use <point target=\"...\"/> when "
+            "explaining a specific step line; interleave varied <cue> beats (explain, point_list, think, nod) "
+            "between spoken clauses so posture and gaze evolve naturally."
+        )
+    if move == "FEEDBACK_CORRECT":
+        return (
+            "Choreography: Open with <cue gesture=\"praise\" look=\"student\" emotion=\"cheerful\"/> and "
+            "optionally <point> or <mark> the key step on the board."
+        )
+    if move in {"FEEDBACK_PARTIAL", "BREAK"}:
+        return (
+            "Choreography: Open with <cue gesture=\"comfort\" look=\"student\" emotion=\"warm\"/> and "
+            "close with <cue gesture=\"check_in\" look=\"student\" emotion=\"curious\"/> when inviting a reply."
+        )
+    if move == "HINT":
+        return (
+            "Choreography: Use <cue gesture=\"hint\" look=\"student\" emotion=\"playful\"/> (and <point> to "
+            "relevant board conditions if present), then <cue gesture=\"check_in\" look=\"student\"/> before inviting retry."
+        )
+    if ask_after or move in _ASKING_MOVES:
+        return (
+            "Choreography: Place <cue gesture=\"check_in\" look=\"student\" emotion=\"curious\"/> before the "
+            "inviting clause so gaze meets the learner."
+        )
+    return "Choreography: Pair spoken turns with a natural <cue> gaze/gesture shift."
 
 
 class Realizer:
-    def __init__(self, gateway: LLMGateway) -> None:
+    def __init__(
+        self,
+        gateway: LLMGateway,
+        *,
+        repository: Any = None,
+        space_id: str | None = None,
+    ) -> None:
         self.gateway = gateway
+        self.repository = repository
+        self.space_id = space_id
         self.prompt_dir = APP_ROOT / "libs" / "prompts" / "v3"
+        self._stream_observer: StreamObserver | None = None
+
+    def set_stream_observer(self, observer: StreamObserver | None) -> None:
+        self._stream_observer = observer
+
+    async def _notify_observer(self, event: LspEvent) -> None:
+        observer = self._stream_observer
+        if observer is None:
+            return
+        outcome = observer(event)
+        if inspect.isawaitable(outcome):
+            await outcome
+
+    def _load_repo_personalization(self, character_id: str | None, active_kp_id: str | None) -> dict[str, Any]:
+        if self.repository is None:
+            return {}
+        profile = self.repository.get_learner_profile() or {}
+        enrollment = (
+            self.repository.get_course_enrollment(self.space_id) or {}
+            if self.space_id
+            else {}
+        )
+        character = TutorCatalog(self.repository).resolve_active_character(character_id)
+        memories = (
+            build_compact_memory_summary(self.repository, space_id=self.space_id, kp_id=active_kp_id, max_chars=180)
+            if self.space_id
+            else []
+        )
+        tutor_extra: dict[str, Any] = {}
+        if character is not None:
+            tutor_extra = {
+                "id": character.id,
+                "name": character.name,
+                "persona": character.persona.model_dump(),
+                "default_style_id": character.default_style_id,
+                "tagline": character.tagline,
+                "greeting": character.greeting,
+            }
+        return {
+            "profile": profile,
+            "enrollment": enrollment,
+            "tutor": tutor_extra,
+            "memories": memories,
+        }
+
+    async def _personalize(self, context: dict) -> tuple[dict[str, Any], dict[str, Any]]:
+        segment = context.get("segment") if isinstance(context.get("segment"), Mapping) else {}
+        active_kp_id = segment.get("kp_id") if isinstance(segment.get("kp_id"), str) else None
+        character_id = context.get("character_id") if isinstance(context.get("character_id"), str) else None
+
+        repo_data = (
+            await asyncio.to_thread(self._load_repo_personalization, character_id, active_kp_id)
+            if self.repository is not None
+            else {}
+        )
+
+        raw_teacher = context.get("teacher") if isinstance(context.get("teacher"), Mapping) else {}
+        repo_tutor = repo_data.get("tutor") if isinstance(repo_data.get("tutor"), Mapping) else {}
+        raw_persona = (
+            raw_teacher.get("persona")
+            if isinstance(raw_teacher.get("persona"), Mapping)
+            else (context.get("persona") if isinstance(context.get("persona"), Mapping) else repo_tutor.get("persona") or {})
+        )
+
+        raw_learner = context.get("learner") if isinstance(context.get("learner"), Mapping) else {}
+        repo_profile = repo_data.get("profile") if isinstance(repo_data.get("profile"), Mapping) else {}
+        repo_enrollment = repo_data.get("enrollment") if isinstance(repo_data.get("enrollment"), Mapping) else {}
+
+        nickname = str(raw_learner.get("nickname") or context.get("nickname") or repo_profile.get("nickname") or "").strip()
+        address_user_as = str(raw_persona.get("address_user_as") or "").strip()
+        if nickname and address_user_as in {"", "\u4f60"}:
+            effective_address = nickname
+        elif nickname and address_user_as:
+            effective_address = f"{nickname} / {address_user_as}"
+        else:
+            effective_address = address_user_as
+
+        persona_payload: dict[str, Any] = {}
+        tutor_name = str(raw_teacher.get("name") or repo_tutor.get("name") or "").strip()
+        if tutor_name:
+            persona_payload["name"] = tutor_name
+        for field in ("relationship", "traits", "catchphrases", "address_user_as"):
+            value = raw_persona.get(field)
+            if value:
+                persona_payload[field] = value
+        if effective_address:
+            persona_payload["effective_address"] = effective_address
+        for extra_field in ("default_style_id", "tagline", "greeting"):
+            val = raw_teacher.get(extra_field) or repo_tutor.get(extra_field)
+            if val:
+                persona_payload[extra_field] = val
+        custom_instructions = (
+            context.get("custom_instructions")
+            or raw_persona.get("custom_instructions")
+            or raw_teacher.get("custom_instructions")
+        )
+        if isinstance(custom_instructions, str) and custom_instructions.strip():
+            persona_payload["custom_instructions"] = custom_instructions.strip()[:300]
+
+        memories: list[str] = []
+        for source_list in (
+            context.get("learner_memories"),
+            context.get("memory_facts"),
+            raw_learner.get("memory_facts"),
+            repo_data.get("memories"),
+        ):
+            if isinstance(source_list, list):
+                for entry in source_list:
+                    text = (
+                        str(entry.get("statement", "")).strip()
+                        if isinstance(entry, Mapping)
+                        else str(entry).strip()
+                    )
+                    if text and text not in memories:
+                        memories.append(text)
+
+        resolved = context.get("resolved_questions") if isinstance(context.get("resolved_questions"), Mapping) else {}
+        recent_mistakes = [str(k) for k, v in resolved.items() if v in {"incorrect", "revealed"}]
+        move_data = context.get("move_data") if isinstance(context.get("move_data"), Mapping) else {}
+
+        learner_payload: dict[str, Any] = {}
+        if nickname:
+            learner_payload["nickname"] = nickname
+        for key in ("level", "encouragement", "preferred_style_id", "interests"):
+            val = raw_learner.get(key) if key in raw_learner else repo_profile.get(key)
+            if val:
+                learner_payload[key] = val
+        for key in ("goal_type", "exam_name", "target_score", "teacher_hints"):
+            val = (
+                raw_learner.get(key)
+                if key in raw_learner
+                else (context.get(key) if key in context else repo_enrollment.get(key))
+            )
+            if val not in (None, "", []):
+                learner_payload[key] = val
+        if memories:
+            learner_payload["memory_facts"] = memories[:4]
+        if recent_mistakes:
+            learner_payload["recent_mistakes"] = recent_mistakes[-4:]
+        for diag_key in ("gap", "misconception"):
+            if isinstance(move_data.get(diag_key), str) and move_data[diag_key].strip():
+                learner_payload[diag_key] = move_data[diag_key].strip()
+        recent_action = context.get("recent_avatar_action")
+        if isinstance(recent_action, str) and recent_action.strip():
+            learner_payload["recent_avatar_action"] = recent_action.strip()
+
+        return persona_payload, learner_payload
 
     async def run(
         self,
@@ -81,30 +392,99 @@ class Realizer:
             return
         if item and item.get("verify", {}).get("status") != "verified":
             raise ValueError("An unverified item cannot be presented")
-        budget = _BUDGET.get(context.get("pace"), _BUDGET["normal"])
-        style = _STYLE.get(context.get("style_id"), _STYLE["guided"])
+
+        pace = str(context.get("pace") or "normal")
+        budget = _BUDGET.get(pace, _BUDGET["normal"])
+        is_debrief = context.get("mode") == "practice_debrief"
+
+        persona_payload, learner_payload = (
+            ({}, {}) if is_debrief else await self._personalize(context)
+        )
+        effective_style_id = str(
+            context.get("style_id")
+            or persona_payload.get("default_style_id")
+            or learner_payload.get("preferred_style_id")
+            or "guided"
+        )
+        style = _STYLE.get(effective_style_id, _STYLE["guided"])
+
         data = data_block("lesson", json.dumps(context, ensure_ascii=False))
         if item and move in _PRIVATE:
             data += "\n" + data_block("item_private", json.dumps(item, ensure_ascii=False))
-        instruction_text = _INSTRUCTIONS[move]
-        if context.get("mode") == "practice_debrief":
+
+        persona_block = (
+            data_block("tutor_persona", json.dumps(persona_payload, ensure_ascii=False)) + "\n"
+            if persona_payload
+            else ""
+        )
+        learner_block = (
+            data_block("learner_context", json.dumps(learner_payload, ensure_ascii=False)) + "\n"
+            if learner_payload
+            else ""
+        )
+
+        instruction_parts = [_INSTRUCTIONS[move], style]
+        if is_debrief:
             instruction_text = (
                 f"{_DEBRIEF_INSTRUCTIONS[move]} Use only the supplied verified item, answer, and solution. "
                 "Do not invent examples, facts, questions, or follow-up exercises. Do not ask the learner anything."
             )
-        instruction = f"{instruction_text} {style} Total spoken text: at most {budget} characters."
+            instruction_parts = [instruction_text, style]
+        else:
+            instruction_parts.append(_PACE.get(pace, _PACE["normal"]))
+            encouragement = str(learner_payload.get("encouragement") or "normal")
+            if encouragement in _ENCOURAGEMENT:
+                instruction_parts.append(_ENCOURAGEMENT[encouragement])
+            if persona_payload:
+                instruction_parts.append(
+                    "Speak authentically in the supplied tutor_persona voice and address style, "
+                    "using short natural video-call clauses rather than stiff textbook prose."
+                )
+            if learner_payload.get("memory_facts") or learner_payload.get("recent_mistakes"):
+                instruction_parts.append(
+                    "When directly relevant to this step, weave one brief, organic callback to the learner's "
+                    "memory_facts or recent_mistakes without reciting raw profile fields."
+                )
+            recent_action = learner_payload.get("recent_avatar_action") or context.get("recent_avatar_action")
+            if isinstance(recent_action, str) and recent_action in _AVATAR_BRIDGE:
+                instruction_parts.append(_AVATAR_BRIDGE[recent_action])
+
+        instruction_parts.append(f"Total spoken text: at most {budget} characters.")
+        instruction = " ".join(instruction_parts)
+        choreo = "" if is_debrief else "\n" + _choreography_guide(move, ask_after=bool(decision.ask))
+
         system = render_prompt(self.prompt_dir, "live/system", {})
         protected = item is not None and move in _PROTECTED
+        recent_action_str = (
+            str(context.get("recent_avatar_action"))
+            if isinstance(context.get("recent_avatar_action"), str)
+            else None
+        )
+
         for attempt in range(2 if protected else 1):
             retry = "\nDo not state any answer term, result, or option identifier." if attempt else ""
             prompt = render_prompt(self.prompt_dir, "live/context", {
+                "persona_context": persona_block,
+                "learner_context": learner_block,
                 "classroom_context": data,
                 "classroom_instruction": instruction + retry,
+                "choreography_guide": choreo,
             })
-            events = self._generate(system, prompt, board, budget, cancel)
+            events = self._generate(
+                system,
+                prompt,
+                board,
+                budget,
+                cancel,
+                move=move,
+                ask_after=bool(decision.ask),
+                auto_cue=not is_debrief,
+                recent_action=recent_action_str,
+            )
             if not protected:
                 async with aclosing(events):
                     async for event in events:
+                        await self._notify_observer(event)
                         yield event
                 return
             buffered = [event async for event in events]
@@ -117,6 +497,7 @@ class Realizer:
             )
             if text.strip() and not answer_leaks(text, forbidden, visible_text=visible):
                 for event in buffered:
+                    await self._notify_observer(event)
                     yield event
                 return
 
@@ -128,18 +509,44 @@ class Realizer:
         fallback = clean_speech(fallback)
         if not fallback or answer_leaks(fallback, forbidden, visible_text=visible):
             raise ValueError("The teacher could not produce a safe hint")
-        yield LspEvent("say", {"text": fallback, "emotion": "neutral"})
+        safe_cue = normalize_cue_data(
+            {"gesture": "hint" if move == "HINT" else "comfort", "look": "student"}
+        )
+        if safe_cue is not None and not is_debrief:
+            cue_event = LspEvent("cue", safe_cue)
+            await self._notify_observer(cue_event)
+            yield cue_event
+        say_event = LspEvent("say", {"text": fallback, "emotion": "neutral"})
+        await self._notify_observer(say_event)
+        yield say_event
 
     async def _generate(
-        self, system: str, prompt: str, board: dict, budget: int, cancel: asyncio.Event | None,
+        self,
+        system: str,
+        prompt: str,
+        board: dict,
+        budget: int,
+        cancel: asyncio.Event | None,
+        *,
+        move: str = "EXPLAIN",
+        ask_after: bool = False,
+        auto_cue: bool = True,
+        recent_action: str | None = None,
     ) -> AsyncIterator[LspEvent]:
         parser = LspParser(board)
         blocks = {block_id: dict(block) for block_id, block in board.items()}
         spoken = 0
+        say_count = 0
         invalid_ops = 0
+        budget_exhausted = False
+        saw_board_in_beat = False
+        has_gesture_since_last_say = False
+        last_gesture: str | None = None
 
         def validate(events: list[LspEvent]):
-            nonlocal spoken, invalid_ops
+            nonlocal spoken, say_count, invalid_ops, budget_exhausted
+            nonlocal saw_board_in_beat, has_gesture_since_last_say, last_gesture
+
             for event in events:
                 if event.type == "say":
                     text = clean_speech(event.data["text"])[:45].rstrip()
@@ -147,11 +554,57 @@ class Realizer:
                         continue
                     if spoken + len(text) > budget:
                         spoken = budget
+                        budget_exhausted = True
                         continue
+                    if auto_cue and not has_gesture_since_last_say:
+                        spec = (
+                            _opening_cue_spec(move, saw_board=saw_board_in_beat, recent_action=recent_action)
+                            if say_count == 0
+                            else _followup_cue_spec(
+                                move,
+                                say_index=say_count,
+                                ask_after=ask_after,
+                                has_board=bool(blocks),
+                                last_gesture=last_gesture,
+                            )
+                        )
+                        synthesized = normalize_cue_data(spec)
+                        if synthesized is not None:
+                            last_gesture = synthesized.get("gesture")
+                            yield LspEvent("cue", synthesized)
                     spoken += len(text)
-                    emotion = event.data["emotion"]
+                    say_count += 1
+                    has_gesture_since_last_say = False
+                    emotion = normalize_emotion(event.data.get("emotion"), default="neutral")
                     yield LspEvent("say", {"text": text, "emotion": emotion if emotion in _EMOTIONS else "neutral"})
+                elif event.type == "cue":
+                    if event.data.get("_invalid"):
+                        invalid_ops += 1
+                        continue
+                    if budget_exhausted:
+                        continue
+                    cue_data = normalize_cue_data(event.data)
+                    if cue_data is None:
+                        invalid_ops += 1
+                        continue
+                    if "target" in cue_data and not validate_board(LspEvent("point", {"target": cue_data["target"]}), blocks):
+                        cue_data.pop("target", None)
+                    has_gesture_since_last_say = True
+                    last_gesture = cue_data.get("gesture") or last_gesture
+                    yield LspEvent("cue", cue_data)
+                elif event.type == "pause":
+                    if event.data.get("_invalid"):
+                        invalid_ops += 1
+                        continue
+                    if budget_exhausted:
+                        continue
+                    yield event
                 elif validate_board(event, blocks):
+                    if event.type in {"board", "mark", "board_param"}:
+                        saw_board_in_beat = True
+                    if event.type == "point":
+                        has_gesture_since_last_say = True
+                        last_gesture = "point_board"
                     yield event
                 else:
                     invalid_ops += 1

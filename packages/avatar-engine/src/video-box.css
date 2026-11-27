@@ -11,6 +11,9 @@
   overflow: hidden;
   isolation: isolate;
   container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   background: radial-gradient(
     circle at 50% 34%,
     color-mix(in srgb, var(--accent) 26%, var(--surface-card)) 0%,
@@ -42,6 +45,17 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), var(--shadow-2);
 }
 
+@media (max-width: 767px) {
+  .tvb-frame.tvb-stage-fill {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .tvb-frame.tvb-compact {
+    min-height: 210px;
+  }
+}
+
 .tvb-media-host,
 .tvb-surface {
   position: absolute;
@@ -49,6 +63,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
+  --speech-presence: 0;
 }
 
 .tvb-anchor,
@@ -72,8 +87,53 @@
 
 .tvb-video {
   z-index: 2;
-  transition: opacity var(--tvb-fade-ms, 180ms) ease;
+  transition:
+    opacity var(--tvb-fade-ms, 180ms) cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
   pointer-events: none;
+}
+
+/* Asymmetric dual-video dissolve: incoming video rises briskly on z-index 3 while
+   outgoing video holds opacity briefly underneath on z-index 2, eliminating mid-fade anchor bleed. */
+.tvb-video[data-active="true"] {
+  transition:
+    opacity var(--tvb-fade-ms, 180ms) cubic-bezier(0.16, 1, 0.3, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tvb-video[data-active="false"] {
+  transition:
+    opacity var(--tvb-fade-ms, 180ms) cubic-bezier(0.7, 0, 0.95, 0.5),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Subtle short-drama camera & audio-reactive micro-presence for loop_pack (strictly disabled under reducedMotion) */
+.tvb-loop:not([data-reduced-motion="true"]) .tvb-video {
+  transform:
+    translate3d(0, calc(var(--speech-presence, 0) * -0.32%), 0)
+    scale(calc(1.01 + var(--speech-presence, 0) * 0.01));
+}
+
+.tvb-loop:not([data-reduced-motion="true"])[data-situation="listening"] .tvb-video,
+.tvb-loop:not([data-reduced-motion="true"])[data-situation="wait"] .tvb-video {
+  transform: translate3d(0, -0.2%, 0) scale(1.016);
+}
+
+.tvb-loop:not([data-reduced-motion="true"])[data-situation="speaking_board"] .tvb-video {
+  transform:
+    translate3d(0.32%, calc(-0.14% + var(--speech-presence, 0) * -0.24%), 0)
+    scale(calc(1.015 + var(--speech-presence, 0) * 0.008));
+}
+
+.tvb-loop:not([data-reduced-motion="true"])[data-situation="thinking"] .tvb-video {
+  transform: translate3d(-0.18%, -0.1%, 0) scale(1.013);
+}
+
+.tvb-surface[data-reduced-motion="true"] .tvb-video,
+.tvb-surface[data-reduced-motion="true"] .tvb-anchor {
+  animation: none;
+  transform: none;
 }
 
 .tvb-canvas {
@@ -427,10 +487,40 @@
   }
 }
 
+@container (max-width: 160px) {
+  .tvb-top-bar {
+    padding: 5px 5px 12px;
+  }
+
+  .tvb-status-pill {
+    max-width: 100%;
+    padding: 3px 5px;
+    gap: 4px;
+    font-size: 0.6875rem;
+  }
+
+  .tvb-bottom-bar {
+    padding: 20px 7px 6px;
+    gap: 2px;
+  }
+
+  .tvb-speaker-name {
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+
+  .tvb-caption {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tvb-static[data-pose="lecturing"] .tvb-anchor,
-  .tvb-static[data-pose="greeting"] .tvb-anchor {
+  .tvb-static[data-pose="greeting"] .tvb-anchor,
+  .tvb-loop:not([data-reduced-motion="true"]) .tvb-video,
+  .tvb-loop:not([data-reduced-motion="true"])[data-situation] .tvb-video {
     animation: none;
+    transform: none;
   }
   .tvb-bars i,
   .tvb-dots i {

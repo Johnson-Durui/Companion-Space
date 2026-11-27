@@ -22,12 +22,17 @@ class EdgeVoiceUnavailableError(EdgeUnavailableError):
 
 
 async def synthesize(
-    text: str, voice: str, rate: float = 1, pitch: int = 0,
+    text: str, voice: str, rate: float = 1, pitch: int = 0, volume: int = 0,
 ) -> AsyncIterator[bytes]:
     try:
         communication = edge_tts.Communicate(
-            text, voice, rate=f"{round((rate - 1) * 100):+d}%",
-            pitch=f"{pitch:+d}Hz", connect_timeout=5, receive_timeout=6,
+            text,
+            voice,
+            rate=f"{round((rate - 1) * 100):+d}%",
+            pitch=f"{pitch:+d}Hz",
+            volume=f"{round(volume):+d}%",
+            connect_timeout=5,
+            receive_timeout=6,
         )
         async with asyncio.timeout(10), aclosing(communication.stream()) as stream:
             async for event in stream:
@@ -39,9 +44,11 @@ async def synthesize(
         raise EdgeUnavailableError("Online speech audio unavailable") from exc
 
 
-async def preview_audio(text: str, voice: str, rate: float = 1, pitch: int = 0) -> bytes:
+async def preview_audio(
+    text: str, voice: str, rate: float = 1, pitch: int = 0, volume: int = 0,
+) -> bytes:
     data = bytearray()
-    async with aclosing(synthesize(text, voice, rate, pitch)) as chunks:
+    async with aclosing(synthesize(text, voice, rate, pitch, volume)) as chunks:
         async for chunk in chunks:
             if len(data) + len(chunk) > 1024 * 1024:
                 raise EdgeUnavailableError("Speech preview is too large")
