@@ -30,7 +30,7 @@ _PRIVATE = {"HINT", "FEEDBACK_CORRECT", "FEEDBACK_PARTIAL", "SHOW_SOLUTION", "PR
 _PROTECTED = {"HINT", "FEEDBACK_PARTIAL", "PROBE", "NUDGE", "RESUME", "CLARIFY"}
 _ITEM_INTRO = {"CHECK", "PRACTICE_ITEM", "VERIFY_SKIP"}
 _TEACH_MOVES = {"EXPLAIN", "EXAMPLE", "REEXPLAIN", "REPEAT", "SHOW_SOLUTION", "BACKFILL", "ANSWER_QUESTION"}
-_ASKING_MOVES = {"PREDICT", "PROBE", "HINT", "FEEDBACK_PARTIAL", "STUDENT_SUMMARY", "CLARIFY", "NUDGE"}
+_ASKING_MOVES = {"PREDICT", "PROBE", "HINT", "FEEDBACK_PARTIAL", "STUDENT_SUMMARY", "CLARIFY", "NUDGE", "CALL_NAME", "MICRO_RECAP"}
 
 _STYLE = {
     "guided": (
@@ -88,7 +88,11 @@ _AVATAR_BRIDGE = {
     "nod": "Your head just nodded attentively; pick up the learner's point naturally.",
 }
 _INSTRUCTIONS = {
-    "OPEN": "Welcome the learner warmly in character. State the supplied objectives and why this lesson matters.",
+    "OPEN": (
+        "Welcome the learner warmly in character without ever scolding missed days. "
+        "State the supplied objectives and why this lesson matters. If pending_homework or parent_praise "
+        "is present in the lesson context, briefly check in on homework and warmly relay the parent's praise."
+    ),
     "PREDICT": "Ask for a quick intuitive prediction in one lively spoken turn without giving away its result.",
     "EXPLAIN": "Explain the current keypoint using the selected approach with short spoken clauses.",
     "EXAMPLE": "Walk through the supplied verified example step by step without adding another example.",
@@ -110,8 +114,23 @@ _INSTRUCTIONS = {
     "TRANSITION": "Recap the finished segment briefly and bridge naturally into the next activity.",
     "CLARIFY": "Gently ask the learner to clarify what they meant.",
     "NUDGE": "Offer unhurried time or a hint in one warm sentence without giving away the answer.",
+    "NUDGE_FOCUS": (
+        "Gently check in with one warm sentence and recap the current step in one brief clause without scolding."
+    ),
+    "CALL_NAME": (
+        "Address the learner warmly by name and ask one light ungraded mini-question to reconnect with the step just covered."
+    ),
+    "SUGGEST_BREAK": (
+        "Warmly suggest a short 3 to 5 minute break and reassure the learner they can return right to this spot anytime."
+    ),
+    "MICRO_RECAP": (
+        "Ask one brief ungraded check-in prompt inviting the learner to summarize the idea just explained in their own words."
+    ),
     "BREAK": "Empathize with the effort and acknowledge the break options warmly.",
-    "WRAP": "Sum up only what happened and note what still needs practice from the lesson record.",
+    "WRAP": (
+        "Sum up only what happened, note what still needs practice from the lesson record, "
+        "and close with a brief encouraging preview hook for the next lesson if supplied."
+    ),
     **dict.fromkeys(_ITEM_INTRO, "Say one natural transition sentence only. Do not say the question or options."),
 }
 _DEBRIEF_INSTRUCTIONS = {
@@ -132,8 +151,10 @@ def _opening_cue_spec(move: str, *, saw_board: bool, recent_action: str | None) 
         return {"gesture": "wave", "look": "student", "emotion": "cheerful"}
     if move == "FEEDBACK_CORRECT":
         return {"gesture": "praise", "look": "student", "emotion": "cheerful"}
-    if move in {"FEEDBACK_PARTIAL", "BREAK"}:
+    if move in {"FEEDBACK_PARTIAL", "BREAK", "SUGGEST_BREAK"}:
         return {"gesture": "comfort", "look": "student", "emotion": "warm"}
+    if move == "NUDGE_FOCUS":
+        return {"gesture": "check_in", "look": "student", "emotion": "warm"}
     if move == "HINT":
         return {"gesture": "hint", "look": "student", "emotion": "playful"}
     if move in _ASKING_MOVES:
@@ -200,7 +221,7 @@ def _choreography_guide(move: str, *, ask_after: bool) -> str:
             "Choreography: Open with <cue gesture=\"praise\" look=\"student\" emotion=\"cheerful\"/> and "
             "optionally <point> or <mark> the key step on the board."
         )
-    if move in {"FEEDBACK_PARTIAL", "BREAK"}:
+    if move in {"FEEDBACK_PARTIAL", "BREAK", "SUGGEST_BREAK"}:
         return (
             "Choreography: Open with <cue gesture=\"comfort\" look=\"student\" emotion=\"warm\"/> and "
             "close with <cue gesture=\"check_in\" look=\"student\" emotion=\"curious\"/> when inviting a reply."

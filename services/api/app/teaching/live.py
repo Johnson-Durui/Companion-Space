@@ -13,11 +13,18 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from app.core.errors import CodedValueError
 from app.providers.errors import ProviderError, provider_error_code
+from app.supervision.focus import (
+    VALID_FOCUS_SOURCES,
+    VALID_FOCUS_STATES,
+    record_focus_aggregate,
+    resolve_course_experience,
+)
+from app.supervision.reports import get_parent_settings
 from app.teaching.director import VALID_STYLES
 from app.teaching.lsp_parser import CANONICAL_CUE_GESTURES, LspEvent, normalize_cue_data, normalize_emotion
 from app.teaching.realizer import Realizer
 from app.teaching.runtime import LessonRuntime, PreparedBeat
-from app.teaching.timers import lesson_time_limit_ms, silence_delay_ms
+from app.teaching.timers import FocusTimerTracker, lesson_time_limit_ms, silence_delay_ms
 from app.teaching.understanding import InvalidAnswer
 from app.voice.stt import MAX_PCM_BYTES, VoiceTranscriber
 from app.voice.tts.engines import resolve_tts
@@ -28,6 +35,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 _QUICK = {"confused", "example", "hint", "show_answer", "repeat", "skip", "slower", "faster", "break", "continue"}
+_MAX_AWAY_MS = 86_400_000
 _AVATAR_ACTIONS = frozenset({
     "greet",
     "empathy_nod",
@@ -54,6 +62,28 @@ def _with_avatar_action(payload: dict, data: dict) -> dict:
     if isinstance(action, str) and action in _AVATAR_ACTIONS:
         return {**payload, "recent_avatar_action": action}
     return payload
+
+
+def _validate_focus_state(data: dict) -> dict:
+    """Validate whitelisted focus.state WS payload (G-I6: zero frames/raw streams)."""
+    allowed_keys = {"state", "away_ms", "source"}
+    if not set(data.keys()) <= allowed_keys:
+        raise ValueError("Invalid focus state")
+    state = data.get("state")
+    if not isinstance(state, str) or state not in VALID_FOCUS_STATES:
+        raise ValueError("Invalid focus state")
+    validated: dict[str, object] = {"state": state}
+    if "away_ms" in data and data["away_ms"] is not None:
+        away_ms = data["away_ms"]
+        if type(away_ms) is not int or not (0 <= away_ms <= _MAX_AWAY_MS):
+            raise ValueError("Invalid focus state")
+        validated["away_ms"] = away_ms
+    if "source" in data and data["source"] is not None:
+        source = data["source"]
+        if not isinstance(source, str) or source not in VALID_FOCUS_SOURCES:
+            raise ValueError("Invalid focus state")
+        validated["source"] = source
+    return validated
 
 
 def _point_to_cue_payload(point_data: dict) -> dict[str, str]:
@@ -131,9 +161,15 @@ class LiveLesson:
         self.space_id = space_id
         self.id = lesson_id
         self.lesson: dict = {}
+        # Silence / beat / time_up timer slot (reset ONLY by student.activity / normal turn transitions)
         self.waiting = 0.0
         self.deadline: float | None = None
         self.next_event: str | None = None
+        # INDEPENDENT focus timer slot (completely separate from self.next_event / self.deadline — G-I5!)
+        self.focus_tracker = FocusTimerTracker(started_at=monotonic())
+        self.focus_deadline: float | None = None
+        self.focus_next_event: str | None = None
+        self._focus_started_monotonic = monotonic()
         self.beat: list[dict] = []
         self.audio = False
         self.pcm: bytearray | None = None
@@ -156,6 +192,150 @@ class LiveLesson:
 
     def _arm(self, kind: str, delay: float) -> None:
         self.next_event, self.deadline = kind, monotonic() + delay
+
+    def _refresh_focus_timer(self) -> None:
+        """Recompute independent focus timer deadline without ever touching silence timer."""
+        state = self.lesson.get("state") or {}
+        due = self.focus_tracker.next_due(
+            monotonic(),
+            stage=str(state.get("stage") or ""),
+            has_active_ask=bool(state.get("active_ask")),
+            paused=self.lesson.get("status") != "active",
+        )
+        if due is None:
+            self.focus_next_event, self.focus_deadline = None, None
+        else:
+            self.focus_next_event, self.focus_deadline = due
+
+    def _focus_now_ms(self) -> int:
+        return max(0, round((monotonic() - self._focus_started_monotonic) * 1000))
+
+    async def _handle_focus_state(self, validated: dict, *, work_busy: bool) -> asyncio.Task | None:
+        """Process focus.state strictly WITHOUT resetting silence timer or emitting evidence (G-I5/G-I6)."""
+        now = monotonic()
+        obs = self.focus_tracker.observe_state(
+            now,
+            str(validated["state"]),
+            away_ms=validated.get("away_ms"),  # type: ignore[arg-type]
+            source=validated.get("source"),  # type: ignore[arg-type]
+        )
+        if obs["away_count_delta"] or obs["away_seconds_delta"] or obs["drift_count_delta"]:
+            await asyncio.to_thread(
+                record_focus_aggregate,
+                self.repository,
+                self.space_id,
+                self.id,
+                away_count_delta=int(obs["away_count_delta"] or 0),
+                away_seconds_delta=int(obs["away_seconds_delta"] or 0),
+                drift_count_delta=int(obs["drift_count_delta"] or 0),
+                intensity=self.focus_tracker.thresholds.intensity,
+            )
+
+        state = self.lesson.get("state") or {}
+        has_active_ask = bool(state.get("active_ask"))
+        thresholds = self.focus_tracker.thresholds
+        effective_away_ms = int(obs["effective_away_ms"] or 0)
+
+        # Silent L1 GLANCE on return (works in both explanation and awaiting; NEVER touches silence timer!).
+        if (
+            thresholds.enabled
+            and self.lesson.get("status") == "active"
+            and validated["state"] == "present"
+            and effective_away_ms >= thresholds.l1_away_ms
+            and (
+                self.focus_tracker.last_l1_at is None
+                or (now - self.focus_tracker.last_l1_at) * 1000 >= thresholds.l1_cooldown_ms
+            )
+        ):
+            self.focus_tracker.mark_intervention("L1", now)
+            await asyncio.to_thread(
+                record_focus_aggregate,
+                self.repository,
+                self.space_id,
+                self.id,
+                l1_delta=1,
+                intensity=thresholds.intensity,
+            )
+            await self._send(
+                "cue",
+                {"gesture": "check_in", "look": "student", "emotion": "warm", "focus_level": "L1"},
+            )
+            self._refresh_focus_timer()
+            return None
+
+        self._refresh_focus_timer()
+
+        # G-I5: never trigger L2/L3/L4 spoken intervention during awaiting or when another beat is in-flight.
+        if has_active_ask or work_busy or not thresholds.enabled or self.lesson.get("status") != "active":
+            return None
+
+        # Immediate L2 / L4 check if client already reported away_ms crossing threshold.
+        if validated["state"] in {"away", "drifting"} and effective_away_ms >= thresholds.l2_away_ms:
+            focus_event = {
+                "type": "focus_event",
+                "state": validated["state"],
+                "away_ms": effective_away_ms,
+                "source": validated.get("source"),
+                "intensity": thresholds.intensity,
+                "now_ms": self._focus_now_ms(),
+            }
+            return asyncio.create_task(self._step_focus(focus_event))
+        return None
+
+    async def _handle_focus_timer(self) -> asyncio.Task | None:
+        """Fire independent focus timer event without ever touching self.deadline / self.next_event."""
+        kind, self.focus_next_event, self.focus_deadline = self.focus_next_event, None, None
+        if kind is None or self.lesson.get("status") != "active":
+            return None
+        state = self.lesson.get("state") or {}
+        if state.get("active_ask") is not None:
+            return None
+        now = monotonic()
+        thresholds = self.focus_tracker.thresholds
+        if kind == "micro_check_due":
+            self.focus_tracker.mark_check_happened(now)
+            event = {
+                "type": "micro_check_due",
+                "intensity": thresholds.intensity,
+                "now_ms": self._focus_now_ms(),
+            }
+            return asyncio.create_task(self._step_focus(event))
+        away_ms = self.focus_tracker.current_away_ms(now)
+        l2_elapsed_ms = (
+            max(0, round((now - self.focus_tracker.l2_pending_since) * 1000))
+            if self.focus_tracker.l2_pending_since is not None
+            else 0
+        )
+        event = {
+            "type": "focus_event",
+            "state": self.focus_tracker.state,
+            "away_ms": away_ms,
+            "source": self.focus_tracker.away_source,
+            "intensity": thresholds.intensity,
+            "now_ms": self._focus_now_ms(),
+            "l2_elapsed_ms": l2_elapsed_ms,
+        }
+        return asyncio.create_task(self._step_focus(event))
+
+    async def _step_focus(self, event: dict) -> None:
+        """Run a focus intervention beat while strictly preserving the silence timer slot."""
+        saved_waiting, saved_deadline, saved_next = self.waiting, self.deadline, self.next_event
+        try:
+            await self._step(event, preserve_silence_timer=True)
+        finally:
+            if saved_next == "silence" and saved_deadline is not None:
+                self.waiting, self.deadline, self.next_event = saved_waiting, saved_deadline, saved_next
+            now = monotonic()
+            focus_state = (self.lesson.get("state") or {}).get("focus") or {}
+            if focus_state.get("l2_count", 0) > self.focus_tracker.l2_count:
+                self.focus_tracker.mark_intervention("L2", now)
+            if focus_state.get("l3_count", 0) > self.focus_tracker.l3_count:
+                self.focus_tracker.mark_intervention("L3", now)
+            if focus_state.get("l4_count", 0) > self.focus_tracker.l4_count:
+                self.focus_tracker.mark_intervention("L4", now)
+            if focus_state.get("micro_checks_count", 0) > self.focus_tracker.micro_checks_count:
+                self.focus_tracker.mark_intervention("L0", now)
+            self._refresh_focus_timer()
 
     async def _waiting_for_student(self) -> None:
         ask = self.lesson["state"].get("active_ask")
@@ -222,7 +402,7 @@ class LiveLesson:
                 (json.dumps(state, ensure_ascii=False), self.space_id, self.id),
             )
 
-    async def _step(self, event: dict) -> None:
+    async def _step(self, event: dict, *, preserve_silence_timer: bool = False) -> None:
         prepared = None
         if self.prepared is not None:
             task, self.prepared = self.prepared, None
@@ -237,9 +417,11 @@ class LiveLesson:
         if event.get("type") in {"student_answer", "ask_reply"}:
             await asyncio.to_thread(self._restore_parked_ask_sync, event)
             await self._reload()
-        elapsed = round((monotonic() - self.waiting) * 1000) if self.waiting else 0
-        self.waiting = 0.0
-        self.deadline = None
+        elapsed = 0
+        if not preserve_silence_timer:
+            elapsed = round((monotonic() - self.waiting) * 1000) if self.waiting else 0
+            self.waiting = 0.0
+            self.deadline = None
         queue: SpeechQueue | None = None
         voice: VoiceSpec | None = None
         speaker: asyncio.Task[None] | None = None
@@ -352,11 +534,15 @@ class LiveLesson:
             ]
             if any(row["type"] in {"beat.start", "ask"} for row in sanitized_rows):
                 self.beat = sanitized_rows
-                self.waiting = monotonic()
+                if not preserve_silence_timer:
+                    self.waiting = monotonic()
+            if any(row["type"] == "ask" for row in sanitized_rows):
+                self.focus_tracker.mark_check_happened(monotonic())
             for row in sanitized_rows:
                 await self.socket.send_json({"v": 1, **row})
             if (
-                self.lesson["status"] == "active"
+                not preserve_silence_timer
+                and self.lesson["status"] == "active"
                 and "playback_after_seq" in self.lesson["state"]
                 and not any(row["type"] == "ask" for row in sanitized_rows)
             ):
@@ -373,10 +559,15 @@ class LiveLesson:
                     await queue.close()
                     if speaker is not None:
                         await speaker
-            if any(row["type"] == "ask" for row in sanitized_rows) and not any(row["type"] == "say" for row in sanitized_rows):
+            if (
+                not preserve_silence_timer
+                and any(row["type"] == "ask" for row in sanitized_rows)
+                and not any(row["type"] == "say" for row in sanitized_rows)
+            ):
                 await self._waiting_for_student()
             if self.lesson["status"] == "done":
                 await self._send("recap", self.lesson["recap"] or {})
+            self._refresh_focus_timer()
         except ProviderError as exc:
             await self._send("error", {"code": provider_error_code(exc), "recoverable": True})
         except InvalidAnswer:
@@ -495,20 +686,49 @@ class LiveLesson:
         enrollment = await asyncio.to_thread(self.repository.get_course_enrollment, self.space_id) or {}
         item = await asyncio.to_thread(self.repository.get_plan_item, self.space_id, self.lesson["plan_item_id"])
         self.time_limit_ms = lesson_time_limit_ms(enrollment.get("session_minutes", 30), (item or {}).get("est_minutes", 25))
+        exp = await asyncio.to_thread(resolve_course_experience, self.repository, self.space_id)
+        parent_cfg = await asyncio.to_thread(get_parent_settings, self.repository)
+        self.focus_tracker = FocusTimerTracker(
+            intensity=parent_cfg["supervision_intensity"],
+            micro_check_minutes=int(exp["micro_check_minutes"]),
+            started_at=monotonic(),
+        )
+        self._refresh_focus_timer()
         receiver = asyncio.create_task(self.socket.receive())
         work: asyncio.Task | None = None
         try:
             while True:
                 now = monotonic()
-                timeout = max(0, self.deadline - now) if work is None and self.deadline is not None else None
+                silence_timeout = max(0.0, self.deadline - now) if work is None and self.deadline is not None else None
+                focus_timeout = (
+                    max(0.0, self.focus_deadline - now)
+                    if work is None and self.focus_deadline is not None
+                    else None
+                )
+                due_source: str | None = None
+                if silence_timeout is not None and focus_timeout is not None:
+                    if silence_timeout <= focus_timeout:
+                        timeout, due_source = silence_timeout, "silence"
+                    else:
+                        timeout, due_source = focus_timeout, "focus"
+                elif silence_timeout is not None:
+                    timeout, due_source = silence_timeout, "silence"
+                elif focus_timeout is not None:
+                    timeout, due_source = focus_timeout, "focus"
+                else:
+                    timeout = None
+
                 pending = {receiver, work} if work else {receiver}
                 ready, _ = await asyncio.wait(pending, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
                 if work in ready:
                     work.result()
                     work = None
                 if not ready:
-                    kind, self.deadline = self.next_event, None
-                    work = asyncio.create_task(self._step({"type": kind}))
+                    if due_source == "focus":
+                        work = await self._handle_focus_timer()
+                    else:
+                        kind, self.deadline = self.next_event, None
+                        work = asyncio.create_task(self._step({"type": kind}))
                     continue
                 if receiver not in ready:
                     continue
@@ -530,6 +750,12 @@ class LiveLesson:
                     kind, data = value["type"], value.get("data", {})
                     if not isinstance(data, dict):
                         raise ValueError("Invalid classroom message")
+                    if kind == "focus.state":
+                        validated = _validate_focus_state(data)
+                        focus_task = await self._handle_focus_state(validated, work_busy=work is not None)
+                        if focus_task is not None and work is None:
+                            work = focus_task
+                        continue
                     if kind == "student.activity":
                         if self.next_event == "silence" and self.deadline is not None:
                             await self._waiting_for_student()
@@ -595,6 +821,17 @@ class LiveLesson:
             with suppress(Exception):
                 await self.socket.close(code=1011)
         finally:
+            remaining_away = self.focus_tracker.flush_away_seconds(monotonic())
+            if remaining_away > 0:
+                with suppress(Exception):
+                    await asyncio.to_thread(
+                        record_focus_aggregate,
+                        self.repository,
+                        self.space_id,
+                        self.id,
+                        away_seconds_delta=remaining_away,
+                        intensity=self.focus_tracker.thresholds.intensity,
+                    )
             tasks = [task for task in (receiver, work) if task is not None]
             for task in tasks:
                 task.cancel()

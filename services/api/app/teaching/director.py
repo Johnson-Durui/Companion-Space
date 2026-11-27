@@ -4,6 +4,8 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from app.teaching.timers import focus_thresholds
+
 State = Mapping[str, Any]
 Event = Mapping[str, Any]
 LessonPlan = Mapping[str, Any]
@@ -107,8 +109,14 @@ def decide(state: State, event: Event, learner: Mapping[str, Any], plan: LessonP
         return Decision(result.move, {**result.args, "target": action.partition(":")[2]}, result.ask, result.state_patch)
     if action == "skip":
         return _skip(current, learner, plan, patch)
-    if action == "continue" and isinstance(active_ask, Mapping) and active_ask.get("purpose") == "break":
-        return _ask_reply(current, {"purpose": "break", "value": "continue"}, learner, plan, patch)
+    if action == "continue" and isinstance(active_ask, Mapping) and active_ask.get("purpose") in {"break", "focus_break"}:
+        return _ask_reply(current, {"purpose": active_ask.get("purpose"), "value": "continue"}, learner, plan, patch)
+
+    if event_type == "focus_event":
+        return _focus_event(current, event, plan, patch)
+
+    if event_type == "micro_check_due":
+        return _micro_check_due(current, event, plan, patch)
 
     if event_type == "ask_reply":
         return _ask_reply(current, event, learner, plan, patch)
@@ -258,7 +266,7 @@ def _ask_reply(
         _queue_wrap_if_pending(current, patch)
         return _move("FEEDBACK_PARTIAL", args={"evidence": evidence, "explain_reason": True}, patch=patch)
 
-    if purpose == "break":
+    if purpose in {"break", "focus_break"}:
         choice = str(event.get("value", "continue"))
         if choice in {"end", "today_end"}:
             return _move("WRAP", patch={**patch, "queued": [], "stage": "wrap", "wrap_pending": False})
@@ -281,6 +289,14 @@ def _ask_reply(
         if resumed:
             return resumed
         return Decision(None, {"continue": True}, None, patch)
+
+    if purpose in {"micro_recap", "focus_check"}:
+        # Ungraded focus/recap reply: strictly ZERO evidence emitted (G-I5).
+        resumed = _pop_queued(current, patch)
+        if resumed:
+            return resumed
+        current.update(deepcopy(patch))
+        return _teaching_next(current, learner, plan, patch)
 
     return Decision(None, {"reply_stale": True, "purpose": purpose}, None, {})
 
@@ -710,3 +726,201 @@ def _quick_action(event: Mapping[str, Any]) -> str:
     if event.get("type") != "quick_action":
         return ""
     return str(event.get("kind", ""))
+
+
+def _focus_state_copy(current: Mapping[str, Any], event: Mapping[str, Any]) -> dict[str, Any]:
+    raw = current.get("focus")
+    base = deepcopy(dict(raw)) if isinstance(raw, Mapping) else {}
+    intensity = str(event.get("intensity") or base.get("intensity") or "standard")
+    if intensity not in {"quiet", "standard", "strict"}:
+        intensity = "standard"
+    return {
+        "intensity": intensity,
+        "l1_count": int(base.get("l1_count", 0)),
+        "l2_count": int(base.get("l2_count", 0)),
+        "l3_count": int(base.get("l3_count", 0)),
+        "l4_count": int(base.get("l4_count", 0)),
+        "micro_checks_count": int(base.get("micro_checks_count", 0)),
+        "last_l1_ms": base.get("last_l1_ms"),
+        "last_l2_ms": base.get("last_l2_ms"),
+        "last_l3_ms": base.get("last_l3_ms"),
+        "l2_pending_since_ms": base.get("l2_pending_since_ms"),
+        "suggest_reschedule": bool(base.get("suggest_reschedule", False)),
+    }
+
+
+def _cooldown_ready(last_ms: Any, now_ms: int, cooldown_ms: int) -> bool:
+    if last_ms is None:
+        return True
+    return (now_ms - int(last_ms)) >= cooldown_ms
+
+
+def _focus_event(
+    current: dict[str, Any],
+    event: Event,
+    plan: LessonPlan,
+    patch: dict[str, Any],
+) -> Decision:
+    """Handle L1-L4 focus intervention ladder (G-I5: never emits evidence, never double-nudges awaiting)."""
+    _ = plan
+    focus = _focus_state_copy(current, event)
+    thresholds = focus_thresholds(
+        intensity=focus["intensity"],
+        micro_check_minutes=int(event.get("micro_check_minutes") or 4),
+    )
+    stage = str(current.get("stage", ""))
+    if not thresholds.enabled or stage not in {"opening", "teaching", "practice"}:
+        patch["focus"] = focus
+        return Decision(None, {"focus_recorded_only": True, "intensity": focus["intensity"]}, None, patch)
+
+    f_state = str(event.get("state", "present"))
+    away_ms = max(0, int(event.get("away_ms") or 0))
+    source = str(event.get("source")) if event.get("source") else None
+    now_ms = int(event.get("now_ms") if event.get("now_ms") is not None else current.get("active_ms", 0))
+    l2_elapsed_ms = max(0, int(event.get("l2_elapsed_ms") or 0))
+    active_ask = current.get("active_ask")
+
+    # G-I5 HARD INVARIANT: in awaiting, existing silence -> NUDGE is the SOLE spoken prompt.
+    # Only a silent L1 GLANCE on return is permitted; active_ask is never mutated.
+    if active_ask is not None:
+        if (
+            f_state == "present"
+            and away_ms >= thresholds.l1_away_ms
+            and _cooldown_ready(focus["last_l1_ms"], now_ms, thresholds.l1_cooldown_ms)
+        ):
+            focus["l1_count"] += 1
+            focus["last_l1_ms"] = now_ms
+            patch["focus"] = focus
+            return Decision(
+                "GLANCE",
+                {"focus_level": "L1", "silent": True, "source": source},
+                None,
+                patch,
+            )
+        return Decision(None, {"focus_suppressed": "awaiting"}, None, {})
+
+    # Returning to present: L1 GLANCE (silent eye-contact cue, 60s cooldown)
+    if f_state == "present":
+        focus["l2_pending_since_ms"] = None
+        if away_ms >= thresholds.l1_away_ms and _cooldown_ready(focus["last_l1_ms"], now_ms, thresholds.l1_cooldown_ms):
+            focus["l1_count"] += 1
+            focus["last_l1_ms"] = now_ms
+            patch["focus"] = focus
+            return Decision(
+                "GLANCE",
+                {"focus_level": "L1", "silent": True, "source": source},
+                None,
+                patch,
+            )
+        patch["focus"] = focus
+        return Decision(None, {"focus_level": None}, None, patch)
+
+    l3_plus = focus["l3_count"] + focus["l4_count"]
+
+    # L4: >= 2m away / idle -> pause lesson and suggest break with return-to-previous button
+    if away_ms >= thresholds.l4_away_ms:
+        if l3_plus >= thresholds.max_l3_plus:
+            focus["suggest_reschedule"] = True
+            focus["l2_pending_since_ms"] = None
+            patch["focus"] = focus
+            return Decision(None, {"focus_capped": True, "suggest_reschedule": True}, None, patch)
+        focus["l4_count"] += 1
+        focus["l2_pending_since_ms"] = None
+        patch["focus"] = focus
+        patch["status"] = "paused"
+        ask = {"kind": "ack", "purpose": "focus_break"}
+        return _move(
+            "SUGGEST_BREAK",
+            args={
+                "focus_level": "L4",
+                "break_minutes": 3,
+                "resume_action": "return_to_previous",
+                "source": source,
+            },
+            ask=ask,
+            patch=patch,
+        )
+
+    # L3: explanation stage only — 60s after L2 without response, or L2 >= 2 times in lesson
+    l2_pending = focus["l2_pending_since_ms"]
+    l2_timed_out = (
+        l2_pending is not None
+        and ((now_ms - int(l2_pending)) >= thresholds.l3_followup_ms or l2_elapsed_ms >= thresholds.l3_followup_ms)
+    )
+    repeated_l2 = away_ms >= thresholds.l2_away_ms and focus["l2_count"] >= 2
+    if stage == "teaching" and (l2_timed_out or repeated_l2):
+        if l3_plus >= thresholds.max_l3_plus:
+            focus["suggest_reschedule"] = True
+            focus["l2_pending_since_ms"] = None
+            patch["focus"] = focus
+            return Decision(None, {"focus_capped": True, "suggest_reschedule": True}, None, patch)
+        if _cooldown_ready(focus["last_l3_ms"], now_ms, thresholds.l3_cooldown_ms):
+            focus["l3_count"] += 1
+            focus["last_l3_ms"] = now_ms
+            focus["l2_pending_since_ms"] = None
+            patch["focus"] = focus
+            ask = {"kind": "open", "purpose": "focus_check"}
+            return _move(
+                "CALL_NAME",
+                args={"focus_level": "L3", "ungraded": True, "source": source},
+                ask=ask,
+                patch=patch,
+            )
+
+    # L2: explanation stage only — >= 30s away/blur with 3m cooldown
+    if stage == "teaching" and away_ms >= thresholds.l2_away_ms:
+        if _cooldown_ready(focus["last_l2_ms"], now_ms, thresholds.l2_cooldown_ms):
+            focus["l2_count"] += 1
+            focus["last_l2_ms"] = now_ms
+            focus["l2_pending_since_ms"] = now_ms
+            patch["focus"] = focus
+            return _move(
+                "NUDGE_FOCUS",
+                args={"focus_level": "L2", "source": source, "sidekick_nudge": True},
+                ask=None,
+                patch=patch,
+            )
+
+    patch["focus"] = focus
+    return Decision(None, {"focus_level": None}, None, patch)
+
+
+def _micro_check_due(
+    current: dict[str, Any],
+    event: Event,
+    plan: LessonPlan,
+    patch: dict[str, Any],
+) -> Decision:
+    """Handle L0 micro-check insertion after continuous explanation without a check."""
+    focus = _focus_state_copy(current, event)
+    thresholds = focus_thresholds(
+        intensity=focus["intensity"],
+        micro_check_minutes=int(event.get("micro_check_minutes") or 4),
+    )
+    if not thresholds.enabled or current.get("stage") != "teaching" or current.get("active_ask") is not None:
+        return Decision(None, {"micro_check_skipped": True}, None, {})
+
+    focus["micro_checks_count"] += 1
+    patch["focus"] = focus
+    latest_keypoint = int(current.get("kp_cursor", 0)) - 1
+    item_id = _select_check(
+        current,
+        plan,
+        prefer_keypoint=latest_keypoint if latest_keypoint >= 0 else None,
+    )
+    if item_id:
+        ask = _item_ask(item_id, "check")
+        return _move(
+            "CHECK",
+            args={"item_id": item_id, "focus_level": "L0", "micro_check": True},
+            ask=ask,
+            patch={**patch, "explains_since_check": 0, **_ask_patch(ask)},
+        )
+    # No verified check available -> insert an ungraded recap prompt (zero evidence!)
+    ask = {"kind": "open", "purpose": "micro_recap"}
+    return _move(
+        "MICRO_RECAP",
+        args={"focus_level": "L0", "ungraded": True},
+        ask=ask,
+        patch=patch,
+    )

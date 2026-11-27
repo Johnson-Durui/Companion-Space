@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date
@@ -8,22 +9,30 @@ from time import time_ns
 
 from app.analysis.retrieval import retrieve_for_kp, retrieve_with_structure
 from app.learning.memory import build_compact_memory_summary
-from app.llm.gateway import LLMGateway
 from app.learning.replanning import rebuild_course_plan
-from app.services.repository import SQLiteRepository
+from app.llm.gateway import LLMGateway
 from app.services.jobs import JobRunner
+from app.services.repository import SQLiteRepository
 from app.services.tutor_catalog import TutorCatalog
+from app.supervision.focus import record_focus_aggregate, resolve_course_experience
+from app.supervision.reports import (
+    check_homework_in_lesson,
+    consume_pending_praise,
+    get_parent_settings,
+    peek_pending_praise,
+)
 from app.teaching.director import Director
 from app.teaching.evidence import OBJECTIVE_TYPES
 from app.teaching.finish import finish_lesson
-from app.teaching.preparation import prepare_upcoming_lessons, queue_upcoming_lessons
 from app.teaching.lsp_parser import LspEvent
+from app.teaching.preparation import prepare_upcoming_lessons, queue_upcoming_lessons
 from app.teaching.realizer import Realizer
 from app.teaching.speech_text import clean_speech
 from app.teaching.understanding import InvalidAnswer, canonical_item_type, grade_objective, understand
 from app.teaching.validators import build_forbidden, validate_board
 
 _INTRO = {"OPEN", "CHECK", "PRACTICE_ITEM", "VERIFY_SKIP", "BACKFILL"}
+_FOCUS_EVENTS = frozenset({"focus_event", "micro_check_due"})
 _QUICK_INTENTS = {
     "request_example": "example", "request_hint": "hint", "request_answer": "show_answer",
     "request_repeat": "repeat", "request_slower": "slower", "request_faster": "faster",
@@ -79,6 +88,30 @@ class LessonRuntime:
         self.jobs = jobs
         self.realizer = Realizer(gateway)
 
+    def _persist_focus_state_only(self, state: dict) -> None:
+        with self.repository.connection() as conn:
+            conn.execute(
+                "UPDATE lessons SET state_json = ? WHERE space_id = ? AND id = ?",
+                (json.dumps(state, ensure_ascii=False), self.space_id, self.lesson_id),
+            )
+
+    def _load_focus_config(self) -> tuple[str, int]:
+        intensity = get_parent_settings(self.repository)["supervision_intensity"]
+        exp = resolve_course_experience(self.repository, self.space_id)
+        return intensity, int(exp["micro_check_minutes"])
+
+    def _next_plan_lesson_title(self, current_plan_item_id: str) -> str | None:
+        with self.repository.connection() as conn:
+            row = conn.execute(
+                """SELECT p.title FROM plan_items p
+                   JOIN study_plans s ON s.id = p.plan_id AND s.space_id = p.space_id
+                   WHERE s.space_id = ? AND s.status = 'active'
+                     AND p.kind = 'lesson' AND p.status = 'todo' AND p.id != ?
+                   ORDER BY p.ord, p.id LIMIT 1""",
+                (self.space_id, current_plan_item_id),
+            ).fetchone()
+        return str(row["title"]) if row is not None and row["title"] else None
+
     async def step(
         self, event: dict, *, elapsed_ms: int = 0, split_speech: Callable[[str], list[str]] | None = None,
         on_say: Callable[[int, str], Awaitable[None]] | None = None,
@@ -98,7 +131,9 @@ class LessonRuntime:
             raise ValueError("The lesson's verified plan could not be loaded")
         plan = saved["plan"]
         state = lesson["state"]
-        if elapsed_ms > 0 and lesson["status"] == "active" and (
+        is_focus_turn = event.get("type") in _FOCUS_EVENTS
+
+        if not is_focus_turn and elapsed_ms > 0 and lesson["status"] == "active" and (
             state.get("active_ask") or "playback_after_seq" in state
         ):
             state["active_ms"] = state.get("active_ms", 0) + elapsed_ms
@@ -121,7 +156,17 @@ class LessonRuntime:
         item = _item_for_ask(ask, plan)
         if event["type"] == "control" and event.get("action") == "resume":
             event = {"type": "lesson_resume"}
-        if lesson["status"] == "paused" and event["type"] != "lesson_resume":
+        resumes_focus_break = (
+            isinstance(ask, dict)
+            and ask.get("purpose") == "focus_break"
+            and (
+                (event["type"] == "ask_reply" and event.get("purpose") == "focus_break")
+                or (event["type"] == "quick_action" and event.get("kind") == "continue")
+            )
+        )
+        if lesson["status"] == "paused" and event["type"] != "lesson_resume" and not resumes_focus_break:
+            if is_focus_turn:
+                return []
             raise ValueError("Resume the lesson before taking another action")
         if event["type"] == "lesson_start" and lesson["gen"]:
             event = {"type": "lesson_resume"}
@@ -136,6 +181,15 @@ class LessonRuntime:
                 {**row, "data": {**row["data"], "paused": False}} if row["type"] == "state" else row
                 for row in replay if row["gen"] == lesson["gen"]
             ] + appended
+
+        if is_focus_turn and ("intensity" not in event or "micro_check_minutes" not in event):
+            cfg_intensity, cfg_micro = await asyncio.to_thread(self._load_focus_config)
+            event = {
+                "intensity": cfg_intensity,
+                "micro_check_minutes": cfg_micro,
+                **event,
+            }
+
         event = await self._understand(event, state, ask, item, plan)
         if event["type"] == "prefill":
             return [event]
@@ -144,6 +198,33 @@ class LessonRuntime:
         learner = await asyncio.to_thread(self._learner)
         decision = Director.decide(state, event, learner, plan)
         next_state = {**state, **decision.state_patch}
+
+        # G-I6: no-op focus events never emit raw lesson_events rows.
+        if is_focus_turn and decision.move is None:
+            if decision.state_patch:
+                await asyncio.to_thread(self._persist_focus_state_only, next_state)
+            return []
+
+        # L1 GLANCE is silent (eye-contact cue only, no LLM/TTS, never alters silence or active_ask).
+        if decision.move == "GLANCE":
+            await asyncio.to_thread(self._persist_focus_state_only, next_state)
+            await asyncio.to_thread(
+                record_focus_aggregate,
+                self.repository,
+                self.space_id,
+                self.lesson_id,
+                l1_delta=1,
+                intensity=(next_state.get("focus") or {}).get("intensity"),
+            )
+            return [{
+                "lesson_id": self.lesson_id,
+                "gen": lesson["gen"],
+                "seq": lesson["seq"],
+                "type": "cue",
+                "data": {"gesture": "check_in", "look": "student", "emotion": "warm", "focus_level": "L1"},
+                "t_ms": time_ns() // 1_000_000,
+            }]
+
         if event["type"] in {"beat_done", "interrupt"}:
             next_state.pop("playback_after_seq", None)
         if (event["type"] == "time_up" or (event["type"] == "control" and event.get("action") == "end")) and (
@@ -179,6 +260,7 @@ class LessonRuntime:
         if on_judge is not None and preview_verdict is not None:
             await on_judge(preview_verdict)
 
+        delivered_praise_ids: list[str] = []
         decision_item = plan["items"].get(decision.args.get("item_id"))
         outbound_item = _item_for_ask(decision.ask, plan)
         if decision.move:
@@ -192,8 +274,25 @@ class LessonRuntime:
             if not isinstance(recent_action, str) and preview_verdict is not None:
                 recent_action = "praise_thumbs_up" if preview_verdict == "correct" else "gentle_encourage"
             context = await asyncio.to_thread(
-                self._context, lesson, plan, next_state, decision.args, recent_avatar_action=recent_action,
+                self._context,
+                lesson,
+                plan,
+                next_state,
+                decision.args,
+                recent_avatar_action=recent_action,
+                move=decision.move,
             )
+            if decision.move == "OPEN":
+                praise_items = context.get("parent_praise")
+                if isinstance(praise_items, list):
+                    delivered_praise_ids = [
+                        str(entry["id"]) for entry in praise_items if isinstance(entry, dict) and entry.get("id")
+                    ]
+                hw_items = context.get("pending_homework")
+                if isinstance(hw_items, list) and hw_items:
+                    next_state["checked_homework_ids"] = [
+                        str(entry["id"]) for entry in hw_items if isinstance(entry, dict) and entry.get("id")
+                    ]
             if decision.move == "ANSWER_QUESTION":
                 question_text = str(decision.args.get("question") or "").strip()
                 if question_text:
@@ -264,23 +363,41 @@ class LessonRuntime:
         if event["type"] == "interrupt":
             add("beat.cancelled", {"gen": gen, "reason": "student", "heard_seq": event.get("heard_seq", 0)})
 
+        # G-I5 HARD INVARIANT: focus interventions NEVER produce evidence.
         observation = None
-        proof = decision.args.get("evidence")
-        retry = event["type"] == "student_answer" and decision.move != "PROBE"
-        if proof and (proof.get("record", True) or retry):
-            observed_item = _item_for_ask({"kind": "item", "item_id": proof["item_id"]}, plan)
-            observation = {
-                **proof, "item": observed_item, "via": event.get("via", "text"),
-                "detail": {key: event[key] for key in ("value", "gap", "misconception") if key in event},
-            }
-            approaches = state.get("approaches_used", [])
-            if (
-                proof.get("purpose") == "check" and proof.get("record", True)
-                and proof.get("hint_level", 0) == 0 and not state.get("approach_stat_recorded")
-                and approaches
-            ):
-                observation["approach_kind"] = approaches[-1]
-                next_state["approach_stat_recorded"] = True
+        if not is_focus_turn:
+            proof = decision.args.get("evidence")
+            retry = event["type"] == "student_answer" and decision.move != "PROBE"
+            if proof and (proof.get("record", True) or retry):
+                observed_item = _item_for_ask({"kind": "item", "item_id": proof["item_id"]}, plan)
+                observation = {
+                    **proof, "item": observed_item, "via": event.get("via", "text"),
+                    "detail": {key: event[key] for key in ("value", "gap", "misconception") if key in event},
+                }
+                approaches = state.get("approaches_used", [])
+                if (
+                    proof.get("purpose") == "check" and proof.get("record", True)
+                    and proof.get("hint_level", 0) == 0 and not state.get("approach_stat_recorded")
+                    and approaches
+                ):
+                    observation["approach_kind"] = approaches[-1]
+                    next_state["approach_stat_recorded"] = True
+
+        # Persist aggregate focus intervention counters (G-I6).
+        focus_level = decision.args.get("focus_level")
+        if focus_level in {"L0", "L2", "L3", "L4"}:
+            await asyncio.to_thread(
+                record_focus_aggregate,
+                self.repository,
+                self.space_id,
+                self.lesson_id,
+                micro_checks_delta=1 if focus_level == "L0" else 0,
+                l2_delta=1 if focus_level == "L2" else 0,
+                l3_delta=1 if focus_level == "L3" else 0,
+                l4_delta=1 if focus_level == "L4" else 0,
+                intensity=(next_state.get("focus") or {}).get("intensity"),
+            )
+
         recap, cards = None, ()
         if next_state.get("stage") == "done":
             status = "done"
@@ -290,6 +407,8 @@ class LessonRuntime:
         recorded = await self._commit(
             lesson, gen, events, next_state, board, status=status, observation=observation, recap=recap, cards=cards,
         )
+        if delivered_praise_ids:
+            await asyncio.to_thread(consume_pending_praise, self.repository, delivered_praise_ids)
         if status == "done":
             replanned = await rebuild_course_plan(
                 self.repository, self.gateway, self.space_id, today=date.today(), reason="lesson_finished",
@@ -319,7 +438,9 @@ class LessonRuntime:
             return None
         decision_item = plan["items"].get(decision.args.get("item_id"))
         outbound_item = _item_for_ask(decision.ask, plan)
-        context = await asyncio.to_thread(self._context, lesson, plan, {**state, **decision.state_patch}, decision.args)
+        context = await asyncio.to_thread(
+            self._context, lesson, plan, {**state, **decision.state_patch}, decision.args, move=decision.move,
+        )
         board = {key: dict(value) for key, value in (lesson["board"] or {}).items()}
         events = tuple([
             event async for event in self.realizer.run(
@@ -403,7 +524,14 @@ class LessonRuntime:
         }
 
     def _context(
-        self, lesson: dict, plan: dict, state: dict, args: dict, *, recent_avatar_action: str | None = None,
+        self,
+        lesson: dict,
+        plan: dict,
+        state: dict,
+        args: dict,
+        *,
+        recent_avatar_action: str | None = None,
+        move: str | None = None,
     ) -> dict:
         context = {
             "title": plan["title"], "objectives": plan.get("objectives", []),
@@ -414,6 +542,21 @@ class LessonRuntime:
         }
         if recent_avatar_action:
             context["recent_avatar_action"] = recent_avatar_action
+        if move == "OPEN":
+            context["greeting_policy"] = "guilt_free_welcome"
+            pending_hw = check_homework_in_lesson(self.repository, self.space_id)
+            if pending_hw:
+                context["pending_homework"] = [
+                    {"id": hw["id"], "title": hw["title"], "kind": hw["kind"], "due_at": hw["due_at"]}
+                    for hw in pending_hw
+                ]
+            praise = peek_pending_praise(self.repository)
+            if praise:
+                context["parent_praise"] = praise
+        elif move == "WRAP":
+            next_title = self._next_plan_lesson_title(lesson["plan_item_id"])
+            if next_title:
+                context["next_lesson_preview"] = next_title
         if lesson.get("character_id"):
             character = TutorCatalog(self.repository).resolve_active_character(lesson["character_id"])
             if character:
