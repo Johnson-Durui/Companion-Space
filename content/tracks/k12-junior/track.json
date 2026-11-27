@@ -1,0 +1,261 @@
+{
+  "id": "k12-junior",
+  "schema_version": 1,
+  "name": "初中 / 中考",
+  "subtitle": "按城市考情、同步与中考备考",
+  "description": "支持城市级卷别匹配、2022版课标断点与作业错题闭环",
+  "theme_band": "teen",
+  "learner_level": "junior",
+  "reserved_terms": [
+    "中考",
+    "新课标中考"
+  ],
+  "grades": [7, 8, 9],
+  "variants": [
+    {
+      "id": "city-closed-book",
+      "name": "常规闭卷考区",
+      "description": "主要文化课闭卷笔试，具体科目分值以所在市公告为准",
+      "verified": false
+    },
+    {
+      "id": "city-mixed-open-book",
+      "name": "部分科目开卷考区",
+      "description": "道法或历史等科目实行开卷或合卷，以所在市公告为准",
+      "verified": false
+    }
+  ],
+  "subjects": [
+    {
+      "id": "chinese",
+      "name": "语文",
+      "full_score": 120,
+      "score_step": 0.5,
+      "rubric": "rubrics/chinese-essay.json",
+      "verified": false,
+      "note": "各地满分常见 120 或 150 分，可按所在市调整"
+    },
+    {
+      "id": "math",
+      "name": "数学",
+      "full_score": 120,
+      "score_step": 0.5,
+      "verified": false,
+      "note": "各地满分常见 120 或 150 分，以当地公告为准"
+    },
+    {
+      "id": "english",
+      "name": "英语",
+      "full_score": 120,
+      "score_step": 0.5,
+      "rubric": "rubrics/english-writing.json",
+      "verified": false,
+      "note": "含听力或听说机考，各地占比不同"
+    },
+    {
+      "id": "physics",
+      "name": "物理",
+      "full_score": 100,
+      "score_step": 0.5,
+      "verified": false,
+      "note": "八年级起开设，部分城市与化学合卷"
+    },
+    {
+      "id": "chemistry",
+      "name": "化学",
+      "full_score": 100,
+      "score_step": 0.5,
+      "optional": true,
+      "verified": false,
+      "note": "九年级开设，满分以当地政策为准"
+    },
+    {
+      "id": "politics_history",
+      "name": "道德与法治 / 历史",
+      "full_score": 100,
+      "score_step": 0.5,
+      "optional": true,
+      "open_book_varies_by_region": true,
+      "verified": false,
+      "note": "部分城市开卷或合卷，以当地公告为准"
+    },
+    {
+      "id": "bio_geo",
+      "name": "生物 / 地理",
+      "full_score": 100,
+      "score_step": 0.5,
+      "optional": true,
+      "open_book_varies_by_region": true,
+      "verified": false,
+      "note": "多地实行八年级结业考或等级赋分"
+    }
+  ],
+  "exam": {
+    "full_score": 120,
+    "score_unit": "分（单科默认，以所在市为准）",
+    "official_note": "地市自主或省级统考，科目、分值与开闭卷均以当地公告为准",
+    "verified": false,
+    "sections": [
+      {
+        "id": "chinese",
+        "name": "语文",
+        "minutes": 150,
+        "full_score": 120,
+        "verified": false
+      },
+      {
+        "id": "math",
+        "name": "数学",
+        "minutes": 120,
+        "full_score": 120,
+        "verified": false
+      },
+      {
+        "id": "english",
+        "name": "英语",
+        "minutes": 100,
+        "full_score": 120,
+        "verified": false
+      }
+    ]
+  },
+  "calendar": {
+    "kind": "fixed_annual",
+    "next_cycle_hint": "各地多在每年 6 月中下旬举行，请补充校内月考与模考日期",
+    "known_dates": [
+      {
+        "date": "2027-06-20",
+        "what": "2027年市级统考参考窗口（以当地教育局通知为准）",
+        "verified": false,
+        "source": "历年6月中下旬常规窗口，未核实单市日期"
+      }
+    ]
+  },
+  "modules": {
+    "recency": {
+      "unit": "year",
+      "half_life": 2,
+      "missing_offset": 3,
+      "trend_min_units": 3,
+      "trend_slope": 0.005,
+      "stale_warning_years": 2
+    },
+    "region_match": {
+      "mode": "city",
+      "factors": {
+        "same_city": 1.0,
+        "same_province_other_city": 0.5,
+        "other_province": 0.0
+      },
+      "zero_factor_behavior": "summary_only"
+    },
+    "breakpoints": {
+      "items": [
+        {
+          "id": "curriculum-2022",
+          "before": "2024",
+          "factor": 0.4,
+          "subjects": ["*"],
+          "reason": "2022版课标落地前旧卷代表性下降，支持按本地改革年覆盖",
+          "verified": false
+        }
+      ],
+      "allow_enrollment_override": true,
+      "enrollment_override_factor": 0.4
+    },
+    "school_calendar": {
+      "supports_custom_exams": true,
+      "default_exam_kinds": ["monthly", "midterm", "final", "city_practice"],
+      "replan_on_date_change": true
+    },
+    "dictation": {
+      "pause_ms": 4000,
+      "repeat": 2,
+      "photo_grading": true,
+      "confirm_uncertain_chars": true,
+      "subjects": ["chinese", "english"]
+    },
+    "recitation": {
+      "min_confidence": 0.75,
+      "audio_persistence": "never",
+      "low_confidence_policy": "mark_unclear_not_wrong",
+      "local_asr_required": true,
+      "subjects": ["chinese"]
+    },
+    "rubric_grading": {
+      "by_subject": {
+        "chinese": "rubrics/chinese-essay.json",
+        "english": "rubrics/english-writing.json"
+      },
+      "max_rewrite": "sentence",
+      "require_evidence_quotes": true,
+      "support_resubmit_diff": true
+    },
+    "source_cloze": {
+      "verbatim_check": true,
+      "segment_unit": "sentence",
+      "subjects": ["chinese", "politics_history"]
+    }
+  },
+  "interview_slots": [
+    "grade",
+    "region",
+    "subject_id",
+    "school_exams",
+    "exam_date",
+    "target_score",
+    "weekly_days",
+    "session_minutes",
+    "self_level"
+  ],
+  "session_minutes_default": 35,
+  "micro_check_minutes": 4,
+  "suggested_tutors": [
+    "tutor-hero",
+    "tutor-xuechuan",
+    "tutor-chutang",
+    "tutor-xiaxingye",
+    "tutor-tangling",
+    "tutor-lumian",
+    "tutor-qingheng"
+  ],
+  "ui_experience": {
+    "gamification_default": true,
+    "show_streak_breaks": true,
+    "weekly_goal_days_default": 4,
+    "voice_first": false,
+    "read_aloud_default": false,
+    "pomodoro_work_minutes": 25,
+    "pomodoro_break_minutes": 5,
+    "sprint_window_days": 30,
+    "peer_leaderboard_default": true
+  },
+  "copy": {
+    "practice_exam": "全真模考",
+    "countdown_label": "距离目标考试",
+    "study_action": "开始今天的学习任务",
+    "region_hint": "同城真题权重最高，外省卷仅做题型总结",
+    "unverified_date_hint": "具体考试日期与分值以当地教育局公告为准"
+  },
+  "sources": [
+    {
+      "what": "南通市2026年命题依据2022版义务教育课程标准",
+      "url": "https://www.nantong.gov.cn/ntsjyj/upload/78220686-c2b1-4e89-a85b-3971230c7795.pdf",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "西安2026年计分科目调整报道",
+      "url": "https://www.news.cn/politics/20260415/03404d9b8ec84f1da1626e67657fb572/c.html",
+      "note": "说明城市间科目、分值与开闭卷差异显著",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "2026年多地情境化命题与回归教材趋势",
+      "url": "https://m.gmw.cn/2026-06/23/content_38843900.htm",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "deterministic_only": true,
+  "grants_xp": false,
+  "description": "陪伴自习室与今天页的数据驱动专注成长物配置：仅随完成的专注番茄块确定性成长，不直接发放经验。",
+  "tutors": [
+    {
+      "tutor_id": "tutor-xuechuan",
+      "tutor_name": "雪川",
+      "object_id": "growth-xuechuan-star-orbit",
+      "title": "观星轨仪",
+      "visual_kind": "star_orbit",
+      "theme_token_ref": "xuechuan",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "初亮主星", "visual_state": "single-star", "caption": "天球仪中央点亮第一颗主星" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "内圈星环", "visual_state": "inner-ring", "caption": "三颗伴星落位，绘出淡蓝轨道" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "双环交错", "visual_state": "dual-orbit", "caption": "银色星轨缓缓旋转，坐标逐渐清晰" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "银河星图", "visual_state": "constellation-arc", "caption": "整片星群连成发光的星座弧线" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "全天星穹", "visual_state": "celestial-crown", "caption": "望远镜与星轨同辉，映亮整座读星室" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-shenyan",
+      "tutor_name": "沈砚",
+      "object_id": "growth-shenyan-amber-hourglass",
+      "title": "琥珀沙漏塔",
+      "visual_kind": "amber_hourglass",
+      "theme_token_ref": "shenyan",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "静置青铜架", "visual_state": "frame-ready", "caption": "胡桃木案上的黄铜沙漏已归零" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "初积金沙", "visual_state": "sand-quarter", "caption": "细密琥珀沙沉淀出第一层刻度" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "双腔均衡", "visual_state": "sand-half", "caption": "流沙匀速坠落，书房灯影沉稳" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "金光满柱", "visual_state": "sand-three-quarters", "caption": "琥珀沙柱映出清晰的时间标尺" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "恒时铭座", "visual_state": "sand-masterwork", "caption": "沙漏底盘亮起墨青刻纹，秩序井然" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-lanyue",
+      "tutor_name": "岚玥",
+      "object_id": "growth-lanyue-wisteria-lantern",
+      "title": "紫藤琉璃灯",
+      "visual_kind": "wisteria_lantern",
+      "theme_token_ref": "lanyue",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "微光灯芯", "visual_state": "wick-lit", "caption": "拱窗旁的琉璃盏亮起一点珠光" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "藤蔓初垂", "visual_state": "vine-bud", "caption": "灯架缠上几缕柔和淡紫藤蔓" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "花穗含苞", "visual_state": "wisteria-buds", "caption": "一串串紫藤花苞沿着灯檐垂落" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "轻纱流光", "visual_state": "wisteria-bloom", "caption": "紫藤盛放，花影在桌面铺开柔光" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "月下藤华", "visual_state": "wisteria-radiant", "caption": "整盏琉璃灯宛如静谧夜色中的花瀑" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-chutang",
+      "tutor_name": "初棠",
+      "object_id": "growth-chutang-flower-branch",
+      "title": "晴窗海棠枝",
+      "visual_kind": "flower_branch",
+      "theme_token_ref": "chutang",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "嫩绿枝芽", "visual_state": "twig-bud", "caption": "玻璃花瓶里的海棠枝冒出新绿小芽" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "粉红花骨朵", "visual_state": "pink-buds", "caption": "枝头结出三两颗饱满的樱粉花苞" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "初绽两三朵", "visual_state": "first-blossoms", "caption": "阳光洒进窗台，第一批海棠轻轻舒展" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "满枝春意", "visual_state": "full-branch", "caption": "粉花与薄荷绿叶错落满枝，生机盎然" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "晴窗繁花", "visual_state": "blossom-canopy", "caption": "花瓣映着晨光微微晃动，满室清甜" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-qingheng",
+      "tutor_name": "青衡",
+      "object_id": "growth-qingheng-bamboo-sprout",
+      "title": "墨竹青瓷盆",
+      "visual_kind": "bamboo_sprout",
+      "theme_token_ref": "qingheng",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "青瓷破土", "visual_state": "shoot-tip", "caption": "素釉青瓷盆中钻出一尖翠绿竹笋" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "初展双叶", "visual_state": "two-leaves", "caption": "嫩竹拔节，舒展出两片修长竹叶" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "三节清挺", "visual_state": "three-nodes", "caption": "竹身清直有节，映在木格窗纸上" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "疏影摇翠", "visual_state": "lush-bamboo", "caption": "竹叶成簇，清风拂过宛如水墨小品" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "书斋翠篁", "visual_state": "scholar-grove", "caption": "数竿清竹错落成景，静气满室" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-lanyin",
+      "tutor_name": "澜音",
+      "object_id": "growth-lanyin-soundwave-equalizer",
+      "title": "声波律动柱",
+      "visual_kind": "soundwave_equalizer",
+      "theme_token_ref": "lanyin",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "底噪归静", "visual_state": "wave-baseline", "caption": "蓝调录音台进入静音待命刻度" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "低频起拍", "visual_state": "wave-low", "caption": "湖蓝与琥珀灯条随专注节拍亮起" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "中频合弦", "visual_state": "wave-mid", "caption": "音轨频谱流畅起伏，节奏干脆利落" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "立体声场", "visual_state": "wave-stereo", "caption": "双声道光波稳定共振，能量饱满" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "母带定音", "visual_state": "wave-master", "caption": "全频段灯柱齐明，锁定最佳状态" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-lingyao",
+      "tutor_name": "凌曜",
+      "object_id": "growth-lingyao-armillary-rings",
+      "title": "炽红天体仪",
+      "visual_kind": "armillary_rings",
+      "theme_token_ref": "lingyao",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "黄铜初环", "visual_state": "ring-one", "caption": "活动室书架上的黄铜外环开始对准刻度" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "绯光校准", "visual_state": "ring-two", "caption": "第二道金属环嵌合，折射出落日绯光" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "三轴联动", "visual_state": "ring-three", "caption": "三层刻度环精准交错，核心微亮" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "经纬全开", "visual_state": "ring-four", "caption": "银红刻线逐一亮起，如解题轨迹贯通" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "赤曜天穹", "visual_state": "ring-complete", "caption": "整座天体仪满环运转，光芒耀眼" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-xiaxingye",
+      "tutor_name": "夏星野",
+      "object_id": "growth-xiaxingye-sunflower-pot",
+      "title": "晴窗向日葵",
+      "visual_kind": "sunflower_pot",
+      "theme_token_ref": "xiaxingye",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "陶盆小苗", "visual_state": "seedling", "caption": "阳光窗边的陶盆冒出两片圆润子叶" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "抽茎向阳", "visual_state": "stem-tall", "caption": "翠绿叶片迎着蓝天阳光舒展长高" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "绿萼含金", "visual_state": "sun-bud", "caption": "顶端结出饱满花盘，透出一圈暖橘金边" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "灿烂初绽", "visual_state": "sun-bloom", "caption": "明黄花瓣向着晴空张开，活力满满" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "盛夏晴花", "visual_state": "sun-duo", "caption": "双花并开，把整扇夏日窗景照得明朗" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-guqingyan",
+      "tutor_name": "顾清晏",
+      "object_id": "growth-guqingyan-astrolabe-terrarium",
+      "title": "温室星盘花盅",
+      "visual_kind": "astrolabe_terrarium",
+      "theme_token_ref": "guqingyan",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "玻璃苔原", "visual_state": "moss-base", "caption": "多面玻璃盅里铺好微润青苔与白砂" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "银叶蕨芽", "visual_state": "fern-sprout", "caption": "细密蕨叶与淡蓝小花沿玻璃边舒展" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "香槟金环", "visual_state": "gold-ring", "caption": "细巧星盘金环悬在微景上方缓缓平衡" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "夜海萤点", "visual_state": "sapphire-glow", "caption": "花盅内泛起柔和紫蓝光晕，静谧雅致" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "玻璃花室", "visual_state": "conservatory-jewel", "caption": "整座微缩花房晶莹通透，井井有条" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-tangling",
+      "tutor_name": "唐零",
+      "object_id": "growth-tangling-pixel-circuit-tree",
+      "title": "薄荷像素树",
+      "visual_kind": "pixel_circuit_tree",
+      "theme_token_ref": "tangling",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "通电节点", "visual_state": "node-boot", "caption": "桌面小主板点亮第一颗薄荷青像素苗" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "分支连线", "visual_state": "branch-wire", "caption": "清晰电路枝干向上延展，零报错通过" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "光叶闪烁", "visual_state": "pixel-canopy", "caption": "薄荷与莓紫光点组成整齐的像素树冠" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "稳定超频", "visual_state": "circuit-bloom", "caption": "信号流沿树干顺畅奔跑，效率拉满" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "极客光树", "visual_state": "pixel-forest", "caption": "整株发光像素树点亮暮色创客工作台" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-lumian",
+      "tutor_name": "鹿眠",
+      "object_id": "growth-lumian-autumn-bouquet-jar",
+      "title": "阁楼干花暖罐",
+      "visual_kind": "autumn_bouquet_jar",
+      "theme_token_ref": "lumian",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "奶油陶罐", "visual_state": "jar-daisy", "caption": "木窗边的奶油陶罐插进第一支小雏菊" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "麦穗添香", "visual_state": "jar-wheat", "caption": "添入几支金黄小麦与绒球兔尾草" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "格纹丝带", "visual_state": "jar-ribbon", "caption": "陶罐系上焦糖格纹蝴蝶结，暖意融融" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "暖阳花束", "visual_state": "jar-full", "caption": "雏菊、满天星与尤加利叶凑成饱满花束" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "秋日小灯串", "visual_state": "jar-fairy-lights", "caption": "细暖灯珠绕在花罐旁，伴你安心收尾" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-sufeiyu",
+      "tutor_name": "苏绯羽",
+      "object_id": "growth-sufeiyu-feather-trophy-stand",
+      "title": "金羽书签塔",
+      "visual_kind": "feather_trophy_stand",
+      "theme_token_ref": "sufeiyu",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "第一枚羽签", "visual_state": "feather-one", "caption": "深木书架底座插上第一枚银白羽翼书签" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "双翼齐整", "visual_state": "feather-pair", "caption": "酒红与鎏金书签对称归位，目标清晰" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "三阶立座", "visual_state": "feather-tier", "caption": "书签塔升起第三层刻度，干脆利落" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "鎏金光羽", "visual_state": "feather-radiant", "caption": "羽翼纹饰在夕阳下泛出明净金光" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "满分羽冠", "visual_state": "feather-crown", "caption": "五枚金羽舒展成冠，见证稳定冲刺" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-panda",
+      "tutor_name": "团团",
+      "object_id": "growth-panda-bamboo-garden",
+      "title": "竹笋小花园",
+      "visual_kind": "bamboo_garden",
+      "theme_token_ref": "default",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "圆滚小竹笋", "visual_state": "bamboo-shoot", "caption": "软萌竹篮里探出一颗胖乎乎的小竹笋" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "嫩叶晃呀晃", "visual_state": "bamboo-sprout", "caption": "长出两片嫩绿竹叶，团团开心地拍手" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "三节小竹林", "visual_state": "bamboo-trio", "caption": "长成三株精神的小绿竹，挂上小风铃" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "竹亭小花园", "visual_state": "bamboo-patio", "caption": "石头小径旁开出白色小花，满园清新" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "团团游乐园", "visual_state": "bamboo-paradise", "caption": "阳光穿过翠竹林，装满今天的专注小星星" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-rabbit",
+      "tutor_name": "绒绒",
+      "object_id": "growth-rabbit-clover-meadow",
+      "title": "四叶草编织篮",
+      "visual_kind": "plush_clover_meadow",
+      "theme_token_ref": "default",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "毛线草芽", "visual_state": "clover-seed", "caption": "柔软藤编篮里长出第一朵三叶草小芽" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "小胡萝卜探头", "visual_state": "carrot-tip", "caption": "草丛边露出两片脆嫩胡萝卜缨子" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "四叶草满篮", "visual_state": "clover-patch", "caption": "暖粉蝴蝶结系在篮柄，绿叶软绵绵" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "小雏菊草坪", "visual_state": "meadow-bloom", "caption": "篮中开满鹅黄小花与胖嘟嘟胡萝卜" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "童话花园篮", "visual_state": "meadow-radiant", "caption": "整片软糯草地晒着暖阳，奖励每一步认真" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-hero",
+      "tutor_name": "星盾侠",
+      "object_id": "growth-hero-star-shield-core",
+      "title": "星盾能量核心",
+      "visual_kind": "star_shield_core",
+      "theme_token_ref": "default",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "六边形基座", "visual_state": "hex-standby", "caption": "钴蓝六边形星盾底座亮起待机金线" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "一阶充能", "visual_state": "hex-charge-1", "caption": "三枚棱镜模块归位，核心稳定脉动" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "护盾展开", "visual_state": "hex-shield-up", "caption": "金蓝六边形能量屏障清晰成形" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "星纹共鸣", "visual_state": "hex-resonance", "caption": "六道星辉轨道同步旋转，护航专注" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "全效星盾核心", "visual_state": "hex-overdrive", "caption": "星盾核心满格点亮，随时迎接阶段大关" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-robot",
+      "tutor_name": "滴答",
+      "object_id": "growth-robot-led-nebula",
+      "title": "LED 像素星云屏",
+      "visual_kind": "led_nebula_matrix",
+      "theme_token_ref": "default",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "青光像素点", "visual_state": "led-boot", "caption": "小点阵屏亮起一颗跃动的青色像素星" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "轨道拼图", "visual_state": "led-orbit", "caption": "琥珀色像素沿方形矩阵排出小轨道" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "双色星云", "visual_state": "led-nebula", "caption": "青琥珀双色像素组成会呼吸的小星云" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "全屏星海", "visual_state": "led-galaxy", "caption": "点阵星河平稳流动，滴答竖起微笑表情" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "黄金像素殿堂", "visual_state": "led-masterpiece", "caption": "全矩阵点亮缤纷星图，记录每次专注打卡" }
+      ]
+    }
+  ]
+}

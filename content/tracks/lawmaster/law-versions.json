@@ -1,0 +1,375 @@
+{
+  "schema_version": 1,
+  "id": "lawmaster-rule-versions",
+  "track_id": "lawmaster",
+  "updated_at": "2026-11-27",
+  "description": "法条版本闸门数据表：用于识别已废止旧法、现行重要修订及待核实的2025-2026新法动态（G2c / G-I4）。",
+  "policy": {
+    "superseded": "exclude_all",
+    "unknown": "exclude_from_scoring",
+    "current": "allow"
+  },
+  "entries": [
+    {
+      "id": "law-cn-contract-1999",
+      "name": "中华人民共和国合同法",
+      "aliases": ["合同法", "原合同法"],
+      "subject_ids": ["civil-law"],
+      "status": "superseded",
+      "effective_from": "1999-10-01",
+      "effective_until": "2020-12-31",
+      "replaced_by": "中华人民共和国民法典（合同编）",
+      "summary": "随《中华人民共和国民法典》于2021-01-01施行同时废止；引用原合同法条号或旧规则的题目不进权重与判分。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "《中华人民共和国民法典》第1260条废止清单",
+          "note": "2020-05-28第十三届全国人大三次会议通过，2021-01-01施行",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-property-2007",
+      "name": "中华人民共和国物权法",
+      "aliases": ["物权法", "原物权法"],
+      "subject_ids": ["civil-law"],
+      "status": "superseded",
+      "effective_from": "2007-10-01",
+      "effective_until": "2020-12-31",
+      "replaced_by": "中华人民共和国民法典（物权编）",
+      "summary": "随《中华人民共和国民法典》于2021-01-01施行同时废止，居住权、担保物权等规则已有调整。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "《中华人民共和国民法典》第1260条废止清单",
+          "note": "2021-01-01起由民法典物权编取代",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-guarantee-1995",
+      "name": "中华人民共和国担保法",
+      "aliases": ["担保法", "原担保法"],
+      "subject_ids": ["civil-law"],
+      "status": "superseded",
+      "effective_from": "1995-10-01",
+      "effective_until": "2020-12-31",
+      "replaced_by": "中华人民共和国民法典（物权编、合同编）",
+      "summary": "随《民法典》施行同时废止，保证方式默认规则（一般保证推定）等核心结论已发生根本变化。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "《中华人民共和国民法典》第1260条废止清单",
+          "note": "保证方式与担保物权规则由民法典重构",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-marriage-1980",
+      "name": "中华人民共和国婚姻法",
+      "aliases": ["婚姻法", "原婚姻法"],
+      "subject_ids": ["civil-law"],
+      "status": "superseded",
+      "effective_from": "1981-01-01",
+      "effective_until": "2020-12-31",
+      "replaced_by": "中华人民共和国民法典（婚姻家庭编）",
+      "summary": "随《民法典》于2021-01-01施行同时废止，离婚冷静期、夫妻共同债务与撤销婚姻等规则已更新。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "《中华人民共和国民法典》第1260条废止清单",
+          "note": "2021-01-01起由民法典婚姻家庭编取代",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-succession-1985",
+      "name": "中华人民共和国继承法",
+      "aliases": ["继承法", "原继承法"],
+      "subject_ids": ["civil-law"],
+      "status": "superseded",
+      "effective_from": "1985-10-01",
+      "effective_until": "2020-12-31",
+      "replaced_by": "中华人民共和国民法典（继承编）",
+      "summary": "随《民法典》施行同时废止，公证遗嘱优先效力取消、打印遗嘱与宽恕制度等规则变化显著。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "《中华人民共和国民法典》第1260条废止清单",
+          "note": "2021-01-01起由民法典继承编取代",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-adoption-1991",
+      "name": "中华人民共和国收养法",
+      "aliases": ["收养法", "原收养法"],
+      "subject_ids": ["civil-law"],
+      "status": "superseded",
+      "effective_from": "1992-04-01",
+      "effective_until": "2020-12-31",
+      "replaced_by": "中华人民共和国民法典（婚姻家庭编第五章）",
+      "summary": "随《民法典》于2021-01-01施行同时废止，被收养未成年人年龄与收养条件已作调整。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "《中华人民共和国民法典》第1260条废止清单",
+          "note": "2021-01-01起纳入民法典婚姻家庭编",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-tort-2009",
+      "name": "中华人民共和国侵权责任法",
+      "aliases": ["侵权责任法", "原侵权责任法"],
+      "subject_ids": ["civil-law"],
+      "status": "superseded",
+      "effective_from": "2010-07-01",
+      "effective_until": "2020-12-31",
+      "replaced_by": "中华人民共和国民法典（侵权责任编）",
+      "summary": "随《民法典》于2021-01-01施行同时废止，自甘风险、自助行为、高空抛物责任主体等规则已修订。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "《中华人民共和国民法典》第1260条废止清单",
+          "note": "2021-01-01起由民法典侵权责任编取代",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-general-principles-civil-1986",
+      "name": "中华人民共和国民法通则",
+      "aliases": ["民法通则", "原民法通则"],
+      "subject_ids": ["civil-law"],
+      "status": "superseded",
+      "effective_from": "1987-01-01",
+      "effective_until": "2020-12-31",
+      "replaced_by": "中华人民共和国民法典（总则编）",
+      "summary": "随《民法典》于2021-01-01施行同时废止，普通诉讼时效与民事行为能力年龄界限均已改变。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "《中华人民共和国民法典》第1260条废止清单",
+          "note": "2021-01-01起由民法典总则编取代",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-general-provisions-civil-2017",
+      "name": "中华人民共和国民法总则",
+      "aliases": ["民法总则", "原民法总则"],
+      "subject_ids": ["civil-law"],
+      "status": "superseded",
+      "effective_from": "2017-10-01",
+      "effective_until": "2020-12-31",
+      "replaced_by": "中华人民共和国民法典（第一编总则）",
+      "summary": "随《民法典》于2021-01-01施行同时废止，原条文已整体编入并微调条号。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "《中华人民共和国民法典》第1260条废止清单",
+          "note": "2021-01-01起条号改按民法典总则编标注",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-civil-code-2020",
+      "name": "中华人民共和国民法典",
+      "aliases": ["民法典"],
+      "subject_ids": ["civil-law"],
+      "status": "current",
+      "effective_from": "2021-01-01",
+      "effective_until": null,
+      "replaced_by": null,
+      "summary": "现行民法基本法，自2021-01-01起施行。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "民法典施行日期与体系地位",
+          "note": "2021-01-01施行，整合九部旧民事单行法",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-criminal-amendment-11",
+      "name": "中华人民共和国刑法修正案（十一）",
+      "aliases": ["刑法修正案（十一）", "刑法修正案十一", "刑修十一"],
+      "subject_ids": ["criminal-law"],
+      "status": "current",
+      "effective_from": "2021-03-01",
+      "effective_until": null,
+      "replaced_by": null,
+      "summary": "2021-03-01施行，涉及低龄未成年人核准追诉、高空抛物罪、妨害安全驾驶罪、催收非法债务罪等重要修改；涉及相关旧刑法规则的早年真题须复核。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "《刑法修正案（十一）》施行日期与主要修改领域",
+          "note": "2020-12-26通过，2021-03-01施行",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-criminal-amendment-12",
+      "name": "中华人民共和国刑法修正案（十二）",
+      "aliases": ["刑法修正案（十二）", "刑法修正案十二", "刑修十二"],
+      "subject_ids": ["criminal-law"],
+      "status": "current",
+      "effective_from": "2024-03-01",
+      "effective_until": null,
+      "replaced_by": null,
+      "summary": "2024-03-01施行，重点修订行贿犯罪从重情节以及民营企业内部人员非法经营同类营业、为亲友非法牟利、徇私舞弊低价折股/出售资产等背信犯罪。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "清华大学法学院关于《刑法修正案（十二）》热点解读报道",
+          "url": "https://www.tsinghua.edu.cn/info/1182/116550.htm",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-public-security-2025",
+      "name": "中华人民共和国治安管理处罚法（2025年修订版）",
+      "aliases": ["新治安管理处罚法", "治安管理处罚法（2026）", "治安管理处罚法2026版"],
+      "subject_ids": ["criminal-law", "jurisprudence"],
+      "status": "current",
+      "effective_from": "2026-01-01",
+      "effective_until": null,
+      "replaced_by": null,
+      "summary": "2025-06-27修订通过、2026-01-01施行，条文由119条增至144条，新增高空抛物与无人机违规飞行等衔接条款；行刑衔接相关题目需按新版核对。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "界面新闻关于新治安管理处罚法2026-01-01施行报道",
+          "url": "https://www.jiemian.com/article/13830499.html",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "law-cn-public-security-2012",
+      "name": "中华人民共和国治安管理处罚法（2012年修正旧版）",
+      "aliases": ["旧治安管理处罚法", "治安管理处罚法（2012）"],
+      "subject_ids": ["criminal-law", "jurisprudence"],
+      "status": "superseded",
+      "effective_from": "2013-01-01",
+      "effective_until": "2025-12-31",
+      "replaced_by": "中华人民共和国治安管理处罚法（2025年修订版，2026-01-01施行）",
+      "summary": "2026-01-01起由2025年修订版取代，引用旧版条号或处罚衔接标准的题目不再参与考情与判分。",
+      "verified": true,
+      "sources": [
+        {
+          "what": "界面新闻关于2025年修订版取代旧版报道",
+          "url": "https://www.jiemian.com/article/13830499.html",
+          "verified": true,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-criminal-updates-2025-2026",
+      "name": "2025-2026年刑法最新修正及司法解释更新（占位待核实）",
+      "aliases": ["刑法修正案（十三）", "2025刑法司法解释", "2026刑法司法解释"],
+      "subject_ids": ["criminal-law"],
+      "status": "unknown",
+      "effective_from": null,
+      "effective_until": null,
+      "replaced_by": null,
+      "summary": "尚未核实2025-2026年是否有新的刑法修正案或最高法/最高检最新司法解释影响专业课考点；相关题目默认标为未判定并排除出判分，待用户导入现行条文复核。",
+      "verified": false,
+      "sources": [
+        {
+          "what": "调研未核实事项登记",
+          "note": "对应调研依据A末尾未核实项，须以全国人大及当年官方大纲为准",
+          "verified": false,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-civil-interpretations-2025-2026",
+      "name": "2025-2026年民法典相关司法解释更新（占位待核实）",
+      "aliases": ["民法典新司法解释", "2025民法司法解释", "2026民法司法解释"],
+      "subject_ids": ["civil-law"],
+      "status": "unknown",
+      "effective_from": null,
+      "effective_until": null,
+      "replaced_by": null,
+      "summary": "尚未核实2025-2026年民法典侵权、婚姻家庭、合同通则等司法解释在当年考试中的具体纳入范围；涉及争议条款的题目暂标未判定。",
+      "verified": false,
+      "sources": [
+        {
+          "what": "调研未核实事项登记",
+          "note": "对应调研依据A末尾未核实项，请以当年考试分析及最高法公布文本为准",
+          "verified": false,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-new-codes-2026",
+      "name": "2026年新法立法动态（生态环境法典、法治宣传教育法等，占位待核实）",
+      "aliases": ["生态环境法典", "法治宣传教育法"],
+      "subject_ids": ["jurisprudence", "constitutional-law", "civil-law"],
+      "status": "unknown",
+      "effective_from": null,
+      "effective_until": null,
+      "replaced_by": null,
+      "summary": "2026年法考大纲曾提及生态环境法典与法治宣传教育法，但是否纳入以及如何纳入法硕专业课考试大纲尚未核实；相关题目暂不进入判分。",
+      "verified": false,
+      "sources": [
+        {
+          "what": "中国教育在线2026年法律职业资格考试大纲报道",
+          "url": "https://www.eol.cn/kaoshi/gwy/flzyzg/202607/t20260720_2757760.shtml",
+          "note": "仅作立法动态提示，生态环境法典施行日期及对法硕大纲的影响待官方确认",
+          "verified": false,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-lawmaster-syllabus-2027",
+      "name": "2027届法硕联考考试大纲年度增删点（占位待核实）",
+      "aliases": ["2027法硕大纲", "2027法硕考试分析变动"],
+      "subject_ids": ["criminal-law", "civil-law", "jurisprudence", "constitutional-law", "legal-history"],
+      "status": "unknown",
+      "effective_from": null,
+      "effective_until": null,
+      "replaced_by": null,
+      "summary": "2027届大纲具体增删条目未在本仓库内置；请导入官方大纲文本后使用 syllabus_diff 与按新法复核流程确认。",
+      "verified": false,
+      "sources": [
+        {
+          "what": "调研未核实事项登记",
+          "note": "禁止内置受版权保护的大纲原文，待用户自行导入后做代码差异比对",
+          "verified": false,
+          "checked_at": "2026-11-27"
+        }
+      ]
+    }
+  ]
+}

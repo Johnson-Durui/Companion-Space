@@ -1,0 +1,189 @@
+{
+  "id": "k12-primary",
+  "schema_version": 1,
+  "name": "小学同步",
+  "subtitle": "紧跟校内进度与期中期末",
+  "description": "听写、背诵、口算与看图写话闭环伴学，节奏轻快",
+  "theme_band": "primary",
+  "learner_level": "primary",
+  "reserved_terms": [
+    "小学同步",
+    "期中期末同步",
+    "口算听写"
+  ],
+  "grades": [1, 2, 3, 4, 5, 6],
+  "variants": null,
+  "subjects": [
+    {
+      "id": "chinese",
+      "name": "语文",
+      "full_score": 100,
+      "score_step": 0.5,
+      "rubric": "rubrics/composition.json",
+      "verified": false,
+      "note": "具体题型与分值以学校年级测评为准"
+    },
+    {
+      "id": "math",
+      "name": "数学",
+      "full_score": 100,
+      "score_step": 0.5,
+      "verified": false,
+      "note": "含口算、概念应用与解题步骤复核"
+    },
+    {
+      "id": "english",
+      "name": "英语",
+      "full_score": 100,
+      "score_step": 0.5,
+      "optional": true,
+      "verified": false,
+      "note": "三年级起常见开设，以当地学校安排为准"
+    }
+  ],
+  "exam": {
+    "full_score": 100,
+    "score_unit": "分（校内参考）",
+    "official_note": "无全国统一大考，以各校单元测、期中与期末安排为准",
+    "verified": false,
+    "sections": [
+      {
+        "id": "unit_quiz",
+        "name": "单元练习",
+        "minutes": 30,
+        "full_score": 100,
+        "verified": false,
+        "note": "随堂或单元收尾检测，时长按年级调整"
+      },
+      {
+        "id": "midterm",
+        "name": "期中测评",
+        "minutes": 60,
+        "full_score": 100,
+        "verified": false,
+        "note": "以学校教务通知为准"
+      },
+      {
+        "id": "final",
+        "name": "期末综合",
+        "minutes": 60,
+        "full_score": 100,
+        "verified": false,
+        "note": "以学校教务通知为准"
+      }
+    ]
+  },
+  "calendar": {
+    "kind": "school_term",
+    "next_cycle_hint": "可在课程设置中添加学校期中、期末或单元测日期",
+    "known_dates": [
+      {
+        "date": "2027-01-15",
+        "what": "秋季学期期末参考窗口（以学校通知为准）",
+        "verified": false,
+        "source": "校历通用估算，未核实单校日期"
+      },
+      {
+        "date": "2027-04-20",
+        "what": "春季学期期中参考窗口（以学校通知为准）",
+        "verified": false,
+        "source": "校历通用估算，未核实单校日期"
+      },
+      {
+        "date": "2027-06-25",
+        "what": "春季学期期末参考窗口（以学校通知为准）",
+        "verified": false,
+        "source": "校历通用估算，未核实单校日期"
+      }
+    ]
+  },
+  "modules": {
+    "recency": {
+      "unit": "year",
+      "half_life": 2,
+      "missing_offset": 3,
+      "trend_min_units": 3,
+      "trend_slope": 0.005,
+      "stale_warning_years": 2
+    },
+    "school_calendar": {
+      "supports_custom_exams": true,
+      "default_exam_kinds": ["unit_quiz", "midterm", "final"],
+      "replan_on_date_change": true
+    },
+    "dictation": {
+      "pause_ms": 4500,
+      "repeat": 2,
+      "photo_grading": true,
+      "confirm_uncertain_chars": true,
+      "subjects": ["chinese", "english"]
+    },
+    "recitation": {
+      "min_confidence": 0.72,
+      "audio_persistence": "never",
+      "low_confidence_policy": "mark_unclear_not_wrong",
+      "local_asr_required": true,
+      "subjects": ["chinese", "english"]
+    },
+    "rubric_grading": {
+      "by_subject": {
+        "chinese": "rubrics/composition.json"
+      },
+      "max_rewrite": "sentence",
+      "require_evidence_quotes": true,
+      "support_resubmit_diff": true
+    },
+    "source_cloze": {
+      "verbatim_check": true,
+      "segment_unit": "sentence",
+      "subjects": ["chinese"]
+    }
+  },
+  "interview_slots": [
+    "grade",
+    "subject_id",
+    "school_exams",
+    "weekly_days",
+    "session_minutes",
+    "self_level"
+  ],
+  "session_minutes_default": 20,
+  "micro_check_minutes": 3,
+  "suggested_tutors": [
+    "tutor-panda",
+    "tutor-rabbit",
+    "tutor-hero",
+    "tutor-robot",
+    "tutor-xuechuan",
+    "tutor-chutang",
+    "tutor-lumian"
+  ],
+  "ui_experience": {
+    "gamification_default": true,
+    "show_streak_breaks": false,
+    "weekly_goal_days_default": 5,
+    "voice_first": true,
+    "read_aloud_default": true,
+    "pomodoro_work_minutes": 15,
+    "pomodoro_break_minutes": 5,
+    "peer_leaderboard_default": false
+  },
+  "copy": {
+    "practice_exam": "单元小测练",
+    "countdown_label": "距离下次校内小测",
+    "study_action": "开始今天的小课",
+    "homework_check": "拍一拍作业来检查",
+    "dictation_action": "听写生字词",
+    "recitation_action": "背给老师听",
+    "unverified_date_hint": "以学校实际通知日期为准"
+  },
+  "sources": [
+    {
+      "what": "义务教育新课标同步导向参考",
+      "url": "https://www.nantong.gov.cn/ntsjyj/upload/78220686-c2b1-4e89-a85b-3971230c7795.pdf",
+      "note": "参考2022版义务教育课程标准教考衔接方向；具体各校校历与测评安排需由用户自行填写",
+      "verified": false,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

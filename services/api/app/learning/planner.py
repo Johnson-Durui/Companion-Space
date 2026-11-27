@@ -69,6 +69,57 @@ def build_plan(
     normalized = {key: weight / total_weight for key, weight in adjusted.items()}
     eligible = {key: replace(point, weight=normalized[key]) for key, point in eligible.items()}
     dates = _study_dates(today, exam_date, set(weekly_days)) if exam_date and exam_date > today else []
+    if exam_date is not None and 0 <= (exam_date - today).days <= 3:
+        focus_kps = [
+            key
+            for key, _ in sorted(
+                eligible.items(),
+                key=lambda pair: (-pair[1].value, pair[1].order, pair[0]),
+            )[:6]
+        ]
+        review_schedule = dates or [
+            today + timedelta(days=offset)
+            for offset in range(1, max(1, (exam_date - today).days) + 1)
+        ]
+        if exam_date == today:
+            review_schedule = [today]
+        items = []
+        if focus_kps or has_practice:
+            review_kps = focus_kps or sorted(has_practice)[:6]
+            items.append({
+                "kind": "review",
+                "kp_ids": review_kps,
+                "title": "Final review",
+                "est_minutes": session_minutes,
+                "why": [
+                    {
+                        "kp_id": key,
+                        "weight": round(eligible[key].weight, 4),
+                        "mastery": round(eligible[key].probability, 4),
+                    }
+                    for key in review_kps
+                    if key in eligible
+                ],
+            })
+        if has_mock:
+            items.append({
+                "kind": "mock",
+                "kp_ids": [],
+                "title": "Practice exam",
+                "est_minutes": session_minutes,
+            })
+        for idx, item in enumerate(items):
+            slot_date = review_schedule[min(idx, len(review_schedule) - 1)]
+            item["scheduled_date"] = slot_date.isoformat()
+        deferred = list(eligible.keys())
+        return {
+            "items": items,
+            "deferred": deferred,
+            "deferred_weight": round(sum(eligible[key].weight for key in deferred), 4),
+            "over_capacity": False,
+            "capacity_minutes": round(len(review_schedule) * session_minutes * 0.65),
+            "final_review_only": True,
+        }
     capacity = len(dates) * session_minutes * 0.65 if dates else None
     selected, selection_order = set(), []
     remaining = capacity

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "cet6-translation",
+  "track_id": "cet6",
+  "subject_id": "translation",
+  "title": "进阶段落汉译英点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "full",
+  "scale": {
+    "min": 0,
+    "max": 15,
+    "step": 1,
+    "unit": "原始分档（估分参考）"
+  },
+  "coaching_rules": [
+    "针对长难中文背景句给出主从句拆合改写对照",
+    "核查专有文化与社会议题术语的准确对应表达"
+  ],
+  "dimensions": [
+    {
+      "id": "semantic_precision",
+      "name": "原意精准度与完整度",
+      "weight_ratio": 0.4,
+      "focus": "准确处理抽象概念、数据趋势与隐含因果逻辑，不漏译关键词",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "信息零遗漏，概念与逻辑层次传达贴切" },
+        { "band": "中高档（10-12估分）", "summary": "主体准确，少量细微限定语翻译略偏" },
+        { "band": "中档（7-9估分）", "summary": "大致达意，但复杂句逻辑处理易失真" },
+        { "band": "待加强（0-6估分）", "summary": "漏译错译多，难以还原原文主旨" }
+      ]
+    },
+    {
+      "id": "english_restructuring",
+      "name": "句法重构与地道表达",
+      "weight_ratio": 0.35,
+      "focus": "善用主被动切换、非谓语和介词短语压缩中文长定语与流水句",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "译文自然凝练，完全符合英语信息重心排布" },
+        { "band": "中高档（10-12估分）", "summary": "结构较通顺，个别从句略显冗长" },
+        { "band": "中档（7-9估分）", "summary": "直译痕迹偏重，断句和主干选择欠妥" },
+        { "band": "待加强（0-6估分）", "summary": "逐词硬译，句法结构混乱" }
+      ]
+    },
+    {
+      "id": "accuracy_register",
+      "name": "语法准确与书面语域",
+      "weight_ratio": 0.25,
+      "focus": "术语拼写、时态一致、正式书面措辞与标点规范",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "语域端正，语法拼写几无瑕疵" },
+        { "band": "中高档（10-12估分）", "summary": "个别介词或时态小错，不干扰理解" },
+        { "band": "中档（7-9估分）", "summary": "多处语法或搭配错误，语域混杂口语" },
+        { "band": "待加强（0-6估分）", "summary": "错误频发，严重影响可读性" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的进阶段落翻译评价标准",
+      "note": "依据高阶汉译英教学通用指标编写，不含官方版权细则",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

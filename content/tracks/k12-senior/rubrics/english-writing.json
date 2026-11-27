@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "k12-senior-english-writing",
+  "track_id": "k12-senior",
+  "subject_id": "english",
+  "title": "应用文与读后续写点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "sentence",
+  "scale": {
+    "min": 0,
+    "max": 25,
+    "step": 0.5,
+    "unit": "分（估分参考）"
+  },
+  "coaching_rules": [
+    "区分应用文（要点+得体语气）与读后续写（情节协同+段首句衔接）",
+    "只提供句子级升级改写，不代写全文"
+  ],
+  "dimensions": [
+    {
+      "id": "task_plot_fit",
+      "name": "内容与情节协同",
+      "weight_ratio": 0.35,
+      "focus": "应用文覆盖全部要点且语域得体；续写紧扣原文伏笔与段首句",
+      "levels": [
+        { "band": "高档", "summary": "内容充实完整，续写人物性格与情节转折高度融洽" },
+        { "band": "中档", "summary": "基本完成写作任务，情节转折或细节略平淡" },
+        { "band": "待提升", "summary": "漏写要点或续写与前文设定脱节" }
+      ]
+    },
+    {
+      "id": "lexical_syntax",
+      "name": "词汇与句式丰富度",
+      "weight_ratio": 0.3,
+      "focus": "能自然运用恰当短语、动作细节词与多样复合句",
+      "levels": [
+        { "band": "高档", "summary": "选词地道生动，长短句搭配自然且不生硬堆砌" },
+        { "band": "中档", "summary": "词汇达意，句型偏单一或偶有生搬高级词" },
+        { "band": "待提升", "summary": "词汇贫乏，重复使用基础简单句" }
+      ]
+    },
+    {
+      "id": "cohesion_flow",
+      "name": "语篇衔接",
+      "weight_ratio": 0.2,
+      "focus": "指代清晰、逻辑连贯、段落之间自然呼应",
+      "levels": [
+        { "band": "高档", "summary": "过渡自然流畅，指代与时间线索始终清楚" },
+        { "band": "中档", "summary": "整体连贯，局部衔接略显生硬" },
+        { "band": "待提升", "summary": "句子割裂，缺少有效衔接手段" }
+      ]
+    },
+    {
+      "id": "accuracy",
+      "name": "语言准确度",
+      "weight_ratio": 0.15,
+      "focus": "时态、非谓语、从句语法与拼写准确",
+      "levels": [
+        { "band": "高档", "summary": "语法扎实，仅极偶发小错且不干扰语义" },
+        { "band": "中档", "summary": "存在少量语法或拼写错误，基本不影响理解" },
+        { "band": "待提升", "summary": "语法失误较多，导致多处语义不清" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的高中英语写作点评标准",
+      "note": "综合应用文与读后续写常见教学要点自行编写，不含官方版权原文",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

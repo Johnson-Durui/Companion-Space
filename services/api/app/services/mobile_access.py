@@ -10,12 +10,14 @@ import socket
 from dataclasses import dataclass
 from threading import RLock
 from time import monotonic
+from typing import Literal
 
 from app.core.config import Settings
 from app.services.qr_svg import encode_qr_modules
 
 PAIR_TTL_SECONDS = 600
 MAX_FAILED_PAIR_ATTEMPTS = 5
+PairingRole = Literal["owner", "parent_ro"]
 
 _RFC1918_NETS = (
     ipaddress.ip_network("10.0.0.0/8"),
@@ -135,6 +137,7 @@ class _PairingTicket:
     token_plain: str
     token_hash: str
     expires_at: float
+    role: PairingRole = "owner"
     failed_attempts: int = 0
     locked_out: bool = False
 
@@ -147,6 +150,8 @@ class MobileAccessService:
         self._mutex = RLock()
         self._ticket: _PairingTicket | None = None
         self._qr_cache: tuple[str, list[str]] | None = None
+        self._parent_ticket: _PairingTicket | None = None
+        self._parent_qr_cache: tuple[str, list[str]] | None = None
         self._local_mdns_host: str | None = None
         try:
             hn = socket.gethostname().strip().lower()
@@ -162,7 +167,7 @@ class MobileAccessService:
     def _hash(self, raw: str) -> str:
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
-    def _new_ticket(self) -> _PairingTicket:
+    def _new_ticket(self, *, role: PairingRole = "owner") -> _PairingTicket:
         pin = f"{secrets.randbelow(1_000_000):06d}"
         token = secrets.token_urlsafe(32)
         return _PairingTicket(
@@ -171,6 +176,7 @@ class MobileAccessService:
             token_plain=token,
             token_hash=self._hash(token),
             expires_at=monotonic() + PAIR_TTL_SECONDS,
+            role=role,
         )
 
     def _ensure_active_ticket_locked(self) -> _PairingTicket:
@@ -226,48 +232,127 @@ class MobileAccessService:
         with self._mutex:
             if not self.enabled:
                 raise LanAccessDisabledError("Mobile LAN access mode is not enabled.")
-            self._ticket = self._new_ticket()
+            self._ticket = self._new_ticket(role="owner")
             self._qr_cache = None
 
-    def consume_pairing(self, *, pin: str | None = None, token: str | None = None) -> None:
+    def clear_parent_pairing(self) -> None:
+        with self._mutex:
+            self._parent_ticket = None
+            self._parent_qr_cache = None
+
+    def _ticket_matches(
+        self,
+        ticket: _PairingTicket,
+        *,
+        pin: str | None = None,
+        token: str | None = None,
+    ) -> bool:
+        if token is not None:
+            cleaned_token = token.strip()
+            if cleaned_token and ticket.token_hash:
+                return hmac.compare_digest(self._hash(cleaned_token), ticket.token_hash)
+            return False
+        if pin is not None:
+            cleaned_pin = "".join(ch for ch in pin if ch.isdigit())
+            if len(cleaned_pin) == 6 and ticket.pin_hash:
+                return hmac.compare_digest(self._hash(cleaned_pin), ticket.pin_hash)
+        return False
+
+    def _record_failed_attempt_locked(self, ticket: _PairingTicket) -> bool:
+        ticket.failed_attempts += 1
+        if ticket.failed_attempts >= MAX_FAILED_PAIR_ATTEMPTS:
+            ticket.locked_out = True
+            ticket.pin_plain = ""
+            ticket.token_plain = ""
+            ticket.pin_hash = ""
+            ticket.token_hash = ""
+            if ticket.role == "parent_ro":
+                self._parent_qr_cache = None
+            else:
+                self._qr_cache = None
+            return True
+        return False
+
+    def _consume_ticket_locked(
+        self,
+        ticket: _PairingTicket | None,
+        *,
+        pin: str | None = None,
+        token: str | None = None,
+    ) -> _PairingTicket:
+        if ticket is None:
+            raise PairingCodeInvalidError("Pairing code is invalid or expired.")
+        if ticket.locked_out:
+            raise PairingRateLimitedError("Too many invalid pairing attempts. Refresh the code on desktop.")
+        if monotonic() >= ticket.expires_at:
+            raise PairingCodeInvalidError("Pairing code has expired. Refresh the code on desktop.")
+
+        if not self._ticket_matches(ticket, pin=pin, token=token):
+            if self._record_failed_attempt_locked(ticket):
+                raise PairingRateLimitedError(
+                    "Too many invalid pairing attempts. Refresh the code on desktop."
+                )
+            raise PairingCodeInvalidError("Pairing code is invalid or expired.")
+        return ticket
+
+    def consume_pairing(
+        self,
+        *,
+        pin: str | None = None,
+        token: str | None = None,
+        role: PairingRole | None = None,
+    ) -> PairingRole:
         with self._mutex:
             if not self.enabled:
                 raise LanAccessDisabledError("Mobile LAN access mode is not enabled.")
-            ticket = self._ticket
-            if ticket is None:
+
+            if role == "parent_ro":
+                self._consume_ticket_locked(self._parent_ticket, pin=pin, token=token)
+                self._parent_ticket = None
+                self._parent_qr_cache = None
+                return "parent_ro"
+
+            if role == "owner":
+                self._consume_ticket_locked(self._ticket, pin=pin, token=token)
+                # Single-use: immediately rotate so the consumed QR/PIN cannot be replayed.
+                self._ticket = self._new_ticket(role="owner")
+                self._qr_cache = None
+                return "owner"
+
+            # role is None: evaluate every active unlocked ticket; charge every checked
+            # ticket on mismatch so omitting `role` can never bypass lockout on parent_ro.
+            candidates = [t for t in (self._parent_ticket, self._ticket) if t is not None]
+            if not candidates:
                 raise PairingCodeInvalidError("Pairing code is invalid or expired.")
-            if ticket.locked_out:
-                raise PairingRateLimitedError("Too many invalid pairing attempts. Refresh the code on desktop.")
-            if monotonic() >= ticket.expires_at:
-                raise PairingCodeInvalidError("Pairing code has expired. Refresh the code on desktop.")
 
-            matched = False
-            if token is not None:
-                cleaned_token = token.strip()
-                if cleaned_token:
-                    matched = hmac.compare_digest(self._hash(cleaned_token), ticket.token_hash)
-            elif pin is not None:
-                cleaned_pin = "".join(ch for ch in pin if ch.isdigit())
-                if len(cleaned_pin) == 6:
-                    matched = hmac.compare_digest(self._hash(cleaned_pin), ticket.pin_hash)
-
-            if not matched:
-                ticket.failed_attempts += 1
-                if ticket.failed_attempts >= MAX_FAILED_PAIR_ATTEMPTS:
-                    ticket.locked_out = True
-                    ticket.pin_plain = ""
-                    ticket.token_plain = ""
-                    ticket.pin_hash = ""
-                    ticket.token_hash = ""
-                    self._qr_cache = None
+            now = monotonic()
+            open_candidates = [t for t in candidates if not t.locked_out and now < t.expires_at]
+            if not open_candidates:
+                if any(t.locked_out for t in candidates):
                     raise PairingRateLimitedError(
                         "Too many invalid pairing attempts. Refresh the code on desktop."
                     )
-                raise PairingCodeInvalidError("Pairing code is invalid or expired.")
+                raise PairingCodeInvalidError("Pairing code has expired. Refresh the code on desktop.")
 
-            # Single-use: immediately rotate so the consumed QR/PIN cannot be replayed.
-            self._ticket = self._new_ticket()
-            self._qr_cache = None
+            for candidate in open_candidates:
+                if self._ticket_matches(candidate, pin=pin, token=token):
+                    if candidate.role == "parent_ro":
+                        self._parent_ticket = None
+                        self._parent_qr_cache = None
+                        return "parent_ro"
+                    self._ticket = self._new_ticket(role="owner")
+                    self._qr_cache = None
+                    return "owner"
+
+            triggered_lockout = False
+            for candidate in open_candidates:
+                if self._record_failed_attempt_locked(candidate):
+                    triggered_lockout = True
+            if triggered_lockout or any(t.locked_out for t in candidates):
+                raise PairingRateLimitedError(
+                    "Too many invalid pairing attempts. Refresh the code on desktop."
+                )
+            raise PairingCodeInvalidError("Pairing code is invalid or expired.")
 
     def _qr_for_url(self, url: str) -> list[str]:
         if self._qr_cache is not None and self._qr_cache[0] == url:
@@ -275,6 +360,86 @@ class MobileAccessService:
         modules = encode_qr_modules(url)
         self._qr_cache = (url, modules)
         return modules
+
+    def _parent_qr_for_url(self, url: str) -> list[str]:
+        if self._parent_qr_cache is not None and self._parent_qr_cache[0] == url:
+            return self._parent_qr_cache[1]
+        modules = encode_qr_modules(url)
+        self._parent_qr_cache = (url, modules)
+        return modules
+
+    def create_parent_pairing(
+        self,
+        *,
+        request_scheme: str,
+        request_port: int | None,
+        active_parent_sessions: int,
+    ) -> dict:
+        with self._mutex:
+            if not self.enabled:
+                raise LanAccessDisabledError("Mobile LAN access mode is not enabled.")
+            self._parent_ticket = self._new_ticket(role="parent_ro")
+            self._parent_qr_cache = None
+            return self.build_parent_status(
+                include_secret=True,
+                request_scheme=request_scheme,
+                request_port=request_port,
+                active_parent_sessions=active_parent_sessions,
+            )
+
+    def build_parent_status(
+        self,
+        *,
+        include_secret: bool,
+        request_scheme: str,
+        request_port: int | None,
+        active_parent_sessions: int,
+    ) -> dict:
+        candidates = discover_lan_ipv4_candidates(self._settings.lan_host_override)
+        lan_host = self._preferred_lan_host(candidates)
+        is_https = bool(self._settings.tls_enabled or request_scheme == "https")
+        scheme = "https" if is_https else "http"
+        port = request_port or self._settings.server_port
+        base_url = f"{scheme}://{lan_host}:{port}" if lan_host else None
+
+        pair_url: str | None = None
+        pair_pin: str | None = None
+        expires_in = 0
+        qr_modules: list[str] = []
+        locked_out = False
+        active_ticket = False
+
+        if self.enabled:
+            with self._mutex:
+                ticket = self._parent_ticket
+                if ticket is not None:
+                    now = monotonic()
+                    if not ticket.locked_out and ticket.expires_at <= now:
+                        self._parent_ticket = None
+                        self._parent_qr_cache = None
+                        ticket = None
+                if ticket is not None:
+                    locked_out = ticket.locked_out
+                    active_ticket = not ticket.locked_out
+                    if include_secret and not ticket.locked_out:
+                        expires_in = max(0, int(ticket.expires_at - monotonic()))
+                        pair_pin = ticket.pin_plain
+                        if base_url:
+                            pair_url = f"{base_url}/?pair={ticket.token_plain}&role=parent_ro"
+                            qr_modules = self._parent_qr_for_url(pair_url)
+
+        return {
+            "enabled": self.enabled,
+            "role": "parent_ro",
+            "active_ticket": active_ticket,
+            "base_url": base_url,
+            "pair_url": pair_url,
+            "pair_pin": pair_pin,
+            "expires_in_seconds": expires_in,
+            "pairing_locked": locked_out,
+            "qr_modules": qr_modules,
+            "active_parent_sessions": active_parent_sessions,
+        }
 
     def build_status(
         self,

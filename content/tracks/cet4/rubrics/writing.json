@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "cet4-writing",
+  "track_id": "cet4",
+  "subject_id": "writing",
+  "title": "短文写作点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "full",
+  "scale": {
+    "min": 0,
+    "max": 15,
+    "step": 1,
+    "unit": "原始分档（估分参考，换算报道分前）"
+  },
+  "coaching_rules": [
+    "明确给出估分区间并标注非官方常模换算",
+    "逐项摘引学生原句说明失分点，并提供对照改写与二次提交对比"
+  ],
+  "dimensions": [
+    {
+      "id": "relevance_completeness",
+      "name": "切题与内容完整",
+      "weight_ratio": 0.3,
+      "focus": "准确回应题干要求，观点明确、论据具体、词数达到基准线",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "紧扣题目要求，论述充分且例证贴合主题" },
+        { "band": "中高档（10-12估分）", "summary": "整体切题，要点齐全，局部展开略平实" },
+        { "band": "中档（7-9估分）", "summary": "基本回应主题，但部分论述偏泛或字数偏紧" },
+        { "band": "待加强（0-6估分）", "summary": "跑题明显或信息严重缺漏" }
+      ]
+    },
+    {
+      "id": "coherence_structure",
+      "name": "篇章结构与连贯",
+      "weight_ratio": 0.25,
+      "focus": "开头点题、主体分段清楚、过渡衔接自然",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "段落层次分明，逻辑衔接自然，收束呼应开头" },
+        { "band": "中高档（10-12估分）", "summary": "结构清晰，连接手段有效但略偏模板化" },
+        { "band": "中档（7-9估分）", "summary": "分段合理但句间逻辑衔接不够紧密" },
+        { "band": "待加强（0-6估分）", "summary": "条理松散，句子彼此孤立" }
+      ]
+    },
+    {
+      "id": "lexical_appropriateness",
+      "name": "词汇贴切度",
+      "weight_ratio": 0.2,
+      "focus": "搭配地道准确，避免中式直译与高频低级词重复",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "选词准确得体，能自然使用同义替换与常见固定搭配" },
+        { "band": "中高档（10-12估分）", "summary": "表达达意，偶有搭配不够地道之处" },
+        { "band": "中档（7-9估分）", "summary": "用词偏基础，中式直译时有出现" },
+        { "band": "待加强（0-6估分）", "summary": "词汇匮乏或大量误用影响理解" }
+      ]
+    },
+    {
+      "id": "grammar_accuracy",
+      "name": "语法与句式准确",
+      "weight_ratio": 0.25,
+      "focus": "基础语法零硬伤，能穿插使用定语从句、非谓语等多样结构",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "句式富于变化，语法扎实，仅极个别轻微笔误" },
+        { "band": "中高档（10-12估分）", "summary": "句意清楚，存在少量非严重语法错误" },
+        { "band": "中档（7-9估分）", "summary": "多处主谓一致、时态或从句结构错误" },
+        { "band": "待加强（0-6估分）", "summary": "频繁出现基础句法错误，阅读受阻" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的大学英语写作分维评价标准",
+      "note": "参考通用英语写作能力维度自行编写，不照抄考试委员会版权评分细则",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

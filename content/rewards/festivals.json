@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "deterministic_only": true,
+  "collectible": false,
+  "counts_toward_collection": false,
+  "grants_xp": false,
+  "description": "不计入收集完成度的节日、新起点与天气氛围彩蛋元数据；具体问候台词由提示词交由模型生成。",
+  "calendar_events": [
+    {
+      "id": "fest-new-year",
+      "kind": "festival",
+      "name": "元旦新岁",
+      "trigger": { "calendar": "gregorian", "month": 1, "day": 1, "window_days": 2 },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "warm-confetti-soft",
+      "ui_badge": "新年好",
+      "prompt_context_hint": "今天是元旦新年假期，用温暖轻快的口吻送上新一年学习祝福，不给压力"
+    },
+    {
+      "id": "fest-spring-festival",
+      "kind": "festival",
+      "name": "春节团圆",
+      "trigger": { "calendar": "lunar", "lunar_month": 1, "lunar_day": 1, "window_days": 7 },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "lantern-glow-soft",
+      "ui_badge": "新春大吉",
+      "prompt_context_hint": "正值春节期间，祝贺新年平安顺遂，肯定假期里仍抽空来看一眼的好习惯"
+    },
+    {
+      "id": "fest-spring-bloom",
+      "kind": "seasonal",
+      "name": "春日踏青",
+      "trigger": { "calendar": "gregorian", "month": 4, "day": 4, "window_days": 3 },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "petals-drift-subtle",
+      "ui_badge": "春光正好",
+      "prompt_context_hint": "清明与春暖花开时节，语气清爽明亮，提醒学完去窗边透透气"
+    },
+    {
+      "id": "fest-dragon-boat",
+      "kind": "festival",
+      "name": "端午安康",
+      "trigger": { "calendar": "lunar", "lunar_month": 5, "lunar_day": 5, "window_days": 2 },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "bamboo-breeze-subtle",
+      "ui_badge": "端午安康",
+      "prompt_context_hint": "端午节期间，轻松问候端午安康，鼓励稳扎稳打迎接六月学业节奏"
+    },
+    {
+      "id": "fest-mid-autumn",
+      "kind": "festival",
+      "name": "中秋明月",
+      "trigger": { "calendar": "lunar", "lunar_month": 8, "lunar_day": 15, "window_days": 2 },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "moonlight-shimmer",
+      "ui_badge": "中秋快乐",
+      "prompt_context_hint": "中秋佳节，以明月团圆营造宁静暖意，提醒早点收尾陪伴家人赏月"
+    },
+    {
+      "id": "fest-national-day",
+      "kind": "festival",
+      "name": "金秋长假",
+      "trigger": { "calendar": "gregorian", "month": 10, "day": 1, "window_days": 3 },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "autumn-leaves-subtle",
+      "ui_badge": "金秋愉快",
+      "prompt_context_hint": "国庆金秋假期，语气轻松明快，支持劳逸结合地完成少量复习"
+    },
+    {
+      "id": "fest-winter-solstice",
+      "kind": "seasonal",
+      "name": "冬至初雪",
+      "trigger": { "calendar": "gregorian", "month": 12, "day": 21, "window_days": 3 },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "gentle-snowfall",
+      "ui_badge": "冬至暖灯",
+      "prompt_context_hint": "冬至时节夜长天冷，以暖灯热茶般的陪伴感打招呼，提醒保暖护眼"
+    },
+    {
+      "id": "fresh-start-monday",
+      "kind": "fresh_start",
+      "name": "周一新起点",
+      "trigger": { "calendar": "weekday", "weekday": 1 },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "morning-beam",
+      "ui_badge": "新一周开始",
+      "prompt_context_hint": "周一新起点，中性积极地开启本周目标，绝不翻旧账或制造内疚感"
+    },
+    {
+      "id": "fresh-start-month",
+      "kind": "fresh_start",
+      "name": "月初新页",
+      "trigger": { "calendar": "month_day", "day": 1 },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "page-turn-glow",
+      "ui_badge": "新月份启程",
+      "prompt_context_hint": "每月一号，用翻开新笔记本的轻松氛围鼓励设定清晰小目标"
+    },
+    {
+      "id": "fresh-start-semester",
+      "kind": "fresh_start",
+      "name": "开学新章",
+      "trigger": { "calendar": "gregorian_multi", "dates": ["02-25", "09-01"], "window_days": 4 },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "sunlit-dust-motes",
+      "ui_badge": "新学期加油",
+      "prompt_context_hint": "新学期伊始，帮助学生把课程与校考日期理清，从第一小步轻松起步"
+    },
+    {
+      "id": "personal-birthday",
+      "kind": "personal_optional",
+      "name": "生日祝福",
+      "trigger": { "calendar": "profile_birthday_md" },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "birthday-spark-gentle",
+      "ui_badge": "生日快乐",
+      "prompt_context_hint": "学生填写了可选月日生日且今天恰好是生日，送上一句真挚简短的生日祝福"
+    },
+    {
+      "id": "milestone-exam-day-morning",
+      "kind": "exam_blessing",
+      "name": "考试日清晨祝福",
+      "trigger": { "calendar": "course_exam_date", "time_window": "morning" },
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "sunrise-calm-glow",
+      "ui_badge": "考试顺利",
+      "prompt_context_hint": "今天是课程目标考试日早晨，只做简短沉稳的语音祝福与一分钟深呼吸引导，不再加新题压力"
+    }
+  ],
+  "weather_overlays": [
+    {
+      "id": "weather-sunny-breeze",
+      "name": "晴朗微风",
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "sunbeam-sway",
+      "prefers_reduced_motion_fallback": "static-warm-tint",
+      "ui_badge": "晴窗微风"
+    },
+    {
+      "id": "weather-window-rain",
+      "name": "窗外细雨",
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "raindrop-glass-soft",
+      "prefers_reduced_motion_fallback": "static-cool-tint",
+      "ui_badge": "雨声伴读"
+    },
+    {
+      "id": "weather-golden-sunset",
+      "name": "晚霞余晖",
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "amber-horizon-glow",
+      "prefers_reduced_motion_fallback": "static-amber-tint",
+      "ui_badge": "落日余晖"
+    },
+    {
+      "id": "weather-gentle-snow",
+      "name": "静谧初雪",
+      "collectible": false,
+      "grants_xp": false,
+      "ambient_effect": "snowflakes-slow",
+      "prefers_reduced_motion_fallback": "static-frost-tint",
+      "ui_badge": "窗外初雪"
+    }
+  ]
+}

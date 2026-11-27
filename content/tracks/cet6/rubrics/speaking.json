@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "cet6-speaking",
+  "track_id": "cet6",
+  "subject_id": "speaking",
+  "title": "进阶英语口试点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "full",
+  "scale": {
+    "min": 0,
+    "max": 15,
+    "step": 0.5,
+    "unit": "分（估分参考，发音仅作粗估提示）"
+  },
+  "coaching_rules": [
+    "明确说明发音评分仅作粗估参考，不替代真人考官听判",
+    "录音不落盘，仅留存转写稿、分维反馈与示范改写"
+  ],
+  "dimensions": [
+    {
+      "id": "discourse_fluency",
+      "name": "论述流畅与延展",
+      "weight_ratio": 0.35,
+      "focus": "针对抽象社会或校园议题展开有条理的陈述与多轮讨论",
+      "levels": [
+        { "band": "A 档估分", "summary": "陈述逻辑清晰、举例自然，连续表达连贯有力" },
+        { "band": "B 档估分", "summary": "能清晰表达立场，追问环节偶有停顿组织语言" },
+        { "band": "C 档估分", "summary": "观点零散，较难在规定时间里展开说明" }
+      ]
+    },
+    {
+      "id": "lexical_syntax",
+      "name": "词汇与复杂句运用",
+      "weight_ratio": 0.35,
+      "focus": "词汇精确度较高，能自然运用从句、让步与对比结构表达观点",
+      "levels": [
+        { "band": "A 档估分", "summary": "表达丰富精准，句式灵活且错误极少" },
+        { "band": "B 档估分", "summary": "能自如沟通，复杂表达中偶见语法小误" },
+        { "band": "C 档估分", "summary": "过度依赖简单句与重复词汇" }
+      ]
+    },
+    {
+      "id": "interactive_depth",
+      "name": "思辨互动能力",
+      "weight_ratio": 0.15,
+      "focus": "能回应追问、权衡利弊并修正或补充自己的论点",
+      "levels": [
+        { "band": "A 档估分", "summary": "面对追问反应敏捷，能多角度补充回应" },
+        { "band": "B 档估分", "summary": "能围绕提问作答，拓展角度略有限" },
+        { "band": "C 档估分", "summary": "回应简短机械，易偏离问题焦点" }
+      ]
+    },
+    {
+      "id": "pronunciation_rough",
+      "name": "语音语调（粗估参考）",
+      "weight_ratio": 0.15,
+      "focus": "意群停顿、重音与吐字可懂度（模型粗估，仅供参考）",
+      "levels": [
+        { "band": "清晰", "summary": "表达清晰自然，意群节奏利于听者跟进" },
+        { "band": "基本可辨", "summary": "大意可懂，长句重音或尾音偶有含糊" },
+        { "band": "需练习", "summary": "多处识别不清，建议先做慢速逐句跟读" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的高阶英语口语训练评价维度",
+      "note": "依据口语讨论与陈述教学要点自主编写，不含官方版权原文",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

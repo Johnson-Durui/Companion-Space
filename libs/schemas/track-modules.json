@@ -1,0 +1,451 @@
+{
+  "$id": "https://companion-space.local/schemas/track-modules.json",
+  "schema_version": 1,
+  "title": "Companion Space Generic Track Capability Module Registry",
+  "description": "Registry and JSON Schema Draft 2020-12 parameter definitions for the 15 generic capability modules recognized by product code (G-I1).",
+  "modules": {
+    "recency": {
+      "id": "recency",
+      "title": "Exam Recency & Trend Weighting",
+      "category": "exam_intelligence",
+      "description": "Configures time-decay half-life, time unit (year, sitting, or season), missing-date offset, and trend detection thresholds.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "oneOf": [
+          {
+            "required": ["unit", "half_life"],
+            "additionalProperties": false,
+            "properties": {
+              "unit": { "type": "string", "enum": ["year", "sitting", "season"] },
+              "half_life": { "type": "number", "exclusiveMinimum": 0 },
+              "half_life_in": { "type": "string", "enum": ["unit", "year"] },
+              "missing_offset": { "type": "number", "minimum": 0, "default": 3 },
+              "trend_min_units": { "type": "integer", "minimum": 2, "default": 3 },
+              "trend_slope": { "type": "number", "exclusiveMinimum": 0, "default": 0.005 },
+              "stale_warning_years": { "type": "number", "exclusiveMinimum": 0, "default": 2 },
+              "sitting_month_offsets": {
+                "type": "object",
+                "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+              },
+              "season_ranges": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": { "type": "integer", "minimum": 1, "maximum": 12 }
+                }
+              }
+            }
+          },
+          {
+            "required": ["by_subject"],
+            "additionalProperties": false,
+            "properties": {
+              "by_subject": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": {
+                  "type": "object",
+                  "required": ["unit", "half_life"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "unit": { "type": "string", "enum": ["year", "sitting", "season"] },
+                    "half_life": { "type": "number", "exclusiveMinimum": 0 },
+                    "half_life_in": { "type": "string", "enum": ["unit", "year"] },
+                    "missing_offset": { "type": "number", "minimum": 0, "default": 3 },
+                    "trend_min_units": { "type": "integer", "minimum": 2, "default": 3 },
+                    "trend_slope": { "type": "number", "exclusiveMinimum": 0, "default": 0.005 },
+                    "stale_warning_years": { "type": "number", "exclusiveMinimum": 0, "default": 2 },
+                    "sitting_month_offsets": {
+                      "type": "object",
+                      "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+                    },
+                    "season_ranges": {
+                      "type": "array",
+                      "minItems": 2,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "items": { "type": "integer", "minimum": 1, "maximum": 12 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "region_match": {
+      "id": "region_match",
+      "title": "Region & Paper Variant Match Factor",
+      "category": "exam_intelligence",
+      "description": "Applies locality or paper-variant weighting factors to past exam papers.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["mode", "factors"],
+        "additionalProperties": false,
+        "properties": {
+          "mode": { "type": "string", "enum": ["none", "province", "city", "paper_variant"] },
+          "factors": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "zero_factor_behavior": {
+            "type": "string",
+            "enum": ["summary_only", "exclude"],
+            "default": "summary_only"
+          }
+        }
+      }
+    },
+    "breakpoints": {
+      "id": "breakpoints",
+      "title": "Reform & Syllabus Breakpoint Discounts",
+      "category": "exam_intelligence",
+      "description": "Applies multiplicative discounts to past papers predating curriculum, exam-format, or rule reforms; optionally overridden by enrollment local_reform_year.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["items"],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["before", "factor", "subjects"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                "before": { "type": "string", "pattern": "^\\d{4}(?:-\\d{2}-\\d{2})?$" },
+                "factor": { "type": "number", "minimum": 0, "maximum": 1 },
+                "subjects": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": { "type": "string", "minLength": 1 }
+                },
+                "reason": { "type": "string", "minLength": 1, "maxLength": 60 },
+                "verified": { "type": "boolean" }
+              }
+            }
+          },
+          "allow_enrollment_override": { "type": "boolean", "default": false },
+          "enrollment_override_factor": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.4 }
+        }
+      }
+    },
+    "multi_set_sitting": {
+      "id": "multi_set_sitting",
+      "title": "Multi-Set Sitting Aggregation",
+      "category": "exam_intelligence",
+      "description": "Merges multiple parallel paper sets from the same exam sitting into one unit so multi-set sittings are not over-counted (G-I3).",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["merge"],
+        "additionalProperties": false,
+        "properties": {
+          "merge": { "type": "string", "enum": ["mean"] },
+          "group_keys": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "set_field": { "type": "string", "minLength": 1, "default": "set_no" }
+        }
+      }
+    },
+    "version_gate": {
+      "id": "version_gate",
+      "title": "Rule Version Gate",
+      "category": "exam_intelligence",
+      "description": "Checks referenced rules/statutes against a version table; excludes superseded items everywhere and isolates unknown items from scoring/mastery (G-I4).",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["data", "unknown_policy"],
+        "additionalProperties": false,
+        "properties": {
+          "data": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\.\\.).+\\.json$" },
+          "unknown_policy": {
+            "type": "string",
+            "enum": ["exclude_from_scoring", "exclude_all"]
+          },
+          "superseded_policy": {
+            "type": "string",
+            "const": "exclude_all",
+            "default": "exclude_all"
+          },
+          "reverify_with_current_text": { "type": "boolean", "default": true }
+        }
+      }
+    },
+    "oral_exam": {
+      "id": "oral_exam",
+      "title": "Timed Oral Examiner Mode",
+      "category": "practice_specialty",
+      "description": "Runs multi-part timed oral exams with rubric feedback, estimated score ranges, and zero audio disk persistence (G-I14).",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["parts", "rubric"],
+        "additionalProperties": false,
+        "properties": {
+          "parts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["id", "talk_s"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "prep_s": { "type": "integer", "minimum": 0, "default": 0 },
+                "talk_s": { "type": "integer", "minimum": 5 },
+                "follow_up_s": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "rubric": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\.\\.).+\\.json$" },
+          "pronunciation_disclaimer": { "type": "boolean", "default": true },
+          "audio_persistence": { "type": "string", "const": "never", "default": "never" },
+          "question_bank_unit": { "type": "string", "enum": ["season", "sitting", "year"] }
+        }
+      }
+    },
+    "rubric_grading": {
+      "id": "rubric_grading",
+      "title": "Multi-Dimension Rubric Grading",
+      "category": "practice_specialty",
+      "description": "Grades essays, translations, and subjective responses using track-owned rubric definitions and bounded rewrite suggestions.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false,
+        "anyOf": [
+          { "required": ["rubric"] },
+          { "required": ["by_subject"] }
+        ],
+        "required": ["max_rewrite"],
+        "properties": {
+          "rubric": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\.\\.).+\\.json$" },
+          "by_subject": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^(?!/)(?!.*\\.\\.).+\\.json$"
+            }
+          },
+          "max_rewrite": { "type": "string", "enum": ["none", "sentence", "full"] },
+          "require_evidence_quotes": { "type": "boolean", "default": true },
+          "support_resubmit_diff": { "type": "boolean", "default": true }
+        }
+      }
+    },
+    "source_cloze": {
+      "id": "source_cloze",
+      "title": "Verbatim Source Cloze Cards",
+      "category": "practice_specialty",
+      "description": "Generates cloze review cards from authoritative user-imported source texts with strict code-verified verbatim answer checks.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["verbatim_check"],
+        "additionalProperties": false,
+        "properties": {
+          "verbatim_check": { "type": "boolean", "const": true },
+          "segment_unit": { "type": "string", "enum": ["article", "paragraph", "sentence", "stanza"] },
+          "subjects": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "dictation": {
+      "id": "dictation",
+      "title": "Read-Aloud Dictation & Photo Check",
+      "category": "practice_specialty",
+      "description": "Reads words or phrases with configurable writing pauses, then grades handwritten sheets with learner confirmation on uncertain characters.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["pause_ms", "repeat"],
+        "additionalProperties": false,
+        "properties": {
+          "pause_ms": { "type": "integer", "minimum": 500, "maximum": 30000 },
+          "repeat": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "photo_grading": { "type": "boolean", "default": true },
+          "confirm_uncertain_chars": { "type": "boolean", "default": true },
+          "subjects": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "recitation": {
+      "id": "recitation",
+      "title": "Local ASR Recitation Check",
+      "category": "practice_specialty",
+      "description": "Aligns spoken recitation against source passages via local ASR, marking low-confidence spans as unclear instead of wrong and never persisting audio (G-I14).",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["min_confidence"],
+        "additionalProperties": false,
+        "properties": {
+          "min_confidence": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+          "audio_persistence": { "type": "string", "const": "never", "default": "never" },
+          "low_confidence_policy": {
+            "type": "string",
+            "const": "mark_unclear_not_wrong",
+            "default": "mark_unclear_not_wrong"
+          },
+          "local_asr_required": { "type": "boolean", "default": true },
+          "subjects": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "listening_drill": {
+      "id": "listening_drill",
+      "title": "Intensive Listening & Shadowing Drill",
+      "category": "practice_specialty",
+      "description": "Supports sentence-by-sentence playback, multi-speed listening, dictation, and non-persisted shadowing over user-imported audio and transcripts.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["speeds", "sentence_split"],
+        "additionalProperties": false,
+        "properties": {
+          "speeds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "number", "minimum": 0.5, "maximum": 2.0 }
+          },
+          "sentence_split": { "type": "boolean" },
+          "shadowing_audio_persistence": { "type": "string", "const": "never", "default": "never" },
+          "dictation_mode": { "type": "boolean", "default": true }
+        }
+      }
+    },
+    "syllabus_diff": {
+      "id": "syllabus_diff",
+      "title": "Annual Syllabus Diff & Weight Rebalancing",
+      "category": "exam_intelligence",
+      "description": "Computes code-level textual diff across syllabus revisions before summarizing additions/removals and adjusting knowledge-point priority weights.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["new_boost", "removed_weight"],
+        "additionalProperties": false,
+        "properties": {
+          "new_boost": { "type": "number", "minimum": 1.0, "maximum": 3.0 },
+          "removed_weight": { "type": "number", "minimum": 0, "maximum": 1 },
+          "modified_boost": { "type": "number", "minimum": 1.0, "maximum": 2.5 },
+          "diff_first_in_code": { "type": "boolean", "const": true, "default": true }
+        }
+      }
+    },
+    "retake_advisor": {
+      "id": "retake_advisor",
+      "title": "Single-Section Retake Planner",
+      "category": "planning",
+      "description": "Evaluates whether retaking a single exam section within the official window yields the highest expected gain toward the target score.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["window_days"],
+        "additionalProperties": false,
+        "properties": {
+          "window_days": { "type": "integer", "minimum": 1, "maximum": 365 },
+          "score_step": { "type": "number", "exclusiveMinimum": 0 },
+          "eligible_sections": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "requires_full_computer_test": { "type": "boolean", "default": true }
+        }
+      }
+    },
+    "case_template": {
+      "id": "case_template",
+      "title": "Structured Case-Analysis Whiteboard Template",
+      "category": "practice_specialty",
+      "description": "Provides an ordered multi-step reasoning scaffold on the whiteboard for case analysis.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["steps"],
+        "additionalProperties": false,
+        "properties": {
+          "steps": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "oneOf": [
+                { "type": "string", "minLength": 1, "maxLength": 40 },
+                {
+                  "type": "object",
+                  "required": ["id", "label"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1, "maxLength": 32 },
+                    "label": { "type": "string", "minLength": 1, "maxLength": 24 },
+                    "hint": { "type": "string", "minLength": 1, "maxLength": 60 }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "school_calendar": {
+      "id": "school_calendar",
+      "title": "Multi-Date School Exam Calendar",
+      "category": "planning",
+      "description": "Enables multiple school-level exam milestones (unit quiz, monthly, midterm, final) as rolling planning anchors with one-click replanning.",
+      "params_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "supports_custom_exams": { "type": "boolean", "default": true },
+          "default_exam_kinds": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+          },
+          "replan_on_date_change": { "type": "boolean", "default": true }
+        }
+      }
+    }
+  }
+}

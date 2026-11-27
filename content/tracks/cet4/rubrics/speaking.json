@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "cet4-speaking",
+  "track_id": "cet4",
+  "subject_id": "speaking",
+  "title": "英语口试训练点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "full",
+  "scale": {
+    "min": 0,
+    "max": 15,
+    "step": 0.5,
+    "unit": "分（估分参考，发音仅作粗估提示）"
+  },
+  "coaching_rules": [
+    "明确提示：发音项仅依据转写与声学粗估，仅供参考",
+    "只保留转写文本与评分，不落盘原始录音",
+    "每项反馈附带学生口述原句与更自然的口语改写示范"
+  ],
+  "dimensions": [
+    {
+      "id": "fluency_task",
+      "name": "切题与流畅度",
+      "weight_ratio": 0.35,
+      "focus": "在规定时间内持续输出切题内容，停顿自然不频繁卡壳",
+      "levels": [
+        { "band": "A 档估分", "summary": "语速稳健，能紧扣话题展开并及时补充细节" },
+        { "band": "B 档估分", "summary": "基本完成陈述与问答，偶有找词停顿" },
+        { "band": "C 档估分", "summary": "停顿较多、内容简短，较难持续展开" }
+      ]
+    },
+    {
+      "id": "vocabulary_grammar",
+      "name": "用词与语法表现",
+      "weight_ratio": 0.35,
+      "focus": "用词自然贴合日常话题，时态与基础句型稳定",
+      "levels": [
+        { "band": "A 档估分", "summary": "词汇恰当多样，能自如组织复合句且失误少" },
+        { "band": "B 档估分", "summary": "能传达主要想法，句型偏单一或有轻微语法口误" },
+        { "band": "C 档估分", "summary": "表达受限于零散短语，语法失误影响理解" }
+      ]
+    },
+    {
+      "id": "interaction",
+      "name": "互动与应答连贯",
+      "weight_ratio": 0.15,
+      "focus": "能听懂追问并直接回应，在对话环节保持有效衔接",
+      "levels": [
+        { "band": "A 档估分", "summary": "回应敏捷贴题，能自然承接对方观点并延展" },
+        { "band": "B 档估分", "summary": "能理解问题并作答，互动承接略机械" },
+        { "band": "C 档估分", "summary": "答非所问或难以延续对话" }
+      ]
+    },
+    {
+      "id": "pronunciation_rough",
+      "name": "语音清晰度（粗估参考）",
+      "weight_ratio": 0.15,
+      "focus": "吐字清晰度与基本断句节奏（自动化评估仅作粗略参考）",
+      "levels": [
+        { "band": "清晰", "summary": "转写识别度高，重音与停顿不影响听辨" },
+        { "band": "基本可辨", "summary": "多数词句可懂，个别连读或重音需放慢打磨" },
+        { "band": "需练习", "summary": "多处识别困难，建议配合慢速跟读巩固单音与节奏" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的口语能力训练维度",
+      "note": "依据口语交流通用评估要素编写，不含官方版权原文",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

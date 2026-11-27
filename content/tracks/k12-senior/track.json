@@ -1,0 +1,292 @@
+{
+  "id": "k12-senior",
+  "schema_version": 1,
+  "name": "高中 / 高考",
+  "subtitle": "按卷别、新教材断点与专题突破",
+  "description": "区分全国卷与自主命题权重，支持新高考改革年份断点与校考重排",
+  "theme_band": "teen",
+  "learner_level": "senior",
+  "reserved_terms": [
+    "高考",
+    "新高考",
+    "全国卷"
+  ],
+  "grades": [10, 11, 12],
+  "variants": [
+    {
+      "id": "national-1",
+      "name": "全国Ⅰ卷",
+      "description": "2026网传11省采用，具体适用省份以当年教育部公告为准",
+      "regions": ["广东", "江苏", "浙江", "安徽", "福建", "江西", "山东", "河南", "河北", "湖北", "湖南"],
+      "verified": false
+    },
+    {
+      "id": "national-2",
+      "name": "全国Ⅱ卷",
+      "description": "2026网传17省区市采用，具体适用省份以当年教育部公告为准",
+      "regions": ["山西", "辽宁", "吉林", "黑龙江", "广西", "海南", "重庆", "贵州", "甘肃", "云南", "四川", "陕西", "内蒙古", "青海", "宁夏", "新疆", "西藏"],
+      "verified": false
+    },
+    {
+      "id": "autonomous-bj",
+      "name": "北京自主命题",
+      "description": "北京市自主命题卷",
+      "regions": ["北京"],
+      "verified": false
+    },
+    {
+      "id": "autonomous-sh",
+      "name": "上海自主命题",
+      "description": "上海市自主命题卷",
+      "regions": ["上海"],
+      "verified": false
+    },
+    {
+      "id": "autonomous-tj",
+      "name": "天津自主命题",
+      "description": "天津市自主命题卷",
+      "regions": ["天津"],
+      "verified": false
+    }
+  ],
+  "subjects": [
+    {
+      "id": "chinese",
+      "name": "语文",
+      "full_score": 150,
+      "score_step": 1,
+      "rubric": "rubrics/chinese-essay.json",
+      "verified": true
+    },
+    {
+      "id": "math",
+      "name": "数学",
+      "full_score": 150,
+      "score_step": 1,
+      "verified": true
+    },
+    {
+      "id": "english",
+      "name": "英语",
+      "full_score": 150,
+      "score_step": 0.5,
+      "rubric": "rubrics/english-writing.json",
+      "verified": true
+    },
+    {
+      "id": "physics",
+      "name": "物理",
+      "full_score": 100,
+      "score_step": 1,
+      "optional": true,
+      "verified": false,
+      "note": "选考科目，部分自主命题省市满分不同"
+    },
+    {
+      "id": "history",
+      "name": "历史",
+      "full_score": 100,
+      "score_step": 1,
+      "optional": true,
+      "verified": false
+    },
+    {
+      "id": "chemistry",
+      "name": "化学",
+      "full_score": 100,
+      "score_step": 1,
+      "optional": true,
+      "verified": false
+    },
+    {
+      "id": "biology",
+      "name": "生物",
+      "full_score": 100,
+      "score_step": 1,
+      "optional": true,
+      "verified": false
+    },
+    {
+      "id": "politics",
+      "name": "思想政治",
+      "full_score": 100,
+      "score_step": 1,
+      "optional": true,
+      "verified": false
+    },
+    {
+      "id": "geography",
+      "name": "地理",
+      "full_score": 100,
+      "score_step": 1,
+      "optional": true,
+      "verified": false
+    }
+  ],
+  "exam": {
+    "full_score": 750,
+    "score_unit": "分（常规总分参考）",
+    "official_note": "上海、海南等省市总分口径不同，请以本省教育考试院通知为准",
+    "verified": false,
+    "sections": [
+      {
+        "id": "chinese",
+        "name": "语文",
+        "minutes": 150,
+        "full_score": 150,
+        "verified": true
+      },
+      {
+        "id": "math",
+        "name": "数学",
+        "minutes": 120,
+        "full_score": 150,
+        "verified": true
+      },
+      {
+        "id": "english",
+        "name": "外语",
+        "minutes": 120,
+        "full_score": 150,
+        "verified": true
+      },
+      {
+        "id": "elective_single",
+        "name": "等级性选考单科",
+        "minutes": 75,
+        "full_score": 100,
+        "verified": false,
+        "note": "各省单科时长常见 75 或 90 分钟"
+      }
+    ]
+  },
+  "calendar": {
+    "kind": "fixed_annual",
+    "next_cycle_hint": "每年 6 月初举行，并可同步校内联考与模考日程",
+    "known_dates": [
+      {
+        "date": "2027-06-07",
+        "end_date": "2027-06-09",
+        "what": "2027年全国统考参考日期（以教育部公告为准）",
+        "verified": false,
+        "source": "历年6月7日起开考惯例，2027官方通知尚未发布"
+      }
+    ]
+  },
+  "modules": {
+    "recency": {
+      "unit": "year",
+      "half_life": 2,
+      "missing_offset": 3,
+      "trend_min_units": 3,
+      "trend_slope": 0.005,
+      "stale_warning_years": 2
+    },
+    "region_match": {
+      "mode": "paper_variant",
+      "factors": {
+        "same_variant": 1.0,
+        "other_national_variant": 0.6,
+        "autonomous_or_other_province": 0.3
+      },
+      "zero_factor_behavior": "summary_only"
+    },
+    "breakpoints": {
+      "items": [
+        {
+          "id": "new-gaokao-default",
+          "before": "2021",
+          "factor": 0.4,
+          "subjects": ["*"],
+          "reason": "本省新教材与新模式首考前旧卷打折，可在报名中指定年份",
+          "verified": false
+        }
+      ],
+      "allow_enrollment_override": true,
+      "enrollment_override_factor": 0.4
+    },
+    "school_calendar": {
+      "supports_custom_exams": true,
+      "default_exam_kinds": ["monthly", "midterm", "final", "joint_practice"],
+      "replan_on_date_change": true
+    },
+    "rubric_grading": {
+      "by_subject": {
+        "chinese": "rubrics/chinese-essay.json",
+        "english": "rubrics/english-writing.json"
+      },
+      "max_rewrite": "sentence",
+      "require_evidence_quotes": true,
+      "support_resubmit_diff": true
+    },
+    "recitation": {
+      "min_confidence": 0.78,
+      "audio_persistence": "never",
+      "low_confidence_policy": "mark_unclear_not_wrong",
+      "local_asr_required": true,
+      "subjects": ["chinese"]
+    },
+    "source_cloze": {
+      "verbatim_check": true,
+      "segment_unit": "sentence",
+      "subjects": ["chinese", "politics", "history"]
+    }
+  },
+  "interview_slots": [
+    "grade",
+    "exam_variant",
+    "region",
+    "subject_id",
+    "school_exams",
+    "exam_date",
+    "target_score",
+    "weekly_days",
+    "session_minutes",
+    "self_level"
+  ],
+  "session_minutes_default": 40,
+  "micro_check_minutes": 4,
+  "suggested_tutors": [
+    "tutor-lingyao",
+    "tutor-sufeiyu",
+    "tutor-guqingyan",
+    "tutor-tangling",
+    "tutor-xuechuan",
+    "tutor-qingheng",
+    "tutor-lanyin"
+  ],
+  "ui_experience": {
+    "gamification_default": true,
+    "show_streak_breaks": true,
+    "weekly_goal_days_default": 4,
+    "voice_first": false,
+    "read_aloud_default": false,
+    "pomodoro_work_minutes": 25,
+    "pomodoro_break_minutes": 5,
+    "sprint_window_days": 30,
+    "peer_leaderboard_default": true
+  },
+  "copy": {
+    "practice_exam": "限时套卷模考",
+    "countdown_label": "距离目标考试",
+    "study_action": "进入今日专题突破",
+    "variant_hint": "同卷别真题权重最高，异卷按系数折算",
+    "unverified_date_hint": "卷别归属与考试日期以官方通知为准"
+  },
+  "sources": [
+    {
+      "what": "2026年全国卷别网络整理（网易）",
+      "url": "https://m.163.com/dy/article/KV2L574U0516BMPB.html",
+      "note": "非教育部正式发文，适用省份列表标为待核实",
+      "verified": false,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "2026年卷别汇总报道（中国教育在线）",
+      "url": "https://www.eol.cn/kaoshi/gaokao/gkzx/202606/t20260607_2742041.shtml",
+      "note": "分省新教材落地年份请以报名项 local_reform_year 覆盖",
+      "verified": false,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

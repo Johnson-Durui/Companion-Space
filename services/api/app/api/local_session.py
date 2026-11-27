@@ -6,7 +6,13 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
-from app.api.deps import ServiceContainer, get_container, require_owner
+from app.api.deps import (
+    ServiceContainer,
+    SessionPrincipal,
+    get_container,
+    require_owner,
+    require_roles,
+)
 from app.services.browser_session import (
     CSRF_COOKIE_NAME,
     OWNER_COOKIE_NAME,
@@ -14,7 +20,7 @@ from app.services.browser_session import (
     set_browser_session_cookies,
 )
 from app.services.mobile_access import MobilePairingError, is_private_lan_ip
-from app.services.vault import KeyStorage, VaultStatus
+from app.services.vault import KeyStorage, OwnerTokenState, SessionRole, VaultStatus
 
 router = APIRouter()
 
@@ -26,10 +32,17 @@ class LocalSessionStatus(BaseModel):
     warning: str | None
 
 
+class SessionIdentity(BaseModel):
+    role: str
+    scope: str | None = None
+    read_only: bool = False
+
+
 class PairMobileRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pin: str | None = Field(default=None, min_length=6, max_length=12)
     token: str | None = Field(default=None, min_length=8, max_length=256)
+    role: Literal["owner", "parent_ro"] | None = None
 
 
 class UnlockRequest(BaseModel):
@@ -106,15 +119,36 @@ def _state(status: VaultStatus) -> LocalSessionStatus:
 
 def _complete_session(
     request: Request, response: Response, container: ServiceContainer,
-    *, replace: bool = False, session_prefix: str = "", samesite: Literal["strict", "lax"] = "strict",
+    *,
+    replace: bool = False,
+    allow_issue: bool = True,
+    session_prefix: str = "",
+    role: SessionRole = "owner",
+    samesite: Literal["strict", "lax"] = "strict",
 ) -> LocalSessionStatus:
     state = _state(container.vault.status())
     response.headers["Cache-Control"] = "no-store"
     if state.state == "ready":
         cookie = request.cookies.get(OWNER_COOKIE_NAME, "")
         token = container.vault.unprotect_browser_token(cookie) if cookie else None
-        if replace or token is None or not container.vault.validate_owner_token(token):
-            token = container.vault.issue_owner_token(session_prefix=session_prefix)
+        existing_valid = False
+        if token is not None:
+            token_state, existing_session = container.vault.resolve_session(token)
+            existing_valid = (
+                token_state is OwnerTokenState.valid
+                and existing_session is not None
+                and existing_session.role == role
+            )
+        if replace or token is None or not existing_valid:
+            if not allow_issue:
+                vault_status = container.vault.status()
+                return LocalSessionStatus(
+                    state="pairing_required",
+                    password_enabled=vault_status.password_enabled,
+                    key_storage=vault_status.key_storage,
+                    warning=None,
+                )
+            token = container.vault.issue_owner_token(session_prefix=session_prefix, role=role)
         elif request.cookies.get(CSRF_COOKIE_NAME):
             return state
         set_browser_session_cookies(
@@ -135,15 +169,25 @@ def bootstrap(
     if _is_loopback_request(request):
         require_local_http(request, container)
         container.vault.bootstrap()
-        return _complete_session(request, response, container)
+        return _complete_session(request, response, container, role="owner", allow_issue=True)
 
     if _is_lan_request(request, container):
         _require_lan_or_local_origin(request, container)
         response.headers["Cache-Control"] = "no-store"
         cookie = request.cookies.get(OWNER_COOKIE_NAME, "")
         token = container.vault.unprotect_browser_token(cookie) if cookie else None
-        if token is not None and container.vault.validate_owner_token(token):
-            return _complete_session(request, response, container, samesite="lax")
+        if token is not None:
+            token_state, session = container.vault.resolve_session(token)
+            if token_state is OwnerTokenState.valid and session is not None:
+                session_role: SessionRole = "parent_ro" if session.role == "parent_ro" else "owner"
+                return _complete_session(
+                    request,
+                    response,
+                    container,
+                    role=session_role,
+                    allow_issue=False,
+                    samesite="lax",
+                )
         vault_status = container.vault.status()
         return LocalSessionStatus(
             state="pairing_required",
@@ -153,7 +197,7 @@ def bootstrap(
         )
 
     require_local_http(request, container)
-    return _complete_session(request, response, container)
+    return _complete_session(request, response, container, role="owner", allow_issue=True)
 
 
 @router.post("/session/pair", response_model=LocalSessionStatus)
@@ -190,7 +234,11 @@ def pair_mobile_session(
         )
 
     try:
-        container.mobile_access.consume_pairing(pin=body.pin, token=body.token)
+        paired_role = container.mobile_access.consume_pairing(
+            pin=body.pin,
+            token=body.token,
+            role=body.role,
+        )
     except MobilePairingError as exc:
         raise HTTPException(
             exc.status_code,
@@ -206,13 +254,28 @@ def pair_mobile_session(
         )
 
     is_local = _is_loopback_request(request)
+    session_prefix = "parent:" if paired_role == "parent_ro" else "mobile:"
     return _complete_session(
         request,
         response,
         container,
         replace=True,
-        session_prefix="mobile:",
+        session_prefix=session_prefix,
+        role=paired_role,
         samesite="strict" if is_local else "lax",
+    )
+
+
+@router.get("/session/me", response_model=SessionIdentity)
+def session_identity(
+    response: Response,
+    principal: SessionPrincipal = Depends(require_roles("owner", "parent_ro")),
+) -> SessionIdentity:
+    response.headers["Cache-Control"] = "no-store"
+    return SessionIdentity(
+        role=principal.role,
+        scope=principal.scope,
+        read_only=principal.role == "parent_ro",
     )
 
 

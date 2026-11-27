@@ -14,9 +14,30 @@ HAN_PATTERN = (
 )
 HAN = re.compile(HAN_PATTERN)
 TS_EXTENSIONS = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}
-PYTHON_FEATURES = {"teaching", "learning", "analysis", "voice"}
-WEB_FEATURES = {"classroom", "learner", "plan", "review"}
+PYTHON_FEATURES = {
+    "teaching",
+    "learning",
+    "analysis",
+    "voice",
+    "tracks",
+    "supervision",
+    "compete",
+    "specialties",
+    "scenes",
+}
+WEB_FEATURES = {
+    "classroom",
+    "learner",
+    "plan",
+    "review",
+    "focus",
+    "compete",
+    "specialties",
+    "analysis",
+}
 PROMPTS = Path("libs/prompts/v3")
+TRACKS_DIR = Path("content/tracks")
+ASCII_TERM = re.compile(r"^[A-Za-z0-9_-]+$")
 LOCALES = (
     "services/api/app/i18n/zh-CN.json",
     "apps/web/src/locales/zh-CN.json",
@@ -130,6 +151,30 @@ def locale_entries(value):
             yield from locale_entries(entry)
 
 
+def load_track_reserved_terms(root: Path) -> list[tuple[str, re.Pattern[str] | None]]:
+    """Load track IDs and reserved_terms from content/tracks/*/track.json for G-I1."""
+    tracks_root = root / TRACKS_DIR
+    if not tracks_root.is_dir():
+        return []
+    terms: set[str] = set()
+    for track_file in sorted(tracks_root.glob("*/track.json")):
+        data = json.loads(read_text(track_file))
+        track_id = data.get("id")
+        if isinstance(track_id, str) and track_id.strip():
+            terms.add(track_id.strip())
+        for term in data.get("reserved_terms") or []:
+            if isinstance(term, str) and term.strip():
+                terms.add(term.strip())
+    compiled: list[tuple[str, re.Pattern[str] | None]] = []
+    for term in sorted(terms):
+        if ASCII_TERM.match(term):
+            pattern = re.compile(rf"(?<![A-Za-z0-9]){re.escape(term)}(?![A-Za-z0-9])", re.IGNORECASE)
+            compiled.append((term, pattern))
+        else:
+            compiled.append((term, None))
+    return compiled
+
+
 def check_repository(root: Path) -> list[str]:
     allowlist = load_allowlist(root / "scripts/no_fakes_allowlist.txt")
     terms = {
@@ -138,6 +183,7 @@ def check_repository(root: Path) -> list[str]:
         for line in read_text(file).splitlines()
         if line.strip()
     }
+    track_terms = load_track_reserved_terms(root)
     registry = root / PROMPTS / "variables.json"
     variables = json.loads(read_text(registry)) if registry.is_file() else {}
     if not isinstance(variables, dict):
@@ -155,6 +201,10 @@ def check_repository(root: Path) -> list[str]:
         for term in sorted(terms):
             if term in source:
                 problems.append(f"{path}: forbidden topic term {term!r}")
+        for track_term, pattern in track_terms:
+            hit = bool(pattern.search(source)) if pattern is not None else (track_term in source)
+            if hit:
+                problems.append(f"{path}: G-I1 track id or reserved term {track_term!r}")
         if relative.is_relative_to(PROMPTS) and relative != PROMPTS / "variables.json":
             for name in sorted(set(PLACEHOLDER.findall(source)) - variables.keys()):
                 problems.append(f"{path}: unregistered prompt variable {name!r}")

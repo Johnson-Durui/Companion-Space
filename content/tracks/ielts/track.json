@@ -1,0 +1,256 @@
+{
+  "id": "ielts",
+  "schema_version": 1,
+  "name": "雅思",
+  "subtitle": "A/G类机考训练、题季口语考官与单科重考军师",
+  "description": "口语按1/5/9月题季加权，支持四维估分、精听跟读与60天单科重考测算",
+  "theme_band": "adult",
+  "learner_level": "undergrad",
+  "reserved_terms": [
+    "雅思",
+    "IELTS",
+    "换题季",
+    "单科重考"
+  ],
+  "grades": null,
+  "variants": [
+    {
+      "id": "academic",
+      "name": "A 类（学术类）",
+      "description": "适用于留学与学术深造，阅读偏学术文章，写作 Task 1 为图表说明",
+      "verified": true
+    },
+    {
+      "id": "general",
+      "name": "G 类（培训类）",
+      "description": "适用于工作与移民路径，写作 Task 1 为书信应用文",
+      "verified": true
+    }
+  ],
+  "subjects": [
+    {
+      "id": "listening",
+      "name": "听力",
+      "full_score": 9,
+      "score_step": 0.5,
+      "verified": true,
+      "note": "共40题，原始答对题数换算为0-9分档估分"
+    },
+    {
+      "id": "reading",
+      "name": "阅读",
+      "full_score": 9,
+      "score_step": 0.5,
+      "verified": true,
+      "note": "共40题，A类与G类换算梯度略有差异"
+    },
+    {
+      "id": "writing",
+      "name": "写作",
+      "full_score": 9,
+      "score_step": 0.5,
+      "rubric": "rubrics/writing.json",
+      "verified": true,
+      "note": "Task 1 不少于150词，Task 2 不少于250词且权重约为Task 1两倍"
+    },
+    {
+      "id": "speaking",
+      "name": "口语",
+      "full_score": 9,
+      "score_step": 0.5,
+      "rubric": "rubrics/speaking.json",
+      "verified": true,
+      "note": "约11-14分钟三部分，按题季优先练习当季高频话题"
+    }
+  ],
+  "exam": {
+    "full_score": 9,
+    "score_unit": "band（估分区间）",
+    "official_note": "站内所有分数为估分区间，非官方评定；机考全面化与费用请以官网为准",
+    "verified": false,
+    "sections": [
+      {
+        "id": "listening",
+        "name": "听力",
+        "minutes": 30,
+        "full_score": 9,
+        "verified": true
+      },
+      {
+        "id": "reading",
+        "name": "阅读",
+        "minutes": 60,
+        "full_score": 9,
+        "verified": true
+      },
+      {
+        "id": "writing",
+        "name": "写作（Task 1 + Task 2）",
+        "minutes": 60,
+        "full_score": 9,
+        "word_count_min": 400,
+        "verified": true,
+        "note": "Task 1 约20分钟（>=150词），Task 2 约40分钟（>=250词）"
+      },
+      {
+        "id": "speaking",
+        "name": "口语（Part 1-3）",
+        "minutes": 14,
+        "full_score": 9,
+        "verified": true,
+        "note": "总计约11-14分钟，Part 2 含1分钟准备"
+      }
+    ]
+  },
+  "calendar": {
+    "kind": "rolling",
+    "next_cycle_hint": "机考全年滚动开考；口语换题季民间惯例为1月、5月、9月（非官方规则）",
+    "known_dates": [
+      {
+        "date": "2027-01-01",
+        "what": "1-4月口语题季窗口参考（民间惯例，以实际考场为准）",
+        "verified": false,
+        "source": "https://tech.ifeng.com/c/8xDhiSVcc7g"
+      },
+      {
+        "date": "2027-05-01",
+        "what": "5-8月口语题季窗口参考（民间惯例，以实际考场为准）",
+        "verified": false,
+        "source": "https://tech.ifeng.com/c/8xDhiSVcc7g"
+      },
+      {
+        "date": "2027-09-01",
+        "what": "9-12月口语题季窗口参考（民间惯例，以实际考场为准）",
+        "verified": false,
+        "source": "https://tech.ifeng.com/c/8xDhiSVcc7g"
+      }
+    ]
+  },
+  "modules": {
+    "recency": {
+      "by_subject": {
+        "speaking": {
+          "unit": "season",
+          "half_life": 1,
+          "season_ranges": [[1, 4], [5, 8], [9, 12]],
+          "missing_offset": 3,
+          "trend_min_units": 3,
+          "trend_slope": 0.005,
+          "stale_warning_years": 1
+        },
+        "*": {
+          "unit": "year",
+          "half_life": 4,
+          "missing_offset": 3,
+          "trend_min_units": 3,
+          "trend_slope": 0.005,
+          "stale_warning_years": 2
+        }
+      }
+    },
+    "oral_exam": {
+      "parts": [
+        { "id": "p1", "name": "Part 1 日常问答", "prep_s": 0, "talk_s": 300 },
+        { "id": "p2", "name": "Part 2 话题独白", "prep_s": 60, "talk_s": 120 },
+        { "id": "p3", "name": "Part 3 深度追问", "prep_s": 0, "talk_s": 300 }
+      ],
+      "rubric": "rubrics/speaking.json",
+      "pronunciation_disclaimer": true,
+      "audio_persistence": "never",
+      "question_bank_unit": "season"
+    },
+    "rubric_grading": {
+      "by_subject": {
+        "writing": "rubrics/writing.json",
+        "speaking": "rubrics/speaking.json"
+      },
+      "max_rewrite": "full",
+      "require_evidence_quotes": true,
+      "support_resubmit_diff": true
+    },
+    "listening_drill": {
+      "speeds": [0.75, 1.0, 1.25],
+      "sentence_split": true,
+      "shadowing_audio_persistence": "never",
+      "dictation_mode": true
+    },
+    "retake_advisor": {
+      "window_days": 60,
+      "score_step": 0.5,
+      "eligible_sections": ["listening", "reading", "writing", "speaking"],
+      "requires_full_computer_test": true
+    }
+  },
+  "interview_slots": [
+    "exam_variant",
+    "exam_date",
+    "target_score",
+    "weekly_days",
+    "session_minutes",
+    "self_level"
+  ],
+  "session_minutes_default": 45,
+  "micro_check_minutes": 4,
+  "suggested_tutors": [
+    "tutor-lanyin",
+    "tutor-lanyue",
+    "tutor-xiaxingye",
+    "tutor-shenyan",
+    "tutor-sufeiyu",
+    "tutor-guqingyan"
+  ],
+  "ui_experience": {
+    "gamification_default": false,
+    "show_streak_breaks": true,
+    "weekly_goal_days_default": 4,
+    "voice_first": false,
+    "read_aloud_default": false,
+    "pomodoro_work_minutes": 25,
+    "pomodoro_break_minutes": 5,
+    "sprint_window_days": 30,
+    "peer_leaderboard_default": true
+  },
+  "copy": {
+    "practice_exam": "仿机考全真模考",
+    "countdown_label": "距离目标考期",
+    "study_action": "开始今日单项突破",
+    "score_estimate_hint": "分维估分区间仅供参考，发音项为粗估",
+    "reschedule_hint": "考试改期时可一键重排学习计划",
+    "unverified_date_hint": "口语题季与考场安排请以官方报名网为准"
+  },
+  "sources": [
+    {
+      "what": "单科重考（原考日60天内、须先完成完整机考）",
+      "url": "https://ielts.idp.com/taiwan/about/ielts-one-skill-retake",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "中国大陆单科重考上线时间说明",
+      "url": "https://liuxue.xdf.cn/news/7888464.shtml",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "2026年10月多地临时改期与加场报道",
+      "url": "https://www.chinanews.com.cn/edu/2026/10-13/10712370.shtml",
+      "note": "说明考期可能变动，支持一键重排计划",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "中国大陆机考化趋势与考试费变动报道",
+      "url": "https://finance.ifeng.com/c/8wKrX0wfS4N",
+      "note": "商业推广报道提及2026年9月全面机考，需以官方公告核实",
+      "verified": false,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "口语1/5/9月换题季民间惯例",
+      "url": "https://tech.ifeng.com/c/8xDhiSVcc7g",
+      "note": "民间备考整理，非官方发布规则",
+      "verified": false,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

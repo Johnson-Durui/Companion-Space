@@ -19,11 +19,14 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from app.core.config import Settings
+from app.repositories.mixins.common import OwnerSession
 from app.services.repository import SQLiteRepository
 from app.services.vault_keys import KeyStorageError, VaultKeyStore, atomic_write
 
 _VAULT_VERSION = 2
 KeyStorage = Literal["credential_store", "key_file", "password", "legacy"]
+SessionRole = Literal["owner", "parent_ro"]
+VALID_PERSISTENT_ROLES: frozenset[str] = frozenset({"owner", "parent_ro"})
 
 
 class VaultError(RuntimeError):
@@ -240,7 +243,11 @@ class VaultService:
         *,
         ttl_seconds: int | None = None,
         session_prefix: str = "",
+        role: SessionRole = "owner",
+        scope: str | None = None,
     ) -> str:
+        if role not in VALID_PERSISTENT_ROLES:
+            raise ValueError(f"Unsupported session role: {role!r}")
         with self._mutex:
             self._require_key()
             token = secrets.token_urlsafe(32)
@@ -248,8 +255,23 @@ class VaultService:
                 session_id=f"{session_prefix}{uuid4()}",
                 token=token,
                 ttl_seconds=ttl_seconds,
+                role=role,
+                scope=scope,
             )
             return token
+
+    def issue_parent_token(
+        self,
+        *,
+        ttl_seconds: int | None = None,
+        scope: str | None = None,
+    ) -> str:
+        return self.issue_owner_token(
+            ttl_seconds=ttl_seconds,
+            session_prefix="parent:",
+            role="parent_ro",
+            scope=scope,
+        )
 
     def count_mobile_owner_sessions(self) -> int:
         return self.repository.count_mobile_owner_sessions()
@@ -257,6 +279,13 @@ class VaultService:
     def revoke_mobile_owner_sessions(self) -> int:
         with self._mutex:
             return self.repository.revoke_mobile_owner_sessions()
+
+    def count_parent_sessions(self) -> int:
+        return self.repository.count_parent_sessions()
+
+    def revoke_parent_sessions(self) -> int:
+        with self._mutex:
+            return self.repository.revoke_parent_sessions()
 
     def protect_browser_token(self, token: str) -> str:
         with self._mutex:
@@ -297,15 +326,22 @@ class VaultService:
         except (InvalidTag, ValueError, binascii.Error, UnicodeDecodeError):
             return None
 
-    def owner_token_state(self, token: str) -> OwnerTokenState:
+    def resolve_session(self, token: str) -> tuple[OwnerTokenState, OwnerSession | None]:
         token_hash = self.repository.hash_token(token)
         if self._session_key is None and token_hash in self._locked_owner_token_hashes:
-            return OwnerTokenState.vault_locked
-        if self.repository.get_owner_session(token) is None:
-            return OwnerTokenState.invalid
+            return OwnerTokenState.vault_locked, None
+        session = self.repository.get_owner_session(token)
+        if session is None:
+            return OwnerTokenState.invalid, None
         if self._session_key is None:
-            return OwnerTokenState.vault_locked
-        return OwnerTokenState.valid
+            return OwnerTokenState.vault_locked, session
+        return OwnerTokenState.valid, session
+
+    def owner_token_state(self, token: str) -> OwnerTokenState:
+        state, session = self.resolve_session(token)
+        if state is OwnerTokenState.valid and (session is None or session.role != "owner"):
+            return OwnerTokenState.invalid
+        return state
 
     def validate_owner_token(self, token: str) -> bool:
         return self.owner_token_state(token) is OwnerTokenState.valid
@@ -313,7 +349,8 @@ class VaultService:
     def owner_session_state(self, owner_session_id: str) -> OwnerTokenState:
         if self._session_key is None:
             return OwnerTokenState.vault_locked
-        if self.repository.get_owner_session_by_id(owner_session_id) is None:
+        session = self.repository.get_owner_session_by_id(owner_session_id)
+        if session is None or session.role != "owner":
             return OwnerTokenState.invalid
         return OwnerTokenState.valid
 
@@ -324,7 +361,7 @@ class VaultService:
         if self._session_key is None:
             raise VaultLockedError("Vault is locked")
         owner_session = self.repository.get_owner_session(owner_token)
-        if owner_session is None:
+        if owner_session is None or owner_session.role != "owner":
             raise VaultLockedError("Owner session is invalid")
         ticket = self._b64url(secrets.token_bytes(24))
         record = self.repository.put_realtime_ticket(

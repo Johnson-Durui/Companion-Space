@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "id": "k12-senior-chinese-essay",
+  "track_id": "k12-senior",
+  "subject_id": "chinese",
+  "title": "思辨议论文点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "sentence",
+  "scale": {
+    "min": 0,
+    "max": 60,
+    "step": 1,
+    "unit": "分（估分参考）"
+  },
+  "coaching_rules": [
+    "逐项引用学生原文观点句或论证段作为评价证据",
+    "只做论点句与过渡句级润色示范，不代写整篇作文",
+    "重点检查材料核心关系是否被拆开或偷换概念"
+  ],
+  "dimensions": [
+    {
+      "id": "critical_stance",
+      "name": "思辨与立意",
+      "weight_ratio": 0.35,
+      "focus": "精准把握材料中多组概念的辩证关系，立场鲜明有见地",
+      "levels": [
+        { "band": "一档", "summary": "精准切中材料核心矛盾，辩证展开且见解清醒" },
+        { "band": "二档", "summary": "立意准确合理，但对概念边界或反面情形讨论偏浅" },
+        { "band": "三档", "summary": "只抓住材料局部词句，立意较单薄" },
+        { "band": "四档", "summary": "偏离材料核心意图或观点前后矛盾" }
+      ]
+    },
+    {
+      "id": "argument_logic",
+      "name": "论证结构",
+      "weight_ratio": 0.25,
+      "focus": "分论点递进清晰，驳论或因果推演紧密",
+      "levels": [
+        { "band": "一档", "summary": "层次层层推进，段间钩连严密，收束有余味" },
+        { "band": "二档", "summary": "骨架清楚，但分论点略呈平行堆叠" },
+        { "band": "三档", "summary": "逻辑跳跃较多，缺少必要的分析过渡" },
+        { "band": "四档", "summary": "段落组织凌乱，难以看出论证脉络" }
+      ]
+    },
+    {
+      "id": "evidence_relevance",
+      "name": "论据与分析",
+      "weight_ratio": 0.2,
+      "focus": "事例贴切新颖，叙例简明且有针对性的说理分析",
+      "levels": [
+        { "band": "一档", "summary": "论据贴合且富于时代感，以理析例不堆砌" },
+        { "band": "二档", "summary": "例子可用，但举例后缺少紧扣论点的剖析" },
+        { "band": "三档", "summary": "万能旧例偏多，例证与观点贴合度弱" },
+        { "band": "四档", "summary": "空发议论或事例与论点明显脱节" }
+      ]
+    },
+    {
+      "id": "style_language",
+      "name": "语言与规范",
+      "weight_ratio": 0.2,
+      "focus": "措辞准确凝练、句式整散结合、字数与标点规范",
+      "levels": [
+        { "band": "一档", "summary": "表达准确有力，文气贯通，几乎无语病或错别字" },
+        { "band": "二档", "summary": "语言流畅，偶有套话或表达略显冗长" },
+        { "band": "三档", "summary": "语病与口语化表达较多，影响说服力" },
+        { "band": "四档", "summary": "表达生涩、字数明显不足或错别字频出" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的议论文分维评价标准",
+      "note": "依据高中阶段语文思辨写作教学要点自行整理，不照抄考试院版权细则",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

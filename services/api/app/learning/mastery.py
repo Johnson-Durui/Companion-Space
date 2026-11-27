@@ -11,6 +11,7 @@ EvidenceSource = Literal[
     "skip_verify",
     "backfill",
     "review",
+    "paper_review",
 ]
 Verdict = Literal["correct", "partial", "incorrect", "dont_know", "revealed"]
 ItemType = Literal["choice", "multi", "numeric", "short", "explain", "steps"]

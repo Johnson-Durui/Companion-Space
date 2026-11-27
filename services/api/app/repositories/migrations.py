@@ -4,7 +4,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 
-CURRENT_SCHEMA_VERSION = 13
+CURRENT_SCHEMA_VERSION = 14
 
 
 @dataclass(frozen=True)
@@ -479,6 +479,332 @@ def migrate_v12_to_v13(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA user_version = 13")
 
 
+def migrate_v13_to_v14(conn: sqlite3.Connection) -> None:
+    _execute(conn, (
+        "ALTER TABLE owner_sessions ADD COLUMN role TEXT NOT NULL DEFAULT 'owner'",
+        "ALTER TABLE owner_sessions ADD COLUMN scope TEXT",
+        "CREATE INDEX idx_owner_sessions_role ON owner_sessions(role, expires_at)",
+        "ALTER TABLE study_spaces ADD COLUMN track_id TEXT",
+        "ALTER TABLE study_spaces ADD COLUMN subject_id TEXT",
+        "ALTER TABLE exam_papers ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'past_paper'",
+        "ALTER TABLE exam_papers ADD COLUMN region TEXT",
+        "ALTER TABLE exam_papers ADD COLUMN paper_variant TEXT",
+        "ALTER TABLE exam_papers ADD COLUMN sitting TEXT",
+        "ALTER TABLE exam_papers ADD COLUMN set_no TEXT",
+        "ALTER TABLE exam_items ADD COLUMN rule_refs_json TEXT NOT NULL DEFAULT '[]'",
+        "ALTER TABLE exam_items ADD COLUMN rule_status TEXT NOT NULL DEFAULT 'current'",
+        "ALTER TABLE review_cards ADD COLUMN card_subtype TEXT NOT NULL DEFAULT 'standard'",
+        "ALTER TABLE review_cards ADD COLUMN source_ref_json TEXT NOT NULL DEFAULT '{}'",
+        """CREATE TABLE paper_segment_cache (
+            content_hash TEXT PRIMARY KEY,
+            segments_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE practice_summaries (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            material_ids_json TEXT NOT NULL,
+            stats_json TEXT NOT NULL,
+            summary_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_practice_summaries_space ON practice_summaries(space_id, created_at)",
+        """CREATE TABLE paper_reviews (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            total_score REAL,
+            earned_score REAL,
+            status TEXT NOT NULL DEFAULT 'pending_confirm',
+            image_paths_json TEXT NOT NULL DEFAULT '[]',
+            provider_label TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_paper_reviews_space ON paper_reviews(space_id, created_at)",
+        """CREATE TABLE paper_review_items (
+            id TEXT PRIMARY KEY,
+            review_id TEXT NOT NULL REFERENCES paper_reviews(id) ON DELETE CASCADE,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            item_no TEXT NOT NULL,
+            stem TEXT NOT NULL DEFAULT '',
+            score REAL,
+            earned_score REAL,
+            is_correct INTEGER,
+            student_confirmed INTEGER NOT NULL DEFAULT 0,
+            verifier_status TEXT NOT NULL DEFAULT 'unverified',
+            self_explanation TEXT,
+            error_category TEXT,
+            kp_id TEXT,
+            item_bank_id TEXT,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_paper_review_items_review ON paper_review_items(review_id)",
+        "CREATE INDEX idx_paper_review_items_space ON paper_review_items(space_id)",
+        """CREATE TABLE oral_bank_items (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            season TEXT NOT NULL,
+            part TEXT NOT NULL,
+            prompt_text TEXT NOT NULL,
+            follow_ups_json TEXT NOT NULL DEFAULT '[]',
+            source_label TEXT,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_oral_bank_items_space ON oral_bank_items(space_id, season, part)",
+        """CREATE TABLE lesson_focus (
+            lesson_id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            away_count INTEGER NOT NULL DEFAULT 0,
+            away_seconds INTEGER NOT NULL DEFAULT 0,
+            drift_count INTEGER NOT NULL DEFAULT 0,
+            micro_checks_count INTEGER NOT NULL DEFAULT 0,
+            l1_count INTEGER NOT NULL DEFAULT 0,
+            l2_count INTEGER NOT NULL DEFAULT 0,
+            l3_count INTEGER NOT NULL DEFAULT 0,
+            l4_count INTEGER NOT NULL DEFAULT 0,
+            intensity TEXT NOT NULL DEFAULT 'standard',
+            updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_lesson_focus_space ON lesson_focus(space_id)",
+        """CREATE TABLE study_room_sessions (
+            id TEXT PRIMARY KEY,
+            space_id TEXT REFERENCES study_spaces(id) ON DELETE SET NULL,
+            tutor_id TEXT,
+            mode TEXT NOT NULL DEFAULT 'pomodoro',
+            planned_minutes INTEGER NOT NULL DEFAULT 25,
+            completed_minutes INTEGER NOT NULL DEFAULT 0,
+            tasks_json TEXT NOT NULL DEFAULT '[]',
+            goal_text TEXT,
+            report_text TEXT,
+            status TEXT NOT NULL DEFAULT 'active',
+            started_at TEXT NOT NULL,
+            ended_at TEXT
+        )""",
+        "CREATE INDEX idx_study_room_sessions_space ON study_room_sessions(space_id, started_at)",
+        """CREATE TABLE xp_events (
+            id TEXT PRIMARY KEY,
+            space_id TEXT REFERENCES study_spaces(id) ON DELETE CASCADE,
+            source TEXT NOT NULL,
+            kp_id TEXT,
+            delta INTEGER NOT NULL,
+            metadata_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_xp_events_space ON xp_events(space_id, created_at)",
+        """CREATE TABLE rewards_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            total_xp INTEGER NOT NULL DEFAULT 0,
+            level INTEGER NOT NULL DEFAULT 1,
+            daily_streak INTEGER NOT NULL DEFAULT 0,
+            weekly_streak INTEGER NOT NULL DEFAULT 0,
+            freeze_cards INTEGER NOT NULL DEFAULT 0,
+            last_study_date TEXT,
+            streak_broken_at TEXT,
+            recovery_sessions INTEGER NOT NULL DEFAULT 0,
+            weekly_goal_days INTEGER NOT NULL DEFAULT 4,
+            gamification_enabled INTEGER,
+            updated_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE stickers_owned (
+            sticker_id TEXT PRIMARY KEY,
+            tutor_id TEXT NOT NULL,
+            milestone_key TEXT NOT NULL,
+            unlocked_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE achievements_unlocked (
+            achievement_id TEXT PRIMARY KEY,
+            unlocked_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE story_chapters_unlocked (
+            id TEXT PRIMARY KEY,
+            tutor_id TEXT NOT NULL,
+            chapter_no INTEGER NOT NULL,
+            unlocked_at TEXT NOT NULL,
+            UNIQUE(tutor_id, chapter_no)
+        )""",
+        """CREATE TABLE homework_assignments (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            lesson_id TEXT,
+            title TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'items',
+            payload_json TEXT NOT NULL DEFAULT '{}',
+            due_at TEXT,
+            status TEXT NOT NULL DEFAULT 'assigned',
+            checked_at TEXT,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_homework_assignments_space ON homework_assignments(space_id, status, due_at)",
+        """CREATE TABLE lesson_feedback_cards (
+            id TEXT PRIMARY KEY,
+            lesson_id TEXT NOT NULL UNIQUE,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            metrics_json TEXT NOT NULL,
+            narrative_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_lesson_feedback_cards_space ON lesson_feedback_cards(space_id, created_at)",
+        """CREATE TABLE weekly_reports (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            period_kind TEXT NOT NULL DEFAULT 'weekly',
+            period_start TEXT NOT NULL,
+            period_end TEXT NOT NULL,
+            metrics_json TEXT NOT NULL,
+            comparison_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_weekly_reports_space ON weekly_reports(space_id, period_end)",
+        """CREATE TABLE parent_settings (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            supervision_intensity TEXT NOT NULL DEFAULT 'standard',
+            reward_pledge TEXT NOT NULL DEFAULT '',
+            rest_22_enabled INTEGER NOT NULL DEFAULT 1,
+            eye_40_enabled INTEGER NOT NULL DEFAULT 1,
+            pending_praise_json TEXT NOT NULL DEFAULT '[]',
+            updated_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE settings_change_log (
+            id TEXT PRIMARY KEY,
+            actor_role TEXT NOT NULL,
+            setting_key TEXT NOT NULL,
+            old_value_json TEXT,
+            new_value_json TEXT,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_settings_change_log_created ON settings_change_log(created_at)",
+        """CREATE TABLE time_capsules (
+            id TEXT PRIMARY KEY,
+            space_id TEXT REFERENCES study_spaces(id) ON DELETE CASCADE,
+            message TEXT NOT NULL,
+            unlock_date TEXT NOT NULL,
+            opened_at TEXT,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_time_capsules_space ON time_capsules(space_id, unlock_date)",
+        """CREATE TABLE ghost_runs (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            item_set_key TEXT NOT NULL,
+            timeline_json TEXT NOT NULL,
+            total_ms INTEGER NOT NULL,
+            correct_count INTEGER NOT NULL,
+            total_count INTEGER NOT NULL,
+            is_personal_best INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_ghost_runs_space ON ghost_runs(space_id, item_set_key, created_at)",
+        """CREATE TABLE challenges (
+            id TEXT PRIMARY KEY,
+            space_id TEXT REFERENCES study_spaces(id) ON DELETE CASCADE,
+            code TEXT NOT NULL UNIQUE,
+            nickname TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            direction TEXT NOT NULL DEFAULT 'exported',
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_challenges_space ON challenges(space_id, created_at)",
+        """CREATE TABLE coop_goals (
+            id TEXT PRIMARY KEY,
+            space_id TEXT REFERENCES study_spaces(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            target_count INTEGER NOT NULL,
+            current_count INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_coop_goals_space ON coop_goals(space_id, status)",
+        """CREATE TABLE dictation_sessions (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            words_json TEXT NOT NULL,
+            results_json TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_dictation_sessions_space ON dictation_sessions(space_id, created_at)",
+        """CREATE TABLE recitation_results (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            source_text TEXT NOT NULL,
+            transcript_text TEXT NOT NULL DEFAULT '',
+            alignment_json TEXT NOT NULL DEFAULT '[]',
+            stars INTEGER NOT NULL DEFAULT 0,
+            manual_confirmed INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_recitation_results_space ON recitation_results(space_id, created_at)",
+        """CREATE TABLE essay_reviews (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            track_id TEXT,
+            subject_id TEXT,
+            mode TEXT NOT NULL DEFAULT 'essay',
+            prompt_text TEXT NOT NULL DEFAULT '',
+            submission_text TEXT NOT NULL,
+            revision_of_id TEXT,
+            scores_json TEXT NOT NULL DEFAULT '{}',
+            feedback_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_essay_reviews_space ON essay_reviews(space_id, created_at)",
+        """CREATE TABLE oral_exam_sessions (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            track_id TEXT,
+            parts_json TEXT NOT NULL DEFAULT '[]',
+            transcripts_json TEXT NOT NULL DEFAULT '[]',
+            band_estimate_json TEXT NOT NULL DEFAULT '{}',
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_oral_exam_sessions_space ON oral_exam_sessions(space_id, created_at)",
+        """CREATE TABLE listening_drills (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            audio_material_id TEXT,
+            sentences_json TEXT NOT NULL DEFAULT '[]',
+            progress_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_listening_drills_space ON listening_drills(space_id, created_at)",
+        """CREATE TABLE syllabus_diffs (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            old_label TEXT NOT NULL,
+            new_label TEXT NOT NULL,
+            diff_json TEXT NOT NULL,
+            synthesis_json TEXT NOT NULL DEFAULT '{}',
+            applied_weights INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_syllabus_diffs_space ON syllabus_diffs(space_id, created_at)",
+        """CREATE TABLE camera_consent (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            enabled INTEGER NOT NULL DEFAULT 0,
+            consented_at TEXT,
+            consent_version TEXT,
+            updated_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE scene_usage (
+            id TEXT PRIMARY KEY,
+            space_id TEXT REFERENCES study_spaces(id) ON DELETE CASCADE,
+            scene_id TEXT NOT NULL,
+            placement TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_scene_usage_space ON scene_usage(space_id, created_at)",
+    ))
+    conn.execute("PRAGMA user_version = 14")
+
+
 MIGRATIONS = (
     Migration(1, 2, migrate_v1_to_v2),
     Migration(2, 3, migrate_v2_to_v3),
@@ -492,6 +818,7 @@ MIGRATIONS = (
     Migration(10, 11, migrate_v10_to_v11),
     Migration(11, 12, migrate_v11_to_v12),
     Migration(12, 13, migrate_v12_to_v13),
+    Migration(13, 14, migrate_v13_to_v14),
 )
 
 

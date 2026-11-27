@@ -54,6 +54,8 @@ class OwnerSessionMixin:
         session_id: str,
         token: str,
         ttl_seconds: int | None = None,
+        role: str = "owner",
+        scope: str | None = None,
     ) -> OwnerSession:
         created_at = utcnow()
         expires_at = (
@@ -66,14 +68,16 @@ class OwnerSessionMixin:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO owner_sessions
-                    (id, token_hash, expires_at, created_at)
-                VALUES (?, ?, ?, ?)
+                    (id, token_hash, expires_at, created_at, role, scope)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
                     session_id,
                     token_hash,
                     _to_db(expires_at),
                     _to_db(created_at),
+                    role,
+                    scope,
                 ),
             )
         return OwnerSession(
@@ -81,13 +85,15 @@ class OwnerSessionMixin:
             token_hash=token_hash,
             expires_at=expires_at,
             created_at=created_at,
+            role=role,
+            scope=scope,
         )
 
     def get_owner_session(self, token: str) -> OwnerSession | None:
         token_hash = self.hash_token(token)
         with self.connection() as conn:
             row = conn.execute(
-                "SELECT id, token_hash, expires_at, created_at FROM owner_sessions WHERE token_hash = ?",
+                "SELECT id, token_hash, expires_at, created_at, role, scope FROM owner_sessions WHERE token_hash = ?",
                 (token_hash,),
             ).fetchone()
         return self._owner_session_from_row(row)
@@ -95,7 +101,7 @@ class OwnerSessionMixin:
     def get_owner_session_by_id(self, session_id: str) -> OwnerSession | None:
         with self.connection() as conn:
             row = conn.execute(
-                "SELECT id, token_hash, expires_at, created_at FROM owner_sessions WHERE id = ?",
+                "SELECT id, token_hash, expires_at, created_at, role, scope FROM owner_sessions WHERE id = ?",
                 (session_id,),
             ).fetchone()
         return self._owner_session_from_row(row)
@@ -108,6 +114,8 @@ class OwnerSessionMixin:
             token_hash=row["token_hash"],
             expires_at=_from_db(row["expires_at"]) or utcnow(),
             created_at=_from_db(row["created_at"]) or utcnow(),
+            role=row["role"] or "owner",
+            scope=row["scope"],
         )
         if session.expires_at <= utcnow():
             self.delete_owner_session_by_id(session.id)
@@ -143,13 +151,35 @@ class OwnerSessionMixin:
     def count_mobile_owner_sessions(self) -> int:
         with self.connection() as conn:
             row = conn.execute(
-                "SELECT COUNT(*) FROM owner_sessions WHERE id LIKE 'mobile:%' AND expires_at > ?",
+                "SELECT COUNT(*) FROM owner_sessions WHERE id LIKE 'mobile:%' AND role = 'owner' AND expires_at > ?",
                 (_to_db(utcnow()),),
             ).fetchone()
         return int(row[0]) if row else 0
 
     def revoke_mobile_owner_sessions(self) -> int:
         with self.connection() as conn:
-            conn.execute("DELETE FROM realtime_tickets WHERE owner_session_id LIKE 'mobile:%'")
-            cursor = conn.execute("DELETE FROM owner_sessions WHERE id LIKE 'mobile:%'")
+            conn.execute(
+                """DELETE FROM realtime_tickets WHERE owner_session_id IN (
+                       SELECT id FROM owner_sessions WHERE id LIKE 'mobile:%' AND role = 'owner'
+                   )"""
+            )
+            cursor = conn.execute("DELETE FROM owner_sessions WHERE id LIKE 'mobile:%' AND role = 'owner'")
+        return cursor.rowcount
+
+    def count_parent_sessions(self) -> int:
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM owner_sessions WHERE role = 'parent_ro' AND expires_at > ?",
+                (_to_db(utcnow()),),
+            ).fetchone()
+        return int(row[0]) if row else 0
+
+    def revoke_parent_sessions(self) -> int:
+        with self.connection() as conn:
+            conn.execute(
+                """DELETE FROM realtime_tickets WHERE owner_session_id IN (
+                       SELECT id FROM owner_sessions WHERE role = 'parent_ro'
+                   )"""
+            )
+            cursor = conn.execute("DELETE FROM owner_sessions WHERE role = 'parent_ro'")
         return cursor.rowcount

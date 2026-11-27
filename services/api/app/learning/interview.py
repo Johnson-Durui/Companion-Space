@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from datetime import date
 from typing import Literal
 
@@ -9,12 +10,26 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.learning.profiles import EnrollmentSettings, LearnerProfile
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
+from app.tracks.loader import get_track
 
 
 InterviewTopic = Literal["identity", "goal", "schedule", "starting_point", "hard_parts", "teaching"]
 TOPICS: tuple[InterviewTopic, ...] = (
     "identity", "goal", "schedule", "starting_point", "hard_parts", "teaching",
 )
+
+_SLOT_TO_TOPIC: dict[str, InterviewTopic] = {
+    "grade": "identity",
+    "region": "identity",
+    "exam_variant": "identity",
+    "subject_id": "goal",
+    "school_exams": "goal",
+    "exam_date": "goal",
+    "target_score": "goal",
+    "weekly_days": "schedule",
+    "session_minutes": "schedule",
+    "self_level": "starting_point",
+}
 
 
 class InterviewAnswer(BaseModel):
@@ -26,18 +41,55 @@ class InterviewAnswer(BaseModel):
     skipped: bool = False
 
 
-def next_topic(completed: list[str]) -> InterviewTopic | None:
+def slots_for_track(track_id: str | None) -> list[str]:
+    if not track_id:
+        return []
+    pack = get_track(track_id)
+    if pack is None:
+        return []
+    return list(pack.interview_slots)
+
+
+def topics_for_track(track_id: str | None) -> tuple[InterviewTopic, ...]:
+    """Derive ordered interview topics from track.json interview_slots; default to legacy TOPICS."""
+    slots = slots_for_track(track_id)
+    if not slots:
+        return TOPICS
+    ordered: list[InterviewTopic] = []
+    for slot in slots:
+        topic = _SLOT_TO_TOPIC.get(slot)
+        if topic is not None and topic not in ordered:
+            ordered.append(topic)
+    for tail in ("hard_parts", "teaching"):
+        if tail not in ordered:
+            ordered.append(tail)
+    return tuple(ordered)
+
+
+def next_topic(completed: list[str], topics: Sequence[InterviewTopic] = TOPICS) -> InterviewTopic | None:
     done = set(completed)
-    return next((topic for topic in TOPICS if topic not in done), None)
+    return next((topic for topic in topics if topic not in done), None)
 
 
-def merge_answer(state: dict, answer: InterviewAnswer) -> dict:
+def merge_answer(
+    state: dict,
+    answer: InterviewAnswer,
+    topics: Sequence[InterviewTopic] = TOPICS,
+) -> dict:
     completed = list(dict.fromkeys([*state.get("completed", []), answer.topic]))
     answers = {**state.get("answers", {}), answer.topic: answer.values}
-    return {"completed": completed, "answers": answers, "current": next_topic(completed)}
+    return {"completed": completed, "answers": answers, "current": next_topic(completed, topics)}
 
 
-_FIELDS = {
+_FIELDS: dict[InterviewTopic, set[str]] = {
+    "identity": {"nickname", "level", "grade", "region", "exam_variant"},
+    "goal": {"goal_type", "exam_name", "exam_date", "target_score", "subject_id", "school_exams"},
+    "schedule": {"weekly_days", "session_minutes", "preferred_time"},
+    "starting_point": {"self_level"},
+    "hard_parts": {"hard_units", "teacher_hints"},
+    "teaching": {"preferred_style_id", "approach_order", "pace", "encouragement"},
+}
+_LEGACY_FIELDS: dict[InterviewTopic, set[str]] = {
     "identity": {"nickname", "level"},
     "goal": {"goal_type", "exam_name", "exam_date", "target_score"},
     "schedule": {"weekly_days", "session_minutes"},
@@ -51,8 +103,18 @@ _FIELD_SCHEMA = {**_PROFILE_SCHEMA["properties"], **_ENROLLMENT_SCHEMA["properti
 _FIELD_DEFINITIONS = {**_PROFILE_SCHEMA.get("$defs", {}), **_ENROLLMENT_SCHEMA.get("$defs", {})}
 
 
-def allowed_fields(topic: InterviewTopic) -> list[str]:
-    return sorted(_FIELDS[topic])
+def allowed_fields(topic: InterviewTopic, track_id: str | None = None) -> list[str]:
+    slots = slots_for_track(track_id)
+    if not slots:
+        return sorted(_LEGACY_FIELDS[topic])
+    topic_slots = {slot for slot in slots if _SLOT_TO_TOPIC.get(slot) == topic}
+    if topic == "identity":
+        topic_slots.add("nickname")
+    elif topic == "goal":
+        topic_slots.add("exam_name")
+    elif topic in {"hard_parts", "teaching"}:
+        topic_slots = set(_FIELDS[topic])
+    return sorted(topic_slots & _FIELDS[topic])
 
 
 def _single_text(raw: str, tag: str) -> str:
@@ -62,9 +124,10 @@ def _single_text(raw: str, tag: str) -> str:
     return nodes[0].text.strip()
 
 
-def parse_slots(raw: str, topic: InterviewTopic) -> dict[str, object]:
+def parse_slots(raw: str, topic: InterviewTopic, track_id: str | None = None) -> dict[str, object]:
     value = json.loads(_single_text(raw, "slots"))
-    if not isinstance(value, dict) or not set(value).issubset(_FIELDS[topic]):
+    permitted = set(allowed_fields(topic, track_id)) | _FIELDS[topic]
+    if not isinstance(value, dict) or not set(value).issubset(permitted):
         raise ValueError("Interview slot output contains unsupported fields.")
     return value
 
@@ -80,17 +143,29 @@ async def render_question(gateway, *, topic: InterviewTopic, tutor: dict, contex
     )
 
 
-async def extract_slots(gateway, *, topic: InterviewTopic, text: str, context: dict) -> dict[str, object]:
-    scope = {"topic": topic, "today": date.today().isoformat(), "$defs": _FIELD_DEFINITIONS, "fields": {
-        field: _FIELD_SCHEMA[field] for field in allowed_fields(topic)
-    }, **context}
+async def extract_slots(
+    gateway,
+    *,
+    topic: InterviewTopic,
+    text: str,
+    context: dict,
+    track_id: str | None = None,
+) -> dict[str, object]:
+    fields = allowed_fields(topic, track_id)
+    scope = {
+        "topic": topic,
+        "today": date.today().isoformat(),
+        "$defs": _FIELD_DEFINITIONS,
+        "fields": {field: _FIELD_SCHEMA[field] for field in fields if field in _FIELD_SCHEMA},
+        **context,
+    }
     return await gateway.complete_tagged(
         "live", "live/interview_slot",
         {
             "learner_answer": data_block("answer", text),
             "interview_context": data_block("interview", json.dumps(scope, ensure_ascii=False)),
         },
-        parse=lambda raw: parse_slots(raw, topic), cache=False, max_tokens=300,
+        parse=lambda raw: parse_slots(raw, topic, track_id), cache=False, max_tokens=300,
     )
 
 

@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://companion-space.local/schemas/scene.schema.json",
+  "title": "ScenePackItem",
+  "description": "Metadata schema for user-imported offline scene packs (Appendix F, open across all tracks and theme bands, enforcing G-I9 ai_generated disclosure).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "schema_version",
+    "title",
+    "source",
+    "ai_generated",
+    "file",
+    "duration_s",
+    "resolution",
+    "audio",
+    "theme_bands",
+    "tags",
+    "use",
+    "license",
+    "recording"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^scene-[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "source": {
+      "type": "string",
+      "enum": ["genie-4", "video-model", "local-h3", "hy-world-2", "images-2.6"]
+    },
+    "ai_generated": {
+      "type": "boolean",
+      "const": true,
+      "description": "Required true for G-I9 AI-generated visual disclosure badge."
+    },
+    "ai_disclosure_label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 30,
+      "default": "AI 生成示意，非真实影像"
+    },
+    "file": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 160,
+      "pattern": "^(?!/)(?!.*\\.\\.).+\\.(?:mp4|webm|webp|glb|spz|ply)$"
+    },
+    "poster_file": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 160,
+      "pattern": "^(?!/)(?!.*\\.\\.).+\\.(?:webp|png|jpg|jpeg)$"
+    },
+    "duration_s": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 40,
+      "description": "G9 cap: scene clips must be <= 40 seconds."
+    },
+    "resolution": {
+      "type": "string",
+      "pattern": "^\\d{3,4}x\\d{3,4}$"
+    },
+    "audio": {
+      "type": "string",
+      "enum": ["keep", "mute", "replace"]
+    },
+    "theme_bands": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["primary", "teen", "adult"]
+      },
+      "description": "Visual theme bands where this scene fits; open across all bands without access locks."
+    },
+    "track_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(?:\\*|[a-z0-9]+(?:-[a-z0-9]+)*)$"
+      }
+    },
+    "tags": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subject_hint": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "unit_hint": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "topic_hint": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "mood": { "type": "string", "minLength": 1, "maxLength": 32 }
+      }
+    },
+    "use": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "unit_hook",
+          "picture_writing",
+          "situational_english",
+          "room_background",
+          "background",
+          "break_roam",
+          "reward",
+          "case_context",
+          "spot_the_glitch",
+          "before_after"
+        ]
+      }
+    },
+    "learning_point_count": {
+      "type": "integer",
+      "const": 1,
+      "default": 1
+    },
+    "contains_readable_text": {
+      "type": "boolean",
+      "const": false,
+      "default": false
+    },
+    "open_question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Unscored open discussion prompt after clip playback; scored items must come from verified lesson plans."
+    },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["terms", "redistribution", "checked_at"],
+      "properties": {
+        "terms": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "redistribution": { "type": "boolean" },
+        "source_url": { "type": "string", "pattern": "^https?://.+" },
+        "notice_file": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.).+$", "maxLength": 120 },
+        "checked_at": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+          ]
+        }
+      }
+    },
+    "recording": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt", "camera_path"],
+      "properties": {
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "seed_image": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "minLength": 1, "maxLength": 240 }
+          ]
+        },
+        "camera_path": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "text"],
+            "properties": {
+              "t": { "type": "number", "minimum": 0, "maximum": 40 },
+              "text": { "type": "string", "minLength": 1, "maxLength": 240 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

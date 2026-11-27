@@ -40,6 +40,19 @@ class RevokeMobileSessionsResponse(BaseModel):
     revoked: int
 
 
+class ParentPairingStatus(BaseModel):
+    enabled: bool
+    role: str
+    active_ticket: bool
+    base_url: str | None
+    pair_url: str | None
+    pair_pin: str | None
+    expires_in_seconds: int
+    pairing_locked: bool
+    qr_modules: list[str]
+    active_parent_sessions: int
+
+
 def _is_loopback_peer(request: Request) -> bool:
     peer = request.client
     try:
@@ -102,4 +115,59 @@ def revoke_mobile_sessions(
     require_local_http(request, container)
     response.headers["Cache-Control"] = "no-store"
     revoked = container.vault.revoke_mobile_owner_sessions()
+    return RevokeMobileSessionsResponse(revoked=revoked)
+
+
+@router.get("/parent-pairing", response_model=ParentPairingStatus)
+def get_parent_pairing(
+    request: Request,
+    response: Response,
+    _: str = Depends(require_owner),
+    container: ServiceContainer = Depends(get_container),
+) -> ParentPairingStatus:
+    response.headers["Cache-Control"] = "no-store"
+    include_secret = _is_loopback_peer(request)
+    payload = container.mobile_access.build_parent_status(
+        include_secret=include_secret,
+        request_scheme=request.url.scheme,
+        request_port=request.url.port,
+        active_parent_sessions=container.vault.count_parent_sessions(),
+    )
+    return ParentPairingStatus(**payload)
+
+
+@router.post("/parent-pairing", response_model=ParentPairingStatus)
+def create_parent_pairing(
+    request: Request,
+    response: Response,
+    _: str = Depends(require_owner),
+    container: ServiceContainer = Depends(get_container),
+) -> ParentPairingStatus:
+    require_local_http(request, container)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        payload = container.mobile_access.create_parent_pairing(
+            request_scheme=request.url.scheme,
+            request_port=request.url.port,
+            active_parent_sessions=container.vault.count_parent_sessions(),
+        )
+    except LanAccessDisabledError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from None
+    return ParentPairingStatus(**payload)
+
+
+@router.post("/revoke-parent-sessions", response_model=RevokeMobileSessionsResponse)
+def revoke_parent_sessions(
+    request: Request,
+    response: Response,
+    _: str = Depends(require_owner),
+    container: ServiceContainer = Depends(get_container),
+) -> RevokeMobileSessionsResponse:
+    require_local_http(request, container)
+    response.headers["Cache-Control"] = "no-store"
+    container.mobile_access.clear_parent_pairing()
+    revoked = container.vault.revoke_parent_sessions()
     return RevokeMobileSessionsResponse(revoked=revoked)

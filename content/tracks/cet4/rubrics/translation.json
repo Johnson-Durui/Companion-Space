@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "cet4-translation",
+  "track_id": "cet4",
+  "subject_id": "translation",
+  "title": "汉译英段落点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "full",
+  "scale": {
+    "min": 0,
+    "max": 15,
+    "step": 1,
+    "unit": "原始分档（估分参考）"
+  },
+  "coaching_rules": [
+    "逐句核对中文原意是否漏译、错译或增译",
+    "给出更符合英文语序的主干重构示范"
+  ],
+  "dimensions": [
+    {
+      "id": "fidelity",
+      "name": "语义忠实与完整",
+      "weight_ratio": 0.4,
+      "focus": "完整传达原文核心事实、逻辑关系与修饰限定，不漏译关键信息",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "原意传达准确完整，无实质漏译或曲解" },
+        { "band": "中高档（10-12估分）", "summary": "主体语义准确，个别次要修饰信息略有偏差" },
+        { "band": "中档（7-9估分）", "summary": "能译出大意，但存在多处漏译或逻辑关系误判" },
+        { "band": "待加强（0-6估分）", "summary": "大面积误译或只译出零散词组" }
+      ]
+    },
+    {
+      "id": "syntax_idiom",
+      "name": "句式重构与地道度",
+      "weight_ratio": 0.3,
+      "focus": "合理转换中文流水句与无主句，符合英文主谓骨架习惯",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "自然切分与合并长短句，英文表达地道流畅" },
+        { "band": "中高档（10-12估分）", "summary": "基本摆脱逐字直译，少数句型略显生硬" },
+        { "band": "中档（7-9估分）", "summary": "中式语序明显，多处硬译现象" },
+        { "band": "待加强（0-6估分）", "summary": "逐字拼凑严重，难以构成合规英文句子" }
+      ]
+    },
+    {
+      "id": "grammar_mechanics",
+      "name": "语法与词形准确",
+      "weight_ratio": 0.3,
+      "focus": "时态语态、单复数、介词搭配与拼写准确",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "语态与时态统一，几乎无语法与拼写失误" },
+        { "band": "中高档（10-12估分）", "summary": "有零星冠词、单复数或介词小错，不影响理解" },
+        { "band": "中档（7-9估分）", "summary": "语法失误较多，局部语义需结合原文猜测" },
+        { "band": "待加强（0-6估分）", "summary": "语法与拼写错误密集，严重阻碍阅读" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的段落汉译英评价标准",
+      "note": "基于翻译教学通用维度自主编写，不含官方版权细则原文",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

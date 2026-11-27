@@ -1,0 +1,604 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://companion-space.local/schemas/track.schema.json",
+  "title": "TrackPack",
+  "description": "Data-only track configuration pack (Appendix A + theme_band visual derivation without age/legal gates).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "schema_version",
+    "name",
+    "theme_band",
+    "learner_level",
+    "reserved_terms",
+    "grades",
+    "variants",
+    "subjects",
+    "exam",
+    "calendar",
+    "modules",
+    "interview_slots",
+    "session_minutes_default",
+    "micro_check_minutes",
+    "suggested_tutors",
+    "copy",
+    "sources"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "minLength": 2,
+      "maxLength": 40
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "subtitle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "theme_band": {
+      "type": "string",
+      "enum": ["primary", "teen", "adult"],
+      "description": "Visual theme derived from track/grade for layout, typography, and pacing — never an access lock."
+    },
+    "learner_level": {
+      "type": "string",
+      "enum": ["primary", "junior", "senior", "undergrad", "postgrad_exam"],
+      "description": "Default learner level derived from this track for profile consistency."
+    },
+    "reserved_terms": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 40
+      },
+      "description": "Track-specific terms enforced by G-I1 to stay out of generic product code."
+    },
+    "grades": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1, "maximum": 12 }
+        }
+      ]
+    },
+    "variants": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "maxLength": 40 },
+              "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+              "description": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "regions": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1, "maxLength": 24 }
+              },
+              "verified": { "type": "boolean" },
+              "sources": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/source_entry" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "subjects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "full_score"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$", "maxLength": 40 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "full_score": { "type": "number", "exclusiveMinimum": 0 },
+          "score_step": { "type": "number", "exclusiveMinimum": 0 },
+          "optional": { "type": "boolean", "default": false },
+          "open_book_varies_by_region": { "type": "boolean", "default": false },
+          "rubric": {
+            "type": "string",
+            "pattern": "^(?!/)(?!.*\\.\\.)rubrics/[a-z0-9-]+\\.json$"
+          },
+          "verified": { "type": "boolean" },
+          "note": { "type": "string", "maxLength": 60 }
+        }
+      }
+    },
+    "exam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["full_score", "score_unit", "sections"],
+      "properties": {
+        "full_score": { "type": "number", "exclusiveMinimum": 0 },
+        "score_unit": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "passing_reference": { "type": "number", "minimum": 0 },
+        "norm_referenced": { "type": "boolean", "default": false },
+        "official_note": { "type": "string", "maxLength": 60 },
+        "verified": { "type": "boolean" },
+        "sections": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "minutes"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$", "maxLength": 40 },
+              "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+              "minutes": { "type": "integer", "minimum": 1, "maximum": 300 },
+              "weight_ratio": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+              "full_score": { "type": "number", "exclusiveMinimum": 0 },
+              "word_count_min": { "type": "integer", "minimum": 1 },
+              "verified": { "type": "boolean" },
+              "note": { "type": "string", "maxLength": 60 }
+            }
+          }
+        }
+      }
+    },
+    "calendar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "known_dates"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["school_term", "fixed_annual", "fixed_biannual", "rolling"]
+        },
+        "next_cycle_hint": { "type": "string", "maxLength": 60 },
+        "known_dates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["date", "what", "verified"],
+            "properties": {
+              "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "end_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "what": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "region": { "type": "string", "maxLength": 32 },
+              "verified": { "type": "boolean" },
+              "source": { "type": "string", "minLength": 1, "maxLength": 240 }
+            }
+          }
+        }
+      }
+    },
+    "modules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recency"],
+      "properties": {
+        "recency": { "$ref": "#/$defs/module_recency" },
+        "region_match": { "$ref": "#/$defs/module_region_match" },
+        "breakpoints": { "$ref": "#/$defs/module_breakpoints" },
+        "multi_set_sitting": { "$ref": "#/$defs/module_multi_set_sitting" },
+        "version_gate": { "$ref": "#/$defs/module_version_gate" },
+        "oral_exam": { "$ref": "#/$defs/module_oral_exam" },
+        "rubric_grading": { "$ref": "#/$defs/module_rubric_grading" },
+        "source_cloze": { "$ref": "#/$defs/module_source_cloze" },
+        "dictation": { "$ref": "#/$defs/module_dictation" },
+        "recitation": { "$ref": "#/$defs/module_recitation" },
+        "listening_drill": { "$ref": "#/$defs/module_listening_drill" },
+        "syllabus_diff": { "$ref": "#/$defs/module_syllabus_diff" },
+        "retake_advisor": { "$ref": "#/$defs/module_retake_advisor" },
+        "case_template": { "$ref": "#/$defs/module_case_template" },
+        "school_calendar": { "$ref": "#/$defs/module_school_calendar" }
+      }
+    },
+    "interview_slots": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "grade",
+          "region",
+          "exam_variant",
+          "subject_id",
+          "school_exams",
+          "exam_date",
+          "target_score",
+          "weekly_days",
+          "session_minutes",
+          "self_level"
+        ]
+      }
+    },
+    "session_minutes_default": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 180
+    },
+    "micro_check_minutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "suggested_tutors": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^tutor-[a-z0-9-]+$"
+      }
+    },
+    "ui_experience": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gamification_default": { "type": "boolean" },
+        "show_streak_breaks": { "type": "boolean" },
+        "weekly_goal_days_default": { "type": "integer", "minimum": 1, "maximum": 7 },
+        "voice_first": { "type": "boolean" },
+        "read_aloud_default": { "type": "boolean" },
+        "pomodoro_work_minutes": { "type": "integer", "minimum": 5, "maximum": 90 },
+        "pomodoro_break_minutes": { "type": "integer", "minimum": 1, "maximum": 30 },
+        "sprint_window_days": { "type": "integer", "minimum": 7, "maximum": 90 },
+        "peer_leaderboard_default": { "type": "boolean" }
+      }
+    },
+    "copy": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/source_entry" }
+    }
+  },
+  "$defs": {
+    "source_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["what", "verified", "checked_at"],
+      "properties": {
+        "what": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "url": { "type": "string", "pattern": "^https?://.+" },
+        "note": { "type": "string", "maxLength": 160 },
+        "verified": { "type": "boolean" },
+        "checked_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      }
+    },
+    "recency_rule": {
+      "type": "object",
+      "required": ["unit", "half_life"],
+      "additionalProperties": false,
+      "properties": {
+        "unit": { "type": "string", "enum": ["year", "sitting", "season"] },
+        "half_life": { "type": "number", "exclusiveMinimum": 0 },
+        "half_life_in": { "type": "string", "enum": ["unit", "year"] },
+        "missing_offset": { "type": "number", "minimum": 0 },
+        "trend_min_units": { "type": "integer", "minimum": 2 },
+        "trend_slope": { "type": "number", "exclusiveMinimum": 0 },
+        "stale_warning_years": { "type": "number", "exclusiveMinimum": 0 },
+        "sitting_month_offsets": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "season_ranges": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": { "type": "integer", "minimum": 1, "maximum": 12 }
+          }
+        }
+      }
+    },
+    "module_recency": {
+      "oneOf": [
+        { "$ref": "#/$defs/recency_rule" },
+        {
+          "type": "object",
+          "required": ["by_subject"],
+          "additionalProperties": false,
+          "properties": {
+            "by_subject": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": { "$ref": "#/$defs/recency_rule" }
+            }
+          }
+        }
+      ]
+    },
+    "module_region_match": {
+      "type": "object",
+      "required": ["mode", "factors"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "type": "string", "enum": ["none", "province", "city", "paper_variant"] },
+        "factors": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "zero_factor_behavior": { "type": "string", "enum": ["summary_only", "exclude"] }
+      }
+    },
+    "module_breakpoints": {
+      "type": "object",
+      "required": ["items"],
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["before", "factor", "subjects"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "before": { "type": "string", "pattern": "^\\d{4}(?:-\\d{2}-\\d{2})?$" },
+              "factor": { "type": "number", "minimum": 0, "maximum": 1 },
+              "subjects": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "verified": { "type": "boolean" }
+            }
+          }
+        },
+        "allow_enrollment_override": { "type": "boolean" },
+        "enrollment_override_factor": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "module_multi_set_sitting": {
+      "type": "object",
+      "required": ["merge"],
+      "additionalProperties": false,
+      "properties": {
+        "merge": { "type": "string", "enum": ["mean"] },
+        "group_keys": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "set_field": { "type": "string", "minLength": 1 }
+      }
+    },
+    "module_version_gate": {
+      "type": "object",
+      "required": ["data", "unknown_policy"],
+      "additionalProperties": false,
+      "properties": {
+        "data": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\.\\.).+\\.json$" },
+        "unknown_policy": { "type": "string", "enum": ["exclude_from_scoring", "exclude_all"] },
+        "superseded_policy": { "type": "string", "const": "exclude_all" },
+        "reverify_with_current_text": { "type": "boolean" }
+      }
+    },
+    "module_oral_exam": {
+      "type": "object",
+      "required": ["parts", "rubric"],
+      "additionalProperties": false,
+      "properties": {
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "talk_s"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+              "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+              "prep_s": { "type": "integer", "minimum": 0 },
+              "talk_s": { "type": "integer", "minimum": 5 },
+              "follow_up_s": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "rubric": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\.\\.).+\\.json$" },
+        "pronunciation_disclaimer": { "type": "boolean" },
+        "audio_persistence": { "type": "string", "const": "never" },
+        "question_bank_unit": { "type": "string", "enum": ["season", "sitting", "year"] }
+      }
+    },
+    "module_rubric_grading": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        { "required": ["rubric"] },
+        { "required": ["by_subject"] }
+      ],
+      "required": ["max_rewrite"],
+      "properties": {
+        "rubric": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\.\\.).+\\.json$" },
+        "by_subject": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*\\.\\.).+\\.json$"
+          }
+        },
+        "max_rewrite": { "type": "string", "enum": ["none", "sentence", "full"] },
+        "require_evidence_quotes": { "type": "boolean" },
+        "support_resubmit_diff": { "type": "boolean" }
+      }
+    },
+    "module_source_cloze": {
+      "type": "object",
+      "required": ["verbatim_check"],
+      "additionalProperties": false,
+      "properties": {
+        "verbatim_check": { "type": "boolean", "const": true },
+        "segment_unit": { "type": "string", "enum": ["article", "paragraph", "sentence", "stanza"] },
+        "subjects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "module_dictation": {
+      "type": "object",
+      "required": ["pause_ms", "repeat"],
+      "additionalProperties": false,
+      "properties": {
+        "pause_ms": { "type": "integer", "minimum": 500, "maximum": 30000 },
+        "repeat": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "photo_grading": { "type": "boolean" },
+        "confirm_uncertain_chars": { "type": "boolean" },
+        "subjects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "module_recitation": {
+      "type": "object",
+      "required": ["min_confidence"],
+      "additionalProperties": false,
+      "properties": {
+        "min_confidence": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "audio_persistence": { "type": "string", "const": "never" },
+        "low_confidence_policy": { "type": "string", "const": "mark_unclear_not_wrong" },
+        "local_asr_required": { "type": "boolean" },
+        "subjects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "module_listening_drill": {
+      "type": "object",
+      "required": ["speeds", "sentence_split"],
+      "additionalProperties": false,
+      "properties": {
+        "speeds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "number", "minimum": 0.5, "maximum": 2.0 }
+        },
+        "sentence_split": { "type": "boolean" },
+        "shadowing_audio_persistence": { "type": "string", "const": "never" },
+        "dictation_mode": { "type": "boolean" }
+      }
+    },
+    "module_syllabus_diff": {
+      "type": "object",
+      "required": ["new_boost", "removed_weight"],
+      "additionalProperties": false,
+      "properties": {
+        "new_boost": { "type": "number", "minimum": 1.0, "maximum": 3.0 },
+        "removed_weight": { "type": "number", "minimum": 0, "maximum": 1 },
+        "modified_boost": { "type": "number", "minimum": 1.0, "maximum": 2.5 },
+        "diff_first_in_code": { "type": "boolean", "const": true }
+      }
+    },
+    "module_retake_advisor": {
+      "type": "object",
+      "required": ["window_days"],
+      "additionalProperties": false,
+      "properties": {
+        "window_days": { "type": "integer", "minimum": 1, "maximum": 365 },
+        "score_step": { "type": "number", "exclusiveMinimum": 0 },
+        "eligible_sections": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "requires_full_computer_test": { "type": "boolean" }
+      }
+    },
+    "module_case_template": {
+      "type": "object",
+      "required": ["steps"],
+      "additionalProperties": false,
+      "properties": {
+        "steps": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "items": {
+            "oneOf": [
+              { "type": "string", "minLength": 1, "maxLength": 40 },
+              {
+                "type": "object",
+                "required": ["id", "label"],
+                "additionalProperties": false,
+                "properties": {
+                  "id": { "type": "string", "minLength": 1, "maxLength": 32 },
+                  "label": { "type": "string", "minLength": 1, "maxLength": 24 },
+                  "hint": { "type": "string", "minLength": 1, "maxLength": 60 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "module_school_calendar": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "supports_custom_exams": { "type": "boolean" },
+        "default_exam_kinds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+        },
+        "replan_on_date_change": { "type": "boolean" }
+      }
+    }
+  }
+}

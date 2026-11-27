@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "cet6-writing",
+  "track_id": "cet6",
+  "subject_id": "writing",
+  "title": "进阶议论写作点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "full",
+  "scale": {
+    "min": 0,
+    "max": 15,
+    "step": 1,
+    "unit": "原始分档（估分参考）"
+  },
+  "coaching_rules": [
+    "标明估分区间并提醒非官方常模换算",
+    "重点评估抽象论题的说理深度与书面语域控制，提供二次改写对照"
+  ],
+  "dimensions": [
+    {
+      "id": "argument_depth",
+      "name": "立意与论证深度",
+      "weight_ratio": 0.3,
+      "focus": "回应深层议题，论点有层次感，不流于空泛口号",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "见解清晰有说服力，正反分析或因果推演扎实" },
+        { "band": "中高档（10-12估分）", "summary": "观点明确，论据合题但说理深度可进一步展开" },
+        { "band": "中档（7-9估分）", "summary": "覆盖题意但论证流于表面或举例单一" },
+        { "band": "待加强（0-6估分）", "summary": "偏离题旨或论述残缺" }
+      ]
+    },
+    {
+      "id": "discourse_cohesion",
+      "name": "篇章连贯与布局",
+      "weight_ratio": 0.25,
+      "focus": "段首主题句明确，转折递进自然，论证闭环",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "主题句统领全段，逻辑衔接地道自然" },
+        { "band": "中高档（10-12估分）", "summary": "整体连贯，衔接词略显固定" },
+        { "band": "中档（7-9估分）", "summary": "段落结构尚可，句间逻辑偶有跳跃" },
+        { "band": "待加强（0-6估分）", "summary": "行文松散，缺乏清晰主线" }
+      ]
+    },
+    {
+      "id": "register_vocabulary",
+      "name": "书面语域与词汇精度",
+      "weight_ratio": 0.25,
+      "focus": "保持正式书面语气，善用精准动词、名词化结构与地道搭配",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "用词精准凝练，学术与书面表达自然得体" },
+        { "band": "中高档（10-12估分）", "summary": "词汇覆盖较好，偶有口语化或生硬大词" },
+        { "band": "中档（7-9估分）", "summary": "用词偏简单，搭配失误较明显" },
+        { "band": "待加强（0-6估分）", "summary": "词汇量明显受限或频繁误用" }
+      ]
+    },
+    {
+      "id": "syntax_control",
+      "name": "句法多样与准确",
+      "weight_ratio": 0.2,
+      "focus": "熟练运用从句、倒装、分词及平行结构，同时维持高准确度",
+      "levels": [
+        { "band": "高档（13-15估分）", "summary": "长短句掌控自如，复杂句准确流畅" },
+        { "band": "中高档（10-12估分）", "summary": "句型较多样，偶有小语法失误不影响阅读" },
+        { "band": "中档（7-9估分）", "summary": "尝试长句时易出现结构断裂或成分残缺" },
+        { "band": "待加强（0-6估分）", "summary": "基础语法问题密集" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的进阶英语写作评价标准",
+      "note": "依据高阶英语书面表达教学维度编写，不含官方版权细则原文",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

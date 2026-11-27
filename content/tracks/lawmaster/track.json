@@ -1,0 +1,274 @@
+{
+  "id": "lawmaster",
+  "schema_version": 1,
+  "name": "法硕联考",
+  "subtitle": "专业课真题、法条版本闸门与案例三段论",
+  "description": "聚焦专业基础与专业综合两门专业课，内置旧法标红排除、法条挖空与大纲对比",
+  "theme_band": "adult",
+  "learner_level": "postgrad_exam",
+  "reserved_terms": [
+    "法硕",
+    "法律硕士",
+    "民法典",
+    "法条分析"
+  ],
+  "grades": null,
+  "variants": [
+    {
+      "id": "non-law",
+      "name": "非法学（专业基础 / 综合）",
+      "description": "面向本科非法学考生，重基础体系与法条构成要件准确掌握",
+      "verified": true
+    },
+    {
+      "id": "law",
+      "name": "法学（专业基础 / 综合）",
+      "description": "面向本科法学考生，试卷理论深度与综合论述要求更高",
+      "verified": true
+    }
+  ],
+  "subjects": [
+    {
+      "id": "criminal-law",
+      "name": "刑法学",
+      "full_score": 75,
+      "score_step": 0.5,
+      "rubric": "rubrics/subjective.json",
+      "verified": false,
+      "note": "属专业基础课（150分），具体题型分值以当年大纲为准"
+    },
+    {
+      "id": "civil-law",
+      "name": "民法学",
+      "full_score": 75,
+      "score_step": 0.5,
+      "rubric": "rubrics/subjective.json",
+      "verified": false,
+      "note": "属专业基础课（150分），2021年前旧题受法条版本闸门与断点约束"
+    },
+    {
+      "id": "jurisprudence",
+      "name": "法理学",
+      "full_score": 60,
+      "score_step": 0.5,
+      "rubric": "rubrics/subjective.json",
+      "verified": false,
+      "note": "属专业综合课（150分），分值配比以当年大纲为准"
+    },
+    {
+      "id": "constitutional-law",
+      "name": "中国宪法学",
+      "full_score": 50,
+      "score_step": 0.5,
+      "rubric": "rubrics/subjective.json",
+      "verified": false,
+      "note": "属专业综合课（150分），分值配比以当年大纲为准"
+    },
+    {
+      "id": "legal-history",
+      "name": "中国法制史",
+      "full_score": 40,
+      "score_step": 0.5,
+      "rubric": "rubrics/subjective.json",
+      "verified": false,
+      "note": "属专业综合课（150分），分值配比以当年大纲为准"
+    }
+  ],
+  "exam": {
+    "full_score": 300,
+    "score_unit": "分（两门专业课合计）",
+    "official_note": "本赛道聚焦专业基础与专业综合两门专业课（各150分）；具体题型分值以当年大纲为准",
+    "verified": false,
+    "sections": [
+      {
+        "id": "foundation",
+        "name": "专业基础课（刑法学 + 民法学）",
+        "minutes": 180,
+        "weight_ratio": 0.5,
+        "full_score": 150,
+        "verified": false,
+        "note": "通常安排在初试第二天上午"
+      },
+      {
+        "id": "comprehensive",
+        "name": "专业综合课（法理 + 宪法 + 法制史）",
+        "minutes": 180,
+        "weight_ratio": 0.5,
+        "full_score": 150,
+        "verified": false,
+        "note": "通常安排在初试第二天下午"
+      }
+    ]
+  },
+  "calendar": {
+    "kind": "fixed_annual",
+    "next_cycle_hint": "初试一般在每年12月下旬，考试大纲多于当年夏季发布",
+    "known_dates": [
+      {
+        "date": "2026-12-19",
+        "end_date": "2026-12-20",
+        "what": "2027届全国硕士研究生招生考试初试",
+        "verified": true,
+        "source": "https://www.stdaily.com/web/gdxw/2026-09/24/content_587301.html"
+      },
+      {
+        "date": "2026-12-20",
+        "what": "2027届专业基础课（上午）与专业综合课（下午）",
+        "verified": true,
+        "source": "https://m.gmw.cn/2026-09/24/content_1304567613.htm"
+      },
+      {
+        "date": "2027-07-15",
+        "what": "下一届专业课考试大纲参考发布窗口（以官方为准）",
+        "verified": false,
+        "source": "历年夏季发布惯例，具体日期以教育部教育考试院公告为准"
+      }
+    ]
+  },
+  "modules": {
+    "recency": {
+      "unit": "year",
+      "half_life": 2,
+      "missing_offset": 3,
+      "trend_min_units": 3,
+      "trend_slope": 0.005,
+      "stale_warning_years": 2
+    },
+    "breakpoints": {
+      "items": [
+        {
+          "id": "civil-code-2021",
+          "before": "2021-01-01",
+          "factor": 0.2,
+          "subjects": ["civil-law"],
+          "reason": "民法典2021年施行前旧题仅作题型参考，并须通过版本闸门校验",
+          "verified": true
+        }
+      ],
+      "allow_enrollment_override": false
+    },
+    "version_gate": {
+      "data": "law-versions.json",
+      "unknown_policy": "exclude_from_scoring",
+      "superseded_policy": "exclude_all",
+      "reverify_with_current_text": true
+    },
+    "source_cloze": {
+      "verbatim_check": true,
+      "segment_unit": "article",
+      "subjects": ["criminal-law", "civil-law", "constitutional-law"]
+    },
+    "rubric_grading": {
+      "rubric": "rubrics/subjective.json",
+      "max_rewrite": "full",
+      "require_evidence_quotes": true,
+      "support_resubmit_diff": true
+    },
+    "syllabus_diff": {
+      "new_boost": 1.35,
+      "removed_weight": 0.0,
+      "modified_boost": 1.15,
+      "diff_first_in_code": true
+    },
+    "case_template": {
+      "steps": [
+        {
+          "id": "facts",
+          "label": "事实",
+          "hint": "梳理主体、行为经过、时间线与争议焦点"
+        },
+        {
+          "id": "norms",
+          "label": "规范",
+          "hint": "定位现行有效法条、构成要件或基本原则"
+        },
+        {
+          "id": "subsumption",
+          "label": "涵摄",
+          "hint": "将具体事实逐项对照构成要件展开推理"
+        },
+        {
+          "id": "conclusion",
+          "label": "结论",
+          "hint": "给出清晰定性、罪名或责任归属结论"
+        }
+      ]
+    }
+  },
+  "interview_slots": [
+    "exam_variant",
+    "exam_date",
+    "target_score",
+    "weekly_days",
+    "session_minutes",
+    "self_level"
+  ],
+  "session_minutes_default": 60,
+  "micro_check_minutes": 4,
+  "suggested_tutors": [
+    "tutor-shenyan",
+    "tutor-qingheng",
+    "tutor-guqingyan",
+    "tutor-sufeiyu",
+    "tutor-lanyin",
+    "tutor-lanyue"
+  ],
+  "ui_experience": {
+    "gamification_default": false,
+    "show_streak_breaks": true,
+    "weekly_goal_days_default": 4,
+    "voice_first": false,
+    "read_aloud_default": false,
+    "pomodoro_work_minutes": 25,
+    "pomodoro_break_minutes": 5,
+    "sprint_window_days": 30,
+    "peer_leaderboard_default": true
+  },
+  "copy": {
+    "practice_exam": "专业课限时模考",
+    "countdown_label": "距离研究生初试",
+    "study_action": "开始今日专业课背诵与演练",
+    "superseded_rule_badge": "依据旧法（已从考情与判分排除）",
+    "unknown_rule_badge": "法条版本未判定（暂不计入判分）",
+    "unverified_date_hint": "大纲变动与新法增删以当年官方考试大纲为准"
+  },
+  "sources": [
+    {
+      "what": "法学与非法学专业基础课及综合课统考科目设置",
+      "url": "https://yz.ouc.edu.cn/_upload/article/files/aa/e7/04b19bcd4356a2c5f71b1a2cafef/40cb4c68-4260-425e-a580-d1229270cfad.doc",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "2027届初试日程（2026年12月19-20日）",
+      "url": "https://www.stdaily.com/web/gdxw/2026-09/24/content_587301.html",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "2027届各科初试时段安排报道",
+      "url": "https://m.gmw.cn/2026-09/24/content_1304567613.htm",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "刑法修正案（十二）学术焦点报道",
+      "url": "https://www.tsinghua.edu.cn/info/1182/116550.htm",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "新治安管理处罚法2026-01-01施行报道",
+      "url": "https://www.jiemian.com/article/13830499.html",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "2026年新法立法动态参考（待以当年专业课大纲核实）",
+      "url": "https://www.eol.cn/kaoshi/gwy/flzyzg/202607/t20260720_2757760.shtml",
+      "note": "该链接为法考大纲报道，仅提示新法动向，专业课大纲增删未核实",
+      "verified": false,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

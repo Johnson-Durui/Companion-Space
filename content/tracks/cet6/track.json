@@ -1,0 +1,229 @@
+{
+  "id": "cet6",
+  "schema_version": 1,
+  "name": "大学英语六级",
+  "subtitle": "场次合并考情、长篇精听与深度写译",
+  "description": "按6月/12月场次合并多套卷统计，强化长难句阅读、精听与深度论述",
+  "theme_band": "adult",
+  "learner_level": "undergrad",
+  "reserved_terms": [
+    "六级",
+    "CET-6",
+    "CET6",
+    "大学英语六级"
+  ],
+  "grades": null,
+  "variants": null,
+  "subjects": [
+    {
+      "id": "writing",
+      "name": "写作",
+      "full_score": 106.5,
+      "score_step": 0.5,
+      "rubric": "rubrics/writing.json",
+      "verified": true,
+      "note": "占总分15%，偏重议论思辨与书面语域"
+    },
+    {
+      "id": "listening",
+      "name": "听力理解",
+      "full_score": 248.5,
+      "score_step": 0.5,
+      "verified": true,
+      "note": "占总分35%，含长对话、短文与讲座类听力"
+    },
+    {
+      "id": "reading",
+      "name": "阅读理解",
+      "full_score": 248.5,
+      "score_step": 0.5,
+      "verified": true,
+      "note": "占总分35%，含选词填空、信息匹配与深度阅读"
+    },
+    {
+      "id": "translation",
+      "name": "汉译英段落",
+      "full_score": 106.5,
+      "score_step": 0.5,
+      "rubric": "rubrics/translation.json",
+      "verified": true,
+      "note": "占总分15%，多涉及社会、经济、文化与科技议题"
+    },
+    {
+      "id": "speaking",
+      "name": "口试（可选）",
+      "full_score": 15,
+      "score_step": 0.5,
+      "optional": true,
+      "rubric": "rubrics/speaking.json",
+      "verified": false,
+      "note": "口试单独报名，站内以估分档位训练"
+    }
+  ],
+  "exam": {
+    "full_score": 710,
+    "score_unit": "分（常模报道估分区间）",
+    "passing_reference": 425,
+    "norm_referenced": true,
+    "official_note": "常模参照计分，无官方及格线，425/550/600为常见目标档；站内均为估分",
+    "verified": true,
+    "sections": [
+      {
+        "id": "writing",
+        "name": "写作",
+        "minutes": 30,
+        "weight_ratio": 0.15,
+        "full_score": 106.5,
+        "word_count_min": 150,
+        "verified": false,
+        "note": "参考词数约150-200词，以当年试卷要求为准"
+      },
+      {
+        "id": "listening",
+        "name": "听力理解",
+        "minutes": 30,
+        "weight_ratio": 0.35,
+        "full_score": 248.5,
+        "verified": false
+      },
+      {
+        "id": "reading",
+        "name": "阅读理解",
+        "minutes": 40,
+        "weight_ratio": 0.35,
+        "full_score": 248.5,
+        "verified": false
+      },
+      {
+        "id": "translation",
+        "name": "段落翻译",
+        "minutes": 30,
+        "weight_ratio": 0.15,
+        "full_score": 106.5,
+        "verified": false
+      }
+    ]
+  },
+  "calendar": {
+    "kind": "fixed_biannual",
+    "next_cycle_hint": "每年6月、12月各一次笔试，建议目标分档设为425/550/600",
+    "known_dates": [
+      {
+        "date": "2026-12-12",
+        "what": "2026年下半年笔试（参考日期，以官网通知为准）",
+        "verified": false,
+        "source": "https://wannianli.tianqi.com/jishiqi/cetdaojishi.html"
+      },
+      {
+        "date": "2027-06-12",
+        "what": "2027年上半年笔试参考窗口（以官网通知为准）",
+        "verified": false,
+        "source": "历年6月中旬常规窗口，2027官方通知尚未发布"
+      }
+    ]
+  },
+  "modules": {
+    "recency": {
+      "unit": "sitting",
+      "half_life": 3,
+      "half_life_in": "year",
+      "sitting_month_offsets": {
+        "6": 0.0,
+        "12": 0.5
+      },
+      "missing_offset": 3,
+      "trend_min_units": 3,
+      "trend_slope": 0.005,
+      "stale_warning_years": 2
+    },
+    "multi_set_sitting": {
+      "merge": "mean",
+      "group_keys": ["year", "sitting"],
+      "set_field": "set_no"
+    },
+    "rubric_grading": {
+      "by_subject": {
+        "writing": "rubrics/writing.json",
+        "translation": "rubrics/translation.json"
+      },
+      "max_rewrite": "full",
+      "require_evidence_quotes": true,
+      "support_resubmit_diff": true
+    },
+    "listening_drill": {
+      "speeds": [0.75, 1.0, 1.25],
+      "sentence_split": true,
+      "shadowing_audio_persistence": "never",
+      "dictation_mode": true
+    },
+    "oral_exam": {
+      "parts": [
+        { "id": "self_intro", "name": "自我介绍与问答", "prep_s": 0, "talk_s": 60 },
+        { "id": "presentation", "name": "话题陈述", "prep_s": 60, "talk_s": 90 },
+        { "id": "discussion", "name": "深度讨论", "prep_s": 0, "talk_s": 180 },
+        { "id": "followup", "name": "考官追问", "prep_s": 0, "talk_s": 90 }
+      ],
+      "rubric": "rubrics/speaking.json",
+      "pronunciation_disclaimer": true,
+      "audio_persistence": "never",
+      "question_bank_unit": "sitting"
+    }
+  },
+  "interview_slots": [
+    "exam_date",
+    "target_score",
+    "weekly_days",
+    "session_minutes",
+    "self_level"
+  ],
+  "session_minutes_default": 45,
+  "micro_check_minutes": 4,
+  "suggested_tutors": [
+    "tutor-lanyin",
+    "tutor-sufeiyu",
+    "tutor-shenyan",
+    "tutor-xiaxingye",
+    "tutor-robot",
+    "tutor-guqingyan"
+  ],
+  "ui_experience": {
+    "gamification_default": false,
+    "show_streak_breaks": true,
+    "weekly_goal_days_default": 4,
+    "voice_first": false,
+    "read_aloud_default": false,
+    "pomodoro_work_minutes": 25,
+    "pomodoro_break_minutes": 5,
+    "sprint_window_days": 30,
+    "peer_leaderboard_default": true
+  },
+  "copy": {
+    "practice_exam": "限时整卷模考",
+    "countdown_label": "距离下次笔试",
+    "study_action": "开始今日备考任务",
+    "score_estimate_hint": "估分区间仅供参考，非官方常模报道分",
+    "sitting_merge_hint": "同场多套卷自动合并为一个场次计权",
+    "unverified_date_hint": "具体笔试与口试日期以考试院官网为准"
+  },
+  "sources": [
+    {
+      "what": "710分制分值占比与425门槛说明",
+      "url": "https://m.bendibao.com/show952106_2.html",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "常模计分与题型说明",
+      "url": "https://www.toutiao.com/zixun/7516310554336987171/",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    },
+    {
+      "what": "2026下半年考试日程报道",
+      "url": "https://hznews.hangzhou.com.cn/kejiao/content/2026-11/18/content_9373378.htm",
+      "note": "笔试预计12月12日，具体及2027场次以官方为准",
+      "verified": false,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

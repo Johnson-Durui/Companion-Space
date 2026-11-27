@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "lawmaster-subjective",
+  "track_id": "lawmaster",
+  "subject_id": "*",
+  "title": "法律专业主观题采分点点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "full",
+  "scale": {
+    "min": 0,
+    "max": 15,
+    "step": 0.5,
+    "unit": "分（单题估分参考）"
+  },
+  "coaching_rules": [
+    "先核对题目引用的规范是否通过版本闸门，严禁按已废止旧法判分",
+    "逐项对照采分点清单标明已命中要点与遗漏要点，不以字数多寡代替要件命中",
+    "案例题须按“事实—规范—涵摄—结论”四步逐层反馈，并示范规范法言法语改写"
+  ],
+  "dimensions": [
+    {
+      "id": "norm_accuracy",
+      "name": "规范与定性准确",
+      "weight_ratio": 0.3,
+      "focus": "准确识别现行有效制度、罪名、请求权基础或核心概念，结论不跑偏",
+      "levels": [
+        { "band": "高档", "summary": "定性结论明确且准确无误，所涉现行规则定位精准" },
+        { "band": "中档", "summary": "主结论基本成立，但次级竞合或例外情形交代不全" },
+        { "band": "待加强", "summary": "定性错误、混淆相近制度或误用已失效规则" }
+      ]
+    },
+    {
+      "id": "key_points_coverage",
+      "name": "构成要件与采分点覆盖",
+      "weight_ratio": 0.35,
+      "focus": "简答、法条分析与论述题完整列出核心构成要件、特征或立法意旨",
+      "levels": [
+        { "band": "高档", "summary": "核心采分点齐全且表述准确，要点间界限清楚" },
+        { "band": "中档", "summary": "命中过半关键要件，漏掉 1-2 个细分条件或例外规则" },
+        { "band": "待加强", "summary": "仅泛泛复述题干，缺少关键要件与制度要素" }
+      ]
+    },
+    {
+      "id": "subsumption_reasoning",
+      "name": "事实与规范涵摄",
+      "weight_ratio": 0.2,
+      "focus": "案例题中将案情细节与构成要件一一对应展开说理，而非直接抛结论",
+      "levels": [
+        { "band": "高档", "summary": "先亮结论再逐项结合案情事实完成严密涵摄，逻辑闭环" },
+        { "band": "中档", "summary": "有结合案情的意识，但部分要件只贴标签未做说理" },
+        { "band": "待加强", "summary": "脱离案情背书或只给结论缺乏推理过程" }
+      ]
+    },
+    {
+      "id": "terminology_structure",
+      "name": "法言法语与卷面层次",
+      "weight_ratio": 0.15,
+      "focus": "分点标号清晰、结论先行、专业术语规范无口语化替代",
+      "levels": [
+        { "band": "高档", "summary": "分条作答一目了然，法律术语精准凝练" },
+        { "band": "中档", "summary": "层次较清，少量概念用词偏口语化" },
+        { "band": "待加强", "summary": "大段堆砌不分点，关键法律概念表述失准" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的法学主观题采分点评价框架",
+      "note": "依据法律专业简答、法条分析、案例分析与论述题常见评阅要素自主编写，不含官方版权原文",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

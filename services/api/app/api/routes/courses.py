@@ -19,8 +19,17 @@ from app.analysis.models import (
 from app.analysis.results import CourseResults
 from app.api.deps import ServiceContainer, get_container, require_owner
 from app.api.job_events import job_progress_response
+from app.core.errors import ResourceNotFoundError
 from app.learning.journey import CourseJourney, load_course_journeys
+from app.learning.profiles import (
+    CourseEnrollment, EnrollmentSettings, SchoolExam, effective_target_date, next_school_exam,
+)
+from app.learning.replanning import reschedule_course_plan
+from app.learning.sprint import (
+    SprintChecklistResponse, build_sprint_checklist, is_sprint_eligible,
+)
 from app.services.jobs import Job, latest_analysis_job
+from app.teaching.preparation import queue_upcoming_lessons
 
 router = APIRouter(dependencies=[Depends(require_owner)])
 Container = Annotated[ServiceContainer, Depends(get_container)]
@@ -79,6 +88,38 @@ class CourseDashboard(RequestModel):
     secured_score: float | None = None
     score_scale: float | None = None
     journey: CourseJourney | None = None
+    track_id: str | None = None
+    subject_id: str | None = None
+    next_school_exam_name: str | None = None
+    next_school_exam_date: str | None = None
+    next_school_exam_days: int | None = None
+    effective_target_date: str | None = None
+    effective_target_name: str | None = None
+    effective_remaining_days: int | None = None
+    sprint_eligible: bool = False
+    sprint_mode: bool = False
+    hide_gamification: bool = False
+    exam_eve_checklist: bool = False
+
+
+class SprintToggleRequest(RequestModel):
+    enabled: bool | None = None
+    today: date | None = None
+
+
+class RescheduleRequest(RequestModel):
+    exam_date: date | None = None
+    school_exams: list[SchoolExam] | None = None
+    today: date | None = None
+
+
+class RescheduleResponse(RequestModel):
+    enrollment: CourseEnrollment
+    plan: dict
+    effective_target_date: str | None = None
+    effective_target_name: str | None = None
+    effective_remaining_days: int | None = None
+    sprint_eligible: bool = False
 
 
 def public_job(job: Job | None) -> Job | None:
@@ -102,7 +143,9 @@ def course_dashboard(container: Container) -> list[CourseDashboard]:
     today = date.today()
     now = datetime.now(timezone.utc).isoformat()
     with container.repository.connection() as conn:
-        course_ids = [row["id"] for row in conn.execute("SELECT id FROM study_spaces")]
+        space_rows = [dict(row) for row in conn.execute("SELECT id, track_id, subject_id FROM study_spaces")]
+        course_ids = [row["id"] for row in space_rows]
+        space_meta = {row["id"]: row for row in space_rows}
         planned = {
             row["space_id"]
             for row in conn.execute(
@@ -221,6 +264,19 @@ def course_dashboard(container: Container) -> list[CourseDashboard]:
         target_score = float(raw_target) if isinstance(raw_target, (int, float)) else None
         raw_exam_name = enrollment.get("exam_name")
         exam_name = str(raw_exam_name).strip() if isinstance(raw_exam_name, str) and raw_exam_name.strip() else None
+        filtered_enrollment = {
+            key: value for key, value in enrollment.items() if key in EnrollmentSettings.model_fields
+        }
+        try:
+            settings_obj = EnrollmentSettings.model_validate(filtered_enrollment)
+        except ValidationError:
+            settings_obj = EnrollmentSettings()
+        upcoming_school = next_school_exam(settings_obj.school_exams, today)
+        eff_date, eff_name, _ = effective_target_date(settings_obj, today)
+        eff_days = (eff_date - today).days if eff_date is not None and eff_date >= today else None
+        sprint_eligible = is_sprint_eligible(eff_date, today)
+        exam_eve = eff_days is not None and 0 <= eff_days <= 1
+        meta = space_meta.get(course_id, {})
         result.append(CourseDashboard(
             course_id=course_id,
             has_plan=course_id in planned,
@@ -237,8 +293,89 @@ def course_dashboard(container: Container) -> list[CourseDashboard]:
             secured_score=round(score_scale * projection["secured_ratio"], 1) if has_score else None,
             score_scale=round(score_scale, 1) if has_score else None,
             journey=journeys.get(course_id),
+            track_id=settings_obj.track_id or meta.get("track_id"),
+            subject_id=settings_obj.subject_id or meta.get("subject_id"),
+            next_school_exam_name=upcoming_school.name if upcoming_school else None,
+            next_school_exam_date=upcoming_school.date.isoformat() if upcoming_school else None,
+            next_school_exam_days=(upcoming_school.date - today).days if upcoming_school else None,
+            effective_target_date=eff_date.isoformat() if eff_date else None,
+            effective_target_name=eff_name,
+            effective_remaining_days=eff_days,
+            sprint_eligible=sprint_eligible,
+            sprint_mode=settings_obj.sprint_mode,
+            hide_gamification=bool(settings_obj.sprint_mode),
+            exam_eve_checklist=exam_eve,
         ))
     return result
+
+
+@router.get("/courses/{course_id}/sprint")
+async def get_course_sprint(
+    course_id: str,
+    container: Container,
+    today: date | None = None,
+) -> SprintChecklistResponse:
+    enrollment = await asyncio.to_thread(container.repository.get_course_enrollment, course_id)
+    if enrollment is None:
+        raise ResourceNotFoundError("Course not found", code="course_not_found")
+    return await asyncio.to_thread(build_sprint_checklist, container.repository, course_id, enrollment, today)
+
+
+@router.post("/courses/{course_id}/sprint/toggle")
+async def toggle_course_sprint(
+    course_id: str,
+    payload: SprintToggleRequest,
+    container: Container,
+) -> SprintChecklistResponse:
+    enrollment = await asyncio.to_thread(container.repository.get_course_enrollment, course_id)
+    if enrollment is None:
+        raise ResourceNotFoundError("Course not found", code="course_not_found")
+    cleaned = {key: value for key, value in enrollment.items() if key in EnrollmentSettings.model_fields}
+    settings_obj = EnrollmentSettings.model_validate(cleaned)
+    next_enabled = (not settings_obj.sprint_mode) if payload.enabled is None else payload.enabled
+    updated = settings_obj.model_copy(update={"sprint_mode": next_enabled})
+    saved = await asyncio.to_thread(
+        container.repository.upsert_course_enrollment,
+        course_id,
+        updated.model_dump(mode="json"),
+    )
+    if saved is None:
+        raise ResourceNotFoundError("Course not found", code="course_not_found")
+    return await asyncio.to_thread(build_sprint_checklist, container.repository, course_id, saved, payload.today)
+
+
+@router.post("/courses/{course_id}/reschedule")
+async def reschedule_course(
+    course_id: str,
+    payload: RescheduleRequest,
+    container: Container,
+) -> RescheduleResponse:
+    ref_day = payload.today or date.today()
+    outcome = await reschedule_course_plan(
+        container.repository,
+        container.gateway,
+        course_id,
+        today=ref_day,
+        exam_date=payload.exam_date,
+        update_exam_date="exam_date" in payload.model_fields_set,
+        school_exams=payload.school_exams,
+    )
+    if outcome is None:
+        raise ResourceNotFoundError("Course not found", code="course_not_found")
+    updated_enrollment, plan = outcome
+    if plan.get("items"):
+        await queue_upcoming_lessons(container.jobs, container.repository, course_id)
+    enrollment_model = CourseEnrollment.model_validate({**updated_enrollment, "course_id": course_id})
+    eff_date, eff_name, _ = effective_target_date(enrollment_model, ref_day)
+    eff_days = (eff_date - ref_day).days if eff_date is not None and eff_date >= ref_day else None
+    return RescheduleResponse(
+        enrollment=enrollment_model,
+        plan=plan,
+        effective_target_date=eff_date.isoformat() if eff_date else None,
+        effective_target_name=eff_name,
+        effective_remaining_days=eff_days,
+        sprint_eligible=is_sprint_eligible(eff_date, ref_day),
+    )
 
 
 @router.post("/courses", status_code=201)

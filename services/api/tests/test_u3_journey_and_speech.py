@@ -202,8 +202,9 @@ def test_b15_dashboard_and_b4a_plan_explainability(isolated_settings):
                 (course_id,),
             )
 
-        # Constrain capacity so at least one KP is deferred (exam in 2 days, 15 min/session)
-        exam_date = (today + timedelta(days=2)).isoformat()
+        # Constrain capacity to 1 study day (15 min/session) outside the final-3-day review-only window
+        # so at least one lesson is scheduled and at least one KP is deferred.
+        exam_date = (today + timedelta(days=5)).isoformat()
         client.put(
             f"/api/v2/courses/{course_id}/enrollment",
             headers=headers,
@@ -213,7 +214,7 @@ def test_b15_dashboard_and_b4a_plan_explainability(isolated_settings):
                 "exam_date": exam_date,
                 "target_score": 88,
                 "full_score": 100,
-                "weekly_days": [1, 2, 3, 4, 5, 6, 7],
+                "weekly_days": [(today + timedelta(days=1)).isoweekday()],
                 "session_minutes": 15,
                 "self_level": "never",
                 "hard_units": [],

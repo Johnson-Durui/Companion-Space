@@ -2,5 +2,17 @@
   "preview_sample": "你好，我是{name}。准备好时，告诉我你想从哪里开始。",
   "preview_voice_changed": "这个音色暂不可用，已换成默认音色。可以换一位老师试听。",
   "preview_browser": "在线语音暂不可用，已切换到浏览器语音。检查网络后可以再试。",
-  "lesson_protected_reply": "我们先停一下。可以按自己的思路再试一次。"
+  "lesson_protected_reply": "我们先停一下。可以按自己的思路再试一次。",
+  "feedback_card_header": "【课后小结】{course} · {title}",
+  "feedback_card_duration": "学习时长：{minutes} 分钟",
+  "feedback_card_accuracy": "课堂作答：{correct}/{total} 题正确（净对 {clean} 题）",
+  "feedback_card_accuracy_none": "课堂作答：本节以讲解为主，未计入测验题",
+  "feedback_card_focus_clean": "专注表现：全程在线，无离开记录",
+  "feedback_card_focus_away": "专注表现：离开 {away_count} 次，共 {away_minutes} 分钟",
+  "feedback_card_review": "课后复习：已生成 {count} 张复习卡",
+  "feedback_card_highlights": "进步知识点：{items}",
+  "feedback_card_next_focus": "待巩固项：{items}",
+  "feedback_card_summary": "老师小结：{summary}",
+  "ics_event_summary": "{course} · 老师上课提醒",
+  "ics_event_description": "与 {tutor} 进行 {minutes} 分钟一对一学习"
 }

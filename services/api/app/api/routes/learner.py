@@ -10,12 +10,12 @@ from app.api.deps import ServiceContainer, get_container, require_owner
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.learning.interview import (
     InterviewAnswer, TOPICS, allowed_fields, extract_slots, map_teacher_hints, merge_answer,
-    render_question,
+    render_question, slots_for_track, topics_for_track,
 )
 from app.learning.mastery import Evidence, initial_mastery_probability, update_mastery_probability
 from app.learning.placement import PlacementCandidate, inferred_updates, select_candidate, should_stop
 from app.learning.planner import PlanningPoint, build_plan, persist_plan, stabilize_plan
-from app.learning.profiles import CourseEnrollment, EnrollmentSettings, LearnerProfile
+from app.learning.profiles import CourseEnrollment, EnrollmentSettings, LearnerProfile, effective_target_date
 from app.providers.errors import ProviderError
 from app.services.jobs import latest_analysis_job
 from app.services.settings_store import get_setting, put_setting
@@ -106,11 +106,29 @@ def get_course_enrollment(course_id: str, container: Container) -> CourseEnrollm
     return CourseEnrollment.model_validate({**enrollment, "course_id": course_id})
 
 
+def _sync_space_track(container: ServiceContainer, course_id: str, track_id: str | None, subject_id: str | None) -> None:
+    with container.repository.connection() as conn:
+        conn.execute(
+            "UPDATE study_spaces SET track_id = ?, subject_id = ? WHERE id = ?",
+            (track_id, subject_id, course_id),
+        )
+
+
+def _resolve_interview_track_id(container: ServiceContainer, enrollment: dict) -> str | None:
+    track_id = enrollment.get("track_id")
+    if isinstance(track_id, str) and track_id:
+        return track_id
+    profile = container.repository.get_learner_profile() or {}
+    profile_track = profile.get("track_id")
+    return profile_track if isinstance(profile_track, str) and profile_track else None
+
+
 @router.put("/courses/{course_id}/enrollment")
 def put_course_enrollment(course_id: str, payload: EnrollmentSettings, container: Container) -> CourseEnrollment:
     enrollment = container.repository.upsert_course_enrollment(course_id, payload.model_dump(mode="json"))
     if enrollment is None:
         raise ResourceNotFoundError("Course not found", code="course_not_found")
+    _sync_space_track(container, course_id, payload.track_id, payload.subject_id)
     return CourseEnrollment.model_validate({**enrollment, "course_id": course_id})
 
 
@@ -133,20 +151,25 @@ def _tutor(container: ServiceContainer) -> dict | None:
 @router.get("/courses/{course_id}/interview")
 async def get_interview(course_id: str, container: Container) -> InterviewState:
     enrollment = _course_or_404(container, course_id)
+    track_id = _resolve_interview_track_id(container, enrollment)
+    topics = topics_for_track(track_id)
     state = container.repository.get_interview_state(course_id)
-    current = state.get("current", TOPICS[0])
+    current = state.get("current", topics[0] if topics else TOPICS[0])
     tutor = _tutor(container)
     question, rendered = None, False
     if current and tutor:
+        context: dict[str, object] = {"completed": state.get("completed", [])}
+        track_slots = slots_for_track(track_id)
+        if track_slots:
+            context["track_slots"] = track_slots
+            context["allowed_fields"] = allowed_fields(current, track_id)
         try:
-            question = await render_question(container.gateway, topic=current, tutor=tutor, context={
-                "completed": state.get("completed", []),
-            })
+            question = await render_question(container.gateway, topic=current, tutor=tutor, context=context)
             rendered = True
         except (ProviderError, ValueError):
             pass
     return InterviewState(
-        topics=list(TOPICS), completed=state.get("completed", []),
+        topics=list(topics), completed=state.get("completed", []),
         current=current, status=enrollment["interview_status"], question=question,
         rendered=rendered, fallback_to_chips=not rendered, tutor=tutor,
     )
@@ -155,28 +178,33 @@ async def get_interview(course_id: str, container: Container) -> InterviewState:
 @router.post("/courses/{course_id}/interview/answer")
 async def answer_interview(course_id: str, payload: InterviewAnswer, container: Container) -> InterviewState:
     enrollment = _course_or_404(container, course_id)
+    track_id = _resolve_interview_track_id(container, enrollment)
+    topics = topics_for_track(track_id)
     interview_state = container.repository.get_interview_state(course_id)
-    if payload.topic != interview_state.get("current", TOPICS[0]):
+    if payload.topic != interview_state.get("current", topics[0] if topics else TOPICS[0]):
         raise CodedValueError("interview_topic_mismatch", "Answer the current interview topic before continuing.")
     if payload.text:
-        scope: dict[str, object] = {"allowed_fields": allowed_fields(payload.topic)}
+        scope: dict[str, object] = {"allowed_fields": allowed_fields(payload.topic, track_id)}
+        track_slots = slots_for_track(track_id)
+        if track_slots:
+            scope["track_slots"] = track_slots
         if payload.topic == "hard_parts":
             course_map = await asyncio.to_thread(CourseResults(container.analysis.data).course_map, course_id)
             scope["course_units"] = [{"id": unit.id, "title": unit.title} for unit in course_map.units]
         try:
             extracted = await extract_slots(
                 container.gateway, topic=payload.topic, text=payload.text,
-                context=scope,
+                context=scope, track_id=track_id,
             )
             if not extracted and not payload.values:
                 raise ValueError("The answer did not yield any supported fields.")
         except (ProviderError, ValueError):
             return InterviewState(
-                topics=list(TOPICS), completed=interview_state.get("completed", []),
+                topics=list(topics), completed=interview_state.get("completed", []),
                 current=payload.topic, status="active", fallback_to_chips=True, tutor=_tutor(container),
             )
         payload = payload.model_copy(update={"values": {**extracted, **payload.values}})
-    state = merge_answer(interview_state, payload)
+    state = merge_answer(interview_state, payload, topics=topics)
     profile = container.repository.get_learner_profile() or {}
     profile_fields = LearnerProfile.model_fields.keys()
     enrollment_fields = EnrollmentSettings.model_fields.keys()
@@ -184,27 +212,30 @@ async def answer_interview(course_id: str, payload: InterviewAnswer, container: 
     enrollment.update({key: value for key, value in payload.values.items() if key in enrollment_fields})
     enrollment.pop("interview_status", None)
     enrollment.pop("placement_status", None)
-    profile = LearnerProfile.model_validate(profile).model_dump(mode="json")
-    enrollment = EnrollmentSettings.model_validate(enrollment).model_dump(mode="json")
-    container.repository.upsert_learner_profile(profile)
+    profile_model = LearnerProfile.model_validate(profile)
+    enrollment_model = EnrollmentSettings.model_validate(enrollment)
+    container.repository.upsert_learner_profile(profile_model.model_dump(mode="json"))
     explicit_fields = set(get_setting(container.repository, "learner_profile_explicit_fields", []))
     explicit_fields.update(key for key in payload.values if key in profile_fields)
     put_setting(container.repository, "learner_profile_explicit_fields", sorted(explicit_fields))
-    container.repository.upsert_course_enrollment(course_id, enrollment)
+    container.repository.upsert_course_enrollment(course_id, enrollment_model.model_dump(mode="json"))
+    _sync_space_track(container, course_id, enrollment_model.track_id, enrollment_model.subject_id)
     container.repository.save_interview_state(course_id, state)
     status = "done" if state["current"] is None else "active"
     container.repository.update_enrollment_progress(course_id, interview_status=status)
     return InterviewState(
-        topics=list(TOPICS), completed=state["completed"], current=state["current"], status=status,
+        topics=list(topics), completed=state["completed"], current=state["current"], status=status,
         tutor=_tutor(container),
     )
 
 
 @router.post("/courses/{course_id}/interview/skip")
 def skip_interview(course_id: str, container: Container) -> InterviewState:
+    enrollment = container.repository.get_course_enrollment(course_id)
     if container.repository.update_enrollment_progress(course_id, interview_status="skipped") is None:
         raise ResourceNotFoundError("Course not found", code="course_not_found")
-    return InterviewState(topics=list(TOPICS), completed=[], current=None, status="skipped")
+    track_id = _resolve_interview_track_id(container, enrollment or {})
+    return InterviewState(topics=list(topics_for_track(track_id)), completed=[], current=None, status="skipped")
 
 
 def _initial_points(container: ServiceContainer, course_id: str, enrollment: dict) -> list[dict]:
@@ -410,20 +441,25 @@ async def create_plan(course_id: str, payload: PlanRequest, container: Container
         has_mock = bool(connection.execute(
             "SELECT 1 FROM exam_papers WHERE space_id = ? AND reserved_for_mock = 1 LIMIT 1", (course_id,),
         ).fetchone())
+    target_date, target_name, is_school_target = effective_target_date(settings, payload.today)
     result = build_plan(
-        planning_points, today=payload.today, exam_date=settings.exam_date,
+        planning_points, today=payload.today, exam_date=target_date,
         weekly_days=settings.weekly_days, session_minutes=settings.session_minutes,
         has_practice=practice, has_mock=has_mock,
     )
     result["params"] = {
-        "today": payload.today.isoformat(), "exam_date": settings.exam_date.isoformat()
-        if settings.exam_date else None,
+        "today": payload.today.isoformat(),
+        "exam_date": settings.exam_date.isoformat() if settings.exam_date else None,
+        "effective_target_date": target_date.isoformat() if target_date else None,
+        "effective_target_name": target_name,
+        "is_school_exam_target": is_school_target,
+        "final_review_only": bool(result.get("final_review_only", False)),
         "hints_mapping": mapping_status, "highlighted_kp_ids": sorted(highlighted),
         "deferred_weight": result.get("deferred_weight"),
         "over_capacity": result.get("over_capacity"),
         "capacity_minutes": result.get("capacity_minutes"),
     }
-    if payload.reason != "setup":
+    if payload.reason != "setup" and not result.get("final_review_only"):
         result = stabilize_plan(result, container.repository.current_plan(course_id))
     ready: list[str] = []
     saved = persist_plan(

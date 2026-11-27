@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "id": "k12-junior-chinese-essay",
+  "track_id": "k12-junior",
+  "subject_id": "chinese",
+  "title": "记叙与议论作文点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "sentence",
+  "scale": {
+    "min": 0,
+    "max": 50,
+    "step": 1,
+    "unit": "分（估分参考）"
+  },
+  "coaching_rules": [
+    "点评必须引用学生原文句子作为依据",
+    "只做句子或局部段落修改建议，不代写整篇作文",
+    "指出下一次写作最容易提分的 1 个抓手"
+  ],
+  "dimensions": [
+    {
+      "id": "theme_focus",
+      "name": "审题与立意",
+      "weight_ratio": 0.3,
+      "focus": "准确回应题眼，中心明确且有真情实感或清晰观点",
+      "levels": [
+        { "band": "一档", "summary": "扣题紧、立意有深度，全文始终围绕中心展开" },
+        { "band": "二档", "summary": "符合题意、中心清楚，转折或升华略显常规" },
+        { "band": "三档", "summary": "部分段落偏离核心题眼，立意不够集中" },
+        { "band": "四档", "summary": "审题偏差较大，中心模糊" }
+      ]
+    },
+    {
+      "id": "structure_coherence",
+      "name": "结构与层次",
+      "weight_ratio": 0.25,
+      "focus": "详略得当、过渡自然、首尾呼应",
+      "levels": [
+        { "band": "一档", "summary": "起承转合利落，重点情节充分展开，收束有力" },
+        { "band": "二档", "summary": "结构完整，段落衔接较顺，个别段落详略可调" },
+        { "band": "三档", "summary": "平铺直叙较多，重点不够突出" },
+        { "band": "四档", "summary": "条理松散，篇幅明显不足或结尾仓促" }
+      ]
+    },
+    {
+      "id": "materials_detail",
+      "name": "选材与细节",
+      "weight_ratio": 0.25,
+      "focus": "事例真实贴切，人物描写或论据具体可信",
+      "levels": [
+        { "band": "一档", "summary": "选材鲜活，有细腻的场景、心理或恰当例证支撑" },
+        { "band": "二档", "summary": "材料贴合主题，但细节刻画还不够饱满" },
+        { "band": "三档", "summary": "套作痕迹较重或概括叙述过多" },
+        { "band": "四档", "summary": "内容空泛，缺乏有效事例或具体描写" }
+      ]
+    },
+    {
+      "id": "expression_mechanics",
+      "name": "语言与规范",
+      "weight_ratio": 0.2,
+      "focus": "语句通顺凝练、词汇贴切、错别字与标点失误少",
+      "levels": [
+        { "band": "一档", "summary": "语言自然有表现力，句式富于变化，卷面规范" },
+        { "band": "二档", "summary": "表达顺畅，偶有语病或用词重复" },
+        { "band": "三档", "summary": "多处病句或口语化重复，错别字影响阅读" },
+        { "band": "四档", "summary": "语句不通顺处较多，难以准确传达意思" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的作文分维评价标准",
+      "note": "结合常见语文写作教学维度自主编写，不含任何考试院版权原文",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

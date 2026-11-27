@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "k12-junior-english-writing",
+  "track_id": "k12-junior",
+  "subject_id": "english",
+  "title": "书面表达点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "sentence",
+  "scale": {
+    "min": 0,
+    "max": 15,
+    "step": 0.5,
+    "unit": "分（估分参考）"
+  },
+  "coaching_rules": [
+    "先核对题目要求的全部信息要点是否写全",
+    "只给出逐句语法修正与升级示范，不代写整篇短文"
+  ],
+  "dimensions": [
+    {
+      "id": "content_points",
+      "name": "要点覆盖",
+      "weight_ratio": 0.35,
+      "focus": "完整回应题干所有提示要点并作适当合理拓展",
+      "levels": [
+        { "band": "高档", "summary": "要点无遗漏，细节补充自然贴题，字数达标" },
+        { "band": "中档", "summary": "覆盖主要要点，个别要点展开较简略" },
+        { "band": "待提升", "summary": "漏写关键要点或篇幅明显偏短" }
+      ]
+    },
+    {
+      "id": "grammar_accuracy",
+      "name": "语法与时态",
+      "weight_ratio": 0.3,
+      "focus": "时态、主谓一致、固定搭配与基本句型准确",
+      "levels": [
+        { "band": "高档", "summary": "时态和人称一致，偶有极小笔误不影响理解" },
+        { "band": "中档", "summary": "基本句型正确，存在少量时态或介词失误" },
+        { "band": "待提升", "summary": "基础语法错误较多，影响关键信息理解" }
+      ]
+    },
+    {
+      "id": "vocabulary_cohesion",
+      "name": "词汇与连贯",
+      "weight_ratio": 0.25,
+      "focus": "用词恰当，能用常见连接词把句间逻辑串起来",
+      "levels": [
+        { "band": "高档", "summary": "词汇恰当自然，衔接词使用得体，行文顺畅" },
+        { "band": "中档", "summary": "表达清楚，连接方式略单一" },
+        { "band": "待提升", "summary": "简单词重复过多，句子之间缺少过渡" }
+      ]
+    },
+    {
+      "id": "mechanics",
+      "name": "拼写与格式",
+      "weight_ratio": 0.1,
+      "focus": "单词拼写、大小写、标点及书信/通知格式规范",
+      "levels": [
+        { "band": "高档", "summary": "拼写准确、格式完整、标点规范" },
+        { "band": "中档", "summary": "偶有拼写或大小写疏漏" },
+        { "band": "待提升", "summary": "多处拼写或格式缺漏" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的英语书面表达评价维度",
+      "note": "依据基础阶段英语写作教学目标自行整理，不照抄官方原文",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

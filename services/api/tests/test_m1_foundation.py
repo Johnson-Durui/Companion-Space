@@ -48,7 +48,7 @@ def _schema(path: Path) -> list[tuple]:
         ).fetchall()
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 10, 11, 12])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])
 def test_can_upgrade_from_each_published_schema_and_reopen(tmp_path: Path, version: int) -> None:
     settings = _settings(tmp_path)
     _build_old_database(settings.metadata_db_path, version=version)
@@ -207,3 +207,96 @@ def test_v6_removes_only_retired_provider_assignments_without_requiring_cascade(
         migrate_v5_to_v6(conn)
         assert conn.execute("SELECT id FROM provider_connections").fetchall() == [("existing",)]
         assert conn.execute("SELECT id FROM model_assignments").fetchall() == [("preserved",)]
+
+
+def test_v14_upgrade_and_fresh_parity_with_g_stage_tables_and_no_raw_media(tmp_path: Path) -> None:
+    upgraded_settings = _settings(tmp_path / "upgraded_v13")
+    _build_old_database(upgraded_settings.metadata_db_path, version=13)
+    now = "2026-11-27T00:00:00+00:00"
+    with closing(sqlite3.connect(upgraded_settings.metadata_db_path)) as conn, conn:
+        conn.execute(
+            """INSERT INTO study_spaces(id, name, topic, goal, created_at, updated_at)
+               VALUES ('space-1', 'Math', '', '', ?, ?)""",
+            (now, now),
+        )
+    upgraded = SQLiteRepository(upgraded_settings)
+    fresh = SQLiteRepository(_settings(tmp_path / "fresh_v14"))
+    assert _schema(upgraded.settings.metadata_db_path) == _schema(fresh.settings.metadata_db_path)
+
+    expected_tables = {
+        "paper_segment_cache",
+        "practice_summaries",
+        "paper_reviews",
+        "paper_review_items",
+        "oral_bank_items",
+        "lesson_focus",
+        "study_room_sessions",
+        "xp_events",
+        "rewards_state",
+        "stickers_owned",
+        "achievements_unlocked",
+        "story_chapters_unlocked",
+        "homework_assignments",
+        "lesson_feedback_cards",
+        "weekly_reports",
+        "parent_settings",
+        "settings_change_log",
+        "time_capsules",
+        "ghost_runs",
+        "challenges",
+        "coop_goals",
+        "dictation_sessions",
+        "recitation_results",
+        "essay_reviews",
+        "oral_exam_sessions",
+        "listening_drills",
+        "syllabus_diffs",
+        "camera_consent",
+        "scene_usage",
+    }
+    with upgraded.connection() as conn:
+        tables = {
+            row["name"]
+            for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+        assert expected_tables <= tables
+
+        # Existing owner session receives default role='owner' and nullable scope.
+        owner_row = conn.execute(
+            "SELECT role, scope FROM owner_sessions WHERE id = 'browser'"
+        ).fetchone()
+        assert tuple(owner_row) == ("owner", None)
+
+        # Verify all 5 altered tables have expected new columns.
+        expected_altered = {
+            "owner_sessions": {"role", "scope"},
+            "study_spaces": {"track_id", "subject_id"},
+            "exam_papers": {"source_kind", "region", "paper_variant", "sitting", "set_no"},
+            "exam_items": {"rule_refs_json", "rule_status"},
+            "review_cards": {"card_subtype", "source_ref_json"},
+        }
+        for table, cols in expected_altered.items():
+            actual_cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+            assert cols <= actual_cols, f"{table} missing {cols - actual_cols}"
+
+        # G-I6 / G-I14: none of the new G-stage tables store BLOB/raw audio/image frame columns.
+        for table in expected_tables:
+            for col in conn.execute(f"PRAGMA table_info({table})").fetchall():
+                assert str(col["type"]).upper() != "BLOB", f"{table}.{col['name']} must not be BLOB"
+                col_lower = str(col["name"]).lower()
+                assert not any(
+                    banned in col_lower for banned in ("pcm", "audio_bytes", "frame_bytes", "image_bytes", "raw_audio")
+                ), f"{table}.{col['name']} looks like raw media storage"
+
+        # Verify ON DELETE CASCADE removes course-scoped G-stage rows when a course is deleted.
+        conn.execute(
+            "INSERT INTO lesson_focus(lesson_id, space_id, updated_at) VALUES ('l1', 'space-1', ?)",
+            (now,),
+        )
+        conn.execute(
+            "INSERT INTO recitation_results(id, space_id, title, source_text, created_at) VALUES ('r1', 'space-1', 't', 's', ?)",
+            (now,),
+        )
+        conn.execute("DELETE FROM study_spaces WHERE id = 'space-1'")
+        assert conn.execute("SELECT COUNT(*) FROM lesson_focus WHERE space_id = 'space-1'").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM recitation_results WHERE space_id = 'space-1'").fetchone()[0] == 0

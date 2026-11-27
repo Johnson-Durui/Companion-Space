@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "deterministic_only": true,
+  "milestone_unlocked_only": true,
+  "achievements": [
+    {
+      "id": "ach-first-lesson",
+      "category": "lessons",
+      "title": "第一堂专属课",
+      "description": "完成你的第 1 节一对一课程",
+      "icon": "book-open",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "lessons_completed", "threshold": 1 }
+    },
+    {
+      "id": "ach-lessons-5",
+      "category": "lessons",
+      "title": "五课成习",
+      "description": "累计完成 5 节课程，学习节拍开始稳固",
+      "icon": "calendar-check",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "lessons_completed", "threshold": 5 }
+    },
+    {
+      "id": "ach-lessons-15",
+      "category": "lessons",
+      "title": "书桌常客",
+      "description": "累计完成 15 节课程",
+      "icon": "lamp-warm",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "lessons_completed", "threshold": 15 }
+    },
+    {
+      "id": "ach-lessons-30",
+      "category": "lessons",
+      "title": "三十课里程碑",
+      "description": "累计完成 30 节课程，知识地图已连成片",
+      "icon": "map-pin",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "lessons_completed", "threshold": 30 }
+    },
+    {
+      "id": "ach-lessons-60",
+      "category": "lessons",
+      "title": "长跑同路人",
+      "description": "累计完成 60 节课程",
+      "icon": "compass-gold",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "lessons_completed", "threshold": 60 }
+    },
+    {
+      "id": "ach-first-mastered-kp",
+      "category": "mastery",
+      "title": "点亮第一颗星",
+      "description": "凭作答证据完全掌握第 1 个知识点",
+      "icon": "star-lit",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "mastered_kps", "threshold": 1 }
+    },
+    {
+      "id": "ach-mastered-10",
+      "category": "mastery",
+      "title": "十点成线",
+      "description": "累计掌握 10 个知识点",
+      "icon": "constellation",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "mastered_kps", "threshold": 10 }
+    },
+    {
+      "id": "ach-mastered-30",
+      "category": "mastery",
+      "title": "知识群岛开拓者",
+      "description": "累计掌握 30 个知识点",
+      "icon": "island-green",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "mastered_kps", "threshold": 30 }
+    },
+    {
+      "id": "ach-mastered-80",
+      "category": "mastery",
+      "title": "体系构筑师",
+      "description": "累计掌握 80 个知识点",
+      "icon": "arch-blueprint",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "mastered_kps", "threshold": 80 }
+    },
+    {
+      "id": "ach-clean-streak-5",
+      "category": "mastery",
+      "title": "五连净对",
+      "description": "单节课内连续 5 题独立答对",
+      "icon": "bolt-clean",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "max_session_clean_streak", "threshold": 5 }
+    },
+    {
+      "id": "ach-error-graduate-1",
+      "category": "correction",
+      "title": "第一张错题毕业证",
+      "description": "同一道错题复测 3 次全对，正式盖章毕业",
+      "icon": "stamp-graduate",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "errors_graduated", "threshold": 1 }
+    },
+    {
+      "id": "ach-error-graduate-10",
+      "category": "correction",
+      "title": "错题清零高手",
+      "description": "累计送出 10 张错题毕业证",
+      "icon": "stamp-gold",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "errors_graduated", "threshold": 10 }
+    },
+    {
+      "id": "ach-error-graduate-30",
+      "category": "correction",
+      "title": "排雷专家",
+      "description": "累计送出 30 张错题毕业证",
+      "icon": "shield-check",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "errors_graduated", "threshold": 30 }
+    },
+    {
+      "id": "ach-transfer-5",
+      "category": "correction",
+      "title": "真的学会了",
+      "description": "看过示范后独立做对同类变式题累计 5 次",
+      "icon": "prism-clear",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "transfer_correct_total", "threshold": 5 }
+    },
+    {
+      "id": "ach-review-30",
+      "category": "review",
+      "title": "记忆锚点",
+      "description": "累计完成 30 张间隔复习卡",
+      "icon": "cards-30",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "review_cards_completed", "threshold": 30 }
+    },
+    {
+      "id": "ach-review-150",
+      "category": "review",
+      "title": "长时记忆库",
+      "description": "累计完成 150 张间隔复习卡",
+      "icon": "cards-150",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "review_cards_completed", "threshold": 150 }
+    },
+    {
+      "id": "ach-review-500",
+      "category": "review",
+      "title": "过目成诵",
+      "description": "累计完成 500 张间隔复习卡",
+      "icon": "cards-500",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "review_cards_completed", "threshold": 500 }
+    },
+    {
+      "id": "ach-weekly-goal-1",
+      "category": "consistency",
+      "title": "首周达标",
+      "description": "首次完成整周学习目标并获得冻结卡保护",
+      "icon": "week-flag-1",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "weekly_goals_completed", "threshold": 1 }
+    },
+    {
+      "id": "ach-weekly-goal-4",
+      "category": "consistency",
+      "title": "满月节拍",
+      "description": "累计达成 4 次周目标",
+      "icon": "week-flag-4",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "weekly_goals_completed", "threshold": 4 }
+    },
+    {
+      "id": "ach-weekly-goal-12",
+      "category": "consistency",
+      "title": "一季常青",
+      "description": "累计达成 12 次周目标",
+      "icon": "laurel-season",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "weekly_goals_completed", "threshold": 12 }
+    },
+    {
+      "id": "ach-focus-blocks-1",
+      "category": "focus",
+      "title": "自习室首轮专注",
+      "description": "在陪伴自习室完成第 1 个番茄块（仅记专注勋章，不加经验）",
+      "icon": "timer-leaf",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "focus_blocks_completed", "threshold": 1 }
+    },
+    {
+      "id": "ach-focus-blocks-12",
+      "category": "focus",
+      "title": "静坐生芽",
+      "description": "在陪伴自习室累计完成 12 个番茄块（仅记专注勋章）",
+      "icon": "timer-bloom",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "focus_blocks_completed", "threshold": 12 }
+    },
+    {
+      "id": "ach-stage-assessment-1",
+      "category": "mastery",
+      "title": "阶段关卡突破",
+      "description": "完成 1 次阶段测评并生成前后进步对比报告",
+      "icon": "gate-clear",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "stage_assessments_completed", "threshold": 1 }
+    },
+    {
+      "id": "ach-ghost-pb-1",
+      "category": "mastery",
+      "title": "超越上周的自己",
+      "description": "在幽灵赛中刷新自己的历史最佳成绩或用时",
+      "icon": "runner-pb",
+      "collectible": true,
+      "theme_bands": ["primary", "teen", "adult"],
+      "condition": { "metric": "ghost_personal_bests", "threshold": 1 }
+    }
+  ]
+}

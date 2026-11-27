@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "k12-primary-composition",
+  "track_id": "k12-primary",
+  "subject_id": "chinese",
+  "title": "看图写话与习作点评维度",
+  "is_estimate": true,
+  "original_paraphrase": true,
+  "max_rewrite": "sentence",
+  "scale": {
+    "min": 0,
+    "max": 30,
+    "step": 1,
+    "unit": "分（估分参考）"
+  },
+  "coaching_rules": [
+    "先肯定孩子写得生动具体的原句，再提 1 到 2 个可立刻改好的句子级建议",
+    "只做句子级润色示范，绝不代写整篇习作",
+    "鼓励补充动作、声音、颜色等具体画面细节"
+  ],
+  "dimensions": [
+    {
+      "id": "observation_focus",
+      "name": "看图与切题",
+      "weight_ratio": 0.3,
+      "focus": "能说清时间、地点、人物和主要发生的事情，不跑题",
+      "levels": [
+        { "band": "优秀", "summary": "四要素齐全，抓住核心画面并有自然联想" },
+        { "band": "良好", "summary": "主要人物和事件清楚，个别背景信息可补充" },
+        { "band": "加油", "summary": "只写了零散动作，缺少事情起因或结果" }
+      ]
+    },
+    {
+      "id": "sentence_fluency",
+      "name": "语句通顺",
+      "weight_ratio": 0.3,
+      "focus": "句子完整连贯，少重复啰嗦，读起来顺口",
+      "levels": [
+        { "band": "优秀", "summary": "句意清楚完整，能自然衔接前后两件事" },
+        { "band": "良好", "summary": "多数句子通顺，偶有缺词或语序略拗口" },
+        { "band": "加油", "summary": "多处句子不完整或连接词反复堆砌" }
+      ]
+    },
+    {
+      "id": "vivid_details",
+      "name": "细节与感受",
+      "weight_ratio": 0.25,
+      "focus": "能用贴切动词、形容词或简短对话写出真实感受",
+      "levels": [
+        { "band": "优秀", "summary": "有鲜活的动作、神态或心情描写，读来有画面感" },
+        { "band": "良好", "summary": "有一两处好词好句，还能再加一处感官细节" },
+        { "band": "加油", "summary": "记流水账偏多，缺少具体细节和真切想法" }
+      ]
+    },
+    {
+      "id": "mechanics",
+      "name": "标点与字词",
+      "weight_ratio": 0.15,
+      "focus": "常用字书写准确，句号、逗号、问号与引号使用基本规范",
+      "levels": [
+        { "band": "优秀", "summary": "基本无错别字，标点断句准确清晰" },
+        { "band": "良好", "summary": "偶有个别错别字或漏标点，不影响理解" },
+        { "band": "加油", "summary": "一逗到底或错别字较多，需逐句核对" }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "what": "原创转述的习作教学评价维度",
+      "note": "依据义务教育语文表达教学常见要点自行归纳，不照抄任何官方或教材版权原文",
+      "verified": true,
+      "checked_at": "2026-11-27"
+    }
+  ]
+}

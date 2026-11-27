@@ -31,6 +31,8 @@ class OwnerSession:
     token_hash: str
     expires_at: datetime
     created_at: datetime
+    role: str = "owner"
+    scope: str | None = None
 
 
 @dataclass

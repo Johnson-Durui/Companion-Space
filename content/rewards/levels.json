@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "deterministic_only": true,
+  "milestone_unlocked_only": true,
+  "formula": {
+    "kind": "linear_cumulative",
+    "step_xp": 100,
+    "expression": "cumulative_xp = 100 * level"
+  },
+  "xp_rules": {
+    "lesson_complete": {
+      "xp": 20,
+      "min_plan_beats_ratio": 0.6,
+      "description": "完成一节课（达成计划节拍 60% 以上）"
+    },
+    "clean_correct": {
+      "xp": 5,
+      "description": "独立答对一道已复核题目"
+    },
+    "hinted_correct": {
+      "xp": 2,
+      "description": "使用提示后答对一道已复核题目"
+    },
+    "post_solution_transfer_correct": {
+      "xp": 3,
+      "description": "看过示范解法后独立做对同类变式题"
+    },
+    "review_card": {
+      "xp": 1,
+      "daily_cap": 50,
+      "description": "完成一张到期复习卡（每日经验上限 50）"
+    },
+    "error_correction": {
+      "xp": 5,
+      "description": "错题复测订正成功"
+    },
+    "same_kp_daily_diminish": {
+      "after_count": 5,
+      "multiplier": 0.5,
+      "description": "同一知识点同一天第 6 题起经验减半"
+    },
+    "zero_xp_activities": [
+      "study_duration",
+      "idle_time",
+      "page_stay",
+      "ui_clicks",
+      "pomodoro_timer"
+    ]
+  },
+  "weekly_goal": {
+    "default_days": 4,
+    "primary_days": 5,
+    "valid_day_rule": {
+      "min_study_minutes": 10,
+      "or_completed_lessons": 1
+    }
+  },
+  "streak_rules": {
+    "freeze_card_per_weekly_goal": 1,
+    "max_freeze_cards": 2,
+    "auto_apply_on_missed_day": true,
+    "recovery_window_hours": 48,
+    "recovery_required_valid_sessions": 2,
+    "primary_shows_weekly_goal_only": true
+  },
+  "levels": [
+    { "level": 1, "cumulative_xp": 100, "title": "启程灯火", "badge_icon": "spark-01", "milestone_unlock": "desk-notebook-basic" },
+    { "level": 2, "cumulative_xp": 200, "title": "初见星标", "badge_icon": "spark-02", "milestone_unlock": null },
+    { "level": 3, "cumulative_xp": 300, "title": "书桌新芽", "badge_icon": "sprout-03", "milestone_unlock": "desk-plant-sprout" },
+    { "level": 4, "cumulative_xp": 400, "title": "稳步前行", "badge_icon": "step-04", "milestone_unlock": null },
+    { "level": 5, "cumulative_xp": 500, "title": "晨光笔记", "badge_icon": "book-05", "milestone_unlock": "card-frame-warm-brass" },
+    { "level": 6, "cumulative_xp": 600, "title": "思路清晰", "badge_icon": "compass-06", "milestone_unlock": null },
+    { "level": 7, "cumulative_xp": 700, "title": "连线成网", "badge_icon": "constellation-07", "milestone_unlock": "desk-lamp-warm" },
+    { "level": 8, "cumulative_xp": 800, "title": "沉心细读", "badge_icon": "lens-08", "milestone_unlock": null },
+    { "level": 9, "cumulative_xp": 900, "title": "步履从容", "badge_icon": "ribbon-09", "milestone_unlock": null },
+    { "level": 10, "cumulative_xp": 1000, "title": "十阶书灯", "badge_icon": "lantern-10", "milestone_unlock": "desk-globe-mini" },
+    { "level": 11, "cumulative_xp": 1100, "title": "温故知新", "badge_icon": "cycle-11", "milestone_unlock": null },
+    { "level": 12, "cumulative_xp": 1200, "title": "举一反三", "badge_icon": "prism-12", "milestone_unlock": "desk-bookmark-gold" },
+    { "level": 13, "cumulative_xp": 1300, "title": "条理分明", "badge_icon": "grid-13", "milestone_unlock": null },
+    { "level": 14, "cumulative_xp": 1400, "title": "静水深流", "badge_icon": "wave-14", "milestone_unlock": null },
+    { "level": 15, "cumulative_xp": 1500, "title": "星图领航", "badge_icon": "astrolabe-15", "milestone_unlock": "card-frame-starlight" },
+    { "level": 16, "cumulative_xp": 1600, "title": "破题有方", "badge_icon": "key-16", "milestone_unlock": null },
+    { "level": 17, "cumulative_xp": 1700, "title": "厚积薄发", "badge_icon": "shelf-17", "milestone_unlock": null },
+    { "level": 18, "cumulative_xp": 1800, "title": "游刃有余", "badge_icon": "feather-18", "milestone_unlock": "desk-hourglass-amber" },
+    { "level": 19, "cumulative_xp": 1900, "title": "贯通脉络", "badge_icon": "bridge-19", "milestone_unlock": null },
+    { "level": 20, "cumulative_xp": 2000, "title": "二十阶冠", "badge_icon": "crown-20", "milestone_unlock": "desk-bookshelf-full" },
+    { "level": 21, "cumulative_xp": 2100, "title": "明察秋毫", "badge_icon": "crystal-21", "milestone_unlock": null },
+    { "level": 22, "cumulative_xp": 2200, "title": "知行相印", "badge_icon": "seal-22", "milestone_unlock": null },
+    { "level": 23, "cumulative_xp": 2300, "title": "行稳致远", "badge_icon": "sail-23", "milestone_unlock": null },
+    { "level": 24, "cumulative_xp": 2400, "title": "融会贯通", "badge_icon": "orb-24", "milestone_unlock": "card-frame-celestial" },
+    { "level": 25, "cumulative_xp": 2500, "title": "星海行者", "badge_icon": "comet-25", "milestone_unlock": "desk-observatory-set" },
+    { "level": 26, "cumulative_xp": 2600, "title": "思辨如镜", "badge_icon": "mirror-26", "milestone_unlock": null },
+    { "level": 27, "cumulative_xp": 2700, "title": "书山拾级", "badge_icon": "peak-27", "milestone_unlock": null },
+    { "level": 28, "cumulative_xp": 2800, "title": "明灯长照", "badge_icon": "beacon-28", "milestone_unlock": null },
+    { "level": 29, "cumulative_xp": 2900, "title": "百炼成器", "badge_icon": "forge-29", "milestone_unlock": null },
+    { "level": 30, "cumulative_xp": 3000, "title": "长明书斋", "badge_icon": "atelier-30", "milestone_unlock": "card-frame-masterwork" }
+  ]
+}
