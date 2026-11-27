@@ -1,7 +1,9 @@
 from fastapi import APIRouter
 
 from app.api.local_session import router as session_router
+from app.api.routes.analysis_g2 import router as analysis_g2_router
 from app.api.routes.avatar_drivers import router as avatar_drivers_router
+from app.api.routes.compete import router as compete_router
 from app.api.routes.courses import router as course_router
 from app.api.routes.diagnostics import router as diagnostics_router
 from app.api.routes.history import router as history_router
@@ -15,8 +17,12 @@ from app.api.routes.practice import router as practice_router
 from app.api.routes.progress import router as progress_router
 from app.api.routes.model_connections import router as models_router
 from app.api.routes.sample import router as sample_router
+from app.api.routes.scenes import router as scenes_router
 from app.api.routes.settings_v2 import router as settings_router
 from app.api.routes.solve import router as solve_router
+from app.api.routes.specialties import router as specialties_router
+from app.api.routes.supervision import router as supervision_router
+from app.api.routes.tracks import router as tracks_router
 from app.api.routes.tutors import router as tutor_router
 from app.api.routes.voice import router as voice_router
 
@@ -28,7 +34,9 @@ router.include_router(settings_router)
 router.include_router(tutor_router)
 router.include_router(avatar_drivers_router)
 router.include_router(diagnostics_router)
+router.include_router(tracks_router)
 router.include_router(course_router)
+router.include_router(analysis_g2_router)
 router.include_router(history_router)
 router.include_router(learner_router)
 router.include_router(lessons_router)
@@ -39,4 +47,8 @@ router.include_router(memory_router)
 router.include_router(mobile_access_router)
 router.include_router(notes_router)
 router.include_router(solve_router)
+router.include_router(supervision_router)
+router.include_router(compete_router)
+router.include_router(scenes_router)
+router.include_router(specialties_router)
 router.include_router(voice_router)
