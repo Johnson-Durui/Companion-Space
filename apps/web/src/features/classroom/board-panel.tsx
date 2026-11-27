@@ -13,7 +13,17 @@ import {
   Sparkles,
   XCircle,
 } from "../../ui";
-import type { Block, Page } from "./board";
+import {
+  buildBoardDeckSlides,
+  maxBoardContentSeq,
+  resolveActiveSlideIndex,
+  resolveSlideBudgetPx,
+  widthBucketOf,
+  type Block,
+  type Page,
+  type SlidePinState,
+  type ViewportMeasurement,
+} from "./board";
 import { BoardBlock } from "./board-block";
 import {
   INITIAL_BOARD_FOLLOW,
@@ -75,6 +85,40 @@ export interface BoardPanelProps {
   onSaveToNote?: (block: Block) => void;
 }
 
+function readObservedHeight(entry: ResizeObserverEntry | undefined, el: HTMLElement): number {
+  const boxSize = entry?.borderBoxSize?.[0]?.blockSize;
+  if (typeof boxSize === "number" && boxSize > 0) return Math.round(boxSize);
+  const rectH = entry?.contentRect?.height;
+  if (typeof rectH === "number" && rectH > 0) return Math.round(rectH);
+  return Math.round(el.offsetHeight || el.clientHeight || 0);
+}
+
+function readObservedWidth(entry: ResizeObserverEntry | undefined, el: HTMLElement): number {
+  const boxSize = entry?.borderBoxSize?.[0]?.inlineSize;
+  if (typeof boxSize === "number" && boxSize > 0) return Math.round(boxSize);
+  const rectW = entry?.contentRect?.width;
+  if (typeof rectW === "number" && rectW > 0) return Math.round(rectW);
+  return Math.round(el.clientWidth || el.offsetWidth || 0);
+}
+
+function isKeyboardBlockedTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName.toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable) {
+    return true;
+  }
+  const role = target.getAttribute("role");
+  return (
+    role === "slider" ||
+    role === "radio" ||
+    role === "radiogroup" ||
+    role === "combobox" ||
+    role === "option" ||
+    role === "menuitem" ||
+    role === "tab"
+  );
+}
+
 export function BoardPanel({
   title,
   stage,
@@ -98,14 +142,29 @@ export function BoardPanel({
   onSaveToNote,
 }: BoardPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const programmaticUntilRef = useRef(0);
+  const headerRef = useRef<HTMLElement>(null);
+  const slideStackRef = useRef<HTMLDivElement>(null);
+  const programmaticScrollUntilRef = useRef(0);
   const lastClientHeightRef = useRef(0);
-  const lastContentHeightRef = useRef(0);
   const lastScrollTopRef = useRef(0);
+
   const [follow, setFollow] = useState(INITIAL_BOARD_FOLLOW);
-  const [pinnedPageIndex, setPinnedPageIndex] = useState<number | null>(null);
+  const [pin, setPin] = useState<SlidePinState>({ pinnedSlideIndex: null, pinnedAtPointSeq: -1 });
   const [zoomBlock, setZoomBlock] = useState<Block | null>(null);
+  const [measuredViewport, setMeasuredViewport] = useState<ViewportMeasurement | null>(null);
+  const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
+  const [windowHeight, setWindowHeight] = useState<number>(() =>
+    typeof window !== "undefined" && window.innerHeight > 0 ? window.innerHeight : 768,
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onResize = () => {
+      if (window.innerHeight > 0) setWindowHeight(window.innerHeight);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const normalizedPages = useMemo<readonly Page[]>(() => {
     if (pages && pages.length > 0) return pages;
@@ -113,24 +172,64 @@ export function BoardPanel({
   }, [pages, board]);
 
   const latestPageIndex = Math.max(0, normalizedPages.length - 1);
-  const activePageIndex =
-    pinnedPageIndex !== null && pinnedPageIndex >= 0 && pinnedPageIndex <= latestPageIndex
-      ? pinnedPageIndex
-      : latestPageIndex;
-  const isHistoricalPage = activePageIndex < latestPageIndex;
-  const visibleBlocks = normalizedPages[activePageIndex]?.blocks ?? [];
-
-  const pageDividers = useMemo(
-    () => dividers.filter((divider) => (divider.pageIndex ?? latestPageIndex) === activePageIndex),
-    [dividers, activePageIndex, latestPageIndex],
-  );
-  const pageAnsweredCards = useMemo(
-    () => answeredCards.filter((card) => (card.pageIndex ?? latestPageIndex) === activePageIndex),
-    [answeredCards, activePageIndex, latestPageIndex],
+  const effectiveContainerWidth =
+    measuredViewport && measuredViewport.width > 0 ? measuredViewport.width : 680;
+  const slideBudgetPx = useMemo(
+    () =>
+      resolveSlideBudgetPx({
+        measured: measuredViewport,
+        trayOpen,
+        fallbackWindowHeight: windowHeight,
+      }),
+    [measuredViewport, trayOpen, windowHeight],
   );
 
-  const totalItems = visibleBlocks.length + pageAnsweredCards.length + pageDividers.length;
-  const effectiveFollow = updateFollowOnContent(follow, totalItems);
+  const slides = useMemo(
+    () =>
+      buildBoardDeckSlides({
+        pages: normalizedPages,
+        board,
+        dividers,
+        answeredCards,
+        trayOpen,
+        slideBudgetPx,
+        containerWidth: effectiveContainerWidth,
+        measuredHeights,
+      }),
+    [
+      normalizedPages,
+      board,
+      dividers,
+      answeredCards,
+      trayOpen,
+      slideBudgetPx,
+      effectiveContainerWidth,
+      measuredHeights,
+    ],
+  );
+
+  const maxMutationSeq = useMemo(
+    () => maxBoardContentSeq(normalizedPages, answeredCards),
+    [normalizedPages, answeredCards],
+  );
+
+  const latestSlideIndex = Math.max(0, slides.length - 1);
+  const activeSlideIndex = resolveActiveSlideIndex({
+    slides,
+    pin,
+    activePoint,
+    activeBlockId,
+    maxMutationSeq,
+  });
+  const activeSlide = slides[activeSlideIndex] ?? slides[0]!;
+  const isHistoricalSlide = activeSlideIndex < latestSlideIndex;
+  const isLatestLogicalPage = activeSlide.pageIndex === latestPageIndex;
+
+  const totalDeckItems = useMemo(
+    () => slides.reduce((sum, slide) => sum + slide.items.length, 0),
+    [slides],
+  );
+  const effectiveFollow = updateFollowOnContent(follow, totalDeckItems);
   const autoFollowRef = useRef(effectiveFollow.autoFollow);
   const stageLabel = copy.stages[stage as keyof typeof copy.stages] ?? stage;
 
@@ -138,32 +237,126 @@ export function BoardPanel({
     autoFollowRef.current = effectiveFollow.autoFollow;
   }, [effectiveFollow.autoFollow]);
 
-  const scrollToLatest = useCallback(
-    (instant = false) => {
-      const container = scrollRef.current;
-      if (!container) return;
-      const behavior: ScrollBehavior = instant || reducedMotion ? "instant" : "smooth";
-      programmaticUntilRef.current = behavior === "instant" ? 0 : performance.now() + 900;
-      container.scrollTo({ top: container.scrollHeight, behavior });
-      lastClientHeightRef.current = container.clientHeight;
-      if (behavior === "instant") {
-        lastScrollTopRef.current = container.scrollTop;
-      }
-    },
-    [reducedMotion],
-  );
-
-  // Scroll targeted line or block into view when teacher points or marks a line
+  // Reset scroll offset to top only when container actually scrolled, guarding programmatic scroll
   useEffect(() => {
-    if (isHistoricalPage || !activePoint?.blockId) return;
+    const container = scrollRef.current;
+    if (!container || container.scrollTop === 0) return;
+    programmaticScrollUntilRef.current = performance.now() + 120;
+    lastScrollTopRef.current = 0;
+    if (typeof container.scrollTo === "function") {
+      container.scrollTo({ top: 0, behavior: "instant" });
+    } else {
+      container.scrollTop = 0;
+    }
+  }, [activeSlide.id, trayKey]);
+
+  // Measure board viewport, header, and rendered block items via ResizeObserver
+  const currentWidthBucket = widthBucketOf(effectiveContainerWidth);
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const header = headerRef.current;
+    const stack = slideStackRef.current;
+
+    const ro = new ResizeObserver((entries) => {
+      const entryMap = new Map<Element, ResizeObserverEntry>();
+      for (const entry of entries) {
+        entryMap.set(entry.target, entry);
+      }
+
+      const containerEntry = entryMap.get(container);
+      const nextHeight = container.clientHeight || readObservedHeight(containerEntry, container);
+      const nextWidth =
+        (stack ? readObservedWidth(entryMap.get(stack), stack) : 0) ||
+        container.clientWidth ||
+        readObservedWidth(containerEntry, container);
+      const nextHeaderH = header ? readObservedHeight(entryMap.get(header), header) : 0;
+
+      let padY = 18;
+      try {
+        const computed = window.getComputedStyle(container);
+        const parsedPad =
+          (Number.parseFloat(computed.paddingTop) || 0) +
+          (Number.parseFloat(computed.paddingBottom) || 0);
+        if (parsedPad > 0) padY = Math.round(parsedPad);
+      } catch {
+        // Keep fallback padding in synthetic environments
+      }
+
+      if (nextHeight > 0 || nextWidth > 0) {
+        lastClientHeightRef.current = nextHeight;
+        setMeasuredViewport((prev) => {
+          if (
+            prev &&
+            Math.abs(prev.height - nextHeight) < 2 &&
+            Math.abs(prev.width - nextWidth) < 4 &&
+            Math.abs(prev.headerHeight - nextHeaderH) < 2 &&
+            Math.abs(prev.paddingY - padY) < 2 &&
+            prev.trayOpen === trayOpen
+          ) {
+            return prev;
+          }
+          return {
+            height: nextHeight,
+            width: nextWidth,
+            headerHeight: nextHeaderH,
+            paddingY: padY,
+            trayOpen,
+          };
+        });
+      }
+
+      if (stack) {
+        const nodes = stack.querySelectorAll<HTMLElement>("[data-deck-measure-key]");
+        if (nodes.length > 0) {
+          const targetBucket = widthBucketOf(nextWidth > 0 ? nextWidth : effectiveContainerWidth);
+          setMeasuredHeights((prev) => {
+            let next: Record<string, number> | null = null;
+            for (const node of nodes) {
+              const rawKey = node.dataset.deckMeasureKey;
+              if (!rawKey) continue;
+              const key = rawKey.replace(/@w\d+$/, `@w${targetBucket}`);
+              const h = readObservedHeight(entryMap.get(node), node);
+              if (h <= 0) continue;
+              const existing = prev[key];
+              if (existing === undefined || Math.abs(existing - h) >= 4) {
+                if (!next) next = { ...prev };
+                next[key] = h;
+              }
+            }
+            return next ?? prev;
+          });
+        }
+      }
+    });
+
+    ro.observe(container);
+    if (header) ro.observe(header);
+    if (stack) {
+      ro.observe(stack);
+      for (const node of stack.querySelectorAll<HTMLElement>("[data-deck-measure-key]")) {
+        ro.observe(node);
+      }
+    }
+
+    return () => ro.disconnect();
+  }, [activeSlide.id, activeSlide.items.length, currentWidthBucket, effectiveContainerWidth, trayOpen]);
+
+  // Bring targeted line or block into view on the active slide when teacher points or marks a line
+  useEffect(() => {
+    if (!activePoint?.blockId) return;
     const container = scrollRef.current;
     if (!container) return;
+    const escapeCss =
+      typeof CSS !== "undefined" && typeof CSS.escape === "function"
+        ? CSS.escape
+        : (val: string) => val.replace(/["\\]/g, "\\$&");
     const selector =
       activePoint.line !== undefined
-        ? `[data-board-line="${CSS.escape(`${activePoint.blockId}.${activePoint.line}`)}"]`
-        : `[data-block-id="${CSS.escape(activePoint.blockId)}"]`;
+        ? `[data-board-line="${escapeCss(`${activePoint.blockId}.${activePoint.line}`)}"]`
+        : `[data-block-id="${escapeCss(activePoint.blockId)}"]`;
     const targetEl = container.querySelector<HTMLElement>(selector);
-    if (!targetEl) return;
+    if (!targetEl || typeof targetEl.scrollIntoView !== "function") return;
     const raf = window.requestAnimationFrame(() => {
       targetEl.scrollIntoView({
         block: "nearest",
@@ -171,97 +364,117 @@ export function BoardPanel({
       });
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [activePoint, isHistoricalPage, reducedMotion]);
+  }, [activePoint, activeSlide.id, reducedMotion]);
 
-  // Keep latest / active content visible when board height shrinks (AnswerTray) OR content grows (progressive steps / async plots)
-  useEffect(() => {
-    const container = scrollRef.current;
-    const content = contentRef.current;
-    if (!container) return;
-    lastClientHeightRef.current = container.clientHeight;
-    if (content) lastContentHeightRef.current = content.offsetHeight;
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => {
-      const nextH = container.clientHeight;
-      const nextContentH = content?.offsetHeight ?? lastContentHeightRef.current;
-      const viewportChanged = nextH !== lastClientHeightRef.current;
-      const contentGrew = nextContentH > lastContentHeightRef.current + 2;
-      lastClientHeightRef.current = nextH;
-      lastContentHeightRef.current = nextContentH;
-      if ((viewportChanged || contentGrew) && autoFollowRef.current && !isHistoricalPage) {
-        scrollToLatest(true);
+  const goSlide = useCallback(
+    (nextIndex: number) => {
+      const clamped = Math.max(0, Math.min(latestSlideIndex, nextIndex));
+      const nextPinned = clamped === latestSlideIndex ? null : clamped;
+      setPin({
+        pinnedSlideIndex: nextPinned,
+        pinnedAtPointSeq: activePoint?.seq ?? -1,
+      });
+      if (nextPinned === null) {
+        setFollow(jumpToLatestFollow(totalDeckItems));
       }
-    });
-    ro.observe(container);
-    if (content) ro.observe(content);
-    return () => ro.disconnect();
-  }, [scrollToLatest, isHistoricalPage]);
+    },
+    [activePoint?.seq, latestSlideIndex, totalDeckItems],
+  );
 
+  const handleJumpLatest = useCallback(() => {
+    setPin({
+      pinnedSlideIndex: null,
+      pinnedAtPointSeq: activePoint?.seq ?? -1,
+    });
+    setFollow(jumpToLatestFollow(totalDeckItems));
+    const container = scrollRef.current;
+    if (container && typeof container.scrollTo === "function") {
+      container.scrollTo({ top: container.scrollHeight, behavior: reducedMotion ? "instant" : "smooth" });
+    }
+  }, [activePoint?.seq, reducedMotion, totalDeckItems]);
+
+  // Keyboard slide navigation (ArrowLeft / ArrowRight / PageUp / PageDown) whenever deck has >= 2 slides
   useEffect(() => {
-    if (isHistoricalPage || !effectiveFollow.autoFollow || totalItems === 0) return;
-    const raf = window.requestAnimationFrame(() => scrollToLatest(false));
-    return () => window.cancelAnimationFrame(raf);
-  }, [isHistoricalPage, effectiveFollow.autoFollow, totalItems, activeBlockId, trayKey, scrollToLatest]);
+    if (slides.length < 2 || zoomBlock) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+      if (isKeyboardBlockedTarget(event.target)) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+
+      if (event.key === "ArrowLeft" || event.key === "PageUp") {
+        if (activeSlideIndex > 0) {
+          event.preventDefault();
+          goSlide(activeSlideIndex - 1);
+        }
+      } else if (event.key === "ArrowRight" || event.key === "PageDown") {
+        if (activeSlideIndex < latestSlideIndex) {
+          event.preventDefault();
+          goSlide(activeSlideIndex + 1);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeSlideIndex, goSlide, latestSlideIndex, slides.length, zoomBlock]);
 
   const handleScroll = useCallback(() => {
     const container = scrollRef.current;
     if (!container) return;
+    if (performance.now() < programmaticScrollUntilRef.current) {
+      programmaticScrollUntilRef.current = 0;
+      return;
+    }
     const curHeight = container.clientHeight;
     const curTop = container.scrollTop;
     const prevTop = lastScrollTopRef.current;
-    if (curHeight !== lastClientHeightRef.current) {
+    if (curHeight !== lastClientHeightRef.current && lastClientHeightRef.current > 0) {
       lastClientHeightRef.current = curHeight;
-      if (autoFollowRef.current && !isHistoricalPage) {
-        scrollToLatest(true);
-      }
       return;
     }
+    lastClientHeightRef.current = curHeight;
+
+    // Rewind to Slide 0 when an explicit scroll-to-top fires on a non-overflowing multi-slide deck
+    if (
+      slides.length > 1 &&
+      activeSlideIndex > 0 &&
+      curTop === 0 &&
+      container.scrollHeight <= curHeight + 4
+    ) {
+      lastScrollTopRef.current = 0;
+      goSlide(0);
+      return;
+    }
+
     const near = isNearBottom(curTop, curHeight, container.scrollHeight);
     const scrolledUp = curTop < prevTop - 2;
     lastScrollTopRef.current = curTop;
 
     if (near) {
-      programmaticUntilRef.current = 0;
       setFollow((prev) => {
-        const synced = updateFollowOnContent(prev, totalItems);
+        const synced = updateFollowOnContent(prev, totalDeckItems);
         return updateFollowOnScroll(synced, true);
       });
       return;
     }
 
     if (scrolledUp) {
-      programmaticUntilRef.current = 0;
       setFollow((prev) => {
-        const synced = updateFollowOnContent(prev, totalItems);
+        const synced = updateFollowOnContent(prev, totalDeckItems);
         return updateFollowOnScroll(synced, false);
       });
     }
-  }, [isHistoricalPage, scrollToLatest, totalItems]);
-
-  const handleJumpLatest = useCallback(() => {
-    setPinnedPageIndex(null);
-    setFollow(jumpToLatestFollow(totalItems));
-    scrollToLatest(false);
-  }, [scrollToLatest, totalItems]);
-
-  const goPage = useCallback(
-    (nextIndex: number) => {
-      const clamped = Math.max(0, Math.min(latestPageIndex, nextIndex));
-      setPinnedPageIndex(clamped === latestPageIndex ? null : clamped);
-      if (clamped === latestPageIndex) {
-        setFollow(jumpToLatestFollow(totalItems));
-      } else {
-        scrollRef.current?.scrollTo({ top: 0, behavior: reducedMotion ? "instant" : "smooth" });
-      }
-    },
-    [latestPageIndex, reducedMotion, totalItems],
-  );
-
-  const dividersAt = (blockCount: number) =>
-    pageDividers.filter((divider) => divider.afterBlockCount === blockCount);
+  }, [activeSlideIndex, goSlide, slides.length, totalDeckItems]);
 
   const showOpeningCover =
-    activePageIndex === 0 && visibleBlocks.length === 0 && normalizedPages.length === 1;
+    slides.length === 1 && activeSlide.items.length === 0 && normalizedPages.length === 1;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -270,170 +483,187 @@ export function BoardPanel({
         ref={scrollRef}
         onScroll={handleScroll}
         data-testid="lesson-board"
+        data-slide-index={activeSlideIndex}
+        data-slide-count={slides.length}
         aria-label={copy.board}
         className="cs-stage-board-scroll"
       >
-        <div ref={contentRef} className="mx-auto grid w-full max-w-[780px] gap-4">
-          {/* Opening cover (moves up as page header once blocks arrive) */}
+        <div className="mx-auto flex w-full max-w-[780px] flex-col gap-1.5">
+          {/* Opening cover before first block; compact single-bar slide header once blocks arrive */}
           <header
+            ref={headerRef}
             data-testid="board-cover"
             className={clsx(
-              "grid gap-2 border-b border-line-subtle",
-              showOpeningCover ? "py-6" : "pb-3",
+              "border-b border-line-subtle",
+              showOpeningCover ? "grid gap-2 py-4 sm:py-5" : "flex flex-wrap items-center justify-between gap-2 pb-1.5",
             )}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-caption font-medium text-fg-tertiary">{copy.board}</span>
-                {estMinutes ? (
-                  <span className="text-caption tabular-nums text-fg-tertiary">
-                    · {copy.estMinutes.replace("{min}", String(estMinutes))}
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex items-center gap-2">
-                {normalizedPages.length > 1 ? (
+            {showOpeningCover ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-caption font-medium text-fg-tertiary">{copy.board}</span>
+                    {estMinutes ? (
+                      <span className="text-caption tabular-nums text-fg-tertiary">
+                        · {copy.estMinutes.replace("{min}", String(estMinutes))}
+                      </span>
+                    ) : null}
+                  </div>
+                  <Badge tone="neutral">{stageLabel}</Badge>
+                </div>
+                <h2 className="text-headline font-semibold leading-snug text-fg-primary sm:text-display">
+                  {title}
+                </h2>
+                {outline.length > 0 ? (
+                  <div className="mt-1 grid max-h-[min(42dvh,280px)] gap-1.5 overflow-y-auto rounded-md border border-line-subtle bg-surface-sunken/60 p-3.5">
+                    <p className="text-caption font-semibold text-fg-secondary">{copy.outlineHeading}</p>
+                    <ol className="m-0 grid gap-1 pl-4 text-ui text-fg-primary">
+                      {outline.map((point, idx) => (
+                        <li key={`${point.seg_idx}-${point.kp_idx}-${idx}`} className="leading-relaxed">
+                          <span>{point.text}</span>
+                          {point.kp_name && point.kp_name !== point.text ? (
+                            <span className="ml-1.5 text-caption text-fg-tertiary">({point.kp_name})</span>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ) : (
+                  <p className="text-ui text-fg-secondary">{copy.openingHint}</p>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <Badge tone="neutral">{stageLabel}</Badge>
+                  <h2 className="truncate text-body font-semibold leading-snug text-fg-primary sm:text-title">
+                    {title}
+                  </h2>
+                  {estMinutes ? (
+                    <span className="hidden shrink-0 text-caption tabular-nums text-fg-tertiary md:inline">
+                      · {copy.estMinutes.replace("{min}", String(estMinutes))}
+                    </span>
+                  ) : null}
+                </div>
+                {slides.length > 1 ? (
                   <nav
                     aria-label={copy.board}
                     data-testid="board-pagination"
-                    className="inline-flex items-center gap-1 rounded-pill border border-line-subtle bg-surface-sunken px-1.5 py-0.5 text-caption"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-pill border border-line-subtle bg-surface-sunken px-1.5 py-0.5 text-caption"
                   >
                     <button
                       type="button"
-                      disabled={activePageIndex <= 0}
+                      disabled={activeSlideIndex <= 0}
                       aria-label={copy.boardPrevPage}
-                      onClick={() => goPage(activePageIndex - 1)}
+                      onClick={() => goSlide(activeSlideIndex - 1)}
                       className="inline-flex h-7 w-7 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-card hover:text-fg-primary disabled:opacity-35"
                     >
                       <ChevronLeft size={14} aria-hidden="true" />
                     </button>
-                    <span className="px-1.5 tabular-nums font-medium text-fg-primary">
+                    <span className="px-1.5 font-medium tabular-nums text-fg-primary">
                       {copy.boardPageOf
-                        .replace("{current}", String(activePageIndex + 1))
-                        .replace("{total}", String(normalizedPages.length))}
+                        .replace("{current}", String(activeSlideIndex + 1))
+                        .replace("{total}", String(slides.length))}
                     </span>
                     <button
                       type="button"
-                      disabled={activePageIndex >= latestPageIndex}
+                      disabled={activeSlideIndex >= latestSlideIndex}
                       aria-label={copy.boardNextPage}
-                      onClick={() => goPage(activePageIndex + 1)}
+                      onClick={() => goSlide(activeSlideIndex + 1)}
                       className="inline-flex h-7 w-7 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-card hover:text-fg-primary disabled:opacity-35"
                     >
                       <ChevronRight size={14} aria-hidden="true" />
                     </button>
                   </nav>
                 ) : null}
-                <Badge tone="neutral">{stageLabel}</Badge>
-              </div>
-            </div>
-            <h2
-              className={clsx(
-                "font-semibold leading-snug text-fg-primary",
-                showOpeningCover ? "text-display" : "text-title",
-              )}
-            >
-              {title}
-            </h2>
-            {showOpeningCover && outline.length > 0 ? (
-              <div className="mt-2 grid gap-1.5 rounded-md border border-line-subtle bg-surface-sunken/60 p-3.5">
-                <p className="text-caption font-semibold text-fg-secondary">{copy.outlineHeading}</p>
-                <ol className="m-0 grid gap-1 pl-4 text-ui text-fg-primary">
-                  {outline.map((point, idx) => (
-                    <li key={`${point.seg_idx}-${point.kp_idx}-${idx}`} className="leading-relaxed">
-                      <span>{point.text}</span>
-                      {point.kp_name && point.kp_name !== point.text ? (
-                        <span className="ml-1.5 text-caption text-fg-tertiary">({point.kp_name})</span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ) : showOpeningCover ? (
-              <p className="text-ui text-fg-secondary">{copy.openingHint}</p>
-            ) : null}
+              </>
+            )}
           </header>
 
-          {/* Dividers emitted before the first board block */}
-          {dividersAt(0).map((divider) => (
-            <DividerLine key={divider.id} divider={divider} />
-          ))}
+          {/* Active single-screen slide items */}
+          <div ref={slideStackRef} className="grid content-start gap-1">
+            {activeSlide.items.map((item) => {
+              if (item.kind === "divider") {
+                return (
+                  <div key={item.key} data-deck-measure-key={item.measureKey}>
+                    <DividerLine divider={item.divider} />
+                  </div>
+                );
+              }
 
-          {/* Board blocks interleaved with stage / adaptation dividers */}
-          {visibleBlocks.map((block, index) => {
-            const isActive = !isHistoricalPage && block.id === activeBlockId;
-            return (
-              <div key={block.id} className="grid gap-3">
+              if (item.kind === "answered") {
+                const { card, isLatestCard } = item;
+                const isOk = card.verdict === "correct";
+                const verdictLabel =
+                  copy.verdicts[card.verdict as keyof typeof copy.verdicts] ?? card.verdict;
+                return (
+                  <article
+                    key={item.key}
+                    data-testid="answered-card"
+                    data-deck-measure-key={item.measureKey}
+                    className="grid gap-1.5 rounded-md border border-line-default bg-surface-sunken/70 px-3 py-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-caption font-semibold text-fg-secondary">
+                        {copy.question}
+                      </span>
+                      <Badge
+                        tone={isOk ? "ok" : "retry"}
+                        role={!isHistoricalSlide && isLatestCard ? "status" : undefined}
+                      >
+                        {isOk ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
+                        <span>{verdictLabel}</span>
+                      </Badge>
+                    </div>
+                    <div className="line-clamp-2 text-ui text-fg-primary [&>p]:m-0">
+                      <LessonText source={card.stem} />
+                    </div>
+                    {card.studentAnswer ? (
+                      <p className="text-caption text-fg-secondary">
+                        {copy.answeredPrefix}
+                        <strong className="font-medium text-fg-primary">{card.studentAnswer}</strong>
+                      </p>
+                    ) : null}
+                  </article>
+                );
+              }
+
+              const isActive = isLatestLogicalPage && item.sourceBlock.id === activeBlockId;
+              return (
                 <div
-                  data-block-id={block.id}
+                  key={item.key}
+                  data-deck-measure-key={item.measureKey}
+                  data-block-id={item.sourceBlock.id}
                   data-active-block={isActive || undefined}
                   className={clsx(
-                    "rounded-md px-3 py-2 transition-[background-color,border-color] duration-base ease-out",
+                    "rounded-md px-2 py-0.5 transition-[background-color,border-color] duration-base ease-out",
                     isActive
                       ? "border-l-[3px] border-l-accent bg-board-focus"
                       : "border-l-[3px] border-l-transparent",
                   )}
                 >
                   <BoardBlock
-                    block={block}
-                    locate={ready && !isHistoricalPage ? onLocate : undefined}
+                    block={item.block}
+                    locate={ready && isLatestLogicalPage ? onLocate : undefined}
                     latestMarkSeq={latestMarkSeq}
                     isActiveBlock={isActive}
-                    progressiveSteps={progressiveSteps && !isHistoricalPage}
+                    progressiveSteps={progressiveSteps && !isHistoricalSlide}
                     reducedMotion={reducedMotion}
                     showTools={showTools}
-                    onZoom={setZoomBlock}
-                    onSaveToNote={onSaveToNote}
+                    lineStart={item.lineStart}
+                    compact
+                    onZoom={() => setZoomBlock(item.sourceBlock)}
+                    onSaveToNote={onSaveToNote ? () => onSaveToNote(item.sourceBlock) : undefined}
                   />
                 </div>
-                {dividersAt(index + 1).map((divider) => (
-                  <DividerLine key={divider.id} divider={divider} />
-                ))}
-              </div>
-            );
-          })}
-
-          {/* Answered question summary cards (visible once tray closes) */}
-          {pageAnsweredCards.map((card, idx) => {
-            if (!isHistoricalPage && trayOpen && idx === pageAnsweredCards.length - 1) return null;
-            const isOk = card.verdict === "correct";
-            const isLatest = !isHistoricalPage && idx === pageAnsweredCards.length - 1;
-            const verdictLabel =
-              copy.verdicts[card.verdict as keyof typeof copy.verdicts] ?? card.verdict;
-            return (
-              <article
-                key={card.id}
-                data-testid="answered-card"
-                className="grid gap-2 rounded-md border border-line-default bg-surface-sunken/70 p-3.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-caption font-semibold text-fg-secondary">
-                    {copy.question}
-                  </span>
-                  <Badge
-                    tone={isOk ? "ok" : "retry"}
-                    role={isLatest ? "status" : undefined}
-                  >
-                    {isOk ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
-                    <span>{verdictLabel}</span>
-                  </Badge>
-                </div>
-                <div className="line-clamp-2 text-ui text-fg-primary [&>p]:m-0">
-                  <LessonText source={card.stem} />
-                </div>
-                {card.studentAnswer ? (
-                  <p className="text-caption text-fg-secondary">
-                    {copy.answeredPrefix}
-                    <strong className="font-medium text-fg-primary">{card.studentAnswer}</strong>
-                  </p>
-                ) : null}
-              </article>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* Floating "Back to latest" or "Jump to latest page" pill */}
-      {isHistoricalPage ? (
+      {/* Floating "Jump to latest page" (prior cleared page) or "Back to latest" (earlier virtual slide / scrolled up) pill */}
+      {isHistoricalSlide && !isLatestLogicalPage ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-sticky flex justify-end px-4">
           <Button
             variant="primary"
@@ -446,19 +676,21 @@ export function BoardPanel({
             {copy.boardJumpLatestPage}
           </Button>
         </div>
-      ) : !effectiveFollow.autoFollow ? (
+      ) : isHistoricalSlide || !effectiveFollow.autoFollow ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-sticky flex justify-end px-4">
           <Button
             variant="primary"
             size="sm"
             data-testid="back-to-latest"
-            leftIcon={<ChevronDown size={15} />}
+            leftIcon={isHistoricalSlide ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
             onClick={handleJumpLatest}
             className="pointer-events-auto rounded-pill shadow-2"
           >
-            {effectiveFollow.unreadCount > 0
-              ? copy.backToLatestCount.replace("{count}", String(effectiveFollow.unreadCount))
-              : copy.backToLatest}
+            {isHistoricalSlide
+              ? copy.boardJumpLatestPage
+              : effectiveFollow.unreadCount > 0
+                ? copy.backToLatestCount.replace("{count}", String(effectiveFollow.unreadCount))
+                : copy.backToLatest}
           </Button>
         </div>
       ) : null}
@@ -480,6 +712,7 @@ export function BoardPanel({
               reducedMotion={reducedMotion}
               progressiveSteps={false}
               showTools={false}
+              compact={false}
             />
           </div>
         ) : null}
@@ -495,7 +728,7 @@ function DividerLine({ divider }: { divider: BoardDivider }) {
     <div
       role="separator"
       data-divider-kind={divider.kind}
-      className="flex items-center gap-3 py-1"
+      className="flex items-center gap-3 py-0.5"
     >
       <span className="h-px flex-1 bg-line-subtle" />
       <span

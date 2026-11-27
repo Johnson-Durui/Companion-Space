@@ -6,6 +6,7 @@ import {
   type PointerEvent,
   type RefObject,
 } from "react";
+import { Link } from "react-router";
 import clsx from "clsx";
 import t from "../../locales/zh-CN.json";
 import {
@@ -38,6 +39,7 @@ export interface ControlDockProps {
   ready: boolean;
   audioMode: boolean;
   sttConfigured: boolean;
+  micInsecure?: boolean;
   recording: boolean;
   micLevel: number;
   handsFree: boolean;
@@ -57,6 +59,7 @@ export interface ControlDockProps {
   onMicPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
   onMicPointerUp: () => void;
   onMicKey: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  onMicInsecureNotice?: () => void;
   onToggleHandsFree: () => void;
   onInterrupt: () => void;
   onQuickAction: (kind: string) => void;
@@ -77,6 +80,7 @@ export function ControlDock({
   ready,
   audioMode,
   sttConfigured,
+  micInsecure = false,
   recording,
   micLevel,
   handsFree,
@@ -96,6 +100,7 @@ export function ControlDock({
   onMicPointerDown,
   onMicPointerUp,
   onMicKey,
+  onMicInsecureNotice,
   onToggleHandsFree,
   onInterrupt,
   onQuickAction,
@@ -110,7 +115,8 @@ export function ControlDock({
   onRequestEnd,
 }: ControlDockProps) {
   const [recentChip, setRecentChip] = useState<string | null>(null);
-  const micEnabled = ready && sttConfigured;
+  const micEnabled = ready && sttConfigured && !micInsecure;
+  const micButtonDisabled = micInsecure ? !ready || handsFree : !micEnabled || handsFree;
 
   const fireQuick = (kind: string) => {
     onQuickAction(kind);
@@ -140,37 +146,61 @@ export function ControlDock({
       {/* Group 1: Speak (Mic, Hands-free, Fixed Interrupt) */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <div className="relative flex items-center gap-2">
+          {recording ? (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="dock-mic-holding-hint"
+              className="pointer-events-none absolute bottom-[calc(100%+10px)] left-0 z-overlay whitespace-nowrap rounded-pill bg-danger px-3 py-1 text-caption font-medium text-on-accent shadow-2"
+            >
+              {copy.micHoldingHint}
+            </div>
+          ) : null}
           <button
             type="button"
-            disabled={!micEnabled || handsFree}
+            disabled={micButtonDisabled}
             data-testid="dock-mic-button"
-            aria-label={recording ? copy.micListening : copy.holdToSpeak}
+            aria-label={
+              micInsecure
+                ? copy.micInsecureTitle
+                : recording
+                  ? copy.micListening
+                  : copy.holdToSpeak
+            }
             aria-pressed={recording}
-            title={!sttConfigured ? copy.configureMic : copy.holdToSpeak}
+            title={
+              micInsecure
+                ? copy.micInsecureTitle
+                : !sttConfigured
+                  ? copy.configureMic
+                  : copy.holdToSpeak
+            }
             data-recording={recording || undefined}
             style={{ "--mic-level": Math.min(1, Math.max(0, micLevel)) } as CSSProperties}
-            onPointerDown={onMicPointerDown}
-            onPointerUp={onMicPointerUp}
-            onPointerCancel={onMicPointerUp}
-            onKeyDown={onMicKey}
-            onKeyUp={onMicKey}
+            onPointerDown={micInsecure ? undefined : onMicPointerDown}
+            onPointerUp={micInsecure ? undefined : onMicPointerUp}
+            onPointerCancel={micInsecure ? undefined : onMicPointerUp}
+            onClick={micInsecure ? onMicInsecureNotice : undefined}
+            onContextMenu={(event) => event.preventDefault()}
+            onKeyDown={micInsecure ? undefined : onMicKey}
+            onKeyUp={micInsecure ? undefined : onMicKey}
             className={clsx(
-              "relative inline-flex h-12 w-12 shrink-0 touch-none select-none items-center justify-center rounded-full border-2 sm:h-14 sm:w-14",
+              "relative inline-flex h-12 w-12 shrink-0 touch-none select-none items-center justify-center rounded-full border-2 [-webkit-touch-callout:none] sm:h-14 sm:w-14",
               "transition-[background-color,border-color,color,transform,box-shadow] duration-fast ease-out",
               "active:not-disabled:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-45",
               recording
                 ? "border-danger bg-danger text-on-accent shadow-[0_0_0_calc(4px+var(--mic-level,0)*10px)_rgb(179_38_30/0.35)]"
-                : "border-accent bg-accent text-on-accent hover:border-accent-strong hover:bg-accent-strong",
+                : micInsecure
+                  ? "border-line-control bg-surface-sunken text-fg-secondary hover:border-accent"
+                  : "border-accent bg-accent text-on-accent hover:border-accent-strong hover:bg-accent-strong",
             )}
           >
-            {sttConfigured ? <Mic size={22} aria-hidden="true" /> : <MicOff size={22} aria-hidden="true" />}
+            {sttConfigured && !micInsecure ? <Mic size={22} aria-hidden="true" /> : <MicOff size={22} aria-hidden="true" />}
           </button>
 
-          {!sttConfigured ? (
-            <a
-              href="/settings/voice"
-              target="_blank"
-              rel="noopener noreferrer"
+          {!sttConfigured && !micInsecure ? (
+            <Link
+              to="/settings/voice"
               data-testid="dock-stt-hint"
               className="hidden min-h-11 min-w-11 flex-col items-start justify-center rounded-md px-2 leading-tight hover:bg-surface-sunken xl:inline-flex"
             >
@@ -178,9 +208,23 @@ export function ControlDock({
               <span className="text-micro font-medium text-accent-strong underline-offset-2 hover:underline">
                 {copy.micEnable}
               </span>
-            </a>
+            </Link>
           ) : null}
         </div>
+
+        {/* Mobile compact interrupt button while teacher is actively speaking */}
+        {ready && canInterrupt ? (
+          <button
+            type="button"
+            data-testid="dock-mobile-interrupt"
+            aria-label={copy.interrupt}
+            title={copy.interrupt}
+            onClick={onInterrupt}
+            className={clsx(dockBtnBase, "inline-flex border-accent/50 bg-accent-soft text-accent-strong sm:hidden")}
+          >
+            <Hand size={17} aria-hidden="true" />
+          </button>
+        ) : null}
 
         <button
           type="button"
@@ -220,13 +264,14 @@ export function ControlDock({
           <input
             ref={composerRef}
             type="text"
+            enterKeyHint="send"
             value={text}
             maxLength={4000}
             disabled={!ready}
             aria-label={copy.typeHere}
             placeholder={copy.typeHere}
             onChange={(event) => onTextChange(event.target.value)}
-            className="min-h-11 min-w-0 flex-1 rounded-md border border-line-default bg-surface-card px-3 text-ui text-fg-primary placeholder:text-fg-tertiary focus:border-accent focus:outline-none disabled:opacity-50 md:min-w-[240px]"
+            className="min-h-11 min-w-0 flex-1 rounded-md border border-line-default bg-surface-card px-3 text-[16px] text-fg-primary placeholder:text-fg-tertiary focus:border-accent focus:outline-none disabled:opacity-50 sm:text-ui md:min-w-[240px]"
           />
           <button
             type="submit"
@@ -367,9 +412,35 @@ export function ControlDock({
               <SlidersHorizontal size={18} aria-hidden="true" />
             </button>
           }
-          className="w-64"
+          className="w-64 max-w-[calc(100vw-24px)]"
         >
           <div className="grid gap-3">
+            {audioMode ? (
+              <div className="grid gap-2 border-b border-line-subtle pb-2.5 sm:hidden">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-caption font-semibold text-fg-primary">{copy.volumeShort}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-caption tabular-nums text-fg-secondary">
+                      {muted ? "0%" : `${Math.round(volume * 100)}%`}
+                    </span>
+                    <Button variant="secondary" size="sm" onClick={onToggleMute}>
+                      {muted ? copy.unmute : copy.mute}
+                    </Button>
+                  </div>
+                </div>
+                <Slider
+                  value={muted ? 0 : Math.round(volume * 100)}
+                  min={0}
+                  max={100}
+                  step={5}
+                  aria-label={copy.volume}
+                  onValueChange={(next) => {
+                    if (muted && next > 0) onToggleMute();
+                    onVolumeChange(next / 100);
+                  }}
+                />
+              </div>
+            ) : null}
             <div className="grid gap-1.5">
               <span className="text-caption font-semibold text-fg-primary">{copy.style}</span>
               <Select
@@ -436,17 +507,15 @@ export function ControlDock({
                 {copy.end}
               </Button>
             </div>
-            {!sttConfigured ? (
+            {!sttConfigured && !micInsecure ? (
               <div className="flex items-center justify-between gap-2 border-t border-line-subtle pt-2">
                 <span className="text-caption text-fg-secondary">{copy.configureMic}</span>
-                <a
-                  href="/settings/voice"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-caption font-medium text-accent-strong hover:underline"
+                <Link
+                  to="/settings/voice"
+                  className="inline-flex min-h-10 items-center text-caption font-medium text-accent-strong hover:underline"
                 >
                   {copy.micEnable}
-                </a>
+                </Link>
               </div>
             ) : null}
           </div>

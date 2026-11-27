@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DecodedSpeechChunk } from "@companion-space/avatar-engine/types";
+import { computeTextSpeechEnvelope, parseSemanticCue } from "@companion-space/avatar-engine/choreographer";
+import type { DecodedSpeechChunk, SemanticCueDirective } from "@companion-space/avatar-engine/types";
+import { tutorVideoCoordinator } from "@companion-space/avatar-engine/video-coordinator";
 import { SpeechOutput, parseCsa1Frame, type BrowserVoice, type SpeechFormat } from "../../audio";
 import { ApiError, bootstrapSession, classroomErrorMessage } from "../../app/api";
 import t from "../../locales/zh-CN.json";
 import { fetchLesson, fetchLessonEvents, openLessonSocket } from "./lesson-api";
 import { reconnectDelayMs, TAB_AWAY_PAUSE_MS } from "./lesson-phase";
-import { advanceClassroom, initialClassroom, restoreClassroom, type Prefill, type SpokenEntry } from "./lesson-state";
-import { captionDelay, Timeline, type LessonEvent } from "./timeline";
+import {
+  advanceClassroom,
+  initialClassroom,
+  restoreClassroom,
+  type ClassroomState,
+  type Prefill,
+  type SpokenEntry,
+} from "./lesson-state";
+import { captionDelay, Timeline, waitFor, type LessonEvent } from "./timeline";
 
 type Format = SpeechFormat | "text" | "browser";
 type AudioMeta = { format: Format; rate: number; browserVoice?: BrowserVoice };
@@ -55,6 +64,7 @@ export function useClassroom(
   onSpeechLevel?: (level: number) => void,
   onSpeechChunk?: (chunk: DecodedSpeechChunk) => void,
   onJudgePreview?: (verdict: string, gen: number) => void,
+  onCue?: (cue: SemanticCueDirective, gen: number) => void,
 ) {
   const connection = useRef<Connection>(null);
   const onSpeechLevelRef = useRef(onSpeechLevel);
@@ -63,6 +73,8 @@ export function useClassroom(
   onSpeechChunkRef.current = onSpeechChunk;
   const onJudgePreviewRef = useRef(onJudgePreview);
   onJudgePreviewRef.current = onJudgePreview;
+  const onCueRef = useRef(onCue);
+  onCueRef.current = onCue;
 
   const [room, setRoom] = useState<Room>();
   const [classroom, setClassroom] = useState(initialClassroom);
@@ -139,7 +151,13 @@ export function useClassroom(
     let previewTail = Promise.resolve();
     let seq = 0;
     let textHoldFlag = false;
+    let audioSpeakingNow = false;
     let resolveTextWait: (() => void) | null = null;
+    let pendingBoardFocus: { gen: number; explicit: boolean } | null = null;
+    let pendingCueEmotion: ClassroomState["avatar"]["emotion"] | null = null;
+    let cueSyntheticSeq = -1_000_000;
+    const boardFocusedSegments = new Set<string>();
+    const consumedPreviewCues = new Map<number, string[]>();
     const events: LessonEvent[] = [];
     const cancelled = new Set<number>();
     const formats = new Map<string, AudioMeta>();
@@ -148,23 +166,181 @@ export function useClassroom(
     const previewVisuals = new Map<number, string[]>();
     const waiting = new Map<string, () => void>();
 
+    function updateAudioSpeaking(speaking: boolean) {
+      audioSpeakingNow = speaking;
+      setAudioSpeaking(speaking);
+    }
+
+    function emitCue(cue: SemanticCueDirective, gen: number) {
+      onCueRef.current?.(cue, gen);
+      tutorVideoCoordinator.dispatchCue(cue, gen);
+    }
+
+    function advanceWithEmbodiedMotion(state: ClassroomState, event: LessonEvent): ClassroomState {
+      const next = advanceClassroom(state, event);
+      switch (event.type) {
+        case "beat.start":
+          pendingBoardFocus = null;
+          pendingCueEmotion = null;
+          return next;
+        case "board":
+          if (event.data.op === "clear") {
+            pendingBoardFocus = null;
+          } else {
+            pendingBoardFocus = { gen: event.gen, explicit: false };
+          }
+          return next;
+        case "mark":
+        case "board_param":
+          pendingBoardFocus = { gen: event.gen, explicit: true };
+          return next;
+        case "point":
+          pendingBoardFocus = { gen: event.gen, explicit: true };
+          if (audioSpeakingNow) {
+            emitCue(
+              {
+                look: "board",
+                pose: "board_guiding",
+                oneShot: "board_point",
+                preferredSpeakSlot: "speak_board",
+                seq: event.seq,
+              },
+              event.gen,
+            );
+          }
+          return next;
+        case "cue": {
+          const cue = parseSemanticCue(event.data, event.seq);
+          if (cue.look === "board") {
+            pendingBoardFocus = { gen: event.gen, explicit: true };
+          } else if (cue.look === "student") {
+            pendingBoardFocus = null;
+          }
+          if (cue.emotion) {
+            pendingCueEmotion = cue.emotion;
+          }
+          emitCue(cue, event.gen);
+          const resolvedPose =
+            cue.pose ??
+            (cue.look === "student" && next.avatar.pose === "board_guiding"
+              ? "lecturing"
+              : next.avatar.pose);
+          return {
+            ...next,
+            avatar: {
+              ...next.avatar,
+              emotion: cue.emotion ?? next.avatar.emotion,
+              pose: resolvedPose,
+              gestureSequence:
+                cue.oneShot || cue.preferredSpeakSlot || cue.preferredLoopSlot
+                  ? event.seq
+                  : next.avatar.gestureSequence,
+              instantAction: null,
+            },
+          };
+        }
+        case "say": {
+          const segKey = `${event.gen}:${next.avatar.seg}`;
+          let inlineCueEmotion: ClassroomState["avatar"]["emotion"] | null = null;
+          if (event.data.cue && typeof event.data.cue === "object") {
+            const rawInlineCue = event.data.cue as Record<string, unknown>;
+            const cueSig = JSON.stringify(["cue", rawInlineCue]);
+            const alreadyPreFired = consumedPreviewCues.get(event.gen);
+            const preFiredIdx = alreadyPreFired?.indexOf(cueSig) ?? -1;
+            const parsedInline = parseSemanticCue(
+              rawInlineCue,
+              event.seq > 0 ? event.seq : (cueSyntheticSeq += 1),
+            );
+            if (parsedInline.look === "board") {
+              boardFocusedSegments.add(segKey);
+            } else if (parsedInline.look === "student") {
+              pendingBoardFocus = null;
+            }
+            if (parsedInline.emotion) {
+              inlineCueEmotion = parsedInline.emotion;
+            }
+            if (preFiredIdx >= 0 && alreadyPreFired) {
+              alreadyPreFired.splice(preFiredIdx, 1);
+              if (parsedInline.preferredSpeakSlot) {
+                emitCue(
+                  {
+                    preferredSpeakSlot: parsedInline.preferredSpeakSlot,
+                    look: parsedInline.look,
+                    emotion: parsedInline.emotion,
+                  },
+                  event.gen,
+                );
+              }
+            } else {
+              const pending = previewVisuals.get(event.gen) ?? [];
+              pending.push(cueSig);
+              previewVisuals.set(event.gen, pending);
+              emitCue(parsedInline, event.gen);
+            }
+          }
+
+          const isOpeningFirstSeg = state.stage === "opening" && next.avatar.seg <= 1;
+          const keepFromPending =
+            pendingBoardFocus !== null &&
+            pendingBoardFocus.gen === event.gen &&
+            (!isOpeningFirstSeg || pendingBoardFocus.explicit);
+          if (keepFromPending) {
+            boardFocusedSegments.add(segKey);
+          }
+          pendingBoardFocus = null;
+
+          const rawEmotion = typeof event.data.emotion === "string" ? event.data.emotion : "";
+          const resolvedEmotion =
+            (!rawEmotion || rawEmotion === "neutral") && (inlineCueEmotion ?? pendingCueEmotion)
+              ? (inlineCueEmotion ?? pendingCueEmotion)!
+              : next.avatar.emotion;
+          pendingCueEmotion = null;
+
+          if (boardFocusedSegments.has(segKey)) {
+            return {
+              ...next,
+              avatar: {
+                ...next.avatar,
+                pose: "board_guiding",
+                emotion: resolvedEmotion,
+                gaze: { active: true, x: 0.72, y: 0.05 },
+              },
+            };
+          }
+          if (resolvedEmotion !== next.avatar.emotion) {
+            return {
+              ...next,
+              avatar: {
+                ...next.avatar,
+                emotion: resolvedEmotion,
+              },
+            };
+          }
+          return next;
+        }
+        default:
+          return next;
+      }
+    }
+
     const output = new SpeechOutput({
       onLevel: (level) => onSpeechLevelRef.current?.(level),
       onSpeechChunk: (chunk) => onSpeechChunkRef.current?.(chunk),
       onSegmentStart: (gen, seg) => {
         setAudioBuffering(false);
-        setAudioSpeaking(true);
+        updateAudioSpeaking(true);
         if (firstSound) {
           setLatency(Math.round(performance.now() - firstSound));
           firstSound = 0;
         }
         if (currentCaption?.gen === gen && currentCaption.data.seg === seg) {
           const event = currentCaption;
-          setClassroom((state) => advanceClassroom(state, event));
+          setClassroom((state) => advanceWithEmbodiedMotion(state, event));
         }
       },
       onSegmentEnd: () => {
-        setAudioSpeaking(false);
+        updateAudioSpeaking(false);
+        onSpeechLevelRef.current?.(0);
       },
     });
 
@@ -174,24 +350,35 @@ export function useClassroom(
       return true;
     };
 
-    function waitForTextDwell(ms: number, signal: AbortSignal): Promise<void> {
+    function waitForTextDwell(ms: number, signal: AbortSignal, spokenText = ""): Promise<void> {
       if (signal.aborted) return Promise.resolve();
       return new Promise<void>((resolve) => {
         let elapsed = 0;
         let lastTick = performance.now();
         let finished = false;
+        const totalMs = Math.max(1, ms);
         const done = () => {
           if (finished) return;
           finished = true;
           window.clearInterval(interval);
           signal.removeEventListener("abort", done);
           if (resolveTextWait === done) resolveTextWait = null;
+          onSpeechLevelRef.current?.(0);
           resolve();
         };
         resolveTextWait = done;
         const interval = window.setInterval(() => {
           const now = performance.now();
-          if (!textHoldFlag) elapsed += now - lastTick;
+          if (!textHoldFlag) {
+            elapsed += now - lastTick;
+            if (spokenText) {
+              onSpeechLevelRef.current?.(
+                computeTextSpeechEnvelope(spokenText, Math.min(1, elapsed / totalMs)),
+              );
+            }
+          } else {
+            onSpeechLevelRef.current?.(0);
+          }
           lastTick = now;
           if (elapsed >= ms) done();
         }, 60);
@@ -215,8 +402,9 @@ export function useClassroom(
       }
       resolveTextWait?.();
       output.stop(gen);
-      setAudioSpeaking(false);
+      updateAudioSpeaking(false);
       setAudioBuffering(false);
+      onSpeechLevelRef.current?.(0);
     }
 
     function interrupt() {
@@ -264,6 +452,10 @@ export function useClassroom(
       previews.clear();
       previewVisuals.clear();
       previewControllers.clear();
+      boardFocusedSegments.clear();
+      consumedPreviewCues.clear();
+      pendingBoardFocus = null;
+      pendingCueEmotion = null;
       previewGen = undefined;
       previewTail = Promise.resolve();
       cancelled.clear();
@@ -310,8 +502,24 @@ export function useClassroom(
           const browserVoice = meta.format === "browser" ? meta.browserVoice ?? { lang: "zh-CN" } : undefined;
           try {
             // Note: setAudioSpeaking(true) fires ONLY inside output.onSegmentStart once audio is audible!
-            if (browserVoice) await output.useBrowser(event.gen, seg, text, browserVoice, signal);
-            else await output.play(event.gen, seg, {}, signal);
+            if (browserVoice) {
+              const estMs = Math.max(800, captionDelay(text, browserVoice.rate ?? current?.teacher?.voice.rate));
+              const startedMs = performance.now();
+              const browserCadence = window.setInterval(() => {
+                if (audioSpeakingNow) {
+                  const p = Math.min(1, (performance.now() - startedMs) / estMs);
+                  onSpeechLevelRef.current?.(computeTextSpeechEnvelope(text, p));
+                }
+              }, 75);
+              try {
+                await output.useBrowser(event.gen, seg, text, browserVoice, signal);
+              } finally {
+                window.clearInterval(browserCadence);
+                onSpeechLevelRef.current?.(0);
+              }
+            } else {
+              await output.play(event.gen, seg, {}, signal);
+            }
             return;
           } catch {
             if (signal.aborted) return;
@@ -322,13 +530,14 @@ export function useClassroom(
         }
         // Text mode (or audio fallback): immediately display sentence and mark speaking during dwell.
         setAudioBuffering(false);
-        setAudioSpeaking(true);
-        setClassroom((state) => advanceClassroom(state, event));
-        await waitForTextDwell(captionDelay(text, current?.teacher?.voice.rate), signal);
+        updateAudioSpeaking(true);
+        setClassroom((state) => advanceWithEmbodiedMotion(state, event));
+        await waitForTextDwell(captionDelay(text, current?.teacher?.voice.rate), signal, text);
       } finally {
         currentCaption = undefined;
         setAudioBuffering(false);
-        setAudioSpeaking(false);
+        updateAudioSpeaking(false);
+        onSpeechLevelRef.current?.(0);
       }
     }
 
@@ -337,10 +546,18 @@ export function useClassroom(
         const preview = previews.get(`${event.gen}:${Number(event.data.seg)}`);
         if (preview) {
           await preview;
-          if (!signal.aborted) setClassroom((state) => advanceClassroom(state, event));
+          if (!signal.aborted) setClassroom((state) => advanceWithEmbodiedMotion(state, event));
           return;
         }
         return playSay(event, signal);
+      }
+      if (event.type === "pause") {
+        onSpeechLevelRef.current?.(0);
+        if (!audio) {
+          const pauseMs = Math.min(600, Math.max(0, Number(event.data.ms) || 0));
+          if (pauseMs > 0) await waitFor(pauseMs, signal);
+        }
+        return;
       }
       if (event.type === "beat.start") {
         setHasFirstBeat(true);
@@ -351,7 +568,13 @@ export function useClassroom(
       if (event.type === "ask") {
         setPreviewVerdict(null);
       }
-      if (event.type === "board" || event.type === "mark" || event.type === "board_param") {
+      if (
+        event.type === "board" ||
+        event.type === "mark" ||
+        event.type === "board_param" ||
+        event.type === "point" ||
+        event.type === "cue"
+      ) {
         const pending = previewVisuals.get(event.gen);
         const index = pending?.indexOf(JSON.stringify([event.type, event.data])) ?? -1;
         if (pending && index >= 0) {
@@ -360,7 +583,7 @@ export function useClassroom(
           return;
         }
       }
-      setClassroom((state) => advanceClassroom(state, event));
+      setClassroom((state) => advanceWithEmbodiedMotion(state, event));
       if (event.type === "beat.end" && !signal.aborted) send("playback.done", { gen: event.gen });
       if (event.type === "state" && event.data.paused === true) {
         active = false;
@@ -400,13 +623,43 @@ export function useClassroom(
         case "board.preview": {
           if (!audio || cancelled.has(event.gen)) return;
           const type = String(event.data.type);
-          if (type !== "board" && type !== "mark" && type !== "board_param") return;
+          if (
+            type !== "board" &&
+            type !== "mark" &&
+            type !== "board_param" &&
+            type !== "point" &&
+            type !== "cue"
+          ) {
+            return;
+          }
           const data = event.data.event as Record<string, unknown>;
           const signature = JSON.stringify([type, data]);
           const pending = previewVisuals.get(event.gen) ?? [];
           pending.push(signature);
           previewVisuals.set(event.gen, pending);
-          setClassroom((state) => advanceClassroom(state, { ...event, type, data }));
+          setClassroom((state) => advanceWithEmbodiedMotion(state, { ...event, type, data }));
+          return;
+        }
+        case "cue.preview": {
+          if (!audio || cancelled.has(event.gen)) return;
+          // Only pre-fire while silent/buffering before audible speech starts;
+          // mid-turn cues ride on say.preview.cue so they fire on the exact target segment start!
+          if (!audioSpeakingNow) {
+            const cueSig = JSON.stringify(["cue", event.data]);
+            const pending = previewVisuals.get(event.gen) ?? [];
+            pending.push(cueSig);
+            previewVisuals.set(event.gen, pending);
+            const fired = consumedPreviewCues.get(event.gen) ?? [];
+            fired.push(cueSig);
+            consumedPreviewCues.set(event.gen, fired);
+            setClassroom((state) =>
+              advanceWithEmbodiedMotion(state, {
+                ...event,
+                type: "cue",
+                seq: event.seq > 0 ? event.seq : (cueSyntheticSeq += 1),
+              }),
+            );
+          }
           return;
         }
         case "say.preview": {
@@ -650,7 +903,8 @@ export function useClassroom(
         if (!active) return;
         hiddenAt = Date.now();
         output.stop();
-        setAudioSpeaking(false);
+        updateAudioSpeaking(false);
+        onSpeechLevelRef.current?.(0);
         window.clearTimeout(tabTimer);
         tabTimer = window.setTimeout(() => {
           if (document.hidden && active) {

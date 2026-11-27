@@ -1,5 +1,6 @@
 export {
   BoardBlock,
+  canSplitTextLines,
   nextRevealCount,
   normalizeMarkStyle,
   type BoardBlockProps,

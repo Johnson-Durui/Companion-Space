@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Loading, Problem } from "../../app/ui";
@@ -16,6 +16,7 @@ import {
   ConfirmDialog,
   Dialog,
   DifficultyDots,
+  Drawer,
   Field,
   FileDropzone,
   FileText,
@@ -115,6 +116,30 @@ export function CourseHubLayout({ children }: { children: ReactNode }) {
   const [renameName, setRenameName] = useState("");
   const [renameGoal, setRenameGoal] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const tabsContainerRef = useRef<HTMLDivElement>(null);
+  const courseLoaded = Boolean(course.data);
+  const dueReviewCount = dashboard.data?.find((entry) => entry.course_id === courseId)?.due_review_count ?? 0;
+
+  useEffect(() => {
+    if (!courseLoaded) return;
+    const centerActiveTab = () => {
+      const activeTab = tabsContainerRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!activeTab) return;
+      const nav = activeTab.closest("nav");
+      if (nav && nav.scrollWidth > nav.clientWidth) {
+        const navRect = nav.getBoundingClientRect();
+        const tabRect = activeTab.getBoundingClientRect();
+        const tabOffsetInNav = tabRect.left - navRect.left + nav.scrollLeft;
+        const targetLeft = tabOffsetInNav - (nav.clientWidth - tabRect.width) / 2;
+        nav.scrollLeft = Math.max(0, Math.min(targetLeft, nav.scrollWidth - nav.clientWidth));
+      } else if (typeof activeTab.scrollIntoView === "function") {
+        activeTab.scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
+      }
+    };
+    centerActiveTab();
+    const rafId = window.requestAnimationFrame(centerActiveTab);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [location.pathname, courseLoaded, dueReviewCount]);
 
   const renameMutation = useMutation({
     mutationFn: () =>
@@ -234,42 +259,45 @@ export function CourseHubLayout({ children }: { children: ReactNode }) {
   })();
 
   return (
-    <div className="grid min-w-0 gap-5 py-5 sm:py-7" data-testid="course-hub">
-      <div className="grid min-w-0 gap-3.5">
+    <div className="grid min-w-0 gap-4 py-4 sm:gap-5 sm:py-7" data-testid="course-hub">
+      <div className="grid min-w-0 gap-3">
         <div className="cs-hero-stage rounded-xl p-4 sm:p-6">
-          <div className="grid min-w-0 gap-3">
+          <div className="grid min-w-0 gap-2.5 sm:gap-3">
             <div className="flex min-w-0 items-center gap-1.5 text-caption text-fg-secondary">
-              <Link to="/courses" className="shrink-0 font-medium hover:text-fg-primary">
+              <Link
+                to="/courses"
+                className="-my-2 inline-flex min-h-11 shrink-0 items-center py-2 font-medium hover:text-fg-primary sm:my-0 sm:min-h-0 sm:py-0"
+              >
                 {t.courses.heading}
               </Link>
               <ChevronRight size={14} className="shrink-0" aria-hidden="true" />
               <span className="truncate text-fg-primary">{course.data.name}</span>
             </div>
 
-            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+            <div className="grid min-w-0 gap-2.5 sm:flex sm:flex-wrap sm:items-start sm:justify-between sm:gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                <span className="mt-1 hidden sm:inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-strong shadow-1 ring-1 ring-accent/20">
+                <span className="mt-1 hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-strong shadow-1 ring-1 ring-accent/20 sm:inline-flex">
                   <BookOpen size={20} aria-hidden="true" />
                 </span>
                 <div className="grid min-w-0 flex-1 gap-1">
-                  <h1 className="break-words text-headline font-semibold text-fg-primary">
+                  <h1 className="line-clamp-2 break-words text-title font-semibold text-fg-primary sm:line-clamp-none sm:text-headline">
                     {course.data.name}
                   </h1>
-                  <p className="text-ui text-fg-secondary">{headerMeta}</p>
+                  <p className="text-caption text-fg-secondary sm:text-ui">{headerMeta}</p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
                 {j && j.kps_total > 0 ? (
                   <Badge tone="accent">
                     {t.richUi.masteredRatio
                       .replace("{mastered}", String(j.kps_mastered))
                       .replace("{total}", String(j.kps_total))}
                   </Badge>
-                ) : null}
+                ) : <span />}
                 <Menu
                   trigger={
-                    <span className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-line-control bg-surface-card px-3 text-ui font-medium text-fg-primary shadow-1 hover:bg-surface-sunken">
+                    <span className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line-control bg-surface-card px-3 text-ui font-medium text-fg-primary shadow-1 hover:bg-surface-sunken sm:min-h-10">
                       <MoreHorizontal size={16} aria-hidden="true" />
                       <span>{t.courseHub.more}</span>
                     </span>
@@ -305,7 +333,17 @@ export function CourseHubLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <RouteTabs items={tabs} aria-label={course.data.name} />
+        <div ref={tabsContainerRef} className="relative min-w-0">
+          <RouteTabs
+            items={tabs}
+            aria-label={course.data.name}
+            className="[&>a]:min-h-11 [&>a]:px-3.5 sm:[&>a]:min-h-9 sm:[&>a]:px-3"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-1 right-0 w-6 rounded-r-lg bg-gradient-to-l from-surface-card/90 to-transparent md:hidden"
+          />
+        </div>
       </div>
 
       <div className="min-w-0">{children}</div>
@@ -566,11 +604,11 @@ export function CourseTodayTab() {
             ) : null}
           </div>
           {!readiness.readyForLessons && action.requiresAi ? (
-            <Button variant="primary" size="lg" onClick={() => setConnectOpen(true)}>
+            <Button variant="primary" size="lg" onClick={() => setConnectOpen(true)} className="min-h-11 w-full sm:w-auto">
               {t.today.connectFirst}
             </Button>
           ) : (
-            <Link className="button primary" to={action.to}>
+            <Link className="button primary min-h-11 w-full justify-center sm:w-auto" to={action.to}>
               <Play size={15} aria-hidden="true" />
               <span>{action.ctaLabel}</span>
             </Link>
@@ -1042,8 +1080,8 @@ function KnowledgePointDetail({
                     onClick={() => setSource(reference)}
                     className={
                       active
-                        ? "inline-flex min-h-9 items-center rounded-md border border-accent bg-accent-soft px-3 text-caption font-medium text-accent-strong"
-                        : "inline-flex min-h-9 items-center rounded-md border border-line-default bg-surface-card px-3 text-caption font-medium text-fg-primary hover:bg-surface-sunken"
+                        ? "inline-flex min-h-11 items-center rounded-md border border-accent bg-accent-soft px-3 text-caption font-medium text-accent-strong sm:min-h-9"
+                        : "inline-flex min-h-11 items-center rounded-md border border-line-default bg-surface-card px-3 text-caption font-medium text-fg-primary hover:bg-surface-sunken sm:min-h-9"
                     }
                   >
                     {t.courses.page.replace("{page}", String(reference.page_no))}
@@ -1074,6 +1112,7 @@ export function CourseMapTab() {
   const courseId = useParams().courseId ?? "";
   const [searchParams, setSearchParams] = useSearchParams();
   const [viewMode, setViewMode] = useState<"unit" | "weight">("unit");
+  const [mapDrawerOpen, setMapDrawerOpen] = useState(false);
   const analysis = useQuery({ queryKey: courseKeys.analysis(courseId), queryFn: () => getAnalysis(courseId) });
   const map = useQuery({ queryKey: courseKeys.map(courseId), queryFn: () => getCourseMap(courseId) });
   const journey = useQuery({ queryKey: courseKeys.journey(courseId), queryFn: () => getCourseJourney(courseId) });
@@ -1114,6 +1153,7 @@ export function CourseMapTab() {
     const next = new URLSearchParams(searchParams);
     next.set("kp", id);
     setSearchParams(next, { replace: true });
+    setMapDrawerOpen(false);
   }
 
   if (map.isPending) return <Loading />;
@@ -1150,8 +1190,8 @@ export function CourseMapTab() {
         onClick={() => selectPoint(point.id)}
         className={
           isSelected
-            ? "flex min-h-10 w-full items-center gap-2 rounded-sm bg-accent-soft px-2.5 py-1.5 text-left text-ui font-medium text-accent-strong"
-            : "flex min-h-10 w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-ui text-fg-primary hover:bg-surface-sunken"
+            ? "flex min-h-11 w-full items-center gap-2 rounded-sm bg-accent-soft px-2.5 py-2 text-left text-ui font-medium text-accent-strong sm:min-h-10 sm:py-1.5"
+            : "flex min-h-11 w-full items-center gap-2 rounded-sm px-2.5 py-2 text-left text-ui text-fg-primary hover:bg-surface-sunken sm:min-h-10 sm:py-1.5"
         }
       >
         <MasteryShapeGlyph status={norm} size={14} />
@@ -1205,10 +1245,28 @@ export function CourseMapTab() {
       {map.data.warnings.map((warning) => (
         <div className="notice" key={warning}><p>{warningText(warning)}</p></div>
       ))}
+      <div className="flex items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface-sunken/70 px-3 py-2 md:hidden">
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <span className="text-micro text-fg-tertiary">{t.courseHub.mapPointsDrawerTitle}</span>
+          <strong className="truncate text-ui font-semibold text-fg-primary">
+            {showUnmapped ? t.courses.unmapped : (selected?.name ?? t.courses.mapHeading)}
+          </strong>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => setMapDrawerOpen(true)}
+          data-testid="course-map-drawer-trigger"
+          className="min-h-11 shrink-0"
+        >
+          {t.courseHub.mapBrowsePoints}
+        </Button>
+      </div>
+
       <div className="grid items-start gap-6 md:grid-cols-[minmax(220px,300px)_minmax(0,1fr)]">
         <nav
           aria-label={t.courses.mapHeading}
-          className="grid max-h-[72vh] gap-4 overflow-y-auto md:border-r md:border-line-subtle md:pr-4"
+          className="hidden max-h-[72dvh] gap-4 overflow-y-auto md:grid md:border-r md:border-line-subtle md:pr-4"
         >
           {viewMode === "weight" ? (
             <section className="grid gap-1">
@@ -1232,8 +1290,8 @@ export function CourseMapTab() {
                 onClick={() => selectPoint("unmapped")}
                 className={
                   showUnmapped
-                    ? "flex min-h-10 w-full items-center justify-between gap-2 rounded-sm bg-accent-soft px-2.5 py-1.5 text-left text-ui font-medium text-accent-strong"
-                    : "flex min-h-10 w-full items-center justify-between gap-2 rounded-sm px-2.5 py-1.5 text-left text-ui text-fg-primary hover:bg-surface-sunken"
+                    ? "flex min-h-11 w-full items-center justify-between gap-2 rounded-sm bg-accent-soft px-2.5 py-2 text-left text-ui font-medium text-accent-strong sm:min-h-10 sm:py-1.5"
+                    : "flex min-h-11 w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left text-ui text-fg-primary hover:bg-surface-sunken sm:min-h-10 sm:py-1.5"
                 }
               >
                 <span className="truncate">{t.courses.unmapped}</span>
@@ -1263,6 +1321,50 @@ export function CourseMapTab() {
           />
         ) : null}
       </div>
+
+      <Drawer
+        open={mapDrawerOpen}
+        onOpenChange={setMapDrawerOpen}
+        side="bottom"
+        title={t.courseHub.mapPointsDrawerTitle}
+        testId="course-map-drawer"
+      >
+        <div className="grid gap-4">
+          {viewMode === "weight" ? (
+            <section className="grid gap-1">
+              <h3 className="px-2 py-1 text-ui font-semibold text-fg-primary">{t.loopViz.mapByWeight}</h3>
+              {sortedByWeight.map((point) => renderPointButton(point))}
+            </section>
+          ) : (
+            map.data.units.map((unit) => (
+              <section key={unit.id} className="grid gap-1">
+                <h3 className="px-2 py-1 text-ui font-semibold text-fg-primary">{unit.title}</h3>
+                {unit.knowledge_points.map((point) => renderPointButton(point))}
+              </section>
+            ))
+          )}
+          {unmapped.data?.length ? (
+            <section className="grid gap-1">
+              <h3 className="px-2 py-1 text-ui font-semibold text-fg-primary">{t.courses.unmapped}</h3>
+              <button
+                type="button"
+                aria-current={showUnmapped ? "true" : undefined}
+                onClick={() => selectPoint("unmapped")}
+                className={
+                  showUnmapped
+                    ? "flex min-h-11 w-full items-center justify-between gap-2 rounded-sm bg-accent-soft px-2.5 py-2 text-left text-ui font-medium text-accent-strong"
+                    : "flex min-h-11 w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left text-ui text-fg-primary hover:bg-surface-sunken"
+                }
+              >
+                <span className="truncate">{t.courses.unmapped}</span>
+                <small className="shrink-0 text-caption text-fg-secondary">
+                  {unmapped.data.length} {t.courses.questionUnit}
+                </small>
+              </button>
+            </section>
+          ) : null}
+        </div>
+      </Drawer>
     </Card>
   );
 }
@@ -1533,7 +1635,7 @@ export function CourseMaterialsTab() {
                     <Link
                       to={`/courses/${courseId}/materials/${material.id}/read`}
                       data-testid={`open-reader-${material.id}`}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-line-control bg-surface-card px-2.5 text-caption font-medium text-fg-primary hover:bg-surface-sunken"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line-control bg-surface-card px-3 text-caption font-medium text-fg-primary hover:bg-surface-sunken sm:min-h-9 sm:px-2.5"
                     >
                       <BookOpen size={14} aria-hidden="true" />
                       <span>{t.courseHub.openReader}</span>
@@ -1547,7 +1649,7 @@ export function CourseMaterialsTab() {
                       revise.mutate({ materialId: material.id, body: { role: value as MaterialRole } })
                     }
                     options={roles.map((role) => ({ value: role, label: t.courses.roles[role] }))}
-                    className="w-36"
+                    className="w-full sm:w-36"
                   />
                   <Button
                     variant="ghost"
@@ -1556,6 +1658,7 @@ export function CourseMaterialsTab() {
                     title={analyzing ? t.courseHub.removeDisabledAnalyzing : undefined}
                     leftIcon={<Trash2 size={14} aria-hidden="true" />}
                     onClick={() => setDeleteTarget(material)}
+                    className="min-h-11 sm:min-h-9"
                   >
                     {t.courseHub.removeMaterial}
                   </Button>

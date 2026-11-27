@@ -145,11 +145,11 @@ function SampleRecording({
     setPlaying(true);
   }
 
-  // Ended -> Light Focus-style Recap container (§5.8)
+  // Ended -> Light Focus-style Recap container locked to 100dvh (§5.8)
   if (finished) {
     return (
-      <div className="min-h-screen bg-surface-page text-fg-primary">
-        <header className="sticky top-0 z-sticky border-b border-line-subtle bg-surface-card/90 backdrop-blur-xs">
+      <div className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-surface-page text-fg-primary">
+        <header className="shrink-0 border-b border-line-subtle bg-surface-card/90 backdrop-blur-xs">
           <div className="mx-auto flex h-12 max-w-[880px] items-center justify-between gap-3 px-4">
             <Link
               to="/welcome"
@@ -163,14 +163,14 @@ function SampleRecording({
             </Badge>
           </div>
         </header>
-        <main id="main" className="mx-auto grid max-w-[880px] gap-6 px-4 py-8">
+        <main id="main" className="mx-auto flex min-h-0 w-full max-w-[880px] flex-1 flex-col justify-center gap-5 overflow-y-auto px-4 py-6">
           <div className="grid gap-1.5">
             <h1 className="text-display font-semibold text-fg-primary">{sample.title}</h1>
             <p className="text-caption text-fg-secondary">
               {copy.recording} · {sample.model} · {sample.recorded_at}
             </p>
           </div>
-          <section className="grid gap-3 rounded-lg border border-line-subtle bg-surface-card p-6 shadow-1">
+          <section className="grid gap-3 rounded-lg border border-line-subtle bg-surface-card p-5 shadow-1">
             <h2 className="text-title font-semibold text-fg-primary">{t.classroom.recap}</h2>
             {sample.recap?.summary ? <LessonText source={sample.recap.summary} /> : null}
           </section>
@@ -200,20 +200,21 @@ function SampleRecording({
 
   const tray = question ? (
     <section
+      data-surface="paper"
       data-testid="answer-tray"
       aria-label={t.classroom.question}
       className="cs-stage-tray cs-tray-enter"
     >
-      <div className="grid gap-1.5 border-b border-line-subtle px-5 py-3.5">
+      <div className="grid gap-1 border-b border-line-subtle bg-surface-card px-4 py-2.5">
         <span className="text-caption font-semibold text-accent-strong">{t.classroom.question}</span>
         {state.ask?.widget ? (
-          <div className="text-body font-medium text-fg-primary [&>p]:m-0">
+          <div className="text-ui font-medium leading-snug text-fg-primary [&>p]:m-0">
             <LessonText source={state.ask.widget.stem} />
           </div>
         ) : null}
       </div>
 
-      <div className="overflow-y-auto px-5 py-3">
+      <div className="overflow-y-auto px-4 py-2.5">
         {options && !feedback ? (
           <ChoiceCardGroup
             options={state.ask?.widget?.options ?? []}
@@ -232,7 +233,7 @@ function SampleRecording({
       </div>
 
       {!options || feedback ? (
-        <div className="flex items-center justify-between gap-2 border-t border-line-subtle bg-surface-card px-5 py-3">
+        <div className="flex items-center justify-between gap-2 border-t border-line-subtle bg-surface-card px-4 py-2.5">
           <Button variant="primary" onClick={continueLesson}>
             {copy.continue}
           </Button>
@@ -304,7 +305,7 @@ export default function SampleLesson() {
 
   if (sample.isPending) {
     return (
-      <main id="main" className="mx-auto max-w-[640px] p-8">
+      <main id="main" className="mx-auto flex h-[100dvh] max-h-[100dvh] max-w-[640px] flex-col justify-center overflow-hidden p-8">
         <h1 className="sr-only">{t.app.titles.sample}</h1>
         <Loading />
       </main>
@@ -312,7 +313,7 @@ export default function SampleLesson() {
   }
   if (sample.isError) {
     return (
-      <main id="main" className="mx-auto max-w-[640px] p-8">
+      <main id="main" className="mx-auto flex h-[100dvh] max-h-[100dvh] max-w-[640px] flex-col justify-center overflow-hidden p-8">
         <h1 className="sr-only">{t.app.titles.sample}</h1>
         <Problem error={sample.error} onRetry={() => void sample.refetch()} />
       </main>
@@ -320,7 +321,7 @@ export default function SampleLesson() {
   }
   if (!sample.data) {
     return (
-      <main id="main" className="mx-auto max-w-[640px] p-8">
+      <main id="main" className="mx-auto flex h-[100dvh] max-h-[100dvh] max-w-[640px] flex-col justify-center overflow-hidden p-8">
         <h1>{copy.open}</h1>
         <p className="notice">{copy.unavailable}</p>
       </main>

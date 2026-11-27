@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
   type KeyboardEvent,
   type PointerEvent,
@@ -142,23 +143,67 @@ function useReducedMotion() {
   return reduced;
 }
 
+export type MobilePipCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+
+const MOBILE_PIP_WIDTH = 86;
+const MOBILE_PIP_HEIGHT = 152;
+const MOBILE_PIP_EDGE = 10;
+const MOBILE_PIP_TOP_MIN = 58;
+const MOBILE_PIP_BOTTOM_PAD = 88;
+const MOBILE_PIP_DRAG_THRESHOLD = 8;
+
+export function clampMobilePip(x: number, y: number, vw: number, vh: number): { x: number; y: number } {
+  const minX = MOBILE_PIP_EDGE;
+  const maxX = Math.max(minX, vw - MOBILE_PIP_WIDTH - MOBILE_PIP_EDGE);
+  const minY = MOBILE_PIP_TOP_MIN;
+  const maxY = Math.max(minY, vh - MOBILE_PIP_HEIGHT - MOBILE_PIP_BOTTOM_PAD);
+  return {
+    x: Math.round(Math.max(minX, Math.min(maxX, x))),
+    y: Math.round(Math.max(minY, Math.min(maxY, y))),
+  };
+}
+
+export function cornerToPipPosition(corner: MobilePipCorner, vw: number, vh: number): { x: number; y: number } {
+  const minX = MOBILE_PIP_EDGE;
+  const maxX = Math.max(minX, vw - MOBILE_PIP_WIDTH - MOBILE_PIP_EDGE);
+  const minY = MOBILE_PIP_TOP_MIN;
+  const maxY = Math.max(minY, vh - MOBILE_PIP_HEIGHT - MOBILE_PIP_BOTTOM_PAD);
+  return {
+    x: Math.round(corner.endsWith("right") ? maxX : minX),
+    y: Math.round(corner.startsWith("bottom") ? maxY : minY),
+  };
+}
+
+export function nearestPipCorner(x: number, y: number, vw: number, vh: number): MobilePipCorner {
+  const horiz = x + MOBILE_PIP_WIDTH / 2 >= vw / 2 ? "right" : "left";
+  const vert = y + MOBILE_PIP_HEIGHT / 2 >= vh / 2 ? "bottom" : "top";
+  return `${vert}-${horiz}` as MobilePipCorner;
+}
+
 function useViewportBuckets() {
   const read = () => {
     if (typeof window === "undefined") {
-      return { isMobile: false, isCompactTablet: false, isWideDesktop: false };
+      return { isMobile: false, isCompactTablet: false, isWideDesktop: false, width: 1280, height: 800 };
     }
-    const w = window.innerWidth;
+    const w = window.visualViewport?.width ?? window.innerWidth;
+    const h = window.visualViewport?.height ?? window.innerHeight;
     return {
-      isMobile: w < 768,
-      isCompactTablet: w >= 768 && w < 1100,
-      isWideDesktop: w >= 1600,
+      isMobile: window.innerWidth < 768,
+      isCompactTablet: window.innerWidth >= 768 && window.innerWidth < 1100,
+      isWideDesktop: window.innerWidth >= 1600,
+      width: Math.round(w),
+      height: Math.round(h),
     };
   };
   const [buckets, setBuckets] = useState(read);
   useEffect(() => {
     const update = () => setBuckets(read());
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    window.visualViewport?.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.visualViewport?.removeEventListener("resize", update);
+    };
   }, []);
   return buckets;
 }
@@ -181,7 +226,10 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const composerRef = useRef<HTMLInputElement>(null);
   const spokenScrollRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
-  const { isMobile, isCompactTablet, isWideDesktop } = useViewportBuckets();
+  const { isMobile, isCompactTablet, isWideDesktop, width: viewportWidth, height: viewportHeight } = useViewportBuckets();
+  const isSecureMicContext =
+    typeof window !== "undefined" &&
+    Boolean(window.isSecureContext && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia);
 
   const [quietCompanion, setQuietCompanion] = useState(false);
   const [typingRecently, setTypingRecently] = useState(false);
@@ -194,6 +242,18 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [micHelpOpen, setMicHelpOpen] = useState(false);
   const [micErrorKind, setMicErrorKind] = useState<MicrophoneErrorKind | null>(null);
+  const [micInsecureNotice, setMicInsecureNotice] = useState(false);
+  const [pipCorner, setPipCorner] = useState<MobilePipCorner | null>(null);
+  const [pipDragPos, setPipDragPos] = useState<{ x: number; y: number } | null>(null);
+  const pipDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  } | null>(null);
+  const pipSuppressClickRef = useRef(false);
   const [activeTier, setActiveTier] = useState<VideoAvatarTier | null>(null);
   const [degradedNotice, setDegradedNotice] = useState<{
     code?: VideoDriverDegradedCode;
@@ -848,11 +908,20 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
 
   const handleMicPointerDown = useCallback(
     (event: PointerEvent<HTMLButtonElement>) => {
-      if (event.button !== 0) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (!isSecureMicContext) {
+        setMicInsecureNotice(true);
+        toast.info(copy.micInsecureTitle);
+        return;
+      }
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore capture failures on synthetic or multi-touch events
+      }
       void startMic();
     },
-    [startMic],
+    [isSecureMicContext, startMic],
   );
 
   const handleMicKey = useCallback(
@@ -1015,14 +1084,14 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   if (!room) {
     if (error) {
       return (
-        <main id="main" className="mx-auto max-w-[640px] p-8">
+        <main id="main" className="mx-auto flex h-[100dvh] max-h-[100dvh] max-w-[640px] flex-col justify-center overflow-hidden p-8">
           <h1 className="sr-only">{t.app.titles.lesson}</h1>
           <ErrorState title={copy.failed} message={error} onRetry={() => void live.reconnect()} />
         </main>
       );
     }
     return (
-      <main id="main" className="mx-auto max-w-[640px] p-8">
+      <main id="main" className="mx-auto flex h-[100dvh] max-h-[100dvh] max-w-[640px] flex-col justify-center overflow-hidden p-8">
         <h1 className="sr-only">{t.app.titles.lesson}</h1>
         <Loading />
       </main>
@@ -1087,13 +1156,14 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
 
   const topbar = (
     <>
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <button
           type="button"
+          aria-label={copy.back}
           onClick={handleBackClick}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium text-fg-secondary hover:bg-surface-card hover:text-fg-primary"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium text-fg-secondary hover:bg-surface-card hover:text-fg-primary sm:min-h-9 sm:min-w-0"
         >
-          <ArrowLeft size={15} aria-hidden="true" />
+          <ArrowLeft size={16} aria-hidden="true" />
           <span className="hidden sm:inline">{copy.back}</span>
         </button>
         <h1 className="truncate text-ui font-semibold text-fg-primary">{room.title}</h1>
@@ -1143,16 +1213,18 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           </span>
         ) : null}
 
-        {/* Mobile dual-mode toggle (teacher <-> board) */}
-        <button
-          type="button"
-          data-testid="mobile-view-toggle"
-          aria-label={mobileView === "teacher" ? copy.mobileViewBoard : copy.mobileViewTeacher}
-          onClick={() => setMobileView((prev) => (prev === "teacher" ? "board" : "teacher"))}
-          className="inline-flex min-h-9 items-center gap-1 rounded-pill border border-line-subtle bg-surface-card px-2.5 text-caption font-medium text-fg-primary hover:border-accent md:hidden"
-        >
-          <span>{mobileView === "teacher" ? copy.mobileViewBoard : copy.mobileViewTeacher}</span>
-        </button>
+        {/* Mobile dual-mode toggle (teacher <-> board); hidden/disabled before lesson starts so lobby overlay never squeezes into 86px PiP */}
+        {live.started && phase !== "lobby" && phase !== "paused" && phase !== "failed" && phase !== "reconnecting" && phase !== "connecting" ? (
+          <button
+            type="button"
+            data-testid="mobile-view-toggle"
+            aria-label={mobileView === "teacher" ? copy.mobileViewBoard : copy.mobileViewTeacher}
+            onClick={() => setMobileView((prev) => (prev === "teacher" ? "board" : "teacher"))}
+            className="inline-flex min-h-11 items-center gap-1 rounded-pill border border-line-subtle bg-surface-card px-3 text-caption font-medium text-fg-primary hover:border-accent md:hidden"
+          >
+            <span>{mobileView === "teacher" ? copy.mobileViewBoard : copy.mobileViewTeacher}</span>
+          </button>
+        ) : null}
 
         {/* Desktop view switcher (split <-> board-first floating PiP) */}
         <button
@@ -1182,9 +1254,9 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           aria-pressed={transcriptOpen}
           title={copy.transcriptTitle}
           onClick={() => setTranscriptOpen((prev) => !prev)}
-          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md border border-line-subtle bg-surface-card px-2 text-caption font-medium text-fg-secondary hover:text-fg-primary lg:hidden"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-line-subtle bg-surface-card px-2 text-caption font-medium text-fg-secondary hover:text-fg-primary sm:min-h-9 sm:min-w-9 lg:hidden"
         >
-          <MessageSquareText size={15} aria-hidden="true" />
+          <MessageSquareText size={16} aria-hidden="true" />
         </button>
 
         <Popover
@@ -1462,9 +1534,94 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     return null;
   })();
 
+  const canMobileBoard = Boolean(live.started && !stageOverlay);
+  const effectiveMobileView: StageMobileView = isMobile && !canMobileBoard ? "teacher" : mobileView;
+  const isMobileBoardPip = isMobile && effectiveMobileView === "board" && canMobileBoard;
+  const resolvedPipCorner: MobilePipCorner = pipCorner ?? (showTray ? "top-right" : "bottom-right");
+  const activePipPos =
+    pipDragPos ?? cornerToPipPosition(resolvedPipCorner, viewportWidth, viewportHeight);
+
+  const handleMobilePipPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Ignore capture errors on synthetic events
+    }
+    pipSuppressClickRef.current = false;
+    pipDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      origX: activePipPos.x,
+      origY: activePipPos.y,
+      moved: false,
+    };
+  };
+
+  const handleMobilePipPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const drag = pipDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) >= MOBILE_PIP_DRAG_THRESHOLD) {
+      drag.moved = true;
+    }
+    if (drag.moved) {
+      setPipDragPos(clampMobilePip(drag.origX + dx, drag.origY + dy, viewportWidth, viewportHeight));
+    }
+  };
+
+  const handleMobilePipPointerUp = (event: PointerEvent<HTMLButtonElement>) => {
+    const drag = pipDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    pipDragRef.current = null;
+    if (drag.moved) {
+      pipSuppressClickRef.current = true;
+      const finalPos = clampMobilePip(
+        drag.origX + (event.clientX - drag.startX),
+        drag.origY + (event.clientY - drag.startY),
+        viewportWidth,
+        viewportHeight,
+      );
+      setPipCorner(nearestPipCorner(finalPos.x, finalPos.y, viewportWidth, viewportHeight));
+      setPipDragPos(null);
+    }
+  };
+
+  const handleMobilePipPointerCancel = () => {
+    pipDragRef.current = null;
+    setPipDragPos(null);
+  };
+
+  const mobilePipStyle: CSSProperties | undefined = isMobileBoardPip
+    ? {
+        position: "fixed",
+        top: 0,
+        left: 0,
+        width: MOBILE_PIP_WIDTH,
+        height: MOBILE_PIP_HEIGHT,
+        zIndex: 40,
+        pointerEvents: "auto",
+        touchAction: "none",
+        transform: `translate3d(${activePipPos.x}px, ${activePipPos.y}px, 0)`,
+        transition:
+          pipDragPos || reducedMotion ? "none" : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+      }
+    : undefined;
+
   const stageNode = (
     <>
-      <div className="relative flex h-full min-h-0 flex-none items-center justify-center sm:w-full sm:flex-1">
+      <div
+        data-testid={isMobileBoardPip ? "mobile-pip-shell" : undefined}
+        data-pip-corner={isMobileBoardPip ? resolvedPipCorner : undefined}
+        style={mobilePipStyle}
+        className={
+          isMobileBoardPip
+            ? "relative flex items-center justify-center rounded-md shadow-3 select-none"
+            : "relative flex h-full min-h-0 flex-none items-center justify-center sm:w-full sm:flex-1"
+        }
+      >
         {teacherConfig ? (
           <TutorVideoBox
             ref={videoRef}
@@ -1500,14 +1657,26 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           </div>
         )}
         {stageOverlay}
-        {/* In mobile board mode, tapping the small teacher PiP returns to teacher mode */}
-        {isMobile && mobileView === "board" && !stageOverlay ? (
+        {/* In mobile board mode, drag repositions the PiP with 4-corner snap; short tap restores teacher view */}
+        {isMobileBoardPip ? (
           <button
             type="button"
             data-testid="mobile-pip-restore"
-            aria-label={copy.mobileBackTeacher}
-            onClick={() => setMobileView("teacher")}
-            className="absolute inset-0 z-sticky rounded-md bg-transparent"
+            aria-label={copy.pipDragHint}
+            title={copy.pipDragHint}
+            onPointerDown={handleMobilePipPointerDown}
+            onPointerMove={handleMobilePipPointerMove}
+            onPointerUp={handleMobilePipPointerUp}
+            onPointerCancel={handleMobilePipPointerCancel}
+            onContextMenu={(event) => event.preventDefault()}
+            onClick={() => {
+              if (pipSuppressClickRef.current) {
+                pipSuppressClickRef.current = false;
+                return;
+              }
+              setMobileView("teacher");
+            }}
+            className="absolute inset-0 z-sticky cursor-grab touch-none select-none rounded-md bg-transparent active:cursor-grabbing [-webkit-touch-callout:none]"
           />
         ) : null}
       </div>
@@ -1517,7 +1686,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         <section
           data-testid="text-mode-log"
           aria-label={copy.teacherSaid}
-          className="flex h-full min-w-0 flex-1 flex-col rounded-md border border-line-subtle bg-surface-card sm:h-[176px] sm:w-full sm:flex-none sm:shrink-0"
+          className="flex h-full min-w-0 flex-1 flex-col rounded-md border border-line-subtle bg-surface-card sm:h-[clamp(124px,21dvh,176px)] sm:w-full sm:flex-none sm:shrink-0"
         >
           <header className="flex flex-wrap items-center justify-between gap-1.5 border-b border-line-subtle px-2.5 py-1.5 sm:px-3">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-caption font-semibold text-fg-secondary">
@@ -1616,13 +1785,29 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     </div>
   ) : null;
 
+  const micInsecureBanner = micInsecureNotice ? (
+    <div
+      role="status"
+      data-testid="mic-insecure-banner"
+      className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-info/30 bg-info-soft px-3.5 py-2 text-caption text-info-text"
+    >
+      <div className="grid min-w-0 flex-1 gap-0.5">
+        <strong className="font-semibold">{copy.micInsecureTitle}</strong>
+        <span>{copy.micInsecureBody}</span>
+      </div>
+      <Button variant="ghost" size="sm" onClick={() => setMicInsecureNotice(false)}>
+        {copy.dismissNotice}
+      </Button>
+    </div>
+  ) : null;
+
   const mobilePreviewBanner =
-    isMobile && mobileView === "teacher" ? (
+    isMobile && effectiveMobileView === "teacher" && canMobileBoard ? (
       <button
         type="button"
         data-testid="mobile-expand-board"
         onClick={() => setMobileView("board")}
-        className="flex shrink-0 items-center justify-between gap-2 border-b border-line-subtle bg-surface-sunken px-3.5 py-2 text-caption font-medium text-fg-primary"
+        className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-line-subtle bg-surface-sunken px-3.5 py-2 text-caption font-medium text-fg-primary"
       >
         <span>{copy.board}</span>
         <span className="inline-flex items-center gap-1 text-accent-strong">
@@ -1651,6 +1836,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         </div>
       ) : null}
 
+      {micInsecureBanner}
       {micErrorBanner}
 
       <BoardPanel
@@ -1706,6 +1892,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           onActivity={markLearnerActivity}
           onSubmit={(value, via, dont_know) => {
             markLearnerActivity();
+            live.interrupt();
             if (dont_know) {
               consecutiveCorrectRef.current = 0;
               lastVerdictWasWrongRef.current = true;
@@ -1750,6 +1937,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       ready={ready}
       audioMode={live.lastAudio}
       sttConfigured={sttConfigured}
+      micInsecure={!isSecureMicContext}
       recording={recording}
       micLevel={micLevel}
       handsFree={handsFree}
@@ -1769,7 +1957,18 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       onMicPointerDown={handleMicPointerDown}
       onMicPointerUp={finishMic}
       onMicKey={handleMicKey}
-      onToggleHandsFree={() => void toggleVad()}
+      onMicInsecureNotice={() => {
+        setMicInsecureNotice(true);
+        toast.info(copy.micInsecureTitle);
+      }}
+      onToggleHandsFree={() => {
+        if (!isSecureMicContext) {
+          setMicInsecureNotice(true);
+          toast.info(copy.micInsecureTitle);
+          return;
+        }
+        void toggleVad();
+      }}
       onInterrupt={() => void interruptAll()}
       onQuickAction={handleQuickAction}
       onToggleCaption={toggleCaption}
@@ -1811,7 +2010,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         phase={phase}
         textMode={textMode}
         viewMode={effectiveViewMode}
-        mobileView={mobileView}
+        mobileView={effectiveMobileView}
         trayOpen={showTray}
         transcript={dockedTranscriptNode}
         transcriptDocked={isWideDesktop && transcriptOpen}

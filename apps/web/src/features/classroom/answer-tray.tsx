@@ -220,14 +220,14 @@ export function AnswerTray({
       className="cs-stage-tray cs-tray-enter"
     >
       {/* Part 1: Sticky stem header */}
-      <div className="grid gap-1.5 border-b border-line-subtle px-4 py-2.5 bg-surface-card">
+      <div className="grid gap-1 border-b border-line-subtle bg-surface-card px-3 py-2 sm:gap-1.5 sm:px-4 sm:py-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-caption font-semibold text-accent-strong">{copy.question}</span>
           {isLongStem ? (
             <button
               type="button"
               onClick={() => setStemExpanded((prev) => !prev)}
-              className="text-caption font-medium text-fg-secondary hover:text-fg-primary underline-offset-2 hover:underline"
+              className="inline-flex min-h-9 items-center px-1 text-caption font-medium text-fg-secondary underline-offset-2 hover:text-fg-primary hover:underline sm:min-h-0"
             >
               {stemExpanded ? copy.collapseStem : copy.expandStem}
             </button>
@@ -236,8 +236,8 @@ export function AnswerTray({
         <div
           className={clsx(
             "text-ui font-medium text-fg-primary leading-snug [&>p]:m-0",
-            !stemExpanded && "line-clamp-3",
-            stemExpanded && "max-h-32 overflow-y-auto",
+            !stemExpanded && "line-clamp-2 sm:line-clamp-3",
+            stemExpanded && "max-h-28 overflow-y-auto sm:max-h-32",
           )}
         >
           <LessonText source={widget.stem} />
@@ -263,7 +263,7 @@ export function AnswerTray({
         <div
           ref={optionsScrollRef}
           data-testid="answer-tray-options"
-          className="h-full max-h-full overflow-y-auto px-4 py-2.5"
+          className="h-full max-h-full overflow-y-auto px-3 py-2 sm:px-4 sm:py-2.5"
         >
           {choiceOptions.length > 0 ? (
             <ChoiceCardGroup
@@ -285,7 +285,11 @@ export function AnswerTray({
               maxLength={3000}
               disabled={isLocked}
               value={String(value)}
-              onFocus={onActivity}
+              className="text-[16px] sm:text-ui"
+              onFocus={(event) => {
+                onActivity();
+                event.currentTarget.scrollIntoView({ block: "nearest" });
+              }}
               onChange={(event) => {
                 onActivity();
                 setEdited(event.target.value);
@@ -304,7 +308,7 @@ export function AnswerTray({
       {/* Part 3: Sticky action footer */}
       <div
         data-testid="answer-tray-footer"
-        className="grid gap-2 border-t border-line-subtle bg-surface-card px-4 py-2.5"
+        className="grid gap-1.5 border-t border-line-subtle bg-surface-card px-3 py-2 sm:gap-2 sm:px-4 sm:py-2.5"
       >
         {verdict ? <VerdictBanner verdict={verdict} /> : null}
         {judgingTimedOut && !verdict ? (
@@ -313,12 +317,13 @@ export function AnswerTray({
           </p>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <Button
               variant="primary"
               pending={isJudging}
               disabled={isLocked || !hasSelection}
               onClick={submitForm}
+              className="min-h-11 sm:min-h-10"
             >
               {isJudging ? copy.judgingButton : copy.submitAnswer}
             </Button>
@@ -329,11 +334,12 @@ export function AnswerTray({
                 onActivity();
                 onSubmit("", "control", true);
               }}
+              className="min-h-11 sm:min-h-10"
             >
               {copy.dontKnow}
             </Button>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <Button
               variant="ghost"
               size="sm"
@@ -342,6 +348,7 @@ export function AnswerTray({
                 onActivity();
                 onQuick("hint");
               }}
+              className="min-h-11 px-2.5 sm:min-h-9"
             >
               {copy.quick.hint}
             </Button>
@@ -354,12 +361,13 @@ export function AnswerTray({
                 onActivity();
                 onQuick("show_answer");
               }}
+              className="min-h-11 px-2.5 sm:min-h-9"
             >
               {copy.quick.show_answer}
             </Button>
           </div>
         </div>
-        <p className="text-micro text-fg-tertiary">{copy.showAnswerRule}</p>
+        <p className="hidden text-micro text-fg-tertiary sm:block">{copy.showAnswerRule}</p>
       </div>
     </section>
   );

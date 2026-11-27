@@ -273,10 +273,10 @@ export default function LessonLobby() {
           backgroundSize: "100% 100%, 100% 100%, 28px 28px",
         }}
       >
-        <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line-subtle bg-surface-card/65 px-4 text-fg-secondary backdrop-blur-md">
+        <header className="flex min-h-12 shrink-0 items-center justify-between gap-3 border-b border-line-subtle bg-surface-card/65 px-4 pt-[env(safe-area-inset-top)] text-fg-secondary backdrop-blur-md">
           <Link
             to={backTarget}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium text-fg-secondary hover:bg-surface-card hover:text-fg-primary"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1 text-caption font-medium text-fg-secondary hover:bg-surface-card hover:text-fg-primary"
           >
             <ArrowLeft size={15} aria-hidden="true" />
             <span>{copy.back}</span>
@@ -289,7 +289,7 @@ export default function LessonLobby() {
           ) : null}
         </header>
 
-        <main id="main" className="mx-auto flex w-full max-w-[960px] flex-1 flex-col justify-center px-4 pb-8 pt-2">
+        <main id="main" className="mx-auto flex w-full max-w-[960px] flex-1 flex-col justify-center px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3">
           {statusQuery.isError && !data ? (
             <ErrorState
               title={copy.failed}
@@ -301,11 +301,11 @@ export default function LessonLobby() {
             />
           ) : (
             <>
-              <div className="grid items-center gap-6 md:grid-cols-[minmax(240px,310px)_minmax(0,1fr)]">
-                {/* Enlarged teacher video card */}
+              <div className="grid items-center gap-4 sm:gap-6 md:grid-cols-[minmax(240px,310px)_minmax(0,1fr)]">
+                {/* Enlarged teacher video card (compact on small mobile so both Start buttons remain visible above the fold) */}
                 <div
                   data-testid="lobby-stage"
-                  className="mx-auto flex h-[390px] w-[220px] items-center justify-center sm:h-[480px] sm:w-[270px] md:h-[520px] md:w-[292px]"
+                  className="mx-auto flex h-[236px] w-[133px] items-center justify-center sm:h-[440px] sm:w-[248px] md:h-[520px] md:w-[292px]"
                 >
                   {teacherConfig ? (
                     <TutorVideoBox
@@ -329,7 +329,7 @@ export default function LessonLobby() {
                 </div>
 
                 {/* Right info + controls panel */}
-                <div className="grid gap-5 rounded-xl border border-line-subtle bg-surface-card/90 p-6 shadow-3 backdrop-blur-md">
+                <div className="grid gap-4 rounded-xl border border-line-subtle bg-surface-card/90 p-4 shadow-3 backdrop-blur-md sm:gap-5 sm:p-6">
                   <div className="grid gap-2">
                     {isReady ? (
                       <div>
@@ -403,46 +403,43 @@ export default function LessonLobby() {
                         >
                           {t.common.retry}
                         </Button>
-                        <a
-                          href="/settings/ai"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-9 items-center rounded-md border border-line-default bg-surface-card px-3 text-caption font-medium text-fg-primary hover:bg-surface-sunken"
+                        <Link
+                          to="/settings/ai"
+                          className="inline-flex min-h-11 items-center rounded-md border border-line-default bg-surface-card px-3 text-caption font-medium text-fg-primary hover:bg-surface-sunken sm:min-h-9"
                         >
                           {copy.checkAiService}
-                        </a>
+                        </Link>
                       </div>
                     </div>
                   ) : null}
 
                   {/* Voice preview & STT availability hint */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-3 sm:pt-4">
                     {data?.teacher ? <VoicePreview id={data.teacher.id} /> : <span />}
                     {!sttConfigured ? (
                       <div className="flex flex-wrap items-center gap-2 text-caption text-fg-secondary">
                         <Mic size={14} aria-hidden="true" />
                         <span>{copy.sttMissingNote}</span>
-                        <a
-                          href="/settings/voice"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-medium text-accent-strong hover:underline"
+                        <Link
+                          to="/settings/voice"
+                          className="inline-flex min-h-10 items-center font-medium text-accent-strong hover:underline"
                         >
                           {copy.enableStt}
-                        </a>
+                        </Link>
                       </div>
                     ) : null}
                   </div>
 
                   {/* Start buttons (disabled with reason while preparing) */}
                   <div className="grid gap-2">
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
                       <Button
                         variant="primary"
                         size="lg"
                         disabled={!isReady || connecting}
                         pending={connecting}
                         onClick={() => void handleStart(true)}
+                        className="min-h-12 w-full sm:w-auto"
                       >
                         {copy.startVoice}
                       </Button>
@@ -451,6 +448,7 @@ export default function LessonLobby() {
                         size="lg"
                         disabled={!isReady || connecting}
                         onClick={() => void handleStart(false)}
+                        className="min-h-12 w-full sm:w-auto"
                       >
                         {copy.startText}
                       </Button>

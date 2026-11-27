@@ -426,7 +426,7 @@ export default function CourseSetupPage() {
                           )
                         }
                         options={ROLES.map((role) => ({ value: role, label: t.courses.roles[role] }))}
-                        className="w-36"
+                        className="w-full sm:w-36"
                       />
                       {entry.role === "exam" ? (
                         <>
@@ -1116,7 +1116,7 @@ function SetupInterviewStep({
   return (
     <div className="grid gap-6 md:grid-cols-[240px_1fr]" data-testid="setup-interview-step" data-topic={currentTopic}>
       {/* Teacher Video Column */}
-      <div className="mx-auto flex h-[360px] w-[202px] flex-col items-center gap-2 md:h-[420px] md:w-[236px]">
+      <div className="mx-auto flex h-[208px] w-[117px] flex-col items-center gap-2 sm:h-[340px] sm:w-[191px] md:h-[420px] md:w-[236px]">
         {teacherConfig ? (
           <TutorVideoBox
             config={teacherConfig}
@@ -1185,7 +1185,7 @@ function SetupInterviewStep({
               type="button"
               aria-label={t.speech.replay}
               onClick={() => void speech.speak({ characterId: teacher.id, text: questionText })}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-card hover:text-fg-primary"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-card hover:text-fg-primary sm:h-9 sm:w-9"
             >
               <Volume2 size={16} aria-hidden="true" />
             </button>

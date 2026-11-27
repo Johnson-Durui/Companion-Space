@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router";
+import clsx from "clsx";
+import { Camera, Image as ImageIcon } from "lucide-react";
 import { BoardBlock, LessonText } from "@companion-space/board";
 import { Loading, Problem } from "../../app/ui";
 import t from "../../locales/zh-CN.json";
@@ -10,6 +12,8 @@ import {
   Button,
   Card,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ChoiceCardGroup,
   Dialog,
   EmptyState,
@@ -205,8 +209,43 @@ export default function SolvePage() {
 
   const [stemInput, setStemInput] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [ideaInput, setIdeaInput] = useState("");
   const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
+  const [diagExpanded, setDiagExpanded] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const albumInputRef = useRef<HTMLInputElement>(null);
+  const previewUrlRef = useRef<string | null>(null);
+
+  function updateImageFile(nextFile: File | null) {
+    if (previewUrlRef.current && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setImageFile(nextFile);
+    if (nextFile && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+      const nextUrl = URL.createObjectURL(nextFile);
+      previewUrlRef.current = nextUrl;
+      setImagePreviewUrl(nextUrl);
+    } else {
+      setImagePreviewUrl(null);
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  function handlePickedImage(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) updateImageFile(file);
+    event.target.value = "";
+  }
 
   const sessionsQuery = useQuery({
     queryKey: solveKeys.list(courseId),
@@ -242,7 +281,7 @@ export default function SolvePage() {
     },
     onSuccess: (created) => {
       setStemInput("");
-      setImageFile(null);
+      updateImageFile(null);
       syncSession(created);
       selectSession(created.id);
     },
@@ -302,12 +341,18 @@ export default function SolvePage() {
   return (
     <div className="grid min-w-0 gap-5" data-testid="solve-page">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid gap-1">
+        <div className="grid min-w-0 flex-1 gap-1">
           <h2 className="text-title font-semibold text-fg-primary">{copy.heading}</h2>
           <p className="text-ui text-fg-secondary">{copy.lead}</p>
         </div>
         {activeSessionId ? (
-          <Button variant="secondary" size="sm" onClick={() => selectSession("")} data-testid="solve-new-btn">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => selectSession("")}
+            data-testid="solve-new-btn"
+            className="min-h-11 shrink-0 whitespace-nowrap sm:min-h-9"
+          >
             <Plus size={15} aria-hidden="true" />
             {copy.newQuestion}
           </Button>
@@ -318,50 +363,123 @@ export default function SolvePage() {
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.9fr)]">
           <Card padding="lg" className="grid gap-4">
             <form className="grid gap-4" onSubmit={handleSubmitProblem}>
+              {/* Hidden native camera + album inputs */}
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePickedImage}
+                className="hidden"
+                data-testid="solve-camera-input"
+              />
+              <input
+                ref={albumInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/*"
+                onChange={handlePickedImage}
+                className="hidden"
+                data-testid="solve-album-input"
+              />
+
+              <div className="grid gap-2.5">
+                <span className="text-ui font-medium text-fg-primary">{copy.imageLabel}</span>
+                {imageFile ? (
+                  <div className="grid gap-2.5 rounded-md border border-line-default bg-surface-sunken p-3 text-ui">
+                    {imagePreviewUrl ? (
+                      <img
+                        src={imagePreviewUrl}
+                        alt={imageFile.name}
+                        data-testid="solve-image-preview"
+                        className="max-h-48 w-full rounded-sm bg-surface-card object-contain"
+                      />
+                    ) : null}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="min-w-0 flex-1 truncate text-caption text-fg-primary">
+                        {copy.imageSelected.replace("{name}", imageFile.name)}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => cameraInputRef.current?.click()}
+                          disabled={createMutation.isPending}
+                          className="min-h-11 sm:min-h-9"
+                        >
+                          <Camera size={14} aria-hidden="true" />
+                          {copy.retakePhoto}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => updateImageFile(null)}
+                          disabled={createMutation.isPending}
+                          className="min-h-11 sm:min-h-9"
+                        >
+                          <X size={14} aria-hidden="true" />
+                          {copy.clearImage}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-2.5 sm:hidden">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={createMutation.isPending}
+                        onClick={() => cameraInputRef.current?.click()}
+                        data-testid="solve-camera-btn"
+                        className="min-h-12 w-full"
+                      >
+                        <Camera size={17} aria-hidden="true" />
+                        <span>{copy.takePhoto}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={createMutation.isPending}
+                        onClick={() => albumInputRef.current?.click()}
+                        data-testid="solve-album-btn"
+                        className="min-h-12 w-full"
+                      >
+                        <ImageIcon size={17} aria-hidden="true" />
+                        <span>{copy.chooseFromAlbum}</span>
+                      </Button>
+                    </div>
+                    <p className="text-caption text-fg-tertiary sm:hidden">{copy.cameraHint}</p>
+                    <div className="hidden sm:block">
+                      <FileDropzone
+                        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                        multiple={false}
+                        disabled={createMutation.isPending}
+                        title={copy.imageLabel}
+                        description={copy.imageHint}
+                        buttonLabel={copy.imageLabel}
+                        onFiles={(files) => {
+                          const first = files[0];
+                          if (first) updateImageFile(first);
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+
               <Field label={copy.stemLabel}>
                 <Textarea
                   value={stemInput}
                   onChange={(event) => setStemInput(event.target.value)}
                   placeholder={copy.stemPlaceholder}
-                  rows={5}
+                  rows={3}
                   disabled={createMutation.isPending}
                   data-testid="solve-stem-input"
+                  className="text-[16px] sm:text-ui"
                 />
               </Field>
-
-              <div className="grid gap-2">
-                <span className="text-ui font-medium text-fg-primary">{copy.imageLabel}</span>
-                {imageFile ? (
-                  <div className="flex items-center justify-between gap-2 rounded-md border border-line-default bg-surface-sunken px-3 py-2 text-ui">
-                    <span className="truncate text-fg-primary">
-                      {copy.imageSelected.replace("{name}", imageFile.name)}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setImageFile(null)}
-                      disabled={createMutation.isPending}
-                    >
-                      <X size={14} aria-hidden="true" />
-                      {copy.clearImage}
-                    </Button>
-                  </div>
-                ) : (
-                  <FileDropzone
-                    accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-                    multiple={false}
-                    disabled={createMutation.isPending}
-                    title={copy.imageLabel}
-                    description={copy.imageHint}
-                    buttonLabel={copy.imageLabel}
-                    onFiles={(files) => {
-                      const first = files[0];
-                      if (first) setImageFile(first);
-                    }}
-                  />
-                )}
-              </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <Button
@@ -369,6 +487,7 @@ export default function SolvePage() {
                   variant="primary"
                   disabled={(!stemInput.trim() && !imageFile) || createMutation.isPending}
                   data-testid="solve-submit-btn"
+                  className="min-h-11 w-full sm:w-auto"
                 >
                   <Sparkles size={15} aria-hidden="true" />
                   {createMutation.isPending ? copy.analyzing : copy.submit}
@@ -392,10 +511,12 @@ export default function SolvePage() {
                     key={entry.id}
                     type="button"
                     onClick={() => selectSession(entry.id)}
-                    className="grid gap-1.5 rounded-md border border-line-subtle bg-surface-sunken/60 p-3 text-left transition-colors hover:border-accent hover:bg-surface-sunken"
+                    className="grid min-h-11 gap-1.5 rounded-md border border-line-subtle bg-surface-sunken/60 p-3 text-left transition-colors hover:border-accent hover:bg-surface-sunken"
                     data-testid={`solve-history-${entry.id}`}
                   >
-                    <p className="line-clamp-2 text-ui font-medium text-fg-primary">{entry.stem_preview}</p>
+                    <div className="line-clamp-2 text-ui font-medium text-fg-primary [&>p]:m-0">
+                      <LessonText source={entry.stem_preview} />
+                    </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={entry.solved ? "ok" : entry.revealed ? "info" : "neutral"}>
                         {entry.solved ? copy.statusSolved : entry.revealed ? copy.statusRevealed : copy.statusActive}
@@ -415,20 +536,37 @@ export default function SolvePage() {
       ) : detailQuery.isError || !session ? (
         <Problem error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />
       ) : (
-        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(250px,0.72fr)_minmax(0,1.6fr)]">
-          {/* Left companion & diagnostic column */}
+        <div className="grid min-w-0 gap-4 sm:gap-5 lg:grid-cols-[minmax(250px,0.72fr)_minmax(0,1.6fr)]">
+          {/* Left companion & diagnostic column (compact collapsible bar on mobile so stem & workbench appear above the fold) */}
           <div className="grid min-w-0 content-start gap-4">
             <Card padding="md" className="grid min-w-0 grid-cols-1 gap-3">
-              <div className="flex items-center gap-3">
-                {tutor ? (
-                  <TutorAvatar src={tutorStill.url} still={tutorStill.still} name={tutor.name} size="lg" />
-                ) : null}
-                <div className="grid gap-1">
-                  <span className="text-body font-semibold text-fg-primary">{tutor?.name ?? t.app.teachers}</span>
-                  <Badge tone={verifyBadgeTone(session.verify_status)} data-testid="solve-verify-badge">
-                    {verifyBadgeLabel(session.verify_status)}
-                  </Badge>
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex min-w-0 items-center gap-3">
+                  {tutor ? (
+                    <TutorAvatar
+                      src={tutorStill.url}
+                      still={tutorStill.still}
+                      name={tutor.name}
+                      size="md"
+                    />
+                  ) : null}
+                  <div className="grid min-w-0 gap-1">
+                    <span className="truncate text-body font-semibold text-fg-primary">{tutor?.name ?? t.app.teachers}</span>
+                    <Badge tone={verifyBadgeTone(session.verify_status)} data-testid="solve-verify-badge">
+                      {verifyBadgeLabel(session.verify_status)}
+                    </Badge>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  aria-expanded={diagExpanded}
+                  onClick={() => setDiagExpanded((prev) => !prev)}
+                  data-testid="solve-diag-toggle"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-line-subtle bg-surface-page px-2.5 text-caption font-medium text-fg-secondary hover:text-fg-primary lg:hidden"
+                >
+                  <span>{copy.approachLabel}</span>
+                  {diagExpanded ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+                </button>
               </div>
 
               {session.verify_status !== "verified" ? (
@@ -442,44 +580,47 @@ export default function SolvePage() {
                 </div>
               ) : null}
 
-              <div className="rounded-md bg-surface-sunken p-3 text-ui text-fg-primary">
-                <p className="mb-1 text-caption font-medium text-fg-secondary">{copy.approachLabel}</p>
-                <p>{session.approach_prompt || copy.approachFallback}</p>
-                <div className="mt-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => speakText(session.approach_prompt || copy.approachFallback)}
-                    disabled={speech.loading}
-                  >
-                    <Volume2 size={14} aria-hidden="true" />
-                    {copy.readAloud}
-                  </Button>
-                </div>
-              </div>
-
-              {session.mapped_kps.length > 0 ? (
-                <div className="grid gap-2">
-                  <span className="text-caption font-medium text-fg-secondary">{copy.relatedKps}</span>
-                  <div className="grid gap-1.5">
-                    {session.mapped_kps.map((kp) => (
-                      <div
-                        key={kp.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line-subtle bg-surface-card px-2.5 py-1.5 text-caption"
-                      >
-                        <span className="inline-flex items-center gap-1.5 font-medium text-fg-primary">
-                          <MasteryShapeGlyph status={normalizeMasteryStatus(kp.mastery_status)} size={13} />
-                          {kp.name}
-                        </span>
-                        {kp.exam_count > 0 ? (
-                          <Badge tone="accent">{copy.examHits.replace("{count}", String(kp.exam_count))}</Badge>
-                        ) : null}
-                      </div>
-                    ))}
+              <div className={clsx("grid gap-3", !diagExpanded && "hidden lg:grid")}>
+                <div className="rounded-md bg-surface-sunken p-3 text-ui text-fg-primary">
+                  <p className="mb-1 text-caption font-medium text-fg-secondary">{copy.approachLabel}</p>
+                  <p>{session.approach_prompt || copy.approachFallback}</p>
+                  <div className="mt-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => speakText(session.approach_prompt || copy.approachFallback)}
+                      disabled={speech.loading}
+                      className="min-h-11 sm:min-h-9"
+                    >
+                      <Volume2 size={14} aria-hidden="true" />
+                      {copy.readAloud}
+                    </Button>
                   </div>
                 </div>
-              ) : null}
+
+                {session.mapped_kps.length > 0 ? (
+                  <div className="grid gap-2">
+                    <span className="text-caption font-medium text-fg-secondary">{copy.relatedKps}</span>
+                    <div className="grid gap-1.5">
+                      {session.mapped_kps.map((kp) => (
+                        <div
+                          key={kp.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line-subtle bg-surface-card px-2.5 py-1.5 text-caption"
+                        >
+                          <span className="inline-flex items-center gap-1.5 font-medium text-fg-primary">
+                            <MasteryShapeGlyph status={normalizeMasteryStatus(kp.mastery_status)} size={13} />
+                            {kp.name}
+                          </span>
+                          {kp.exam_count > 0 ? (
+                            <Badge tone="accent">{copy.examHits.replace("{count}", String(kp.exam_count))}</Badge>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             </Card>
           </div>
 
@@ -580,6 +721,7 @@ export default function SolvePage() {
                       rows={2}
                       disabled={actionMutation.isPending}
                       data-testid="solve-idea-input"
+                      className="text-[16px] sm:text-ui"
                     />
                   </Field>
                   <div className="flex flex-wrap items-center gap-2">
@@ -589,6 +731,7 @@ export default function SolvePage() {
                       size="sm"
                       disabled={!ideaInput.trim() || actionMutation.isPending}
                       data-testid="solve-idea-submit"
+                      className="min-h-11 sm:min-h-9"
                     >
                       <Send size={14} aria-hidden="true" />
                       {actionMutation.isPending ? copy.submittingIdea : copy.submitIdea}
@@ -601,6 +744,7 @@ export default function SolvePage() {
                         disabled={actionMutation.isPending}
                         onClick={() => actionMutation.mutate({ action: "hint" })}
                         data-testid="solve-hint-btn"
+                        className="min-h-11 sm:min-h-9"
                       >
                         <Lightbulb size={14} aria-hidden="true" />
                         {copy.needHint}
@@ -614,6 +758,7 @@ export default function SolvePage() {
                         disabled={actionMutation.isPending}
                         onClick={() => actionMutation.mutate({ action: "show_solution" })}
                         data-testid="solve-reveal-btn"
+                        className="min-h-11 sm:min-h-9"
                       >
                         {copy.showSolution}
                       </Button>
@@ -737,6 +882,7 @@ export default function SolvePage() {
                   disabled={mimicMutation.isPending}
                   onClick={() => mimicMutation.mutate()}
                   data-testid="solve-mimic-generate-btn"
+                  className="min-h-11 sm:min-h-9"
                 >
                   <Sparkles size={14} aria-hidden="true" />
                   {mimicMutation.isPending ? copy.generatingMimic : copy.generateMimic}
@@ -764,7 +910,7 @@ export default function SolvePage() {
               <img
                 src={session.image_url}
                 alt={copy.viewOriginalImage}
-                className="max-h-[70vh] w-full rounded-md object-contain"
+                className="max-h-[70dvh] w-full rounded-md object-contain"
               />
             ) : null}
           </Dialog>

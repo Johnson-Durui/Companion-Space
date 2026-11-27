@@ -24,6 +24,7 @@ export type Block = {
   pointSeq?: number;
   paramValues?: Record<string, number>;
   paramSeq?: number;
+  updatedSeq?: number;
 };
 export type Page = { id: string; blocks: readonly Block[] };
 export type Board = { pages: readonly Page[] };

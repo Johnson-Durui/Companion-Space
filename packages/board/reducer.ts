@@ -66,12 +66,14 @@ export function applyVisibleBoardEvent(blocks: readonly Block[], event: BoardEve
       title: typeof data.title === "string" ? data.title : undefined,
       variant: typeof data.variant === "string" ? data.variant : undefined,
       marks: [],
+      ...(event.seq !== undefined ? { updatedSeq: event.seq } : {}),
     }];
   }
   if (data.op !== "append" && data.op !== "update") return blocks;
   return blocks.map((block) => block.id !== data.target ? block : {
     ...block,
     content: data.op === "append" ? `${block.content}\n${content}` : content,
+    ...(event.seq !== undefined ? { updatedSeq: event.seq } : {}),
   });
 }
 

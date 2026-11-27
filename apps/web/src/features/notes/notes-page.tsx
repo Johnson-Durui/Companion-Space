@@ -10,11 +10,14 @@ import {
   Check,
   ConfirmDialog,
   Download,
+  Drawer,
   EmptyState,
   ExternalLink,
   Field,
   FileText,
   Layers,
+  Menu,
+  MoreHorizontal,
   Pencil,
   Plus,
   Select,
@@ -179,6 +182,7 @@ function NoteBlockCard({
             leftIcon={<Layers size={14} aria-hidden="true" />}
             onClick={onMakeFlashcard}
             data-testid={`flashcard-block-${block.id}`}
+            className="min-h-11 sm:min-h-9"
           >
             {copy.toFlashcard}
           </Button>
@@ -192,6 +196,7 @@ function NoteBlockCard({
               setEditContent(block.content);
               setEditing((prev) => !prev);
             }}
+            className="min-h-11 sm:min-h-9"
           >
             {copy.editBlock}
           </Button>
@@ -201,6 +206,7 @@ function NoteBlockCard({
             disabled={busy}
             leftIcon={<Trash2 size={14} aria-hidden="true" />}
             onClick={onDelete}
+            className="min-h-11 sm:min-h-9"
           >
             {copy.deleteBlock}
           </Button>
@@ -214,19 +220,21 @@ function NoteBlockCard({
             placeholder={copy.blockTitlePlaceholder}
             maxLength={120}
             onChange={(event) => setEditTitle(event.target.value)}
+            className="text-[16px] sm:text-ui"
           />
           <Textarea
             value={editContent}
             rows={4}
             maxLength={8000}
             onChange={(event) => setEditContent(event.target.value)}
+            className="text-[16px] sm:text-ui"
             required
           />
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" variant="primary" size="sm" pending={busy} disabled={!editContent.trim()}>
+            <Button type="submit" variant="primary" size="sm" pending={busy} disabled={!editContent.trim()} className="min-h-11 sm:min-h-9">
               {t.common.save}
             </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(false)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(false)} className="min-h-11 sm:min-h-9">
               {t.common.cancel}
             </Button>
           </div>
@@ -262,6 +270,7 @@ export default function NotesPage() {
   const [blockTitle, setBlockTitle] = useState("");
   const [blockContent, setBlockContent] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [notebooksOpen, setNotebooksOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<NoteSuggestionItem[]>([]);
   const [suggestEmptyNotice, setSuggestEmptyNotice] = useState(false);
 
@@ -292,6 +301,7 @@ export default function NotesPage() {
     onSuccess: (created) => {
       setNewTitle("");
       setSelectedNoteId(created.id);
+      setNotebooksOpen(false);
       setSuggestions([]);
       setSuggestEmptyNotice(false);
       syncNote(created);
@@ -397,80 +407,127 @@ export default function NotesPage() {
   if (listQuery.isError) return <Problem error={listQuery.error} onRetry={() => void listQuery.refetch()} />;
 
   const activeNote = detailQuery.data;
+  const activeSummary = listQuery.data.find((item) => item.id === activeNoteId);
+
+  const notebookSidebarContent = (
+    <>
+      <form className="grid gap-2" onSubmit={handleCreateNote}>
+        <Field label={copy.newNote}>
+          <TextInput
+            value={newTitle}
+            maxLength={120}
+            placeholder={copy.newNoteTitlePlaceholder}
+            onChange={(event) => setNewTitle(event.target.value)}
+            data-testid="note-create-input"
+            className="text-[16px] sm:text-ui"
+          />
+        </Field>
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          pending={createMutation.isPending}
+          disabled={!newTitle.trim()}
+          leftIcon={<Plus size={14} aria-hidden="true" />}
+          data-testid="note-create-btn"
+          className="min-h-11 sm:min-h-9"
+        >
+          {copy.createNote}
+        </Button>
+        {createMutation.isError ? <Problem error={createMutation.error} /> : null}
+      </form>
+
+      <div className="grid gap-1.5 border-t border-line-subtle pt-3">
+        {listQuery.data.length === 0 ? (
+          <p className="text-caption text-fg-secondary">{copy.emptyList}</p>
+        ) : (
+          listQuery.data.map((note) => {
+            const selected = note.id === activeNoteId;
+            return (
+              <button
+                key={note.id}
+                type="button"
+                data-testid={`note-nav-${note.id}`}
+                aria-current={selected ? "true" : undefined}
+                onClick={() => {
+                  setSelectedNoteId(note.id);
+                  setNotebooksOpen(false);
+                  setSuggestions([]);
+                  setSuggestEmptyNotice(false);
+                }}
+                className={
+                  selected
+                    ? "flex min-h-11 items-center justify-between gap-2 rounded-md bg-accent-soft px-3 py-2 text-left text-ui font-medium text-accent-strong sm:min-h-10"
+                    : "flex min-h-11 items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-ui text-fg-primary hover:bg-surface-sunken sm:min-h-10"
+                }
+              >
+                <span className="truncate">{note.title}</span>
+                <small className="shrink-0 text-caption text-fg-tertiary">
+                  {copy.blockCount.replace("{count}", String(note.block_count))}
+                </small>
+              </button>
+            );
+          })
+        )}
+      </div>
+    </>
+  );
 
   return (
-    <div className="grid min-w-0 gap-5" data-testid="notes-page">
+    <div className="grid min-w-0 gap-4 sm:gap-5" data-testid="notes-page">
       <div className="grid gap-1">
         <h2 className="text-title font-semibold text-fg-primary">{copy.heading}</h2>
         <p className="text-ui text-fg-secondary">{copy.lead}</p>
       </div>
 
-      <div className="grid items-start gap-5 md:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
-        {/* Left sidebar: notebook list & create */}
-        <Card padding="md" className="grid gap-4">
-          <form className="grid gap-2" onSubmit={handleCreateNote}>
-            <Field label={copy.newNote}>
-              <TextInput
-                value={newTitle}
-                maxLength={120}
-                placeholder={copy.newNoteTitlePlaceholder}
-                onChange={(event) => setNewTitle(event.target.value)}
-                data-testid="note-create-input"
-              />
-            </Field>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              pending={createMutation.isPending}
-              disabled={!newTitle.trim()}
-              leftIcon={<Plus size={14} aria-hidden="true" />}
-              data-testid="note-create-btn"
-            >
-              {copy.createNote}
-            </Button>
-            {createMutation.isError ? <Problem error={createMutation.error} /> : null}
-          </form>
+      {/* Mobile compact notebook bar: keeps active note content visible on first screen */}
+      <div
+        data-testid="notes-mobile-switcher"
+        className="flex items-center justify-between gap-2.5 rounded-lg border border-line-subtle bg-surface-card px-3.5 py-2.5 shadow-1 md:hidden"
+      >
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <strong className="truncate text-ui font-semibold text-fg-primary">
+            {activeSummary?.title ?? copy.notebooksDrawerTitle}
+          </strong>
+          <span className="text-caption text-fg-tertiary">
+            {activeSummary
+              ? copy.blockCount.replace("{count}", String(activeSummary.block_count))
+              : copy.emptyList}
+          </span>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          leftIcon={<Layers size={14} aria-hidden="true" />}
+          onClick={() => setNotebooksOpen(true)}
+          data-testid="notes-drawer-trigger"
+          className="min-h-11 shrink-0"
+        >
+          {copy.switchNotebook}
+        </Button>
+      </div>
 
-          <div className="grid gap-1.5 border-t border-line-subtle pt-3">
-            {listQuery.data.length === 0 ? (
-              <p className="text-caption text-fg-secondary">{copy.emptyList}</p>
-            ) : (
-              listQuery.data.map((note) => {
-                const selected = note.id === activeNoteId;
-                return (
-                  <button
-                    key={note.id}
-                    type="button"
-                    data-testid={`note-nav-${note.id}`}
-                    aria-current={selected ? "true" : undefined}
-                    onClick={() => {
-                      setSelectedNoteId(note.id);
-                      setSuggestions([]);
-                      setSuggestEmptyNotice(false);
-                    }}
-                    className={
-                      selected
-                        ? "flex min-h-10 items-center justify-between gap-2 rounded-md bg-accent-soft px-3 py-2 text-left text-ui font-medium text-accent-strong"
-                        : "flex min-h-10 items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-ui text-fg-primary hover:bg-surface-sunken"
-                    }
-                  >
-                    <span className="truncate">{note.title}</span>
-                    <small className="shrink-0 text-caption text-fg-tertiary">
-                      {copy.blockCount.replace("{count}", String(note.block_count))}
-                    </small>
-                  </button>
-                );
-              })
-            )}
-          </div>
+      <div className="grid items-start gap-5 md:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
+        {/* Left sidebar (desktop): notebook list & create */}
+        <Card padding="md" className="hidden gap-4 md:grid">
+          {notebookSidebarContent}
         </Card>
 
         {/* Right main note editor */}
         <div className="grid min-w-0 gap-4">
           {!activeNoteId ? (
             <Card padding="lg">
-              <EmptyState title={copy.heading} description={copy.emptyList} />
+              <EmptyState
+                title={copy.heading}
+                description={copy.emptyList}
+                action={
+                  <span className="md:hidden">
+                    <Button variant="primary" onClick={() => setNotebooksOpen(true)} className="min-h-11">
+                      {copy.createNote}
+                    </Button>
+                  </span>
+                }
+              />
             </Card>
           ) : detailQuery.isPending ? (
             <Loading />
@@ -478,16 +535,16 @@ export default function NotesPage() {
             <Problem error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />
           ) : (
             <>
-              <Card padding="lg" className="grid gap-4">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line-subtle pb-3">
-                  <div className="grid gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <FileText size={18} className="text-accent-strong" aria-hidden="true" />
-                      <h3 className="text-title font-semibold text-fg-primary">{activeNote.title}</h3>
+              <Card padding="none" className="grid min-w-0 gap-4 px-4 py-4 sm:px-8 sm:py-8">
+                <div className="grid min-w-0 gap-3 border-b border-line-subtle pb-3 sm:flex sm:flex-wrap sm:items-start sm:justify-between">
+                  <div className="grid min-w-0 flex-1 gap-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <FileText size={18} className="shrink-0 text-accent-strong" aria-hidden="true" />
+                      <h3 className="min-w-0 break-words text-title font-semibold text-fg-primary">{activeNote.title}</h3>
                       {activeNote.kp_name ? <Badge tone="neutral">{activeNote.kp_name}</Badge> : null}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <Button
                       variant="secondary"
                       size="sm"
@@ -496,13 +553,14 @@ export default function NotesPage() {
                       leftIcon={<Sparkles size={14} aria-hidden="true" />}
                       onClick={() => suggestMutation.mutate()}
                       data-testid="note-suggest-btn"
+                      className="min-h-11 sm:min-h-9"
                     >
                       {suggestMutation.isPending ? copy.suggesting : copy.askSuggest}
                     </Button>
                     <a
                       href={noteExportUrl(courseId, activeNote.id, "md")}
                       download
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-line-control bg-surface-card px-2.5 text-caption font-medium text-fg-primary hover:bg-surface-sunken"
+                      className="hidden min-h-9 items-center gap-1.5 rounded-md border border-line-control bg-surface-card px-2.5 text-caption font-medium text-fg-primary hover:bg-surface-sunken sm:inline-flex"
                     >
                       <Download size={14} aria-hidden="true" />
                       <span>{copy.exportMd}</span>
@@ -510,19 +568,59 @@ export default function NotesPage() {
                     <a
                       href={noteExportUrl(courseId, activeNote.id, "anki_tsv")}
                       download
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-line-control bg-surface-card px-2.5 text-caption font-medium text-fg-primary hover:bg-surface-sunken"
+                      className="hidden min-h-9 items-center gap-1.5 rounded-md border border-line-control bg-surface-card px-2.5 text-caption font-medium text-fg-primary hover:bg-surface-sunken sm:inline-flex"
                     >
                       <Download size={14} aria-hidden="true" />
                       <span>{copy.exportAnki}</span>
                     </a>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leftIcon={<Trash2 size={14} aria-hidden="true" />}
-                      onClick={() => setDeleteOpen(true)}
-                    >
-                      {copy.deleteNote}
-                    </Button>
+                    <span className="hidden sm:inline-flex">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        leftIcon={<Trash2 size={14} aria-hidden="true" />}
+                        onClick={() => setDeleteOpen(true)}
+                      >
+                        {copy.deleteNote}
+                      </Button>
+                    </span>
+                    <div className="sm:hidden">
+                      <Menu
+                        trigger={
+                          <button
+                            type="button"
+                            aria-label={copy.moreActions}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-line-control bg-surface-card text-fg-primary hover:bg-surface-sunken"
+                          >
+                            <MoreHorizontal size={18} aria-hidden="true" />
+                          </button>
+                        }
+                        items={[
+                          {
+                            id: "export-md",
+                            label: copy.exportMd,
+                            icon: <Download size={14} aria-hidden="true" />,
+                            onSelect: () => {
+                              window.location.assign(noteExportUrl(courseId, activeNote.id, "md"));
+                            },
+                          },
+                          {
+                            id: "export-anki",
+                            label: copy.exportAnki,
+                            icon: <Download size={14} aria-hidden="true" />,
+                            onSelect: () => {
+                              window.location.assign(noteExportUrl(courseId, activeNote.id, "anki_tsv"));
+                            },
+                          },
+                          {
+                            id: "delete-note",
+                            label: copy.deleteNote,
+                            icon: <Trash2 size={14} aria-hidden="true" />,
+                            danger: true,
+                            onSelect: () => setDeleteOpen(true),
+                          },
+                        ]}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -637,6 +735,7 @@ export default function NotesPage() {
                       placeholder={copy.blockTitlePlaceholder}
                       onChange={(event) => setBlockTitle(event.target.value)}
                       data-testid="note-block-title-input"
+                      className="text-[16px] sm:text-ui"
                     />
                   </div>
                   <Textarea
@@ -646,6 +745,7 @@ export default function NotesPage() {
                     placeholder={copy.blockContentPlaceholder}
                     onChange={(event) => setBlockContent(event.target.value)}
                     data-testid="note-block-content-input"
+                    className="text-[16px] sm:text-ui"
                     required
                   />
                   <div>
@@ -657,6 +757,7 @@ export default function NotesPage() {
                       disabled={!blockContent.trim()}
                       leftIcon={<Plus size={14} aria-hidden="true" />}
                       data-testid="note-block-add-btn"
+                      className="min-h-11 w-full sm:min-h-9 sm:w-auto"
                     >
                       {copy.addBlock}
                     </Button>
@@ -678,6 +779,16 @@ export default function NotesPage() {
           )}
         </div>
       </div>
+
+      <Drawer
+        open={notebooksOpen}
+        onOpenChange={setNotebooksOpen}
+        side="bottom"
+        title={copy.notebooksDrawerTitle}
+        testId="notes-notebooks-drawer"
+      >
+        <div className="grid gap-4">{notebookSidebarContent}</div>
+      </Drawer>
     </div>
   );
 }

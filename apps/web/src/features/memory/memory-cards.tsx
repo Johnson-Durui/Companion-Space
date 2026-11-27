@@ -94,6 +94,7 @@ function CourseMemoryRow({
             disabled={pending}
             leftIcon={pinned ? <PinOff size={14} aria-hidden="true" /> : <Pin size={14} aria-hidden="true" />}
             onClick={onTogglePin}
+            className="min-h-11 sm:min-h-9"
           >
             {pinned ? copy.unpin : copy.pin}
           </Button>
@@ -106,6 +107,7 @@ function CourseMemoryRow({
               setDraft(fact.statement);
               setEditing((prev) => !prev);
             }}
+            className="min-h-11 sm:min-h-9"
           >
             {copy.edit}
           </Button>
@@ -115,6 +117,7 @@ function CourseMemoryRow({
             disabled={pending}
             leftIcon={<Trash2 size={14} aria-hidden="true" />}
             onClick={onForget}
+            className="min-h-11 sm:min-h-9"
           >
             {copy.forget}
           </Button>
@@ -127,19 +130,19 @@ function CourseMemoryRow({
             value={draft}
             maxLength={160}
             aria-label={copy.edit}
-            className="min-w-[200px] flex-1"
+            className="min-w-0 flex-1 text-[16px] sm:min-w-[200px] sm:text-ui"
             onChange={(event) => setDraft(event.target.value)}
             autoFocus
           />
-          <Button type="submit" variant="primary" size="sm" pending={pending} disabled={!draft.trim()}>
+          <Button type="submit" variant="primary" size="sm" pending={pending} disabled={!draft.trim()} className="min-h-11 sm:min-h-9">
             {copy.saveEdit}
           </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(false)}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(false)} className="min-h-11 sm:min-h-9">
             {t.common.cancel}
           </Button>
         </form>
       ) : (
-        <p className="m-0 text-ui leading-relaxed text-fg-primary">{fact.statement}</p>
+        <p className="m-0 break-words text-ui leading-relaxed text-fg-primary">{fact.statement}</p>
       )}
 
       {fact.evidence_refs.length > 0 ? (
@@ -150,15 +153,15 @@ function CourseMemoryRow({
               <Link
                 key={`${ref.kind}:${ref.id}`}
                 to={ref.href}
-                className="inline-flex items-center gap-1 rounded-pill border border-line-subtle bg-surface-card px-2 py-0.5 text-caption text-accent-strong hover:underline"
+                className="inline-flex min-h-10 items-center gap-1 rounded-pill border border-line-subtle bg-surface-card px-3 py-1 text-caption text-accent-strong hover:underline sm:min-h-7 sm:px-2 sm:py-0.5"
               >
                 <span>{refKindLabel(ref.kind)}</span>
-                <ExternalLink size={11} aria-hidden="true" />
+                <ExternalLink size={12} aria-hidden="true" />
               </Link>
             ) : (
               <span
                 key={`${ref.kind}:${ref.id}`}
-                className="rounded-pill border border-line-subtle bg-surface-card px-2 py-0.5"
+                className="rounded-pill border border-line-subtle bg-surface-card px-2.5 py-1 sm:px-2 sm:py-0.5"
               >
                 {refKindLabel(ref.kind)}
               </span>
@@ -227,6 +230,7 @@ export function CourseMemoryCard({ courseId }: { courseId: string }) {
           pending={refresh.isPending}
           leftIcon={<RefreshCw size={14} aria-hidden="true" />}
           onClick={() => refresh.mutate()}
+          className="min-h-11 sm:min-h-9"
         >
           {copy.refreshCourse}
         </Button>
@@ -298,6 +302,7 @@ function GlobalNoteRow({
             disabled={pending}
             leftIcon={pinned ? <PinOff size={14} aria-hidden="true" /> : <Pin size={14} aria-hidden="true" />}
             onClick={onTogglePin}
+            className="min-h-11 sm:min-h-9"
           >
             {pinned ? copy.unpin : copy.pin}
           </Button>
@@ -310,6 +315,7 @@ function GlobalNoteRow({
               setDraft(note.statement);
               setEditing((prev) => !prev);
             }}
+            className="min-h-11 sm:min-h-9"
           >
             {copy.edit}
           </Button>
@@ -319,6 +325,7 @@ function GlobalNoteRow({
             disabled={pending}
             leftIcon={<Trash2 size={14} aria-hidden="true" />}
             onClick={onForget}
+            className="min-h-11 sm:min-h-9"
           >
             {copy.forget}
           </Button>
@@ -339,19 +346,19 @@ function GlobalNoteRow({
             value={draft}
             maxLength={160}
             aria-label={copy.edit}
-            className="min-w-[200px] flex-1"
+            className="min-w-0 flex-1 text-[16px] sm:min-w-[200px] sm:text-ui"
             onChange={(event) => setDraft(event.target.value)}
             autoFocus
           />
-          <Button type="submit" variant="primary" size="sm" pending={pending} disabled={!draft.trim()}>
+          <Button type="submit" variant="primary" size="sm" pending={pending} disabled={!draft.trim()} className="min-h-11 sm:min-h-9">
             {copy.saveEdit}
           </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(false)}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(false)} className="min-h-11 sm:min-h-9">
             {t.common.cancel}
           </Button>
         </form>
       ) : (
-        <p className="m-0 text-ui leading-relaxed text-fg-primary">{note.statement}</p>
+        <p className="m-0 break-words text-ui leading-relaxed text-fg-primary">{note.statement}</p>
       )}
     </li>
   );
@@ -422,6 +429,7 @@ export function GlobalMemoryArchiveCard() {
           disabled={(archive.data?.total_active_facts ?? 0) === 0}
           leftIcon={<RefreshCw size={14} aria-hidden="true" />}
           onClick={() => refresh.mutate()}
+          className="min-h-11 sm:min-h-9"
         >
           {copy.refreshArchive}
         </Button>

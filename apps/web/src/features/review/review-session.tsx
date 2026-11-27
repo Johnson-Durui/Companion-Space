@@ -103,11 +103,11 @@ function ReviewSessionDeck({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Link className="button primary" to="/">
+        <div className="grid gap-2.5 pt-2 sm:flex sm:flex-wrap sm:gap-3">
+          <Link className="button primary min-h-11 justify-center" to="/">
             {t.app.backToday}
           </Link>
-          <Link className="button quiet" to={`/courses/${courseId}/review`}>
+          <Link className="button quiet min-h-11 justify-center" to={`/courses/${courseId}/review`}>
             {viz.reviewBackCourse}
           </Link>
         </div>
@@ -116,7 +116,7 @@ function ReviewSessionDeck({
   }
 
   return (
-    <div className="grid gap-5" data-testid="review-session-active">
+    <div className="grid gap-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]" data-testid="review-session-active">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-title font-semibold text-fg-primary">{t.app.titles.reviewSession}</h1>
         <div className="flex items-center gap-3">

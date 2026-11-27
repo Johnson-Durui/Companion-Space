@@ -66,6 +66,7 @@ export function PlotBlock({
   externalParams,
   paramSeq,
   reducedMotion = false,
+  compact = false,
 }: {
   source: string;
   errorLabel: string;
@@ -76,6 +77,7 @@ export function PlotBlock({
   externalParams?: Record<string, number>;
   paramSeq?: number;
   reducedMotion?: boolean;
+  compact?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -192,12 +194,17 @@ export function PlotBlock({
 
       host.current.replaceChildren();
       const measured = containerWidth || host.current.clientWidth || 640;
-      const width = Math.max(280, Math.min(820, measured));
+      const width = Math.max(240, Math.min(820, measured));
+      const plotHeight = compact
+        ? hasParams
+          ? Math.max(96, Math.min(110, Math.round(width * 0.15)))
+          : Math.max(122, Math.min(146, Math.round(width * 0.21)))
+        : Math.round(width * 0.52);
 
       const instance = functionPlot({
         target: host.current,
         width,
-        height: Math.round(width * 0.56),
+        height: plotHeight,
         grid: true,
         disableZoom: true,
         xAxis: { domain: spec.x },
@@ -293,7 +300,7 @@ export function PlotBlock({
       setFailed(false);
     }).catch(() => setFailed(true));
     return () => { active = false; };
-  }, [spec, containerWidth, hasParams, scopeKey]);
+  }, [spec, containerWidth, hasParams, scopeKey, compact]);
 
   if (spec === null || failed) {
     return (

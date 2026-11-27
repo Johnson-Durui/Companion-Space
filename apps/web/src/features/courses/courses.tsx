@@ -164,6 +164,7 @@ export default function Courses() {
             variant="primary"
             leftIcon={<Plus size={16} aria-hidden="true" />}
             onClick={openCreateDialog}
+            className="min-h-11 w-full sm:w-auto"
           >
             {t.courses.new}
           </Button>
@@ -251,7 +252,7 @@ export default function Courses() {
                         trigger={
                           <span
                             aria-label={t.courseHub.more}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-fg-secondary hover:bg-surface-sunken hover:text-fg-primary"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-md text-fg-secondary hover:bg-surface-sunken hover:text-fg-primary sm:h-9 sm:w-9"
                           >
                             <MoreHorizontal size={18} aria-hidden="true" />
                           </span>
@@ -356,7 +357,7 @@ export default function Courses() {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle/80 pt-3">
                     {summary && summary.due_review_count > 0 ? (
                       <Link
-                        className="inline-flex items-center gap-1.5 text-ui font-medium text-accent-strong hover:underline"
+                        className="inline-flex min-h-11 items-center gap-1.5 text-ui font-medium text-accent-strong hover:underline sm:min-h-9"
                         to={`/courses/${course.id}/review`}
                       >
                         <Badge tone="accent">
@@ -365,14 +366,14 @@ export default function Courses() {
                       </Link>
                     ) : (
                       <Link
-                        className="text-ui font-medium text-fg-secondary hover:text-accent-strong"
+                        className="inline-flex min-h-11 items-center text-ui font-medium text-fg-secondary hover:text-accent-strong sm:min-h-9"
                         to={`/courses/${course.id}`}
                       >
                         {t.courses.open}
                       </Link>
                     )}
 
-                    <Link className="button quiet" to={action.to}>
+                    <Link className="button quiet min-h-11 sm:min-h-10" to={action.to}>
                       <span>{action.ctaLabel}</span>
                       <ArrowRight size={15} aria-hidden="true" />
                     </Link>

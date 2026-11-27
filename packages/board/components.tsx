@@ -98,7 +98,7 @@ function isMarkStale(
   return allMarks[allMarks.length - 1] !== mark;
 }
 
-function canSplitTextLines(content: string): boolean {
+export function canSplitTextLines(content: string): boolean {
   if (!content.trim()) return false;
   // Preserve multi-line markdown tables or fenced code blocks intact
   if (/```/.test(content)) return false;
@@ -123,11 +123,13 @@ function CodeBlock({
   locate,
   labels,
   latestMarkSeq,
+  lineStart = 1,
 }: {
   block: Block;
   locate?: (target: string) => void;
   labels: Required<BoardLabels>;
   latestMarkSeq?: number;
+  lineStart?: number;
 }) {
   const lines = useMemo(() => {
     const html = hljs.highlightAuto(block.content.slice(0, 20_000)).value;
@@ -138,7 +140,7 @@ function CodeBlock({
     <pre className={styles.code}>
       <code>
         {lines.map((line, index) => {
-          const number = index + 1;
+          const number = lineStart + index;
           const mark = findLatestMark(block.marks, number);
           const stale = isMarkStale(mark, block.marks, latestMarkSeq);
           const isPointed = block.point !== undefined && block.pointLine === number;
@@ -205,6 +207,8 @@ export interface BoardBlockProps {
   progressiveSteps?: boolean;
   reducedMotion?: boolean;
   showTools?: boolean;
+  lineStart?: number;
+  compact?: boolean;
   onZoom?: (block: Block) => void;
   onSaveToNote?: (block: Block) => void;
 }
@@ -218,6 +222,8 @@ export function BoardBlock({
   progressiveSteps = false,
   reducedMotion = false,
   showTools = false,
+  lineStart = 1,
+  compact = false,
   onZoom,
   onSaveToNote,
 }: BoardBlockProps) {
@@ -294,6 +300,7 @@ export function BoardBlock({
     <article
       className={blockClasses}
       data-kind={block.type}
+      data-compact={compact ? "true" : undefined}
       data-marked={block.mark || undefined}
       data-block-mark-style={blockLevelMark ? normalizeMarkStyle(blockLevelMark.style, "color") : undefined}
       data-block-mark-stale={blockLevelStale ? "true" : undefined}
@@ -347,7 +354,7 @@ export function BoardBlock({
 
       {isMath
         ? visibleLines.map((line, index) => {
-            const number = index + 1;
+            const number = lineStart + index;
             const mark = findLatestMark(block.marks, number);
             const stale = isMarkStale(mark, block.marks, latestMarkSeq);
             const isPointed = block.point !== undefined && block.pointLine === number;
@@ -400,6 +407,7 @@ export function BoardBlock({
           locate={locate}
           labels={labels}
           latestMarkSeq={latestMarkSeq}
+          lineStart={lineStart}
         />
       ) : null}
 
@@ -408,6 +416,7 @@ export function BoardBlock({
           source={block.content}
           errorLabel={labels.renderError}
           viewSourceLabel={labels.viewSource}
+          compact={compact}
         />
       ) : null}
 
@@ -422,6 +431,7 @@ export function BoardBlock({
           externalParams={block.paramValues}
           paramSeq={block.paramSeq}
           reducedMotion={reducedMotion}
+          compact={compact}
         />
       ) : null}
 
@@ -429,7 +439,7 @@ export function BoardBlock({
 
       {isText
         ? lines.map((line, index) => {
-            const number = index + 1;
+            const number = lineStart + index;
             const mark = findLatestMark(block.marks, number);
             const stale = isMarkStale(mark, block.marks, latestMarkSeq);
             const isPointed = block.point !== undefined && block.pointLine === number;

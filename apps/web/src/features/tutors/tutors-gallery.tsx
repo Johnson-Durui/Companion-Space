@@ -75,17 +75,18 @@ export default function TutorsGalleryPage() {
 
   return (
     <div className="grid min-w-0 gap-4 py-4 sm:py-5" data-testid="tutors-gallery-page">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-caption font-semibold text-accent-strong">
             <Sparkles size={13} aria-hidden="true" />
             <span>{t.richUi.tutorStudioKicker}</span>
           </span>
-          <p className="text-ui text-fg-secondary">{t.richUi.tutorGalleryLead}</p>
+          <p className="hidden sm:block text-ui text-fg-secondary">{t.richUi.tutorGalleryLead}</p>
         </div>
         <Button
           variant="secondary"
           size="sm"
+          className="min-h-11 sm:min-h-9"
           leftIcon={<Plus size={15} aria-hidden="true" />}
           onClick={() => {
             setDroppedFile(null);

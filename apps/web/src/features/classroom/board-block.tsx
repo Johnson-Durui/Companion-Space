@@ -10,6 +10,8 @@ export interface ClassroomBoardBlockProps {
   progressiveSteps?: boolean;
   reducedMotion?: boolean;
   showTools?: boolean;
+  lineStart?: number;
+  compact?: boolean;
   onZoom?: (block: Block) => void;
   onSaveToNote?: (block: Block) => void;
 }
@@ -22,6 +24,8 @@ export function BoardBlock({
   progressiveSteps,
   reducedMotion,
   showTools,
+  lineStart,
+  compact,
   onZoom,
   onSaveToNote,
 }: ClassroomBoardBlockProps) {
@@ -34,6 +38,8 @@ export function BoardBlock({
       progressiveSteps={progressiveSteps}
       reducedMotion={reducedMotion}
       showTools={showTools}
+      lineStart={lineStart}
+      compact={compact}
       onZoom={onZoom}
       onSaveToNote={onSaveToNote}
       labels={{

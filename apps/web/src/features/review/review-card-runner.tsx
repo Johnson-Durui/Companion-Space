@@ -155,15 +155,15 @@ export function ReviewCardRunner({
             revealed ? (
               <div className="grid gap-4 rounded-md bg-surface-sunken/70 p-4">
                 <p className="text-body text-fg-primary">{card.back}</p>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {(["again", "hard", "good", "easy"] as const).map((rating) => (
                     <Button
                       key={rating}
                       variant="secondary"
-                      size="sm"
                       pending={rate.isPending && rate.variables === rating}
                       disabled={rate.isPending}
                       onClick={() => rate.mutate(rating)}
+                      className="min-h-12 w-full"
                     >
                       {copy.ratings[rating]}
                     </Button>
@@ -172,7 +172,7 @@ export function ReviewCardRunner({
               </div>
             ) : (
               <div>
-                <Button variant="primary" onClick={() => setRevealed(true)}>
+                <Button variant="primary" onClick={() => setRevealed(true)} className="min-h-12 w-full sm:min-h-10 sm:w-auto">
                   {copy.reveal}
                 </Button>
               </div>
@@ -214,6 +214,7 @@ export function ReviewCardRunner({
               disabled={answer.isPending || Boolean(outcome)}
               aria-label={copy.answer}
               onChange={(event) => setTextAnswer(event.target.value)}
+              className="text-[16px] sm:text-ui"
             />
           )}
 
@@ -230,6 +231,7 @@ export function ReviewCardRunner({
                       : !choice
                     : !textAnswer.trim()
                 }
+                className="min-h-12 flex-1 sm:min-h-10 sm:flex-none"
               >
                 {copy.submit}
               </Button>
@@ -237,6 +239,7 @@ export function ReviewCardRunner({
                 variant="ghost"
                 disabled={answer.isPending}
                 onClick={() => answer.mutate({ value: null, dontKnow: true })}
+                className="min-h-12 sm:min-h-10"
               >
                 {copy.dontKnow}
               </Button>
@@ -314,6 +317,7 @@ export function ReviewCardRunner({
               data-testid="review-next-btn"
               rightIcon={<ArrowRight size={15} aria-hidden="true" />}
               onClick={() => onAdvance(outcome)}
+              className="min-h-12 w-full sm:min-h-10 sm:w-auto"
             >
               {nextLabel || viz.reviewNextCard}
             </Button>

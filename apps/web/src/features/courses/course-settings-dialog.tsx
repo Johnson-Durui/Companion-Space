@@ -238,11 +238,11 @@ function CourseSettingsForm({
 
       {save.isError ? <Problem error={save.error} /> : null}
 
-      <div className="flex justify-end gap-2 pt-2">
-        <Button variant="secondary" onClick={onClose}>
+      <div className="flex flex-wrap justify-end gap-2 pb-[env(safe-area-inset-bottom)] pt-2">
+        <Button variant="secondary" onClick={onClose} className="min-h-11 sm:min-h-10">
           {t.common.cancel}
         </Button>
-        <Button type="submit" variant="primary" pending={save.isPending}>
+        <Button type="submit" variant="primary" pending={save.isPending} className="min-h-11 sm:min-h-10">
           {t.learner.saveCourse}
         </Button>
       </div>

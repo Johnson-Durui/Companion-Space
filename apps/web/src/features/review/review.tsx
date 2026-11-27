@@ -109,7 +109,7 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
       {!embedded ? (
         <div className="grid gap-1">
           <div className="flex items-center gap-1 text-caption text-fg-tertiary">
-            <Link className="hover:text-fg-primary" to={`/courses/${courseId}`}>
+            <Link className="-my-2 inline-flex min-h-11 items-center py-2 hover:text-fg-primary sm:my-0 sm:min-h-0 sm:py-0" to={`/courses/${courseId}`}>
               {copy.course}
             </Link>
             <ChevronRight size={14} aria-hidden="true" />
@@ -148,7 +148,7 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
               </div>
             </div>
             <Link
-              className="button primary"
+              className="button primary min-h-11 w-full justify-center sm:w-auto"
               to={`/courses/${courseId}/review/session`}
               data-testid="start-review-session"
             >
@@ -184,8 +184,8 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
             <span className="text-caption text-fg-tertiary">{copy.history}</span>
             <h2 className="text-title font-semibold text-fg-primary">{copy.mistakes}</h2>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-[160px]">
+          <div className="grid w-full gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3">
+            <div className="w-full sm:min-w-[160px] sm:w-auto">
               <Select
                 aria-label={copy.knowledgePoint}
                 value={kpId || "__all__"}
@@ -193,13 +193,13 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
                 options={kpOptions}
               />
             </div>
-            <label className="inline-flex items-center gap-2 text-caption text-fg-secondary">
+            <label className="grid gap-1 text-caption text-fg-secondary sm:inline-flex sm:items-center sm:gap-2">
               <span>{copy.since}</span>
               <input
                 type="date"
                 value={since}
                 onChange={(event) => setSince(event.target.value)}
-                className="min-h-10 rounded-md border border-line-default bg-surface-card px-2.5 text-ui text-fg-primary"
+                className="min-h-11 w-full rounded-md border border-line-default bg-surface-card px-2.5 text-[16px] text-fg-primary sm:min-h-10 sm:w-auto sm:text-ui"
               />
             </label>
             <Checkbox
@@ -281,6 +281,7 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
                               variant="secondary"
                               size="sm"
                               onClick={() => setRedoCard(entry)}
+                              className="min-h-11 sm:min-h-9"
                             >
                               {viz.mistakeRedo}
                             </Button>
@@ -292,6 +293,7 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
                               pending={reteach.isPending && reteach.variables === entry.kp_id}
                               leftIcon={<RotateCcw size={14} aria-hidden="true" />}
                               onClick={() => reteach.mutate(entry.kp_id!)}
+                              className="min-h-11 sm:min-h-9"
                             >
                               {viz.mistakeReteach}
                             </Button>

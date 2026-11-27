@@ -39,10 +39,12 @@ export function DiagramBlock({
   source,
   errorLabel,
   viewSourceLabel = "查看原始内容",
+  compact = false,
 }: {
   source: string;
   errorLabel: string;
   viewSourceLabel?: string;
+  compact?: boolean;
 }) {
   const reactId = useId().replace(/[^A-Za-z0-9_-]/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
@@ -85,7 +87,12 @@ export function DiagramBlock({
     );
   }
   return (
-    <div ref={containerRef} className={svg ? styles.diagram : styles.pending} aria-busy={!svg || undefined}>
+    <div
+      ref={containerRef}
+      className={svg ? styles.diagram : styles.pending}
+      data-compact={compact ? "true" : undefined}
+      aria-busy={!svg || undefined}
+    >
       {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : null}
     </div>
   );

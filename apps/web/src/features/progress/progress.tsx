@@ -90,6 +90,7 @@ function KpTimelineDialog({
               pending={reteach.isPending}
               leftIcon={<RotateCcw size={14} aria-hidden="true" />}
               onClick={() => reteach.mutate()}
+              className="min-h-11 sm:min-h-9"
             >
               {viz.mapReteach}
             </Button>
@@ -103,7 +104,7 @@ function KpTimelineDialog({
           ) : timeline.data.events.length === 0 ? (
             <p className="py-4 text-center text-ui text-fg-secondary">{viz.timelineEmpty}</p>
           ) : (
-            <ol className="grid max-h-[340px] gap-2 overflow-y-auto pr-1">
+            <ol className="grid max-h-[55dvh] gap-2 overflow-y-auto pr-1 sm:max-h-[340px]">
               {timeline.data.events.map((ev) => {
                 const sourceLabel =
                   viz.timelineSources[ev.source as keyof typeof viz.timelineSources] ?? ev.source;
@@ -173,7 +174,7 @@ export default function ProgressPage({ embedded = false }: { embedded?: boolean 
       {!embedded ? (
         <div className="grid gap-1">
           <div className="flex items-center gap-1 text-caption text-fg-tertiary">
-            <Link className="hover:text-fg-primary" to={`/courses/${courseId}`}>
+            <Link className="-my-2 inline-flex min-h-11 items-center py-2 hover:text-fg-primary sm:my-0 sm:min-h-0 sm:py-0" to={`/courses/${courseId}`}>
               {copy.course}
             </Link>
             <ChevronRight size={14} aria-hidden="true" />
@@ -211,32 +212,32 @@ export default function ProgressPage({ embedded = false }: { embedded?: boolean 
         </Card>
       ) : (
         <>
-          {/* Three key counters (Vitalis-inspired KPI Bento Cards) */}
-          <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-3" aria-label={copy.heading}>
-            <Card padding="md" className="cs-bento-card grid gap-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-caption font-medium text-fg-secondary">{copy.minutes}</span>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-accent-soft text-accent-strong">
-                  <Clock size={16} aria-hidden="true" />
+          {/* Three key counters (compact 3-col on mobile so charts & memory stay visible without scrolling 2 screens) */}
+          <section className="grid grid-cols-3 gap-2 sm:gap-3.5" aria-label={copy.heading}>
+            <Card padding="none" className="cs-bento-card grid min-w-0 gap-1.5 px-2.5 py-2.5 sm:gap-2.5 sm:px-4 sm:py-4">
+              <div className="flex min-w-0 items-center justify-between gap-1.5">
+                <span className="truncate text-micro font-medium text-fg-secondary sm:text-caption">{copy.minutes}</span>
+                <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-strong sm:inline-flex">
+                  <Clock size={14} aria-hidden="true" />
                 </span>
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <strong className="text-display font-semibold tabular-nums text-fg-primary">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-1">
+                <strong className="text-title font-semibold tabular-nums text-fg-primary sm:text-display">
                   {data.studied_minutes}
                 </strong>
-                <span className="text-caption text-fg-tertiary">{t.richUi.statUnitMin}</span>
+                <span className="text-micro text-fg-tertiary sm:text-caption">{t.richUi.statUnitMin}</span>
               </div>
             </Card>
-            <Card padding="md" className="cs-bento-card grid gap-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-caption font-medium text-fg-secondary">{copy.mastered}</span>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-ok-soft text-ok">
-                  <CheckCircle2 size={16} aria-hidden="true" />
+            <Card padding="none" className="cs-bento-card grid min-w-0 gap-1.5 px-2.5 py-2.5 sm:gap-2.5 sm:px-4 sm:py-4">
+              <div className="flex min-w-0 items-center justify-between gap-1.5">
+                <span className="truncate text-micro font-medium text-fg-secondary sm:text-caption">{copy.mastered}</span>
+                <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md bg-ok-soft text-ok sm:inline-flex">
+                  <CheckCircle2 size={14} aria-hidden="true" />
                 </span>
               </div>
-              <strong className="text-display font-semibold tabular-nums text-fg-primary">
+              <strong className="text-title font-semibold tabular-nums text-fg-primary sm:text-display">
                 {masteredCount}
-                <span className="ml-1.5 text-title font-normal text-fg-tertiary">/ {data.points.length}</span>
+                <span className="ml-0.5 text-caption font-normal text-fg-tertiary sm:ml-1.5 sm:text-title">/ {data.points.length}</span>
               </strong>
               {data.points.length > 0 ? (
                 <div className="h-1.5 overflow-hidden rounded-full bg-surface-sunken">
@@ -247,25 +248,25 @@ export default function ProgressPage({ embedded = false }: { embedded?: boolean 
                 </div>
               ) : null}
             </Card>
-            <Card padding="md" className="cs-bento-card grid gap-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-caption font-medium text-fg-secondary">{viz.lessonsCompleted}</span>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-info-soft text-info">
-                  <GraduationCap size={16} aria-hidden="true" />
+            <Card padding="none" className="cs-bento-card grid min-w-0 gap-1.5 px-2.5 py-2.5 sm:gap-2.5 sm:px-4 sm:py-4">
+              <div className="flex min-w-0 items-center justify-between gap-1.5">
+                <span className="truncate text-micro font-medium text-fg-secondary sm:text-caption">{viz.lessonsCompleted}</span>
+                <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md bg-info-soft text-info sm:inline-flex">
+                  <GraduationCap size={14} aria-hidden="true" />
                 </span>
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <strong className="text-display font-semibold tabular-nums text-fg-primary">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-1">
+                <strong className="text-title font-semibold tabular-nums text-fg-primary sm:text-display">
                   {lessonsCompleted}
                 </strong>
-                <span className="text-caption text-fg-tertiary">{t.richUi.statUnitLesson}</span>
+                <span className="text-micro text-fg-tertiary sm:text-caption">{t.richUi.statUnitLesson}</span>
               </div>
             </Card>
           </section>
 
           {/* ScoreBar (shown only when exam stats exist) */}
           {data.has_exam_stats ? (
-            <Card padding="lg" className="cs-featured-card grid gap-3">
+            <Card padding="lg" className="cs-featured-card grid min-w-0 gap-3">
               <div className="flex items-center gap-2">
                 <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-accent-soft text-accent-strong">
                   <Target size={15} aria-hidden="true" />
@@ -288,39 +289,45 @@ export default function ProgressPage({ embedded = false }: { embedded?: boolean 
           ) : null}
 
           {/* MasteryGrid (color + shape + weight, clickable for B5 timeline) */}
-          <Card padding="lg" className="cs-bento-card grid gap-3">
+          <Card padding="lg" className="cs-bento-card grid min-w-0 gap-3 overflow-hidden">
             <h2 className="text-title font-semibold text-fg-primary">{copy.map}</h2>
-            <MasteryGrid
-              points={gridPoints}
-              statusLabels={viz.masteryStatuses}
-              ungroupedLabel={viz.ungroupedUnit}
-              highWeightLabel={viz.highWeightLegend}
-              emptyLabel={t.courses.mapEmpty}
-              onSelectPoint={setSelectedPoint}
-            />
+            <div className="min-w-0 overflow-x-auto pb-1">
+              <MasteryGrid
+                points={gridPoints}
+                statusLabels={viz.masteryStatuses}
+                ungroupedLabel={viz.ungroupedUnit}
+                highWeightLabel={viz.highWeightLegend}
+                emptyLabel={t.courses.mapEmpty}
+                onSelectPoint={setSelectedPoint}
+              />
+            </div>
           </Card>
 
           {/* StudyCalendar (8 weeks + streak) & WeeklyMinutes */}
-          <div className="grid gap-5 md:grid-cols-2">
-            <Card padding="lg" className="grid gap-3">
+          <div className="grid min-w-0 gap-5 md:grid-cols-2">
+            <Card padding="lg" className="grid min-w-0 gap-3 overflow-hidden">
               <h2 className="text-title font-semibold text-fg-primary">{viz.studyCalendarTitle}</h2>
-              <StudyCalendar
-                trend={data.trend}
-                label={viz.studyCalendarTitle}
-                activeDaysLabel={viz.studyCalendarActive}
-                streakLabel={viz.studyCalendarStreak}
-                emptyLabel={t.tutorsGallery.emptyProgressLine}
-              />
+              <div className="min-w-0 overflow-x-auto pb-1">
+                <StudyCalendar
+                  trend={data.trend}
+                  label={viz.studyCalendarTitle}
+                  activeDaysLabel={viz.studyCalendarActive}
+                  streakLabel={viz.studyCalendarStreak}
+                  emptyLabel={t.tutorsGallery.emptyProgressLine}
+                />
+              </div>
             </Card>
 
-            <Card padding="lg" className="grid gap-3">
+            <Card padding="lg" className="grid min-w-0 gap-3 overflow-hidden">
               <h2 className="text-title font-semibold text-fg-primary">{viz.weeklyMinutesTitle}</h2>
-              <WeeklyMinutes
-                weeks={data.weekly_minutes ?? []}
-                label={viz.weeklyMinutesTitle}
-                unitLabel={t.learner.minutes}
-                emptyLabel={viz.weeklyMinutesEmpty}
-              />
+              <div className="min-w-0 overflow-x-auto pb-1">
+                <WeeklyMinutes
+                  weeks={data.weekly_minutes ?? []}
+                  label={viz.weeklyMinutesTitle}
+                  unitLabel={t.learner.minutes}
+                  emptyLabel={viz.weeklyMinutesEmpty}
+                />
+              </div>
             </Card>
           </div>
         </>

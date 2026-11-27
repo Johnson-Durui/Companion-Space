@@ -413,7 +413,7 @@ function PersonaTab({
                   data-theme={swatch.id}
                   aria-pressed={theme === swatch.id}
                   onClick={() => setTheme(swatch.id)}
-                  className="inline-flex h-9 items-center gap-2 rounded-full border border-line-default bg-surface-card px-3 text-caption font-medium text-fg-primary transition-colors duration-fast hover:border-accent aria-pressed:border-accent aria-pressed:ring-2 aria-pressed:ring-accent/30"
+                  className="inline-flex min-h-11 sm:min-h-9 items-center gap-2 rounded-full border border-line-default bg-surface-card px-3 text-caption font-medium text-fg-primary transition-colors duration-fast hover:border-accent aria-pressed:border-accent aria-pressed:ring-2 aria-pressed:ring-accent/30"
                 >
                   <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full bg-accent" />
                   <span>{swatch.label}</span>
@@ -639,8 +639,8 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
           </div>
         </div>
 
-        <div className="grid items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
-          <div className="mx-auto w-[200px] sm:w-[220px]">
+        <div className="grid items-start gap-4 sm:gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
+          <div className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-sticky mx-auto w-[132px] rounded-xl bg-surface-card/90 p-1.5 shadow-2 backdrop-blur-md sm:w-[172px] md:static md:w-[220px] md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none">
             <TeacherPreview
               key={character.id}
               character={character}
@@ -649,10 +649,10 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
             />
           </div>
 
-          <div className="grid gap-4">
+          <div className="grid min-w-0 gap-4">
             <div className="grid gap-2">
               <h3 className="text-ui font-semibold text-fg-primary">{charCopy.clipSection}</h3>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
                 {ACTIVE_CLIP_SLOTS.map((slot) => {
                   const present = Boolean(clips[slot]);
                   const isActive = activeClip === slot;
@@ -669,7 +669,7 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
                         setActiveClip(slot);
                         auditionRef.current?.playClip(slot, nextSeq);
                       }}
-                      className={`grid gap-0.5 rounded-md border px-3 py-2 text-left transition-colors ${
+                      className={`grid min-h-11 content-center gap-0.5 rounded-md border px-2.5 py-2 text-left transition-colors sm:px-3 ${
                         present
                           ? isActive
                             ? "border-accent bg-accent-soft text-accent-strong"
@@ -677,9 +677,9 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
                           : "cursor-not-allowed border-line-subtle/70 bg-surface-sunken/50 text-fg-tertiary"
                       }`}
                     >
-                      <span className="flex items-center justify-between gap-2 text-caption font-semibold">
-                        <span>{clipLabels[slot] ?? slot}</span>
-                        <span className="text-micro font-normal">
+                      <span className="flex items-center justify-between gap-1.5 text-caption font-semibold">
+                        <span className="truncate">{clipLabels[slot] ?? slot}</span>
+                        <span className="shrink-0 text-micro font-normal">
                           {present ? "✓" : charCopy.missingLabel}
                         </span>
                       </span>
@@ -703,7 +703,7 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
                     setActiveStill("anchor");
                     auditionRef.current?.showStill("anchor");
                   }}
-                  className={`rounded-pill border px-3 py-1.5 text-caption font-medium transition-colors ${
+                  className={`inline-flex min-h-10 items-center rounded-pill border px-3 py-1.5 text-caption font-medium transition-colors sm:min-h-8 ${
                     activeStill === "anchor"
                       ? "border-accent bg-accent-soft text-accent-strong"
                       : "border-line-subtle bg-surface-page text-fg-primary hover:border-accent"
@@ -725,7 +725,7 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
                         setActiveStill(still);
                         auditionRef.current?.showStill(still);
                       }}
-                      className={`rounded-pill border px-3 py-1.5 text-caption font-medium transition-colors ${
+                      className={`inline-flex min-h-10 items-center rounded-pill border px-3 py-1.5 text-caption font-medium transition-colors sm:min-h-8 ${
                         present
                           ? isActive
                             ? "border-accent bg-accent-soft text-accent-strong"
@@ -809,9 +809,9 @@ export default function TutorDetailPage() {
         <div className="grid gap-1">
           <Link
             to="/tutors"
-            className="inline-flex items-center gap-1.5 text-caption font-medium text-fg-secondary hover:text-fg-primary"
+            className="-ml-1.5 inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-md px-1.5 text-ui sm:text-caption font-medium text-fg-secondary hover:bg-surface-sunken hover:text-fg-primary"
           >
-            <ArrowLeft size={14} aria-hidden="true" />
+            <ArrowLeft size={15} aria-hidden="true" />
             <span>{copy.backGallery}</span>
           </Link>
           <div className="flex flex-wrap items-center gap-2">

@@ -4,7 +4,7 @@ import type { LessonPhase } from "@companion-space/avatar-engine/types";
 import { TutorVideoBox } from "@companion-space/avatar-engine/video-box";
 import "@companion-space/avatar-engine/video-box.css";
 import type { Character } from "../../app/api";
-import { StageShell } from "../../shell/StageShell";
+import { StageShell, type StageViewMode } from "../../shell/StageShell";
 import {
   ArrowLeft,
   Badge,
@@ -12,7 +12,9 @@ import {
   Captions,
   CaptionsOff,
   Download,
+  Monitor,
   Pause,
+  PictureInPicture2,
   Play,
   Select,
   Slider,
@@ -73,6 +75,10 @@ export function ReplayStage({
 }: ReplayStageProps) {
   const [showCaption, setShowCaption] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [storedViewMode, setStoredViewMode] = useState<StageViewMode | null>(null);
+  const [isCompactTablet, setIsCompactTablet] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 && window.innerWidth < 1100 : false,
+  );
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -81,6 +87,18 @@ export function ReplayStage({
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
+
+  useEffect(() => {
+    const onResize = () => {
+      setIsCompactTablet(window.innerWidth >= 768 && window.innerWidth < 1100);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const effectiveViewMode: StageViewMode = isCompactTablet
+    ? (storedViewMode ?? "board-first")
+    : (storedViewMode ?? "split");
 
   const ordered = useMemo(() => [...events].sort((a, b) => a.seq - b.seq), [events]);
   const timeline = useMemo(
@@ -157,7 +175,29 @@ export function ReplayStage({
         </Link>
         <h1 className="truncate text-ui font-semibold text-fg-primary">{title}</h1>
       </div>
-      <div className="flex shrink-0 items-center gap-2">{topbarBadges}</div>
+      <div className="flex shrink-0 items-center gap-2">
+        {topbarBadges}
+        <button
+          type="button"
+          data-testid="view-mode-toggle"
+          aria-label={t.classroom.viewToggleHint}
+          aria-pressed={effectiveViewMode === "board-first"}
+          title={effectiveViewMode === "board-first" ? t.classroom.viewSplit : t.classroom.viewBoardFirst}
+          onClick={() =>
+            setStoredViewMode(effectiveViewMode === "split" ? "board-first" : "split")
+          }
+          className="hidden min-h-9 items-center gap-1.5 rounded-md border border-line-subtle bg-surface-card px-2.5 text-caption font-medium text-fg-secondary hover:text-fg-primary md:inline-flex"
+        >
+          {effectiveViewMode === "board-first" ? (
+            <Monitor size={15} aria-hidden="true" />
+          ) : (
+            <PictureInPicture2 size={15} aria-hidden="true" />
+          )}
+          <span className="hidden xl:inline">
+            {effectiveViewMode === "board-first" ? t.classroom.viewSplit : t.classroom.viewBoardFirst}
+          </span>
+        </button>
+      </div>
     </>
   );
 
@@ -302,6 +342,8 @@ export function ReplayStage({
   return (
     <StageShell
       phase={phase}
+      viewMode={effectiveViewMode}
+      trayOpen={Boolean(tray)}
       topbar={topbar}
       stage={stageNode}
       board={boardNode}

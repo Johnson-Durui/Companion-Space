@@ -82,11 +82,13 @@ export function TutorShowcase({
     styleLabel;
   const clips = (character.video_avatar?.loop_pack?.clips ?? {}) as Partial<Record<ClipSlot, string>>;
   const clipCount = ACTIVE_CLIP_SLOTS.filter((slot) => Boolean(clips[slot])).length;
+  const hasIntroClip = Boolean((clips as Record<string, string | undefined>).intro_voice);
+  const readyClipCount = clipCount > 0 ? clipCount : hasIntroClip ? 1 : 0;
   const totalClipSlots = ACTIVE_CLIP_SLOTS.length;
   const motionBadgeLabel =
-    clipCount > 0
+    readyClipCount > 0
       ? t.richUi.tutorMotionReady
-          .replace("{ready}", String(clipCount))
+          .replace("{ready}", String(readyClipCount))
           .replace("{total}", String(totalClipSlots))
       : t.richUi.tutorCustomAvatar;
   const traits = (character.persona.traits ?? []).slice(0, 5);
@@ -296,7 +298,7 @@ export function TutorShowcase({
         <div aria-hidden="true" className="cs-stage-aura" />
         <div
           data-testid="teacher-stage"
-          className="relative aspect-[9/16] w-[208px] sm:w-[228px] overflow-hidden rounded-xl bg-surface-sunken shadow-3 ring-4 ring-surface-card"
+          className="relative aspect-[9/16] w-[148px] sm:w-[196px] md:w-[228px] overflow-hidden rounded-xl bg-surface-sunken shadow-3 ring-4 ring-surface-card"
         >
           <TeacherPreview
             key={character.id}
@@ -379,7 +381,7 @@ export function TutorShowcase({
                 aria-label={t.voice.preview}
                 disabled={speech.loading}
                 onClick={replayQuote}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-1 transition-transform duration-fast hover:scale-105 hover:bg-accent-strong active:scale-95"
+                className="inline-flex h-11 w-11 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-1 transition-transform duration-fast hover:scale-105 hover:bg-accent-strong active:scale-95"
               >
                 <Play size={16} aria-hidden="true" />
               </button>
@@ -418,7 +420,7 @@ export function TutorShowcase({
               type="button"
               onClick={() => runDemo("speak", "lecturing", "warm")}
               className={clsx(
-                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-caption font-medium transition-colors duration-fast",
+                "inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-full border px-3.5 sm:px-3 text-caption font-medium transition-colors duration-fast",
                 activeDemo === "speak"
                   ? "border-accent bg-accent-soft text-accent-strong"
                   : "border-line-default bg-surface-card text-fg-secondary hover:border-accent hover:text-fg-primary",
@@ -431,7 +433,7 @@ export function TutorShowcase({
               type="button"
               onClick={() => runDemo("praise", "feedback_reaction", "cheerful", "praise_thumbs_up")}
               className={clsx(
-                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-caption font-medium transition-colors duration-fast",
+                "inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-full border px-3.5 sm:px-3 text-caption font-medium transition-colors duration-fast",
                 activeDemo === "praise"
                   ? "border-accent bg-accent-soft text-accent-strong"
                   : "border-line-default bg-surface-card text-fg-secondary hover:border-accent hover:text-fg-primary",
@@ -444,7 +446,7 @@ export function TutorShowcase({
               type="button"
               onClick={() => runDemo("comfort", "feedback_reaction", "warm", "gentle_encourage")}
               className={clsx(
-                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-caption font-medium transition-colors duration-fast",
+                "inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-full border px-3.5 sm:px-3 text-caption font-medium transition-colors duration-fast",
                 activeDemo === "comfort"
                   ? "border-accent bg-accent-soft text-accent-strong"
                   : "border-line-default bg-surface-card text-fg-secondary hover:border-accent hover:text-fg-primary",
@@ -518,8 +520,13 @@ function TutorTileCard({
 }) {
   const [hovered, setHovered] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const idleUrl = entry.video_avatar?.loop_pack?.clips?.idle_breathe ?? "";
-  const canHoverPlay = Boolean(idleUrl) && !prefersReducedMotion();
+  const entryClips = entry.video_avatar?.loop_pack?.clips as Record<string, string | undefined> | undefined;
+  const idleUrl = entryClips?.idle_breathe || entryClips?.intro_voice || "";
+  const supportsFineHover =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const canHoverPlay = Boolean(idleUrl) && supportsFineHover && !prefersReducedMotion();
   const styleLabel =
     t.learner.styles[entry.default_style_id as keyof typeof t.learner.styles] ?? "";
 
@@ -668,7 +675,7 @@ export function TutorRoster({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
         {characters.map((entry, index) => (
           <TutorTileCard
             key={entry.id}

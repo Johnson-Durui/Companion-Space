@@ -132,11 +132,11 @@ export function RecapView({ lessonId, courseId, title, summary, board, teacher, 
       data-testid="lesson-recap"
       className="min-h-dvh bg-surface-page text-fg-primary"
     >
-      <header className="sticky top-0 z-sticky border-b border-line-subtle bg-surface-card/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-sticky border-b border-line-subtle bg-surface-card/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-[880px] items-center justify-between gap-4 px-4 sm:px-6">
           <Link
             to="/"
-            className="inline-flex min-h-10 items-center gap-1.5 text-ui font-medium text-fg-secondary hover:text-fg-primary"
+            className="inline-flex min-h-11 items-center gap-1.5 text-ui font-medium text-fg-secondary hover:text-fg-primary"
           >
             <ArrowLeft size={16} aria-hidden="true" />
             <span>{t.app.backToday}</span>
@@ -145,7 +145,7 @@ export function RecapView({ lessonId, courseId, title, summary, board, teacher, 
         </div>
       </header>
 
-      <main id="main" className="mx-auto grid max-w-[880px] gap-5 px-4 py-8 sm:px-6">
+      <main id="main" className="mx-auto grid max-w-[880px] gap-5 px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-6 sm:py-8">
         <div className="flex flex-wrap items-center gap-4">
           {teacher ? (
             !abandoned && hasCelebrateClip ? (
@@ -299,30 +299,30 @@ export function RecapView({ lessonId, courseId, title, summary, board, teacher, 
                   <PlanDiffList diff={data.plan_change.diff as PlanDiff | null | undefined} compact />
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="grid gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
                 {nextItem && nextHref ? (
-                  <Link className="button primary" to={nextHref}>
+                  <Link className="button primary min-h-11 justify-center" to={nextHref}>
                     <Play size={15} aria-hidden="true" />
                     <span>{recapCopy.nextLesson.replace("{title}", planItemDisplayTitle(nextItem))}</span>
                   </Link>
                 ) : (
-                  <Link className="button primary" to={`/courses/${courseId}`}>
+                  <Link className="button primary min-h-11 justify-center" to={`/courses/${courseId}`}>
                     <span>{copy.back}</span>
                     <ArrowRight size={15} aria-hidden="true" />
                   </Link>
                 )}
 
                 {typeof data?.review_cards_created === "number" && data.review_cards_created > 0 ? (
-                  <Link className="button quiet" to={`/courses/${courseId}/review`}>
+                  <Link className="button quiet min-h-11 justify-center" to={`/courses/${courseId}/review`}>
                     {recapCopy.newReviewCards.replace("{count}", String(data.review_cards_created))}
                   </Link>
                 ) : null}
 
-                <Link className="button quiet" to={`/lessons/${lessonId}/history`}>
+                <Link className="button quiet min-h-11 justify-center" to={`/lessons/${lessonId}/history`}>
                   {t.history.replay}
                 </Link>
                 {nextItem ? (
-                  <Link className="button quiet" to={`/courses/${courseId}`}>
+                  <Link className="button quiet min-h-11 justify-center" to={`/courses/${courseId}`}>
                     {copy.back}
                   </Link>
                 ) : null}
