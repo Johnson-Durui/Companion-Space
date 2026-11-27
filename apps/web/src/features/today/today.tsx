@@ -236,9 +236,9 @@ export default function TodayPage() {
   );
 
   return (
-    <div className="grid min-w-0 gap-6 py-6 sm:py-8" data-testid="today-page">
+    <div className="grid min-w-0 gap-4 py-4 sm:gap-6 sm:py-8" data-testid="today-page">
       {/* Companion Studio Hero Stage */}
-      <section className="cs-hero-stage cs-enter-1 rounded-xl p-5 sm:p-7">
+      <section className="cs-hero-stage cs-enter-1 rounded-xl p-4 sm:p-7">
         {/* Decorative orbital rings & coordinate stars (independent atmospheric layer) */}
         <svg
           aria-hidden="true"
@@ -255,93 +255,120 @@ export default function TodayPage() {
           <circle cx="268" cy="176" r="2.5" fill="var(--accent)" fillOpacity="0.38" />
         </svg>
 
-        <div className="relative z-10 grid min-w-0 items-center gap-5 sm:grid-cols-[auto_1fr] lg:grid-cols-[auto_1fr_auto] sm:gap-7">
-          {teacher ? (
-            <div className="relative mx-auto sm:mx-0">
-              <div aria-hidden="true" className="cs-stage-aura" />
-              <div
-                className="relative aspect-[9/16] w-[96px] sm:w-[126px] overflow-hidden rounded-xl bg-surface-sunken shadow-2 ring-4 ring-surface-card"
-                data-still={resolveCharacterStill(teacher, "today_greeting").still}
-              >
-                <TeacherPreview
-                  key={teacher.id}
-                  character={teacher}
-                  pose={speech.speaking ? "lecturing" : "greeting"}
-                  emotion="cheerful"
-                  gen={speech.speaking ? 2 : 1}
-                  disableIdleScheduler
-                />
-              </div>
-              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-card/95 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-fg-primary shadow-1">
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
-                <span>{t.richUi.companionOnline}</span>
-              </span>
-            </div>
-          ) : null}
-
-          <div className="grid min-w-0 gap-2.5">
-            <div className="flex flex-wrap items-center gap-2 text-caption">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft/85 px-2.5 py-0.5 font-semibold text-accent-strong">
-                <Sparkles size={12} aria-hidden="true" />
-                <span>{t.richUi.todayStudioKicker}</span>
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-card/75 px-2.5 py-0.5 text-fg-secondary">
-                <Calendar size={12} aria-hidden="true" />
-                <span>{todayDateFmt.format(new Date())}</span>
-              </span>
-              {streakDays > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2.5 py-0.5 font-semibold text-warn-text">
-                  <Flame size={12} aria-hidden="true" />
-                  <span>{t.loopViz.todayWeekStreak.replace("{days}", String(streakDays))}</span>
-                </span>
-              ) : null}
-            </div>
-
-            <h1 className="text-headline sm:text-display font-semibold tracking-tight text-fg-primary">
-              {greetingHeading}
-            </h1>
-            <p className="text-body text-fg-secondary">{summaryLine}</p>
-
-            {teacher && teacherQuote ? (
-              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2.5">
-                <div className="inline-flex max-w-full flex-wrap items-center gap-2.5 rounded-tl-sm rounded-tr-xl rounded-br-xl rounded-bl-xl border border-line-subtle/90 bg-surface-card/92 px-4 py-2.5 text-ui text-fg-secondary shadow-1 backdrop-blur-sm">
-                  <span className="inline-flex items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-0.5 text-caption font-semibold text-accent-strong">
-                    {teacher.name}
-                  </span>
-                  <span className="min-w-0 break-words text-fg-primary">{teacherQuote}</span>
-                  {speech.speaking ? (
-                    <span className="inline-flex h-3.5 items-end gap-0.5 px-1" aria-hidden="true">
-                      <span className="cs-eq-bar h-2 w-0.5 rounded-full bg-accent" />
-                      <span className="cs-eq-bar h-3.5 w-0.5 rounded-full bg-accent" />
-                      <span className="cs-eq-bar h-2.5 w-0.5 rounded-full bg-accent" />
-                    </span>
-                  ) : null}
-                  <button
-                    type="button"
-                    aria-label={t.speech.replay}
-                    onClick={() => void speech.speak({ characterId: teacher.id, text: teacherQuote })}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft/75 text-accent-strong transition-transform duration-fast hover:scale-105 hover:bg-accent-soft active:scale-95"
-                  >
-                    <Volume2 size={15} aria-hidden="true" />
-                  </button>
+        <div className="relative z-10 grid min-w-0 items-center gap-3.5 sm:grid-cols-[auto_1fr] lg:grid-cols-[auto_1fr_auto] sm:gap-7">
+          <div className="flex min-w-0 items-center gap-3.5 sm:contents">
+            {teacher ? (
+              <div className="relative shrink-0">
+                <div aria-hidden="true" className="cs-stage-aura" />
+                <div
+                  className="relative aspect-[9/16] w-[76px] sm:w-[126px] overflow-hidden rounded-xl bg-surface-sunken shadow-2 ring-3 sm:ring-4 ring-surface-card"
+                  data-still={resolveCharacterStill(teacher, "today_greeting").still}
+                >
+                  <TeacherPreview
+                    key={teacher.id}
+                    character={teacher}
+                    pose={speech.speaking ? "lecturing" : "greeting"}
+                    emotion="cheerful"
+                    gen={speech.speaking ? 2 : 1}
+                    disableIdleScheduler
+                  />
                 </div>
-                {speech.unavailable ? (
-                  <span role="status" className="text-caption text-fg-tertiary">
-                    {t.speech.unavailable}
+                <span className="hidden sm:inline-flex absolute -bottom-2.5 left-1/2 -translate-x-1/2 items-center gap-1 rounded-full border border-line-subtle bg-surface-card/95 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-fg-primary shadow-1">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
+                  <span>{t.richUi.companionOnline}</span>
+                </span>
+              </div>
+            ) : null}
+
+            <div className="grid min-w-0 flex-1 gap-1.5 sm:gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-caption">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft/85 px-2.5 py-0.5 font-semibold text-accent-strong">
+                  <Sparkles size={12} aria-hidden="true" />
+                  <span>{t.richUi.todayStudioKicker}</span>
+                </span>
+                {teacher ? (
+                  <span className="inline-flex sm:hidden items-center gap-1 rounded-full border border-line-subtle bg-surface-card/85 px-2 py-0.5 text-[11px] font-semibold text-fg-primary">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
+                    <span>{t.richUi.companionOnline}</span>
+                  </span>
+                ) : null}
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-card/75 px-2.5 py-0.5 text-fg-secondary">
+                  <Calendar size={12} aria-hidden="true" />
+                  <span>{todayDateFmt.format(new Date())}</span>
+                </span>
+                {streakDays > 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2.5 py-0.5 font-semibold text-warn-text">
+                    <Flame size={12} aria-hidden="true" />
+                    <span>{t.loopViz.todayWeekStreak.replace("{days}", String(streakDays))}</span>
                   </span>
                 ) : null}
               </div>
-            ) : null}
+
+              <h1 className="text-title sm:text-display font-semibold tracking-tight text-fg-primary">
+                {greetingHeading}
+              </h1>
+              <p className="text-ui sm:text-body text-fg-secondary">{summaryLine}</p>
+
+              {teacher && teacherQuote ? (
+                <div className="mt-0.5 hidden sm:flex min-w-0 flex-wrap items-center gap-2.5">
+                  <div className="inline-flex max-w-full flex-wrap items-center gap-2.5 rounded-tl-sm rounded-tr-xl rounded-br-xl rounded-bl-xl border border-line-subtle/90 bg-surface-card/92 px-4 py-2.5 text-ui text-fg-secondary shadow-1 backdrop-blur-sm">
+                    <span className="inline-flex items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-0.5 text-caption font-semibold text-accent-strong">
+                      {teacher.name}
+                    </span>
+                    <span className="min-w-0 break-words text-fg-primary">{teacherQuote}</span>
+                    {speech.speaking ? (
+                      <span className="inline-flex h-3.5 items-end gap-0.5 px-1" aria-hidden="true">
+                        <span className="cs-eq-bar h-2 w-0.5 rounded-full bg-accent" />
+                        <span className="cs-eq-bar h-3.5 w-0.5 rounded-full bg-accent" />
+                        <span className="cs-eq-bar h-2.5 w-0.5 rounded-full bg-accent" />
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label={t.speech.replay}
+                      onClick={() => void speech.speak({ characterId: teacher.id, text: teacherQuote })}
+                      className="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft/75 text-accent-strong transition-transform duration-fast hover:scale-105 hover:bg-accent-soft active:scale-95"
+                    >
+                      <Volume2 size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                  {speech.unavailable ? (
+                    <span role="status" className="text-caption text-fg-tertiary">
+                      {t.speech.unavailable}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </div>
 
+          {teacher && teacherQuote ? (
+            <div className="flex sm:hidden min-w-0 items-center justify-between gap-2 rounded-lg border border-line-subtle/90 bg-surface-card/92 px-3 py-2 text-ui shadow-1">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="shrink-0 rounded-sm bg-accent-soft px-1.5 py-0.5 text-caption font-semibold text-accent-strong">
+                  {teacher.name}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-fg-primary">{teacherQuote}</span>
+              </div>
+              <button
+                type="button"
+                aria-label={t.speech.replay}
+                onClick={() => void speech.speak({ characterId: teacher.id, text: teacherQuote })}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft/75 text-accent-strong active:scale-95"
+              >
+                <Volume2 size={17} aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+
           {/* Right-side Telemetry Cluster (Talvex-inspired balanced stat blocks) */}
-          <div className="grid grid-cols-3 gap-2.5 sm:col-span-2 lg:col-span-1 lg:w-[306px]">
-            <div className="grid gap-1.5 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-3 shadow-1 backdrop-blur-sm">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-accent-soft text-accent-strong">
+          <div className="grid grid-cols-3 gap-2 sm:col-span-2 sm:gap-2.5 lg:col-span-1 lg:w-[306px]">
+            <div className="grid gap-1 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-2.5 sm:gap-1.5 sm:p-3 shadow-1 backdrop-blur-sm">
+              <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-accent-soft text-accent-strong">
                 <BookOpen size={14} aria-hidden="true" />
               </span>
-              <div className="flex items-baseline gap-1">
-                <strong className="text-title font-semibold tabular-nums text-fg-primary">
+              <div className="flex items-baseline gap-1 whitespace-nowrap">
+                <strong className="text-body sm:text-title font-semibold tabular-nums text-fg-primary">
                   {totalDueLessons}
                 </strong>
                 <span className="text-caption text-fg-tertiary">{t.richUi.statUnitLesson}</span>
@@ -349,12 +376,12 @@ export default function TodayPage() {
               <span className="truncate text-caption text-fg-secondary">{t.richUi.statDueLessons}</span>
             </div>
 
-            <div className="grid gap-1.5 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-3 shadow-1 backdrop-blur-sm">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-info-soft text-info">
+            <div className="grid gap-1 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-2.5 sm:gap-1.5 sm:p-3 shadow-1 backdrop-blur-sm">
+              <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-info-soft text-info">
                 <Layers size={14} aria-hidden="true" />
               </span>
-              <div className="flex items-baseline gap-1">
-                <strong className="text-title font-semibold tabular-nums text-fg-primary">
+              <div className="flex items-baseline gap-1 whitespace-nowrap">
+                <strong className="text-body sm:text-title font-semibold tabular-nums text-fg-primary">
                   {totalDueReviews}
                 </strong>
                 <span className="text-caption text-fg-tertiary">{t.richUi.statUnitCard}</span>
@@ -362,12 +389,12 @@ export default function TodayPage() {
               <span className="truncate text-caption text-fg-secondary">{t.richUi.statDueReviews}</span>
             </div>
 
-            <div className="grid gap-1.5 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-3 shadow-1 backdrop-blur-sm">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-ok-soft text-ok">
+            <div className="grid gap-1 rounded-lg border border-line-subtle/85 bg-surface-card/88 p-2.5 sm:gap-1.5 sm:p-3 shadow-1 backdrop-blur-sm">
+              <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-ok-soft text-ok">
                 <Clock size={14} aria-hidden="true" />
               </span>
-              <div className="flex items-baseline gap-1">
-                <strong className="text-title font-semibold tabular-nums text-fg-primary">
+              <div className="flex items-baseline gap-1 whitespace-nowrap">
+                <strong className="text-body sm:text-title font-semibold tabular-nums text-fg-primary">
                   {weekMinutes}
                 </strong>
                 <span className="text-caption text-fg-tertiary">{t.richUi.statUnitMin}</span>
@@ -526,11 +553,11 @@ export default function TodayPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {!readiness.readyForLessons ? (
-                      <Button variant="primary" size="lg" onClick={() => setConnectOpen(true)}>
+                      <Button variant="primary" size="lg" className="w-full sm:w-auto" onClick={() => setConnectOpen(true)}>
                         {copy.connectFirst}
                       </Button>
                     ) : (
-                      <Link className="button primary min-h-12 px-6 text-body shadow-1" to={primaryAction.to}>
+                      <Link className="button primary w-full sm:w-auto min-h-12 px-6 text-body shadow-1" to={primaryAction.to}>
                         <Play size={16} aria-hidden="true" />
                         <span>{primaryAction.ctaLabel}</span>
                       </Link>
@@ -651,7 +678,7 @@ export default function TodayPage() {
                 </div>
               </div>
               <div>
-                <Link className="button quiet" to={`/courses/${primaryEntry.course.id}/review`}>
+                <Link className="button quiet w-full sm:w-auto min-h-11" to={`/courses/${primaryEntry.course.id}/review`}>
                   <Play size={14} aria-hidden="true" />
                   <span>{copy.startReview}</span>
                 </Link>

@@ -52,7 +52,7 @@ export function StageShell({
   const effectiveOffset = viewMode === "board-first" ? pipOffset : { x: 0, y: 0 };
 
   const onPipPointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (viewMode !== "board-first" || event.button !== 0) return;
+    if (viewMode !== "board-first" || window.innerWidth < 768 || event.button !== 0) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest("button, a, input, select")) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -66,7 +66,7 @@ export function StageShell({
 
   const onPipPointerMove = (event: PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
-    if (!drag || viewMode !== "board-first") return;
+    if (!drag || viewMode !== "board-first" || window.innerWidth < 768) return;
     const container = mainRef.current;
     const maxX = Math.max(0, (container?.clientWidth ?? 900) - 200);
     const maxY = Math.max(0, (container?.clientHeight ?? 600) - 310);

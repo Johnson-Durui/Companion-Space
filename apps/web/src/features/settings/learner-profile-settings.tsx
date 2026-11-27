@@ -20,6 +20,7 @@ import {
   type LearnerProfile,
 } from "../learner/api";
 import { GlobalMemoryArchiveCard } from "../memory/memory-cards";
+import { MobileAccessQuickCard } from "./mobile-access-card";
 
 function parseInterests(raw: string): string[] {
   return raw
@@ -200,6 +201,7 @@ export function LearnerProfileSettings() {
     <div className="grid gap-5">
       <ProfileForm key={JSON.stringify(profile.data)} data={profile.data} />
       <GlobalMemoryArchiveCard />
+      <MobileAccessQuickCard />
     </div>
   );
 }

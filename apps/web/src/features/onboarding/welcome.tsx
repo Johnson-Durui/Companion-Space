@@ -235,7 +235,7 @@ export default function Welcome() {
                     <h1 className="text-headline font-semibold text-fg-primary">{t.welcome.heading}</h1>
                   </div>
                   {sample.data ? (
-                    <Link className="button quiet shadow-1" to="/sample-lesson">
+                    <Link className="button quiet w-full sm:w-auto min-h-11 shadow-1" to="/sample-lesson">
                       <Play size={15} aria-hidden="true" />
                       <span>{copy.trySampleNoConfig}</span>
                     </Link>

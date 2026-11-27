@@ -226,7 +226,7 @@ export function ConnectWizard({
             ) : null}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:gap-3 sm:grid-cols-2">
             {visiblePresets.map((preset) => (
               <button
                 key={preset.id}
@@ -234,7 +234,7 @@ export function ConnectWizard({
                 data-testid={`preset-card-${preset.id}`}
                 onClick={() => choosePreset(preset)}
                 className={clsx(
-                  "grid gap-3 rounded-lg border border-line-subtle bg-surface-card p-4 text-left shadow-1",
+                  "grid min-h-12 gap-2.5 sm:gap-3 rounded-lg border border-line-subtle bg-surface-card p-3.5 sm:p-4 text-left shadow-1",
                   "transition-[border-color,box-shadow,transform] duration-fast ease-out hover:border-accent hover:shadow-2 active:scale-[0.99]",
                 )}
               >
@@ -363,15 +363,16 @@ export function ConnectWizard({
 
           {saveAndTest.isError && step === 2 ? <Problem error={saveAndTest.error} /> : null}
 
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 sm:gap-3">
             {onSkip ? (
-              <Button variant="ghost" onClick={onSkip}>
+              <Button variant="ghost" className="min-h-11 sm:min-h-10" onClick={onSkip}>
                 {skipLabel ?? t.onboarding.connectLater}
               </Button>
             ) : null}
             <Button
               type="submit"
               variant="primary"
+              className="w-full sm:w-auto min-h-11 sm:min-h-10"
               pending={saveAndTest.isPending}
               disabled={chosenPreset.requires_api_key && !apiKey.trim()}
             >

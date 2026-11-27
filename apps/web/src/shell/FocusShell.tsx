@@ -40,8 +40,8 @@ export function FocusShell({
           {t.app.skip}
         </a>
 
-        <header className="sticky top-0 z-sticky border-b border-line-subtle/80 bg-surface-card/82 backdrop-blur-xl">
-          <div className="mx-auto flex min-h-14 w-full max-w-[1160px] items-center justify-between gap-4 px-4 sm:px-6">
+        <header className="sticky top-0 z-sticky border-b border-line-subtle/80 bg-surface-card/86 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+          <div className="mx-auto flex min-h-14 w-full max-w-[1160px] items-center justify-between gap-3 px-3.5 sm:px-6">
             <div className="flex min-w-0 max-w-[240px] items-center gap-2.5">
               <span className="inline-flex rounded-md p-0.5 ring-1 ring-accent/20">
                 <BrandMark size={28} />
@@ -61,7 +61,7 @@ export function FocusShell({
               <button
                 type="button"
                 onClick={onExit}
-                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line-subtle bg-surface-card/80 px-3 text-ui font-medium text-fg-secondary shadow-1 transition-colors duration-fast ease-out hover:bg-surface-sunken hover:text-fg-primary"
+                className="inline-flex min-h-11 sm:min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line-subtle bg-surface-card/80 px-3.5 text-ui font-medium text-fg-secondary shadow-1 transition-colors duration-fast ease-out hover:bg-surface-sunken hover:text-fg-primary"
               >
                 <ArrowLeft size={16} aria-hidden="true" />
                 <span>{exitLabel}</span>
@@ -69,7 +69,7 @@ export function FocusShell({
             ) : (
               <Link
                 to={exitTo}
-                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line-subtle bg-surface-card/80 px-3 text-ui font-medium text-fg-secondary shadow-1 transition-colors duration-fast ease-out hover:bg-surface-sunken hover:text-fg-primary"
+                className="inline-flex min-h-11 sm:min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line-subtle bg-surface-card/80 px-3.5 text-ui font-medium text-fg-secondary shadow-1 transition-colors duration-fast ease-out hover:bg-surface-sunken hover:text-fg-primary"
               >
                 <ArrowLeft size={16} aria-hidden="true" />
                 <span>{exitLabel}</span>
@@ -77,7 +77,7 @@ export function FocusShell({
             )}
           </div>
           {progress ? (
-            <div className="border-t border-line-subtle/80 bg-surface-card/65 px-4 py-2 md:hidden">
+            <div className="border-t border-line-subtle/80 bg-surface-card/70 px-3 py-1.5 md:hidden">
               {progress}
             </div>
           ) : null}
@@ -85,7 +85,10 @@ export function FocusShell({
 
         <main
           id="main"
-          className={clsx("mx-auto w-full flex-1 px-4 py-4 sm:px-6 sm:py-5", containerWidth)}
+          className={clsx(
+            "mx-auto w-full flex-1 px-3.5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5",
+            containerWidth,
+          )}
         >
           <div key={location.pathname} className="cs-route-enter">
             {children}

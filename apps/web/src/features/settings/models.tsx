@@ -690,6 +690,7 @@ export function ModelSettings() {
           </div>
           <Button
             variant="primary"
+            className="w-full sm:w-auto min-h-11 sm:min-h-10"
             leftIcon={<Plus size={16} aria-hidden="true" />}
             onClick={() => setWizardOpen(true)}
           >
@@ -701,7 +702,7 @@ export function ModelSettings() {
           {readinessCaps.map((cap) => (
             <div
               key={cap.key}
-              className="flex items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface-page px-3.5 py-2.5"
+              className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface-page px-3.5 py-2"
             >
               <span className="inline-flex items-center gap-2 text-ui font-medium text-fg-primary">
                 {cap.ready ? (
@@ -716,7 +717,7 @@ export function ModelSettings() {
               ) : cap.fixTo ? (
                 <Link
                   to={cap.fixTo}
-                  className="text-caption font-medium text-accent-strong hover:underline"
+                  className="-mr-2 inline-flex min-h-11 sm:min-h-8 items-center rounded-md px-3 sm:px-2 text-ui sm:text-caption font-semibold text-accent-strong hover:bg-accent-soft/70 hover:underline"
                 >
                   {t.settings.aiFix}
                 </Link>
@@ -724,7 +725,7 @@ export function ModelSettings() {
                 <button
                   type="button"
                   onClick={() => setWizardOpen(true)}
-                  className="text-caption font-medium text-accent-strong hover:underline"
+                  className="-mr-2 inline-flex min-h-11 sm:min-h-8 items-center rounded-md px-3 sm:px-2 text-ui sm:text-caption font-semibold text-accent-strong hover:bg-accent-soft/70 hover:underline"
                 >
                   {t.settings.aiFix}
                 </button>

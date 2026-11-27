@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 import clsx from "clsx";
@@ -12,6 +12,7 @@ import {
   Mic,
   Shield,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   TextInput,
   Users,
@@ -21,6 +22,7 @@ import {
 import t from "../../locales/zh-CN.json";
 import { AvatarSettingsPanel } from "./avatar-settings";
 import { LearnerProfileSettings } from "./learner-profile-settings";
+import { MobileAccessCard } from "./mobile-access-card";
 import { ModelSettings } from "./models";
 import { SecuritySettings } from "./security";
 import { MicAndRecognitionSection, TutorVoiceSection } from "./voice-settings";
@@ -30,6 +32,7 @@ export const SETTINGS_SECTIONS = [
   { id: "tutor", label: t.settings.nav.tutor, icon: Volume2 },
   { id: "ai", label: t.settings.nav.ai, icon: Sparkles },
   { id: "voice", label: t.settings.nav.voice, icon: Mic },
+  { id: "mobile", label: t.settings.nav.mobile, icon: Smartphone },
   { id: "privacy", label: t.settings.nav.privacy, icon: Shield },
   { id: "advanced", label: t.settings.nav.advanced, icon: SlidersHorizontal },
 ] as const;
@@ -40,6 +43,7 @@ const HASH_REDIRECTS: Record<string, SettingsSectionId> = {
   "#me": "me",
   "#models": "ai",
   "#voice": "voice",
+  "#mobile": "mobile",
   "#avatar": "advanced",
   "#security": "privacy",
   "#data": "privacy",
@@ -200,28 +204,38 @@ function UsageCard() {
 
 export default function Settings() {
   const { section = "me" } = useParams();
+  const navRef = useRef<HTMLElement>(null);
   const active = SETTINGS_SECTIONS.find((item) => item.id === section);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || window.innerWidth >= 768) return;
+    const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    current?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, [active?.id]);
+
   if (!active) return <Navigate to="/settings/me" replace />;
 
   return (
-    <div className="grid gap-6 py-6 pb-12 sm:py-8" data-testid={`settings-section-${active.id}`}>
-      <header className="cs-hero-stage cs-enter-1 rounded-xl p-5 sm:p-6">
-        <div className="flex items-start gap-3.5">
-          <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-strong shadow-1">
-            <SlidersHorizontal size={19} aria-hidden="true" />
+    <div className="grid gap-4 py-4 pb-10 sm:gap-6 sm:py-8 sm:pb-12" data-testid={`settings-section-${active.id}`}>
+      <header className="cs-hero-stage cs-enter-1 rounded-xl p-4 sm:p-6">
+        <div className="flex items-center sm:items-start gap-3">
+          <span className="inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-strong shadow-1">
+            <SlidersHorizontal size={18} aria-hidden="true" />
           </span>
-          <div className="grid gap-1">
-            <h1 className="text-headline font-semibold text-fg-primary">{t.settings.heading}</h1>
-            <p className="text-body text-fg-secondary">{t.settings.lead}</p>
+          <div className="grid gap-0.5 sm:gap-1">
+            <h1 className="text-title sm:text-headline font-semibold text-fg-primary">{t.settings.heading}</h1>
+            <p className="text-ui sm:text-body text-fg-secondary">{t.settings.lead}</p>
           </div>
         </div>
       </header>
 
-      <div className="grid items-start gap-6 md:grid-cols-[224px_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 md:gap-6 md:grid-cols-[224px_minmax(0,1fr)]">
         <nav
+          ref={navRef}
           aria-label={t.settings.heading}
           data-testid="settings-nav"
-          className="flex gap-1.5 overflow-x-auto pb-1 md:sticky md:top-20 md:grid md:gap-1 md:overflow-visible md:rounded-xl md:border md:border-line-subtle md:bg-surface-card/85 md:p-2 md:shadow-1 md:backdrop-blur-sm"
+          className="cs-no-scrollbar sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-sticky -mx-3.5 flex gap-1.5 overflow-x-auto border-b border-line-subtle/80 bg-surface-page/94 px-3.5 py-2 backdrop-blur-md md:static md:top-20 md:mx-0 md:grid md:gap-1 md:overflow-visible md:rounded-xl md:border md:border-line-subtle md:bg-surface-card/85 md:p-2 md:shadow-1 md:backdrop-blur-sm"
         >
           {SETTINGS_SECTIONS.map((item) => {
             const Icon = item.icon;
@@ -232,10 +246,10 @@ export default function Settings() {
                 to={`/settings/${item.id}`}
                 aria-current={current ? "page" : undefined}
                 className={clsx(
-                  "inline-flex min-h-10 shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-ui font-medium transition-[background-color,color,box-shadow] duration-fast ease-out",
+                  "inline-flex min-h-11 md:min-h-10 shrink-0 items-center gap-2 rounded-full md:rounded-lg px-3.5 md:px-3 py-2 text-ui font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-fast ease-out",
                   current
                     ? "bg-accent-soft text-accent-strong font-semibold shadow-1 ring-1 ring-accent/20"
-                    : "text-fg-secondary hover:bg-surface-sunken hover:text-fg-primary",
+                    : "border border-line-subtle/70 bg-surface-card/80 text-fg-secondary hover:bg-surface-sunken hover:text-fg-primary md:border-transparent md:bg-transparent",
                 )}
               >
                 <span
@@ -257,6 +271,7 @@ export default function Settings() {
           {active.id === "tutor" ? <TutorVoiceSection /> : null}
           {active.id === "ai" ? <ModelSettings /> : null}
           {active.id === "voice" ? <MicAndRecognitionSection /> : null}
+          {active.id === "mobile" ? <MobileAccessCard /> : null}
           {active.id === "privacy" ? (
             <div className="grid gap-5">
               <PrivacyDataCard />

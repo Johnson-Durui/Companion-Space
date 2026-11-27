@@ -54,7 +54,7 @@ export function SegmentedControl<T extends string = string>({
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={clsx(
-        "inline-flex items-center gap-1 rounded-md border border-line-subtle bg-surface-sunken p-1",
+        "cs-no-scrollbar inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-md border border-line-subtle bg-surface-sunken p-1",
         className,
       )}
     >
@@ -71,9 +71,11 @@ export function SegmentedControl<T extends string = string>({
             data-segment-value={option.value}
             onClick={() => onValueChange(option.value)}
             className={clsx(
-              "inline-flex items-center justify-center rounded-sm font-medium whitespace-nowrap select-none",
+              "inline-flex shrink-0 items-center justify-center rounded-sm font-medium whitespace-nowrap select-none",
               "transition-[background-color,color,box-shadow,border-color] duration-fast ease-out",
-              size === "sm" ? "min-h-7 px-2.5 text-caption" : "min-h-8 px-3 text-ui",
+              size === "sm"
+                ? "min-h-9 px-2.5 text-caption sm:min-h-7"
+                : "min-h-10 px-2.5 text-caption sm:min-h-8 sm:px-3 sm:text-ui",
               selected
                 ? "border border-accent bg-surface-card text-accent-strong shadow-1"
                 : "border border-transparent text-fg-secondary hover:text-fg-primary",

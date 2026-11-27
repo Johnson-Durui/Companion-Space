@@ -32,8 +32,10 @@ export function Stepper({
     <ol
       aria-label={ariaLabel}
       className={clsx(
-        "flex items-center gap-1.5 overflow-x-auto",
-        compact ? "py-0.5" : "w-full justify-between gap-2",
+        "cs-no-scrollbar flex items-center overflow-x-auto",
+        compact
+          ? "w-full justify-between gap-0.5 py-0.5 sm:w-auto sm:justify-start sm:gap-1.5"
+          : "w-full justify-between gap-2",
         className,
       )}
     >
@@ -45,8 +47,8 @@ export function Stepper({
             <span
               aria-hidden="true"
               className={clsx(
-                "inline-flex shrink-0 items-center justify-center rounded-full text-caption font-semibold transition-colors duration-fast ease-out",
-                compact ? "h-6 w-6" : "h-7 w-7",
+                "inline-flex shrink-0 items-center justify-center rounded-full text-[10px] sm:text-caption font-semibold transition-colors duration-fast ease-out",
+                compact ? "h-[18px] w-[18px] sm:h-6 sm:w-6" : "h-7 w-7",
                 step.status === "done"
                   ? "bg-ok text-on-accent"
                   : isCurrent
@@ -57,9 +59,9 @@ export function Stepper({
               )}
             >
               {step.status === "done" ? (
-                <Check size={14} strokeWidth={2.4} />
+                <Check size={11} strokeWidth={2.5} className="sm:h-3.5 sm:w-3.5" />
               ) : step.status === "waiting" ? (
-                <Clock size={13} />
+                <Clock size={11} className="sm:h-[13px] sm:w-[13px]" />
               ) : (
                 index + 1
               )}
@@ -67,7 +69,9 @@ export function Stepper({
             <span className="grid min-w-0 text-left">
               <span
                 className={clsx(
-                  compact ? "whitespace-nowrap text-caption sm:text-ui" : "truncate text-caption sm:text-ui",
+                  compact
+                    ? "whitespace-nowrap text-[11px] leading-tight sm:text-ui"
+                    : "truncate text-caption sm:text-ui",
                   isCurrent
                     ? "font-semibold text-fg-primary"
                     : step.status === "done"
@@ -90,14 +94,17 @@ export function Stepper({
             data-step={step.id}
             data-status={step.status}
             aria-current={isCurrent ? "step" : undefined}
-            className={clsx("flex items-center gap-1.5", !compact && "min-w-0 flex-1 last:flex-none")}
+            className={clsx(
+              "flex items-center",
+              compact ? "gap-0.5 sm:gap-1.5" : "min-w-0 flex-1 gap-1.5 last:flex-none",
+            )}
           >
             {clickable ? (
               <button
                 type="button"
                 onClick={() => onSelect?.(step.id)}
                 className={clsx(
-                  "inline-flex min-h-10 items-center gap-2 rounded-md px-2 py-1 transition-colors duration-fast ease-out hover:bg-surface-sunken",
+                  "inline-flex min-h-10 items-center gap-1 rounded-md px-0.5 py-1 transition-colors duration-fast ease-out hover:bg-surface-sunken sm:gap-2 sm:px-2",
                   isCurrent && "bg-accent-soft/60",
                 )}
               >
@@ -106,7 +113,7 @@ export function Stepper({
             ) : (
               <span
                 className={clsx(
-                  "inline-flex min-h-9 items-center gap-2 rounded-md px-1.5 py-1",
+                  "inline-flex min-h-9 items-center gap-1 rounded-md px-0.5 py-1 sm:gap-2 sm:px-1.5",
                   step.disabled && "opacity-70",
                 )}
               >
@@ -118,7 +125,7 @@ export function Stepper({
                 aria-hidden="true"
                 className={clsx(
                   "h-px shrink-0",
-                  compact ? "w-4 sm:w-6" : "hidden sm:block flex-1 min-w-3",
+                  compact ? "w-1.5 sm:w-6" : "hidden sm:block flex-1 min-w-3",
                   step.status === "done" ? "bg-ok/60" : "bg-line-subtle",
                 )}
               />

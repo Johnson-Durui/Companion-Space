@@ -88,6 +88,7 @@ function pageTitleFor(pathname: string, search: string): string {
   if (matchPath("/settings/tutor", pathname)) return titles.settingsTutor;
   if (matchPath("/settings/ai", pathname)) return titles.settingsAi;
   if (matchPath("/settings/voice", pathname)) return titles.settingsVoice;
+  if (matchPath("/settings/mobile", pathname)) return titles.settingsMobile;
   if (matchPath("/settings/privacy", pathname)) return titles.settingsPrivacy;
   if (matchPath("/settings/advanced", pathname)) return titles.settingsAdvanced;
   if (matchPath("/settings", pathname)) return titles.settings;
@@ -257,3 +258,14 @@ createRoot(document.getElementById("root")!).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+
+if (
+  import.meta.env.PROD &&
+  typeof window !== "undefined" &&
+  window.isSecureContext &&
+  "serviceWorker" in navigator
+) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined);
+  });
+}

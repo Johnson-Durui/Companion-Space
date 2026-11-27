@@ -1,9 +1,18 @@
 /* StageShell layout styles — pure semantic tokens, zero hex literals */
 
+html:has(.cs-stage-shell),
+body:has(.cs-stage-shell) {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .cs-stage-shell {
   display: grid;
   grid-template-rows: 48px minmax(0, 1fr) 76px;
   height: 100dvh;
+  max-height: 100dvh;
   width: 100%;
   overflow: hidden;
   background-color: var(--surface-page);
@@ -128,7 +137,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: clamp(14px, 2.2vw, 28px);
+  padding-block: clamp(6px, 1dvh, 12px);
+  padding-inline: clamp(14px, 2.2vw, 28px);
   background-color: var(--surface-page);
   color: var(--text-primary);
 }
@@ -249,7 +259,14 @@
 /* Mobile (< 768px) dual-mode video-call classroom layout (§5.6.13, I15) */
 @media (max-width: 767px) {
   .cs-stage-shell {
-    grid-template-rows: 48px minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100dvh;
+  }
+
+  .cs-stage-topbar {
+    min-height: calc(48px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+    padding-inline: 10px;
   }
 
   .cs-stage-main {
@@ -300,16 +317,21 @@
 
   .cs-stage-shell[data-mobile-view="board"] .cs-stage-left,
   .cs-stage-shell[data-mobile-view="board"] .cs-stage-left[data-text-mode="true"] {
-    position: absolute;
-    top: 10px;
-    left: 14px;
-    z-index: var(--z-sticky);
-    width: 86px;
-    min-width: 86px;
-    max-width: 86px;
-    height: 152px;
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-3);
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: var(--z-overlay);
+    width: 0;
+    height: 0;
+    min-width: 0;
+    max-width: none;
+    overflow: visible;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  .cs-stage-shell[data-mobile-view="board"] .cs-stage-left > * {
+    pointer-events: auto;
   }
 
   .cs-stage-shell[data-mobile-view="board"] .cs-stage-left .tvb-frame.tvb-stage-fill {
@@ -318,6 +340,7 @@
     height: 152px;
     aspect-ratio: 9 / 16;
     border-radius: var(--radius-md);
+    box-shadow: var(--shadow-3);
   }
 
   .cs-stage-shell[data-mobile-view="board"] .cs-stage-left .tvb-top-bar {
@@ -425,8 +448,8 @@
 .cs-board-paper table {
   width: 100%;
   border-collapse: collapse;
-  margin-block: 10px;
-  font-size: 0.9375rem;
+  margin-block: 2px;
+  font-size: 0.8125rem;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -434,7 +457,8 @@
 
 .cs-board-paper th,
 .cs-board-paper td {
-  padding: 8px 12px;
+  padding: 3px 8px;
+  line-height: 1.3;
   border-bottom: 1px solid var(--border-subtle);
   border-inline-end: 1px solid var(--border-subtle);
   text-align: left;

@@ -62,20 +62,20 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
           {t.app.skip}
         </a>
 
-        <header className="sticky top-0 z-sticky border-b border-line-subtle/80 bg-surface-card/82 backdrop-blur-xl">
-          <div className="mx-auto grid min-h-16 max-w-[1220px] grid-cols-[1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 md:px-8">
+        <header className="sticky top-0 z-sticky border-b border-line-subtle/80 bg-surface-card/86 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+          <div className="mx-auto grid min-h-14 md:min-h-16 max-w-[1220px] grid-cols-[1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-2.5 md:gap-4 px-3.5 md:px-8">
             <Link
               to="/"
-              className="group inline-flex items-center gap-3 justify-self-start min-h-10"
+              className="group inline-flex items-center gap-2.5 sm:gap-3 justify-self-start min-h-11"
             >
               <span className="inline-flex rounded-md p-0.5 ring-1 ring-accent/20 transition-transform duration-fast group-hover:scale-[1.03]">
-                <BrandMark size={34} />
+                <BrandMark size={32} className="sm:h-[34px] sm:w-[34px]" />
               </span>
               <span className="grid leading-tight">
-                <strong className="text-body font-semibold tracking-wide text-fg-primary">
+                <strong className="text-ui sm:text-body font-semibold tracking-wide text-fg-primary">
                   {t.app.name}
                 </strong>
-                <small className="text-caption text-fg-secondary">
+                <small className="hidden min-[390px]:block text-caption text-fg-secondary">
                   {t.richUi.studioSubtitle}
                 </small>
               </span>
@@ -112,7 +112,7 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
               })}
             </nav>
 
-            <div className="flex items-center justify-end gap-2.5 justify-self-end min-w-0">
+            <div className="flex items-center justify-end gap-2 sm:gap-2.5 justify-self-end min-w-0">
               {aiReady ? (
                 <span
                   data-testid="readiness-indicator"
@@ -127,9 +127,11 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
                   to="/settings/ai"
                   data-testid="readiness-indicator"
                   data-ready="false"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-warn/35 bg-warn-soft px-3 text-caption font-medium text-warn-text whitespace-nowrap shadow-1 transition-colors duration-fast ease-out hover:bg-warn-soft/80"
+                  aria-label={t.app.aiNotReady}
+                  className="inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 rounded-full border border-warn/35 bg-warn-soft px-2.5 sm:px-3 text-caption font-semibold text-warn-text whitespace-nowrap shadow-1 transition-colors duration-fast ease-out hover:bg-warn-soft/80"
                 >
                   <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-warn" />
+                  <span className="sm:hidden">{t.app.aiNotReadyShort}</span>
                   <span className="hidden sm:inline">{t.app.aiNotReady}</span>
                 </Link>
               )}
@@ -138,7 +140,7 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
                   to="/tutors"
                   data-testid="header-tutor-chip"
                   aria-label={`${t.tutorsGallery.currentTeacher}：${tutor.name}`}
-                  className="inline-flex rounded-full transition-transform duration-fast hover:scale-[1.02] active:scale-[0.98]"
+                  className="inline-flex min-h-11 sm:min-h-9 items-center rounded-full transition-transform duration-fast hover:scale-[1.02] active:scale-[0.98]"
                 >
                   <TutorChip
                     name={tutor.name}
@@ -153,7 +155,7 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
 
         <main
           id="main"
-          className="mx-auto w-full min-w-0 max-w-[1220px] flex-1 px-4 pb-20 md:px-8 md:pb-10"
+          className="mx-auto w-full min-w-0 max-w-[1220px] flex-1 px-3.5 sm:px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:px-8 md:pb-10"
         >
           <div key={location.pathname} className="cs-route-enter min-w-0">
             {children}
@@ -169,8 +171,9 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
         </footer>
 
         <nav
+          data-testid="mobile-tab-bar"
           aria-label={`${t.app.name}导航`}
-          className="fixed inset-x-0 bottom-0 z-dock flex md:hidden items-center justify-around border-t border-line-subtle bg-surface-card/92 px-2 py-1 backdrop-blur-xl pb-[max(0.25rem,env(safe-area-inset-bottom))]"
+          className="fixed inset-x-0 bottom-0 z-dock flex md:hidden items-center justify-around gap-1 border-t border-line-subtle/90 bg-surface-card/95 px-2 pt-1.5 backdrop-blur-xl shadow-[0_-4px_16px_rgb(16_24_32/0.06)] pb-[max(0.35rem,env(safe-area-inset-bottom))]"
         >
           {DESK_NAV.map(({ to, label, icon: Icon }) => {
             const active = navActive(to, location.pathname);
@@ -180,20 +183,26 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
                 to={to}
                 aria-current={active ? "page" : undefined}
                 className={clsx(
-                  "flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-caption transition-colors duration-fast ease-out",
+                  "relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-caption transition-colors duration-fast ease-out active:scale-[0.97]",
                   active
-                    ? "bg-accent-soft/75 font-semibold text-accent-strong"
+                    ? "bg-accent-soft/80 font-semibold text-accent-strong"
                     : "font-medium text-fg-secondary",
                 )}
               >
-                <Icon size={19} strokeWidth={active ? 2.1 : 1.85} aria-hidden="true" />
+                {active ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0.5 h-0.5 w-6 rounded-full bg-accent"
+                  />
+                ) : null}
+                <Icon size={20} strokeWidth={active ? 2.2 : 1.85} aria-hidden="true" />
                 <span>{label}</span>
               </Link>
             );
           })}
         </nav>
       </div>
-      <Toaster />
+      <Toaster mobileBottomOffset />
     </TooltipProvider>
   );
 }

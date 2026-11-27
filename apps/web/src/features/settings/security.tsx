@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, bodyOf, charactersKey, sessionKey, type Character, type SessionStatus } from "../../app/api";
 import { Loading, Problem } from "../../app/ui";
@@ -12,16 +12,134 @@ import {
   ConfirmDialog,
   Field,
   SecretInput,
+  Smartphone,
+  Spinner,
+  TextInput,
   TutorAvatar,
   useTransientSaved,
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
 import { resolveCharacterStill } from "../characters/video-config";
 
+async function submitMobilePair(body: { pin?: string; token?: string }): Promise<SessionStatus> {
+  return bodyOf(await api.POST("/api/v2/session/pair", { body }));
+}
+
+function PairMobileScreen() {
+  const queryClient = useQueryClient();
+  const [pin, setPin] = useState("");
+  const [autoPairing, setAutoPairing] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return Boolean(new URLSearchParams(window.location.search).get("pair")?.trim());
+  });
+  const autoTriedRef = useRef(false);
+
+  const pairMutation = useMutation({
+    mutationFn: submitMobilePair,
+    onSuccess: (status) => {
+      setPin("");
+      setAutoPairing(false);
+      queryClient.setQueryData(sessionKey, status);
+    },
+    onError: () => {
+      setAutoPairing(false);
+    },
+  });
+
+  useEffect(() => {
+    if (autoTriedRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("pair")?.trim();
+    if (!token) return;
+    autoTriedRef.current = true;
+    // Strip one-time pairing token from URL immediately so it never lingers in history
+    params.delete("pair");
+    const nextSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+    window.history.replaceState(null, "", cleanUrl);
+    pairMutation.mutate({ token });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const digits = pin.replace(/\D/g, "").slice(0, 6);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (digits.length !== 6) return;
+    pairMutation.mutate({ pin: digits });
+  }
+
+  return (
+    <FocusShell
+      flowName={t.app.name}
+      exitTo="/"
+      exitLabel={t.app.refresh}
+      onExit={() => window.location.reload()}
+    >
+      <div className="mx-auto grid max-w-md py-6 sm:py-10" data-testid="pair-screen">
+        <Card padding="lg" className="grid gap-5">
+          <div className="grid justify-items-center gap-3 text-center">
+            <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong shadow-1">
+              <Smartphone size={28} aria-hidden="true" />
+            </span>
+            <div className="grid gap-1">
+              <h1 className="text-headline font-semibold text-fg-primary">{t.mobileAccess.pairTitle}</h1>
+              <p className="text-body text-fg-secondary">{t.mobileAccess.pairHint}</p>
+            </div>
+          </div>
+
+          {autoPairing && pairMutation.isPending ? (
+            <div className="grid justify-items-center gap-3 py-4 text-center" role="status">
+              <Spinner size={24} />
+              <p className="text-ui font-medium text-fg-secondary">{t.mobileAccess.pairingAuto}</p>
+              <Button variant="ghost" size="sm" onClick={() => setAutoPairing(false)}>
+                {t.mobileAccess.pairManualToggle}
+              </Button>
+            </div>
+          ) : (
+            <form className="grid gap-4" onSubmit={handleSubmit}>
+              <Field label={t.mobileAccess.pairPinLabel} required>
+                <TextInput
+                  name="pin"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  placeholder={t.mobileAccess.pairPinPlaceholder}
+                  value={digits}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  className="text-center font-mono text-headline tracking-[0.35em]"
+                  required
+                  autoFocus
+                />
+              </Field>
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                className="w-full min-h-12"
+                pending={pairMutation.isPending}
+                disabled={digits.length !== 6}
+              >
+                {t.mobileAccess.pairSubmit}
+              </Button>
+            </form>
+          )}
+
+          {pairMutation.isError ? <Problem error={pairMutation.error} /> : null}
+
+          <p className="text-center text-caption text-fg-tertiary">{t.mobileAccess.lanHint}</p>
+        </Card>
+      </div>
+    </FocusShell>
+  );
+}
+
 export function UnlockSession({ session }: { session: SessionStatus }) {
   const queryClient = useQueryClient();
   const [skipOpen, setSkipOpen] = useState(false);
   const [password, setPassword] = useState("");
+  const pairingRequired = session.state === "pairing_required";
   const migration = session.state === "migration_required";
   const cachedCharacters = queryClient.getQueryData<Character[]>(charactersKey);
   const cachedTeacher = cachedCharacters?.[0] ?? null;
@@ -37,6 +155,10 @@ export function UnlockSession({ session }: { session: SessionStatus }) {
       queryClient.setQueryData(sessionKey, status);
     },
   });
+
+  if (pairingRequired) {
+    return <PairMobileScreen />;
+  }
   function unlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     action.mutate(password, { onSettled: () => setPassword("") });

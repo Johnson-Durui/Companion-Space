@@ -39,7 +39,7 @@ export function UnsavedBar({
       role="status"
       aria-live="polite"
       data-testid="unsaved-bar"
-      className="cs-toast-item sticky bottom-4 z-sticky mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/35 bg-surface-overlay px-4 py-3 shadow-2"
+      className="cs-toast-item sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-sticky mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/35 bg-surface-overlay px-4 py-3 shadow-2"
     >
       <span className="text-ui font-medium text-fg-primary">{message}</span>
       <div className="flex items-center gap-2">

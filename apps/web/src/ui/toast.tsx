@@ -149,14 +149,19 @@ function ToastCard({ item }: { item: ToastItem }) {
   );
 }
 
-export function Toaster() {
+export function Toaster({ mobileBottomOffset = false }: { mobileBottomOffset?: boolean } = {}) {
   const active = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   if (active.length === 0) return null;
 
   return (
     <div
       aria-label="通知"
-      className="pointer-events-none fixed inset-x-0 bottom-5 z-toast flex flex-col items-end gap-2 px-4 sm:right-5 sm:left-auto"
+      className={clsx(
+        "pointer-events-none fixed inset-x-0 z-toast flex flex-col items-end gap-2 px-4 sm:right-5 sm:left-auto",
+        mobileBottomOffset
+          ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5"
+          : "bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-5",
+      )}
     >
       {active.map((item) => (
         <ToastCard key={item.id} item={item} />

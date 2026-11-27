@@ -14,6 +14,11 @@
     margin: 0;
     color: var(--text-primary);
     background-color: var(--surface-page);
+    overscroll-behavior-x: none;
+  }
+
+  :where(button, a) {
+    -webkit-tap-highlight-color: transparent;
   }
 
   [data-surface="stage"] {
@@ -188,6 +193,14 @@
     to {
       opacity: 1;
     }
+  }
+
+  .cs-no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .cs-no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 
   .cs-route-enter {
