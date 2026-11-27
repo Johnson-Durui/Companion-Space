@@ -1581,6 +1581,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/session/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pair Mobile Session */
+        post: operations["pair_mobile_session_api_v2_session_pair_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/session/skip-migration": {
         parameters: {
             query?: never;
@@ -1696,6 +1713,57 @@ export interface paths {
         /** Set Password */
         put: operations["set_password_api_v2_settings_security_password_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/system/mobile-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Mobile Access */
+        get: operations["get_mobile_access_api_v2_system_mobile_access_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/system/mobile-access/revoke-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Mobile Sessions */
+        post: operations["revoke_mobile_sessions_api_v2_system_mobile_access_revoke_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/system/mobile-access/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rotate Mobile Pairing */
+        post: operations["rotate_mobile_pairing_api_v2_system_mobile_access_rotate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2727,6 +2795,15 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** LaunchCommands */
+        LaunchCommands: {
+            /** Posix */
+            posix: string;
+            /** Powershell */
+            powershell: string;
+            /** Windows */
+            windows: string;
+        };
         /** @enum {string} */
         LearnerLevel: "junior" | "senior" | "undergrad" | "postgrad_exam" | "self_study";
         /** LearnerProfile */
@@ -2940,7 +3017,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "ready" | "locked" | "migration_required";
+            state: "ready" | "locked" | "migration_required" | "pairing_required";
             /** Warning */
             warning: string | null;
         };
@@ -3091,6 +3168,38 @@ export interface components {
              * @default 1
              */
             count: number;
+        };
+        /** MobileAccessStatus */
+        MobileAccessStatus: {
+            /** Active Mobile Sessions */
+            active_mobile_sessions: number;
+            /** Base Url */
+            base_url: string | null;
+            /** Bind Host */
+            bind_host: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Expires In Seconds */
+            expires_in_seconds: number;
+            /** Is Https */
+            is_https: boolean;
+            /** Lan Candidates */
+            lan_candidates: string[];
+            /** Lan Ip */
+            lan_ip: string | null;
+            launch_commands: components["schemas"]["LaunchCommands"];
+            /** Mic Requires Https Note */
+            mic_requires_https_note: boolean;
+            /** Pair Pin */
+            pair_pin: string | null;
+            /** Pair Url */
+            pair_url: string | null;
+            /** Pairing Locked */
+            pairing_locked: boolean;
+            /** Port */
+            port: number;
+            /** Qr Modules */
+            qr_modules: string[];
         };
         /** ModelList */
         ModelList: {
@@ -3252,6 +3361,13 @@ export interface components {
             quality: number;
             /** Source */
             source: string;
+        };
+        /** PairMobileRequest */
+        PairMobileRequest: {
+            /** Pin */
+            pin?: string | null;
+            /** Token */
+            token?: string | null;
         };
         /** Persona */
         Persona: {
@@ -3723,6 +3839,11 @@ export interface components {
             /** Stage */
             stage: string;
         };
+        /** RevokeMobileSessionsResponse */
+        RevokeMobileSessionsResponse: {
+            /** Revoked */
+            revoked: number;
+        };
         /** RoleAssignment */
         RoleAssignment: {
             /** Connection Id */
@@ -4158,7 +4279,7 @@ export interface components {
             title: string;
         };
         /** @enum {string} */
-        TutorThemeId: "default" | "xuechuan" | "shenyan" | "lanyue" | "chutang" | "qingheng" | "lanyin" | "neutral";
+        TutorThemeId: "default" | "xuechuan" | "shenyan" | "lanyue" | "chutang" | "qingheng" | "lanyin" | "lingyao" | "xiaxingye" | "guqingyan" | "tangling" | "lumian" | "sufeiyu" | "neutral";
         /** TutorUpdate */
         TutorUpdate: {
             /** Address User As */
@@ -8205,6 +8326,39 @@ export interface operations {
             };
         };
     };
+    pair_mobile_session_api_v2_session_pair_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairMobileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalSessionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     skip_migration_api_v2_session_skip_migration_post: {
         parameters: {
             query?: never;
@@ -8484,6 +8638,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocalSessionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mobile_access_api_v2_system_mobile_access_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobileAccessStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_mobile_sessions_api_v2_system_mobile_access_revoke_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeMobileSessionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_mobile_pairing_api_v2_system_mobile_access_rotate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobileAccessStatus"];
                 };
             };
             /** @description Validation Error */

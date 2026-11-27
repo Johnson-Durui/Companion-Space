@@ -206,3 +206,13 @@
   - 支持多端一键收进笔记（`note_id="quick"` 自动落入最近或默认笔记本，覆盖课堂白板 `BoardBlock`、教材伴读与「问一题」推导步骤）。
   - 「请老师补易错点」（`POST /api/v2/courses/{id}/notes/{nid}/suggest`，模板 `analysis/note_suggest`）严格**只读不改库**，在前端以 Diff 卡片展示理由与预览块，仅当学生显式点击「采纳插入」时才追加到笔记，点击「忽略」零修改。
   - 支持任意笔记积木一键转为 FSRS 闪卡（写入 `review_cards(kind='flashcard', state='pending')` 接入现有复习队列）以及导出带原页引用的 Markdown（`.md`）与 Anki TSV（`.tsv`）。
+
+## 手机适配版与局域网安全配对决定（2026-11-26）
+
+- **显式开启局域网模式，严守默认回环红线**：默认启动（`start.ps1` / `start.sh` 无参数）继续严格仅绑定 `127.0.0.1:8000`、`SameSite=Strict` 并拒绝所有局域网请求；仅在显式传入 `-Mobile` / `-Lan` / `--mobile` / `--lan` 或设置 `COMPANION_LAN_ACCESS=1` 时监听 `0.0.0.0` 并启用局域网配对（可选 `-TlsCert`/`-TlsKey` 或 `--tls-cert`/`--tls-key` 启用 HTTPS）。同时对 HTTP 与 WebSocket 实施 RFC1918 私有网段 + `.local` mDNS + 同源 Origin 校验，阻断公网暴露与 DNS Rebinding。
+- **零数据库迁移的手机一次性配对与独立吊销**：`POST /api/v2/session/bootstrap` 对未配对局域网设备返回 `state="pairing_required"`（不发 Cookie、不触碰 Vault）；`POST /api/v2/session/pair` 支持 256-bit 一次性扫码令牌（`?pair=`，前端配对后立即从 URL 历史抹除）与 6 位数字 PIN（10 分钟 TTL、5 次错误触发 `429 pairing_rate_limited`、主密码锁定时返回 `423 vault_locked` 且不消耗配对码）。配对成功后签发 `mobile:` 前缀会话与局域网 `SameSite=Lax` HttpOnly Cookie，使 `POST /api/v2/system/mobile-access/revoke-sessions` 可精准一键吊销全部手机会话及关联 WS 票据而不影响电脑桌面端；配对码查看/刷新/吊销及主密码变更接口全部强制仅限本机回环调用。
+- **零外部依赖纯 Python QR 编码器与安全轻量 PWA**：在 `services/api/app/services/qr_svg.py` 实现零第三方依赖的 ISO 18004 QR 矩阵编码（Version 1–10、ECC-M、GF(256) RS 与 8-mask 评分），由前端 `/settings/mobile` 直接渲染清晰内联 `<svg>`；前端补齐 `manifest.webmanifest`（`standalone`）、`viewport-fit=cover`、192/512/maskable 图标、跟随老师主题与暗色课堂同步的 `<meta name="theme-color">` 与 `public/sw.js`（由 FastAPI 显式以正确 MIME、`Cache-Control: no-store` 与 `Service-Worker-Allowed: /` 托管；**严禁缓存 `/api/*`、`/ws`、`/static/*` 与认证接口**，页面导航采用 network-first 防止旧版本滞留）。
+- **手机端课堂、拍题与全站触控契约**：
+  - 课堂在 `lobby`/`paused`/`connecting`/`reconnecting`/`failed` 等存在遮罩相位下锁定移动端 `teacher` 视图，消除 86px 悬浮小窗挤爆开场按钮；白板模式 9:16 悬浮小窗改由 `classroom.tsx` 使用 `PointerEvent` 实现单指拖拽与四角磁吸（`< 8px` 轻点回老师全屏、`≥ 8px` 拖拽吸附，默认避让函数图左侧坐标轴），与 `stage-shell.css` 零冲突协同。
+  - 局域网明文 HTTP 受浏览器安全上下文限制无法打开 `getUserMedia` 麦克风时，前端主动检测 `window.isSecureContext` 并给出清晰友好提示引导打字/快捷点选作答，绝不抛出未处理报错。
+  - `< 640px` 弹窗统一转为 `max-h-[92dvh]` 底部抽屉确保连接向导等长表单完整可滚；「问一题」新增 `<input accept="image/*" capture="environment">` 后置相机拍题与相册双入口；教材伴读改粘性三段切换（正文 / 伴读提问 / 随堂小测）与选区浮条，确保 `360×780` 首屏直见教材正文；全站高频交互按钮与参数化函数图滑块统一满足 `≥ 44px` 触控热区且在 `360×780` / `390×844` / `430×932` 下保持 0 水平溢出。

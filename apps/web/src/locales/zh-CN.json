@@ -8,6 +8,7 @@
     "diagnostics": "测试对话",
     "local": "只在本机运行",
     "aiNotReady": "还差连接 AI 服务",
+    "aiNotReadyShort": "待连 AI",
     "skip": "跳到主要内容",
     "loading": "正在打开伴学空间…",
     "error": "打开失败，稍后再试。",
@@ -49,6 +50,7 @@
       "settingsAi": "设置 · AI 服务",
       "settingsVoice": "设置 · 麦克风与识别",
       "settingsPrivacy": "设置 · 隐私与数据",
+      "settingsMobile": "设置 · 手机连接",
       "settingsAdvanced": "设置 · 高级",
       "diagnostics": "测试对话",
       "notFound": "这一页不存在"
@@ -574,6 +576,7 @@
       "tutor": "老师与声音",
       "ai": "AI 服务",
       "voice": "麦克风与识别",
+      "mobile": "手机连接",
       "privacy": "隐私与数据",
       "advanced": "高级"
     },
@@ -849,6 +852,11 @@
     "locate": "从这一行开始没跟上",
     "more": "更多",
     "latency": "到首个声音",
+    "micInsecureTitle": "当前连接不支持手机麦克风",
+    "micInsecureBody": "局域网 HTTP 受浏览器限制无法开麦，请改用打字或点选作答。",
+    "micHoldingHint": "正在收音，松开发送",
+    "pipDragHint": "可拖动调整位置，轻点恢复老师大屏",
+    "volumeShort": "音量",
     "stages": {
       "opening": "开场",
       "teaching": "讲解",
@@ -1053,7 +1061,11 @@
     "note_block_type_invalid": "不支持的笔记积木类型。",
     "note_block_content_required": "笔记内容不能为空。",
     "note_block_not_found": "未找到这条笔记积木。",
-    "note_suggest_failed": "老师暂时没能生成补充建议，请稍后再试。"
+    "note_suggest_failed": "老师暂时没能生成补充建议，请稍后再试。",
+    "lan_access_disabled": "局域网手机连接未开启，请先用手机模式启动服务。",
+    "lan_origin_denied": "仅允许本机局域网内的设备访问此页面。",
+    "pairing_code_invalid": "配对码无效或已过期，请在电脑端刷新后重试。",
+    "pairing_rate_limited": "输错次数过多，当前配对码已失效，请在电脑端刷新。"
   },
   "speech": {
     "unavailable": "声音暂时用不了",
@@ -1235,6 +1247,8 @@
     "mapNeedSetupHint": "先让老师认识你，课会按你的情况来讲。",
     "mapGoSetup": "去准备",
     "mapStudyPoint": "学这个知识点（会插到今天）",
+    "mapBrowsePoints": "切换知识点",
+    "mapPointsDrawerTitle": "选择知识点",
     "stageLabels": {
       "needs_materials": "还差资料",
       "analyzing": "老师正在读资料",
@@ -1412,7 +1426,7 @@
     "tabs": {
       "about": "认识 TA",
       "persona": "调整人设",
-      "assets": "形象与素材（高级）"
+      "assets": "形象与素材"
     },
     "tagline": "一词气质",
     "taglinePlaceholder": "例如：清新温暖、沉稳果断",
@@ -1659,7 +1673,11 @@
     "mimicAnswer": "参考答案：{answer}",
     "mimicSolution": "解析",
     "saveToNote": "收进笔记",
-    "savedToNote": "已收进笔记"
+    "savedToNote": "已收进笔记",
+    "takePhoto": "拍照问这题",
+    "chooseFromAlbum": "从相册选图",
+    "retakePhoto": "重拍",
+    "cameraHint": "可直接拍下作业或试卷，也可以从相册选截图"
   },
   "memory": {
     "courseHeading": "老师记住的你",
@@ -1728,7 +1746,13 @@
     "quickQuizWrong": "这道还没稳，已收进错题复习。",
     "quickQuizDelta": "掌握度：{before}% → {after}%",
     "emptyPages": "这份资料还没有可读页面，请先完成读取。",
-    "openNotes": "打开课程笔记"
+    "openNotes": "打开课程笔记",
+    "tabContent": "正文",
+    "tabAsk": "伴读提问",
+    "tabQuiz": "随堂小测",
+    "sectionsToggle": "目录",
+    "selectionAsk": "问老师这段",
+    "selectionSave": "收进笔记"
   },
   "notes": {
     "heading": "课程笔记",
@@ -1764,6 +1788,9 @@
     "sourceSolve": "来自问一题",
     "emptyBlocks": "这份笔记还是空的，在下方添加积木，或去伴读/课堂里收藏内容吧。",
     "defaultQuickTitle": "随堂精选笔记",
+    "switchNotebook": "切换笔记本",
+    "notebooksDrawerTitle": "全部笔记本",
+    "moreActions": "更多操作",
     "blockTypes": {
       "text": "文字笔记",
       "math": "公式块",
@@ -1773,5 +1800,44 @@
       "plot": "函数图像",
       "diagram": "结构图"
     }
+  },
+  "mobileAccess": {
+    "title": "手机扫码伴学",
+    "subtitle": "同一 Wi-Fi 下扫码即可在手机上继续听课、拍题与复习。",
+    "statusEnabled": "局域网已开启",
+    "statusDisabled": "当前仅本机访问",
+    "disabledHint": "默认仅限本机访问以保护隐私。如需手机连接，请用手机模式重启：",
+    "commandWindows": "Windows 命令行",
+    "commandPowershell": "Windows PowerShell",
+    "commandPosix": "macOS / Linux",
+    "copyCommand": "复制命令",
+    "copied": "已复制",
+    "scanTitle": "手机扫码即连",
+    "scanHint": "打开手机相机或浏览器扫描下方二维码，无需手动输入网址。",
+    "addressLabel": "局域网地址",
+    "copyUrl": "复制链接",
+    "pinLabel": "6 位配对码",
+    "pinExpires": "约 {min} 分钟后自动刷新",
+    "rotateCode": "刷新配对码",
+    "rotated": "已生成新配对码",
+    "activeSessions": "已连接手机：{count} 台",
+    "revokeSessions": "断开所有手机",
+    "revokedNotice": "已断开 {count} 台手机连接",
+    "mobileViewingNote": "当前正在手机端浏览。为保护隐私，二维码与配对码仅在电脑端显示。",
+    "micHttpNote": "局域网 HTTP 下听课、拍题、白板与打字全部可用，开麦需 HTTPS。",
+    "installTitle": "添加到手机主屏幕（像 App 一样打开）",
+    "installIos": "iPhone：Safari 点底部分享按钮 → 选「添加到主屏幕」",
+    "installAndroid": "安卓：Chrome 点右上菜单 → 选「安装应用」或「添加到主屏幕」",
+    "quickEntryTitle": "想在手机上继续学？",
+    "quickEntryHint": "同 Wi-Fi 扫码即用，支持拍照问一题与刷闪卡。",
+    "quickEntryAction": "去扫码连接",
+    "pairTitle": "手机安全配对",
+    "pairHint": "请输入电脑端「设置 → 手机连接」显示的 6 位配对码。",
+    "pairPinLabel": "6 位配对码",
+    "pairPinPlaceholder": "输入 6 位数字",
+    "pairSubmit": "验证并进入",
+    "pairingAuto": "正在通过扫码自动完成配对…",
+    "pairManualToggle": "改为手动输入 6 位配对码",
+    "lanHint": "仅限同局域网设备配对，所有资料仍保存在你的电脑本机。"
   }
 }

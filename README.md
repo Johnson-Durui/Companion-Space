@@ -6,12 +6,13 @@
 
 像打视频电话一样的本地二次元 AI 1v1 专属导师 —— 放入你的教材、讲义、笔记和历年真题，在自己电脑上获得**可溯源考情课程地图、6 位 27/27 满配纯视频动态老师、参数化交互同步白板、「问一题」独立解题工坊、沉浸式教材伴读、积木笔记、可审计学习记忆与 FSRS 科学复习闭环**。
 
-[简体中文](README.md) · [English](README.en.md) · [一个 Key 或本机订阅](#只需一个-api-key或本机订阅开箱即用) · [进阶工坊](#进阶学习工坊deeptutor-参考融合--phase-14) · [界面导览](#界面导览桌面与手机双端) · [快速开始](#快速开始) · [更新日志](CHANGELOG.md) · [安全与隐私](docs/privacy-and-data.md) · [素材授权](assets/avatars/LICENSES.md) · [参与贡献](CONTRIBUTING.md)
+[简体中文](README.md) · [English](README.en.md) · [一个 Key 或本机订阅](#只需一个-api-key或本机订阅开箱即用) · [进阶工坊](#进阶学习工坊deeptutor-参考融合--phase-14) · [手机适配版](#手机适配版同-wi-fi-扫码即用--pwa-主屏安装) · [界面导览](#界面导览桌面与手机双端) · [快速开始](#快速开始) · [更新日志](CHANGELOG.md) · [安全与隐私](docs/privacy-and-data.md) · [素材授权](assets/avatars/LICENSES.md) · [参与贡献](CONTRIBUTING.md)
 
 [![CI](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml/badge.svg)](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Johnson-Durui/Companion-Space?label=release)](https://github.com/Johnson-Durui/Companion-Space/releases)
 [![One-Key / Local Sub](https://img.shields.io/badge/Setup-1_API_Key_or_Local_Subscription-0d9488.svg)](#只需一个-api-key或本机订阅开箱即用)
 [![Tutors 27/27](https://img.shields.io/badge/Avatars-6_Tutors_·_27%2F27_H3_Motion-3f66d8.svg)](#六位内置二次元导师2727-满配动态开箱即动)
+[![Mobile PWA](https://img.shields.io/badge/Mobile-Same_Wi--Fi_QR_·_PWA-2563eb.svg)](#手机适配版同-wi-fi-扫码即用--pwa-主屏安装)
 [![License](https://img.shields.io/badge/License-Apache--2.0-1f7a6e.svg)](LICENSE)
 [![Local-First](https://img.shields.io/badge/Local--First-127.0.0.1-17625a.svg)](#隐私安全与工程红线)
 
@@ -74,6 +75,24 @@
 - **沉浸式教材伴读 + 课程积木笔记（Phase 4）**：
   - **教材伴读**：原页图 / 文字版随时对照，同页展示本页考点掌握度与真题考频徽标；支持划选任意段落向老师发问、语音朗读、一键收进笔记与不泄密的本页随堂小测（直接进入 BKT 与错题闭环）。
   - **课程积木笔记**：完整复用白板 11 类积木（含公式、推导步骤、参数化交互函数图、流程图、易错提示等），课堂白板、教材伴读与「问一题」均可一键 **「收进笔记」**；支持**严格只读不改库的「请老师补易错点」Diff 建议**（点「采纳插入」才写入）、任意积木一键转为 **FSRS 复习闪卡**，以及带原页引用的 **Markdown（`.md`）与 Anki TSV（`.tsv`）导出**。
+
+---
+
+## 手机适配版：同 Wi-Fi 扫码即用 + PWA 主屏安装
+
+想躺在床上刷 FSRS 闪卡、用手机后置摄像头直接拍纸质错题，或者像打微信视频电话一样听老师讲课？无需公网服务器、无需安装独立 App，电脑本机服务显式开启局域网模式后，手机连上同一 Wi-Fi 扫码即用：
+
+| 步骤 | 怎么做 | 安全与体验细节 |
+| :--- | :--- | :--- |
+| **1. 显式开启局域网模式** | Windows 运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1 -Mobile`（或 `start.bat --mobile`）；macOS / Linux 运行 `./start.sh --mobile` | **默认不带参数仍严格仅绑定 `127.0.0.1:8000`**；显式开启后仅允许同局域网 RFC1918 私有 IP / `.local` 与同源 Origin 访问，拦截公网暴露与 DNS Rebinding（请在防火墙放行 TCP `8000`）。 |
+| **2. 扫码或 6 位 PIN 安全配对** | 在电脑端打开 **「设置 → 手机连接」**（`/settings/mobile`）展示内联 SVG 二维码与 6 位配对码，手机扫码或输码登录 | 一次性 256-bit 扫码令牌（自动从地址栏清除）与 6 位 PIN（10 分钟有效、单次消费、5 次输错触发速率限制，未解锁主密码时拒绝配对）；电脑端随时可 **一键刷新配对码** 或 **一键断开全部手机会话**（不影响电脑会话）。 |
+| **3. 添加到主屏幕（PWA 全屏）** | iOS Safari 点分享 → **「添加到主屏幕」**；Android Chrome / Edge 点菜单 → **「安装应用」/「添加到主屏幕」** | 支持 `standalone` 全屏显示、自动避让刘海与底部手势安全区、主题栏色随导师与暗色课堂实时切换；Service Worker 仅缓存前端静态壳，**绝不缓存 `/api/*` 与认证数据**。 |
+
+- **微信通话式可拖拽 9:16 悬浮小窗**：课堂一键切换「老师模式 / 白板模式」（候课与暂停态自动防误切破版）；进入白板模式后，9:16 竖屏动态老师悬浮小窗支持**单指触摸拖拽 + 四角磁吸**，自由避让函数图坐标轴与滑块，轻点小窗即可切回全屏老师。
+- **手机后置摄像头直拍错题**：在 **「问一题」** 中直接点击 **「拍照问这题」**（调用 `<input accept="image/*" capture="environment">` 后置相机）或从相册选图，支持本地缩略图预览与重拍，详情页首屏直见原题题干与分步推导。
+- **全站小屏深度精修（`360×780` – `430×932`）**：弹窗自动转为底部滑出抽屉（AI 连接向导完整可滚）、教材伴读提供「正文 / 伴读提问 / 随堂小测」三段切换与划词浮条、积木笔记与课程地图支持底部抽屉切换、FSRS 闪卡采用 2×2 大触控评分按钮，全站高频按钮满足 `≥ 44px` 触控热区且 0 水平溢出。
+
+> **关于局域网 HTTP 麦克风权限的诚实说明**：受现代移动浏览器安全策略限制，在普通局域网 `http://<局域网IP>:8000` 下无法调用麦克风（`getUserMedia` 需安全上下文），此时**听老师语音讲解完全正常**，作答与追问会自动提示并流畅切换为**打字或快捷点选**。如需在手机端直接开麦说话，可在启动时传入本机受信任证书（`start.ps1 -Mobile -TlsCert <cert.pem> -TlsKey <key.pem>` 或 `./start.sh --mobile --tls-cert <cert.pem> --tls-key <key.pem>`）或前置 HTTPS 反向代理。
 
 ---
 
@@ -197,8 +216,11 @@
 git clone https://github.com/Johnson-Durui/Companion-Space.git
 cd Companion-Space
 
-# 默认启动
+# 默认启动（仅本机 127.0.0.1:8000）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
+
+# 显式开启同 Wi-Fi 手机局域网模式（扫码配对）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1 -Mobile
 
 # 中国大陆网络可使用清华 PyPI 镜像加速依赖安装
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1 -Mirror cn
@@ -210,6 +232,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1 -Mirror cn
 git clone https://github.com/Johnson-Durui/Companion-Space.git
 cd Companion-Space
 ./start.sh
+
+# 显式开启同 Wi-Fi 手机局域网模式（扫码配对）
+./start.sh --mobile
 ```
 
 ### 方式三：Docker Compose 单容器部署
@@ -298,7 +323,7 @@ Companion-Space/
 
 ## 隐私安全与工程红线
 
-- **默认仅绑定本机回环**：服务默认仅监听 `127.0.0.1:8000`，配套浏览器会话令牌、Origin/CSRF 校验与单次 WebSocket 票据；切勿直接改为 `0.0.0.0` 暴露在不受控网络中。详见 [安全模型](docs/security-model.md)。
+- **默认仅绑定本机回环**：服务默认仅监听 `127.0.0.1:8000`，配套浏览器会话令牌、Origin/CSRF 校验与单次 WebSocket 票据；仅在显式传入 `-Mobile` / `--mobile`（`COMPANION_LAN_ACCESS=1`）时开放同 Wi-Fi 局域网访问，且强制 RFC1918 / `.local` 与一次性扫码/6 位 PIN 配对、管理接口仅限回环调用；切勿直接暴露在公网不受控网络中。详见 [安全模型](docs/security-model.md)。
 - **数据完全可控**：课程 SQLite 库、上传讲义、学习记忆与加密凭据保存在 `storage/`（可通过 `COMPANION_DATA_DIR` 自定义），支持随时在「设置 → 隐私与数据」开启主密码锁定保险箱；原始语音与实时对话抽屉绝不落盘。详见 [隐私与数据处理](docs/privacy-and-data.md) 与 [教学与内容安全准则](docs/safety-policy.md)。
 
 ---

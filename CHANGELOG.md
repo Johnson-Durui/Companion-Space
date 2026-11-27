@@ -2,6 +2,28 @@
 
 All notable changes to Companion Space are documented here.
 
+## [Unreleased]
+
+### Added
+
+- **Opt-In Same-Wi-Fi Mobile LAN Mode & One-Time QR/PIN Pairing**:
+  - Added explicit mobile LAN launch flags across `start.ps1` (`-Mobile` / `-Lan`, `-LanHost`, `-TlsCert`, `-TlsKey`), `start.bat` (mapping `--mobile`/`--lan`/`--tls-*` safely to `start.ps1`), `start.sh` (`--mobile` / `--lan`, `--lan-host`, `--tls-cert`, `--tls-key`, plus `COMPANION_LAN_ACCESS=1`), and portable builds (`scripts/build-portable.ps1` with PWA asset validation), while keeping standard launches strictly loopback-only (`127.0.0.1:8000`).
+  - Added RFC1918 private-IP, `.local` mDNS, and same-origin HTTP/WebSocket host & Origin guardrails to block public exposure and DNS rebinding.
+  - Added single-use QR token (`?pair=`) & 6-digit PIN pairing (`POST /api/v2/session/pair`, 10-minute TTL, rate-limited with `429 pairing_rate_limited` after 5 failures, `423 vault_locked` guard when master password is locked), `pairing_required` state in `/api/v2/session/bootstrap`, zero-migration `mobile:` session prefix with `SameSite=Lax` HttpOnly LAN cookies, and loopback-only management endpoints (`GET /api/v2/system/mobile-access`, `POST /rotate`, `POST /revoke-sessions`).
+  - Added a zero-dependency pure-Python ISO 18004 QR matrix encoder (`services/api/app/services/qr_svg.py`) and a dedicated **Settings → Mobile Connect** (`/settings/mobile`) page displaying an inline `<svg>` QR code, 6-digit PIN, copyable launch commands, iOS/Android home-screen instructions, and one-click disconnect for all mobile sessions.
+- **PWA Home Screen Install & Mobile-Native App Shell**:
+  - Added `manifest.webmanifest` (`standalone` display), `viewport-fit=cover`, iOS/Android home-screen icons (`192`, `512`, `maskable-512`, `apple-touch-icon`), dynamic `<meta name="theme-color">` tracking active tutor palettes and dark classroom stages, and a minimal static-shell `sw.js` served with `Service-Worker-Allowed: /` and `Cache-Control: no-store` (strictly bypassing `/api/*`, `/ws`, `/static/*`, and auth routes).
+  - Upgraded mobile navigation and overlays: bottom-sheet scrollable `<Dialog>` on `< 640px` viewports (including the AI Connect Wizard), safe-area-aware bottom 4-tab bar with elevated `Toaster` and `UnsavedBar`, clear mobile AI-readiness pill, compact `/` Today & `/welcome` 4-step stepper, and 2-column sticky-preview `/tutors/:id?tab=assets` 27/27 audition grid.
+- **Mobile Classroom & Deep Study Workflow Polish (`360×780` – `430×932`)**:
+  - Added `PointerEvent` touch-draggable, 4-corner magnetic-snap 9:16 floating tutor PiP in classroom Board Mode (tap `< 8px` to return to Tutor Mode, drag to clear plot axes/sliders), plus lobby/paused overlay protection preventing PiP overflow and `playsinline` / `webkit-playsinline` / `disablePictureInPicture` video hardening.
+  - Added graceful non-secure-context (`http://` LAN) microphone fallback guidance for typing/choice input, long-press-safe push-to-talk with floating capture pill, `16px` anti-iOS-zoom inputs, compact mobile interrupt control, and `≥ 44px` parameterized plot sliders & controls.
+  - Added direct rear-camera problem photo capture (`<input accept="image/*" capture="environment">`) and gallery picker in **Solve Studio** with thumbnail preview, retake, and question-first mobile detail layout.
+  - Added mobile-first layouts across study hubs: stacked `CourseHub` headers with auto-centered active tabs, 3-segment **Material Reader** (*Text / Ask Tutor / Quick Quiz*) with TOC drawer and selection action bar, bottom-drawer notebook/KP selectors in **Notes** and **Course Map**, 2×2 `min-h-12` FSRS rating controls, compact 3-column Progress KPIs, and `≥ 44px` touch targets across `360×780`, `390×844`, and `430×932`.
+
+### Known limitations
+
+- On plain LAN HTTP (`http://<LAN-IP>:8000`), mobile browsers disallow microphone capture (`getUserMedia` requires a secure context); use typing/quick-choice input or launch with `-TlsCert` / `-TlsKey` (or an HTTPS reverse proxy) for live phone microphone input.
+
 ## [1.0.0] - 2026-11-25
 
 ### Added

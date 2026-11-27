@@ -6,12 +6,13 @@
 
 A local-first, video-call style anime AI 1-on-1 tutor. Drop in your textbooks, slides, notes, and past exams to get a **source-linked course map, 6 built-in anime tutors with full 27/27 pure-video motion packs, an interactive parameterized blackboard, a dual-loop Solve Studio, an immersive Material Reader, block-based Notes, auditable learning memory, and FSRS spaced review** right on your own computer.
 
-[简体中文](README.md) · [English](README.en.md) · [One Key or Local Sub](#one-api-key--or-local-subscription--ready-out-of-the-box) · [Study Studio (Phases 1–4)](#advanced-study-studio-deeptutor-inspired--phases-14) · [Interface Tour](#interface-tour-desktop--mobile) · [Quick Start](#quick-start) · [Changelog](CHANGELOG.md) · [Privacy & Data](docs/privacy-and-data.md) · [Asset Licenses](assets/avatars/LICENSES.md) · [Contributing](CONTRIBUTING.md)
+[简体中文](README.md) · [English](README.en.md) · [One Key or Local Sub](#one-api-key--or-local-subscription--ready-out-of-the-box) · [Study Studio (Phases 1–4)](#advanced-study-studio-deeptutor-inspired--phases-14) · [Mobile Edition](#mobile-edition-same-wi-fi-qr-connect--pwa-install) · [Interface Tour](#interface-tour-desktop--mobile) · [Quick Start](#quick-start) · [Changelog](CHANGELOG.md) · [Privacy & Data](docs/privacy-and-data.md) · [Asset Licenses](assets/avatars/LICENSES.md) · [Contributing](CONTRIBUTING.md)
 
 [![CI](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml/badge.svg)](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Johnson-Durui/Companion-Space?label=release)](https://github.com/Johnson-Durui/Companion-Space/releases)
 [![One-Key / Local Sub](https://img.shields.io/badge/Setup-1_API_Key_or_Local_Subscription-0d9488.svg)](#one-api-key--or-local-subscription--ready-out-of-the-box)
 [![Tutors 27/27](https://img.shields.io/badge/Avatars-6_Tutors_·_27%2F27_H3_Motion-3f66d8.svg)](#six-built-in-anime-tutors-full-2727-h3-motion-animated-out-of-the-box)
+[![Mobile PWA](https://img.shields.io/badge/Mobile-Same_Wi--Fi_QR_·_PWA-2563eb.svg)](#mobile-edition-same-wi-fi-qr-connect--pwa-install)
 [![License](https://img.shields.io/badge/License-Apache--2.0-1f7a6e.svg)](LICENSE)
 [![Local-First](https://img.shields.io/badge/Local--First-127.0.0.1-17625a.svg)](#privacy-security--guardrails)
 
@@ -74,6 +75,24 @@ Inspired by the strongest ideas in [HKUDS/DeepTutor](https://github.com/HKUDS/De
 - **Immersive Material Reader & Block-Based Course Notes (Phase 4)**:
   - **Material Reader**: Toggle between original page images and extracted text with inline KP mastery & past-exam frequency badges, highlight-to-ask tutoring, read-aloud speech, one-click capture to notes, and non-spoiler verified quick quizzes.
   - **Course Block Notes**: Reuses all 11 blackboard block types (including interactive parameterized plots, math, derivations, diagrams, and callouts) with one-click **Save to Notes** from Classroom, Reader, and Solve Studio. Includes strictly **read-only Diff suggestions** (*"Ask tutor to fill pitfalls"* — never mutating notes until you click Accept), one-click **FSRS flashcard conversion**, and **Markdown (`.md`) / Anki TSV (`.tsv`)** export with page citations.
+
+---
+
+## Mobile Edition: Same-Wi-Fi QR Connect + PWA Install
+
+Review FSRS flashcards from the couch, snap photos of paper homework with your rear camera, or join a video-call style 1-on-1 lesson from your phone — no cloud server and no native app store install required:
+
+| Step | What You Do | Security & Experience Details |
+| :--- | :--- | :--- |
+| **1. Opt-In LAN Launch** | Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1 -Mobile` (or `start.bat --mobile`); macOS / Linux: `./start.sh --mobile` | **Default launches remain strictly loopback-only (`127.0.0.1:8000`)**. Opt-in LAN mode restricts traffic to RFC1918 private IPs / `.local` hosts and same-origin requests to block public exposure and DNS rebinding (allow TCP `8000` in your local firewall). |
+| **2. One-Time QR or 6-Digit PIN Pairing** | Open **Settings → Mobile Connect** (`/settings/mobile`) on your computer to show the inline SVG QR code & 6-digit PIN, then scan or enter the PIN on your phone | Single-use 256-bit QR tokens (stripped from the URL immediately after pairing) and 6-digit PINs (10-minute TTL, rate-limited after 5 failed attempts, refused while the master password vault is locked). Rotate codes or **disconnect all mobile sessions in one click** from desktop without affecting desktop sessions. |
+| **3. Add to Home Screen (PWA)** | iOS Safari: Share → **Add to Home Screen**; Android Chrome / Edge: Menu → **Install App / Add to Home Screen** | Launches in full-screen `standalone` mode with notch & bottom home-bar safe-area padding (`viewport-fit=cover`), dynamic `theme-color` matching your active tutor / dark stage, and a minimal static-shell Service Worker that **never caches `/api/*` or auth data**. |
+
+- **WeChat-Style Draggable 9:16 Tutor PiP**: Switch cleanly between vertical Tutor Mode and full Board Mode (locked safely during lobby/paused overlays so controls never break). In Board Mode, drag the floating 9:16 tutor window with one finger to **magnetically snap to any corner** — keeping function-plot axes and sliders clear — or tap once to return to full-screen tutor view.
+- **Direct Rear-Camera Problem Capture**: Inside **Solve Studio**, tap **Take Photo** (`<input accept="image/*" capture="environment">`) or pick from your photo library with instant thumbnail preview and retake; mobile detail views put the question stem and derivation right at the top of the first screen.
+- **Tuned for `360×780` – `430×932` Viewports**: Dialogs (including the AI Connect Wizard) convert into scrollable bottom sheets on small screens, Material Reader provides a 3-segment switcher (*Text / Ask Tutor / Quick Quiz*) with selection toolbars, Notes & Course Map switch via bottom drawers, FSRS flashcards use large 2×2 touch buttons, and interactive targets meet `≥ 44px` touch guidelines with zero horizontal overflow.
+
+> **Honest note on LAN HTTP microphones**: Modern mobile browsers restrict microphone capture (`getUserMedia`) to secure contexts (`https://` or `localhost`). Over plain LAN `http://<LAN-IP>:8000`, **listening to your tutor works normally**, while answering smoothly falls back to **typing or quick-choice taps** with a clear notice. To use your phone's microphone live, pass trusted local TLS files at launch (`start.ps1 -Mobile -TlsCert <cert.pem> -TlsKey <key.pem>` or `./start.sh --mobile --tls-cert <cert.pem> --tls-key <key.pem>`) or place an HTTPS reverse proxy in front.
 
 ---
 
@@ -197,8 +216,11 @@ Requires **Python 3.12+** and **Node.js 24+**. The launcher automatically sets u
 git clone https://github.com/Johnson-Durui/Companion-Space.git
 cd Companion-Space
 
-# Standard launch
+# Standard launch (loopback-only 127.0.0.1:8000)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
+
+# Opt-in same-Wi-Fi mobile LAN mode (QR / PIN pairing)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1 -Mobile
 
 # Mainland China mirror (Tsinghua PyPI)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1 -Mirror cn
@@ -210,6 +232,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1 -Mirror cn
 git clone https://github.com/Johnson-Durui/Companion-Space.git
 cd Companion-Space
 ./start.sh
+
+# Opt-in same-Wi-Fi mobile LAN mode (QR / PIN pairing)
+./start.sh --mobile
 ```
 
 ### Option 3: Single-Container Docker Compose
@@ -298,7 +323,7 @@ Companion-Space/
 
 ## Privacy, Security & Guardrails
 
-- **Loopback by default**: Binds strictly to `127.0.0.1:8000` with owner session bearer tokens, Origin/CSRF checks, and single-use WebSocket tickets. Never expose it directly on `0.0.0.0` without an external authenticating HTTPS reverse proxy. See [Security Model](docs/security-model.md).
+- **Loopback by default**: Binds strictly to `127.0.0.1:8000` with owner session bearer tokens, Origin/CSRF checks, and single-use WebSocket tickets. Same-Wi-Fi mobile access is strictly opt-in (`-Mobile` / `--mobile` / `COMPANION_LAN_ACCESS=1`), guarded by RFC1918 / `.local` checks, one-time QR/PIN pairing, and loopback-only pairing management. Never expose it directly on untrusted public networks without an authenticating HTTPS reverse proxy. See [Security Model](docs/security-model.md).
 - **You own your study files**: Databases, uploaded materials, auditable learning memories, and encrypted `vault.json` credentials stay locally under `storage/` (configurable via `COMPANION_DATA_DIR`), with an optional master password lock under **Settings → Privacy & Data**. Raw microphone audio and live classroom transcripts never touch disk. See [Privacy & Data Handling](docs/privacy-and-data.md) and [Safety & Pedagogical Policy](docs/safety-policy.md).
 
 ---

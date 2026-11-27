@@ -748,3 +748,29 @@
   - 将 `/courses/:id/solve`、`/courses/:id/notes`、`/courses/:id/materials/:mid/read` 纳入 `tests/e2e/ux-invariants.spec.ts`（`ALL_ROUTES` 29 条路由 + Phase 1–4 专项不变量）与 `tests/e2e/ui-tour.mjs`，并在 `services/api/tests/fakes/e2e.py` 补齐只读夹具与 9 个 Phase 1–4 替身提示词及课堂参数化 `plot`。
   - `PLAYWRIGHT_CHANNEL=msedge npm run test:e2e`：**33 / 33 通过**（覆盖课堂参数化函数图交互、问一题详情、积木笔记参数化关键帧/恢复默认、教材伴读考点与小测、进度与设置记忆卡片；0 `pageerror`/0 `console.error`/单 `<h1>`/390px 0 水平溢出）。
   - `PLAYWRIGHT_CHANNEL=msedge npm run review:tour -- UM`：**53 步通过、0 失败、126 张截图**输出至 `docs/rebuild/review/UM/`，§6.2 学生零黑话词表 **0 违规**（人工目视抽检发现的 `/solve` 右侧卡片 30–40px 溢出与夹具公式定界符已同步收口）。
+
+## 手机适配版（局域网扫码配对 + PWA + 全站移动精修）— 代码完成（自动化通过，全站终验进行中）（2026-11-26）
+
+**待完成与待验证（先写未完成项与已知限制）**
+
+- **全站多视口终验与全量回归门禁正在进行中**：由只读复核角色执行 `mobile-audit.mjs`（`360×780` / `390×844` / `430×932` 含 `/settings/mobile`，逐项复验 10 项手机基线痛点清零）、完整 `scripts/gate.ps1 -Frontend -Contract` 及完整 33 条 Playwright E2E 回归验证；待终验结果出炉后同步对齐最终数据。
+- **真实手机真机与同 Wi-Fi 实测未做**：真实 iOS Safari / Android Chrome 在同一 Wi-Fi 下扫码配对、添加到主屏幕（PWA `standalone` 全屏）、后置摄像头（`capture="environment"`）实拍纸质习题以及配置本机 TLS 证书后使用手机麦克风语音上课的真机手感，均待所有者在真实手机上亲测验收。
+- **局域网明文 HTTP 麦克风浏览器限制**：普通 `http://<局域网IP>:8000` 属于非安全上下文，移动浏览器禁止 `getUserMedia` 开麦（听老师语音讲解完全正常）；手机端当前自动友好降级为打字/点选作答，如需开麦需传入 `-TlsCert`/`-TlsKey`（或 `--tls-cert`/`--tls-key`）或前置 HTTPS 反向代理。
+
+**已落地**
+
+- **后端局域网显式模式、一次性扫码/PIN 配对与 PWA 托管**：
+  - `start.ps1`（纯 ASCII）、`start.bat`（纯 ASCII + CRLF，支持 `--mobile`/`--lan`/`--port`/`--lan-host`/`--tls-cert`/`--tls-key` 映射至 PowerShell 参数）、`start.sh` 与 `scripts/build-portable.ps1`（含构建前 PWA 产物完整性校验与便携版局域网启动透传）均已支持 `-Mobile` / `--mobile` 与 `COMPANION_LAN_ACCESS=1`，默认仍严格绑定 `127.0.0.1:8000`。
+  - 新增 `services/api/app/services/qr_svg.py`（零依赖纯 Python ISO 18004 QR 矩阵编码器）、`services/api/app/api/routes/mobile_access.py` 与 RFC1918 + `.local` mDNS + Origin/WebSocket 防 DNS Rebinding 校验；打通 `/api/v2/session/bootstrap`（`pairing_required`）、`/api/v2/session/pair`（256-bit 扫码令牌或 6 位 PIN，10m TTL、5 次锁死 `429`、锁库拒配 `423`、`mobile:` 会话前缀与 `SameSite=Lax` HttpOnly Cookie）以及仅限回环的 `/api/v2/system/mobile-access`、`rotate`、`revoke-sessions`。
+  - `services/api/app/main.py` 显式配置 `.webmanifest`（`application/manifest+json`, `no-cache`）、`sw.js`（`application/javascript`, `no-store`, `Service-Worker-Allowed: /`）与 `icons/*` 静态托管，同步刷新 `packages/api-client/schema.d.ts`。
+- **PWA 基础设施、移动端外壳与 `/settings/mobile` 连接中心**：
+  - `apps/web/index.html`、`apps/web/public/{manifest.webmanifest,sw.js,icons/*}`、`apps/web/src/main.tsx` 与 `tutor-themes.ts` 完成 PWA 声明、静态壳 Service Worker（严禁缓存 `/api/*` 与认证数据）与动态 `theme-color`。
+  - 清零手机基线审计中的全局外壳与弹层痛点：`ui/dialog.tsx` 在 `< 640px` 升级为 `max-h-[92dvh]` 可滚底部抽屉；`AppShell` 顶栏新增可读 `待连 AI` 胶囊与底部 4 Tab 安全区，抬升 `Toaster`/`UnsavedBar`；修复 `/` 首页头像胶囊遮挡、`/welcome` 4 步进度条右裁、`/tutors/:id?tab=assets` 2 列网格与置顶试演；新增 `/settings/mobile`（「手机连接」纯 React `<svg>` 二维码、6 位 PIN、刷新/一键断开手机会话与主屏安装引导）及 `security.tsx` `?pair=` 自动配对与 6 位 PIN 登录页。
+- **手机端课堂、拍题、伴读、笔记与闪卡深水区精修**：
+  - 课堂：`lobby`/遮罩态锁定 `teacher` 视图杜绝 86px 悬浮小窗爆框；白板模式 9:16 悬浮小窗支持 `PointerEvent` 单指拖拽与四角磁吸（避让函数图坐标轴与滑块）；非安全上下文 HTTP 麦友好降级提示、按住说话防长按菜单与顶部收音浮条、`16px` 防 iOS 缩放输入框、`playsinline`/`webkit-playsinline` 补齐、44px 参数化函数滑块与 `minWidth: 240`。
+  - 学习工作台：`CourseHub` 课名拆行与激活 Tab 自动居中滚入；`/solve` 新增后置相机拍题（`capture="environment"`）+ 相册双入口、缩略图预览及首屏直见题干；`/read` 粘性三段切换（正文 / 伴读提问 / 随堂小测）+ 目录抽屉 + 选区浮条；`/notes` 与 `/map` 底部抽屉切换；`/review` 2×2 `min-h-12` 评分钮；`/progress` 3 列紧凑 KPI 与记忆卡片 44px 触控热区。
+
+**本轮各模块自动化验证（终验汇总前快照）**
+
+- 后端：`ruff check services/api` PASS、`pytest services/api/tests -q` **526 passed / 2 skipped**（含新增 `services/api/tests/test_mobile_lan_access.py` 9 组测试）、`npm run generate:api:check` PASS、`npm run test:startup` PASS。
+- 前端与防空壳：`scripts/check_no_fakes.py` PASS、`tsc --noEmit` PASS、`eslint` PASS、Vitest **21 文件 / 132 项通过**（含新增 `mobile-study.test.tsx` 6/6 与 `mobile-shell-pwa.test.tsx` 8/8 及 `styles-tokens.test.ts` 全绿）、`vite build`（1.01s）PASS、`360×780` 6 路由实屏自检 0 水平溢出且 `manifest.webmanifest` / `sw.js` 响应头达标。
