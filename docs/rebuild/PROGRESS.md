@@ -824,3 +824,218 @@
 - 资产与许可校验：`.venv\Scripts\python.exe -m pytest services/api/tests/test_avatar_asset_licenses.py -v` 通过（含全部 12 位内置老师立绘、干声与短片包，`allow_redistribution: false` 约束全过）。
 - 基线完整门禁：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gate.ps1 -Frontend -Contract` 退出码 `0`：Ruff 通过；后端 Pytest **543 passed / 2 skipped**；OpenAPI 契约与 `check_no_fakes.py` 通过；前端 `tsc`/`eslint`/Vitest **22 文件 / 137 项通过**、`vite build`（1.20s）通过。
 - G0 文档提交后复跑完整门禁验证见最终汇报记录。
+
+---
+
+### G0.5 · 冲刺快赢 — 代码完成（自动化通过）（2026-11-28）
+
+**待完成与待验证（坏消息在前）**
+
+- **真实模型冲刺课堂与笔记转闪卡未实测**：当前自动化仅覆盖规则与测试替身网关；真实 LLM 下的考前冲刺四步清单内容质量、积木笔记抽取闪卡准确度需配置 `.env.eval` 后实测。
+- **所有者端到端走查待完成**：考前 ≤ 30 天冲刺入口卡、考前 ≤ 3 天纯复习锁定提示与冲刺模式下自动隐藏游戏化元素待所有者真机点击确认。
+
+**怎么验收**
+
+1. 新建或编辑一门课程，将考试日期设为 14 天后，进入「今日」确认出现冲刺入口卡与四步固定顺序清单，且积分/连击/成就入口已自动隐藏。
+2. 将考试日期调整为 2 天后，刷新计划页确认不再排入新课、仅保留复习与错题回顾任务。
+3. 在课后/知识库中将一条积木笔记一键转为闪卡，并在复习页完成抽背。
+
+**已落地**
+
+- 后端：`services/api/app/learning/{profiles,sprint,planner,replanning,interview}.py` 与 `services/api/app/api/routes/{courses,learner}.py` 新增冲刺计划引擎 `build_sprint_today_plan()`、考前 3 天纯复习冻结、笔记转闪卡及结构化报名/档案槽位。
+- 前端：`apps/web/src/features/today/today.tsx` 接入冲刺四步清单与考前提醒横幅，冲刺态自动隐去游戏化装饰。
+
+---
+
+### G1a–G1b · 赛道数据化与档案入门 — 代码完成（自动化通过）（2026-11-28）
+
+**待完成与待验证（坏消息在前）**
+
+- **7 条赛道内容细节待领域复核**：`content/tracks/{k12-primary,k12-junior,k12-senior,cet4,cet6,ielts,lawmaster}/track.json` 及配套评分量表、历年日期（部分标记 `verified: false`）与版本基线数据待所有者按最新官方考试公告逐条复核。
+- **真实模型访谈抽取未实测**：`libs/prompts/v3/live/interview_slot.md` 在真实模型下的自然语言槽位抽取稳定性尚未在 `.env.eval` 下实测。
+
+**怎么验收**
+
+1. 打开欢迎页 `/welcome` 与新建课程向导，确认不再出现旧「大学 / 自学」入口且不询问年龄段；依次切换 7 条赛道，确认界面主题（`primary / teen / adult`）与可选科目、报名字段随赛道数据动态切换。
+2. 确认旧数据库已有课程继续正常打开，仅在课程设置中温和提示可关联赛道。
+3. 运行 `.venv\Scripts\python.exe scripts/check_no_fakes.py` 验证 `G-I1` 动态扫描拦截全部赛道 ID 与保留词。
+
+**已落地**
+
+- 契约与数据：`libs/schemas/{track,track-modules}.json`、7 套完整赛道包 `content/tracks/**`、统一 SQLite `v13 -> v14` 迁移（5 改表 + 29 新表，零破坏既有 `v1..v13`）。
+- 后端：`services/api/app/tracks/` 纯 Pydantic v2 赛道加载与能力模块注册、`services/api/app/api/routes/tracks.py`（`owner`/`parent_ro` 只读放行）、`scripts/check_no_fakes.py` 动态 G-I1 与目录扩编防空壳检查。
+- 前端：`apps/web/src/features/onboarding/welcome.tsx`、`course-setup.tsx`、`course-settings-dialog.tsx` 全面接入赛道选择与受众主题自动推导。
+
+---
+
+### G2a–G2c · 考情加权、试卷复盘与规则版本闸门 — 代码完成（自动化通过）（2026-11-28）
+
+**待完成与待验证（坏消息在前）**
+
+- **真实视觉模型试卷识别与法条版本抽取未实测**：拍照阅卷（`paper_review_extract.md`）、练习汇总（`practice_summary.md`）与规则引用提取（`rule_ref_extract.md`）均仅通过确定性单测与契约验证，未在真实多模态模型与真实试卷照片上评测准确率。
+- **口语题库与规则基线需用户导入真题填充**：内置模块提供导入与校验引擎，真实题季与新法条修订需按各赛道资料包导入。
+
+**怎么验收**
+
+1. 进入课程「考情分析」标签页，上传多份不同年份/地区/卷别真题，确认时间衰减权重、趋势箭头、高频考点与增量哈希切题缓存生效。
+2. 上传一份试卷照片进入复盘流程，确认每道题先展示识别与核验状态，必须由学生勾选确认（`student_confirmed`）后才计入掌握度（`paper_review` 证据源）。
+3. 在启用 `version_gate` 的赛道导入含旧规则/未知规则题目的试卷，确认 `superseded` 题目被自动剔除、`unknown` 题目不计入判分并附版本提示。
+
+**已落地**
+
+- 后端：`services/api/app/analysis/{models,exam_stats,course_data,results,course_analysis,oral_bank,practice_summary,paper_review,version_gate}.py`、`services/api/app/api/routes/analysis_g2.py`、`services/api/app/learning/mastery.py`（新增 `"paper_review"` 证据源）及 3 套 `libs/prompts/v3/analysis/*.md` 提示词模板。
+- 前端：`apps/web/src/features/analysis/` 提供考情权重面板、练习诊断摘要、拍照试卷逐题确认复盘与口语题季管理界面。
+
+---
+
+### G3a–G3c · 课堂督学、角色权限、奖励与家长只读端 — 代码完成（自动化通过）（2026-11-28）
+
+**待完成与待验证（坏消息在前）**
+
+- **同 Wi-Fi 真实手机家长只读配对未实机验证**：`parent_ro` 会话隔离与二维码/6 位 PIN 配对已通过本地自动化与全路由权限审计，但尚未在真实手机浏览器与桌面端跨设备实测。
+- **真实课堂长时专注提醒体感未评测**：L0–L4 阶梯轻提醒节奏、自习室 25 分钟番茄倒计时与老师来电提醒弹窗的实际打断感待所有者实测调优。
+- **G10 年龄/家长 PIN/学习时段硬拦截按指令延后**：本机家长区 `/parent` 与 `parent_ro` 配对当前均无 PIN 阻拦（按 v3 指令统一留至 G10）。
+
+**怎么验收**
+
+1. 在课堂中开启专注监测，观察状态流转与 L0–L4 温和提示；打开 `/study-room` 完成一次番茄自习并导出老师来电 `.ics` 日程文件。
+2. 打开 `/collection` 查看 XP 等级、连击、冻结合成卡、确定性里程碑贴纸、成就、剧情章节与时光胶囊（确认无抽卡/随机/付费入口）。
+3. 打开 `/parent` 查看晚间反馈卡、周报对比、监督强度调节与透明设置变更记录；在局域网模式生成家长只读码，用另一浏览器配对后确认可看报告、任意写接口一律返回 `403`。
+
+**已落地**
+
+- 后端：
+  - G3b 角色与安全：`owner_sessions` 扩展 `role`/`scope`、`services/api/app/services/{mobile_access,guest_tokens,vault}.py`、`deps.py`/`local_session.py` 默认拒绝路由鉴权（`G-I10`）与 `llm/safety.py` 50/50 静态入口安全注册表（`G-I18`）。
+  - G3a/G3c 督学与奖励：`services/api/app/teaching/{timers,runtime,live,director,finish,realizer}.py`（独立专注计时器，`G-I5`）、`services/api/app/supervision/**`、`services/api/app/api/routes/supervision.py`（含单例行 `INSERT OR IGNORE` 并发保护）及 `content/rewards/**`。
+- 前端：`apps/web/src/features/{focus,study-room,collection,parent}/`、`TutorCallOverlay` 来电预约弹窗与教室专注/复盘卡片接线。
+
+---
+
+### G4a–G4b · 视觉体系、三档受众主题与轻量化可视化 — 代码完成（自动化通过）（2026-11-28）
+
+**待完成与待验证（坏消息在前）**
+
+- **所有者主观视觉审稿待签字**：`docs/rebuild/reference/mockups/g4-*.html` 8 份静态视觉稿与实际落地界面（`primary / teen / adult` 三档主题、旅途地图、专注成长盆栽、伴学宠物、复盘长图导出、贴纸册）及截图（`docs/rebuild/review/G-final/`，不入库）待所有者逐屏主观审定。
+- **真机 Safari/移动端长图导出未实测**：`ExportImageButton` 的 Canvas/PNG 导出已在浏览器自动化与单测中验证，真机移动端下载体验待手工确认。
+
+**怎么验收**
+
+1. 分别切换到小学、初中/高中、成人赛道，观察全站圆角、配色、信息密度与动效自动切换至 `primary / teen / adult`，并在系统开启「减弱动态效果」时确认遵循 `prefers-reduced-motion`（`G-I12`）。
+2. 访问 `/today`、`/plan`、`/collection`、`/study-room` 与课后复盘页，查看旅途地图、专注盆栽、伴学宠物、老师房间装饰与「保存为图片」导出效果。
+3. 在手机视口（360×780 / 390×844）检查底部 4 标签导航栏与核心页面零水平溢出。
+
+**已落地**
+
+- 设计稿：`docs/rebuild/reference/mockups/g4-{today-under14,today-teen,today-adult,classroom-moments,recap-card,study-room,journey-map,sticker-book}.html`。
+- 前端：`apps/web/src/styles/theme.css` 三档受众令牌、`apps/web/src/features/visuals/`（`JourneyMap`、`FocusGrowthWidget`、`SidekickPet`、老师房间装饰）、`apps/web/src/ui/export-image-button.tsx` 及全站路由/导航/复盘/计划页整合。
+
+---
+
+### G5 + GM · 原创非动漫木偶老师与动作自然度 — 代码完成（自动化通过）（2026-11-28）
+
+**待完成与待验证（坏消息在前）**
+
+- **4 位木偶老师立绘与分层贴图仍为程序化占位/初版风格，待所有者 Images 2.6 出图替换与原创检查表签字**：`tutor-panda`（胖达）、`tutor-rabbit`（小白兔）、`tutor-hero`（星盾侠，严格零奥特曼特征）、`tutor-robot`（小铁）已配齐可运行 SVG/分层木偶包与占位立绘；最终审美精修图与原创检查表（D6）待所有者实审签字。
+- **GM 真机时延测量与主观「像真人」打分未完成**：60 秒滚动窗口行为断言已进自动化门禁，但 `tools/tutorpack/measure-motion.mjs` 在真机环境下的 300ms P95 时延测量以及所有者对每位老师 5 段随机片段 ≥ 4 分的主观评分尚未执行。
+- **既有 6 位动漫新老师表情差分图 `stills` 仍为空**：`tutor-sufeiyu` 已从 9/27 补齐至 **27/27** 段完整 H3 短片（12 位动漫老师现均满配短片），但 07–12 号老师的 `stills` 静态表情差分仍留空回退至锚图与短片槽位。
+
+**怎么验收**
+
+1. 打开 `/tutors` 切换至 4 位原创木偶老师（胖达、小白兔、星盾侠、小铁），进入课堂验证 Canvas 2D 木偶的呼吸、眨眼、口型随音量开合与点头/表扬反应，确认包体 `< 2 MB` 且 `tutor-hero` 无任何奥特曼特征。
+2. 在导入自定义老师向导中验证原创与版权提醒弹窗；检查 `assets/avatars/LICENSES.md` 中全部 16 位内置老师（12 动漫 + 4 木偶）许可登记。
+3. 真机运行 `node tools/tutorpack/measure-motion.mjs` 实测开口与判分反应延迟，并抽检 12 位 H3 老师（含补齐 27 段的苏绯羽）与 4 位木偶老师观感。
+
+**已落地**
+
+- 引擎与工具：`packages/avatar-engine/src/{puppet-driver,puppet-types,choreographer,driver-manager,loop-pack-driver,video-box}.ts(x)`（`puppet` 渲染档 + 60 秒滑窗防重复门禁）、`tools/puppet/` 构建校验工具与单测、`tools/tutorpack/measure-motion.mjs`。
+- 角色与资产：`content/characters/{13-panda,14-rabbit,15-hero,16-robot}.json`、`assets/avatars/packs/tutor-{panda,rabbit,hero,robot}/`、`assets/avatars/portraits/{panda,rabbit,hero,robot}.webp`、`assets/avatars/packs/tutor-sufeiyu/`（补齐至 27/27 短片）、`assets/avatars/LICENSES.md` 及对应 TTS 预设与主题色。
+
+---
+
+### G6 · 无云端账号竞争与熟人互助 — 代码完成（自动化通过）（2026-11-28）
+
+**待完成与待验证（坏消息在前）**
+
+- **多台真实设备同局域网竞赛房未实机联调**：局域网临时房间与 `guest:<room_id>` 内存令牌、关房清空与非羞辱计分板已通过多客户端后端与前端自动化测试，尚未在两台以上真实手机/电脑同 Wi-Fi 下实测。
+
+**怎么验收**
+
+1. 打开 `/compete` 分别体验：幽灵回放赛（与自己的历史最佳节奏对比）、AI 陪练与仅按掌握度提升排序的周赛（确认每处 AI 对手清晰显示 `AI` 标识，`G-I7`）。
+2. 生成一条挑战码与二维码，确认分享载荷不含姓名/学校/手机号等任何个人信息，并用另一门课程/状态导入挑战码。
+3. 在局域网竞赛房发起房间、用临时客人令牌加入答题并关闭房间，确认计分板仅展示正向进步、关房后所有客人会话立即失效且零落库记录。
+
+**已落地**
+
+- 后端：`services/api/app/compete/{ghost,ai_sparring,challenges,lan_room,coop}.py`、`services/api/app/api/routes/compete.py`、`services/api/app/services/guest_tokens.py`。
+- 前端：`apps/web/src/features/compete/` 完整页面与组件（幽灵赛、AI 陪练周赛、零 PII 挑战码 + QR、局域网竞赛房与合作目标）。
+
+---
+
+### G7a–G7c · 11 项通用赛道专项能力模块 — 代码完成（自动化通过）（2026-11-28）
+
+**待完成与待验证（坏消息在前）**
+
+- **真实麦克风背诵/口语模考与真实模型作文精批未实测**：11 项模块全部通过离线单测与 API/UI 契约验证，但真实语音流下的背诵字级对齐（`recitation`）、口语模考追问估分（`oral_exam`）及真实 LLM 作文/主观题评分（`rubric_grading`）待配置 `.env.eval` 与真实麦克风实测。
+
+**怎么验收**
+
+1. 在课程页切换至「专项训练」标签页，按当前赛道已启用的通用模块逐项体验：听写（`dictation`）、背诵抽查（`recitation`，确认仅存转写与对齐不存录音 `G-I14`）、作业检查（`homework_check`）、评分量表写作/主观题批改（`rubric_grading`）、口语分阶段模考（`oral_exam`）、精听慢放切句（`listening_drill`）、单科重考顾问（`retake_advisor`）、逐字填空（`source_cloze`）、大纲变动对比（`syllabus_diff`）、步骤化案例分析（`case_template`）与含回跳二维码的错题打印单（`error_print`）。
+
+**已落地**
+
+- 后端：`services/api/app/specialties/` 完整实现全部 11 项通用能力模块与 `services/api/app/api/routes/specialties.py`（全部零赛道硬编码，严格由 `track.json` `modules` 驱动）。
+- 前端：`apps/web/src/features/specialties/` 提供统一的模块驱动专项训练工作台并挂载至课程中心与独立路由 `/courses/:courseId/specialties`。
+
+---
+
+### G8 · 可选摄像头存在感督学与手机俯拍 — 代码完成（自动化通过）（2026-11-28）
+
+**待完成与待验证（坏消息在前）**
+
+- **真实电脑摄像头 MediaPipe WASM 姿态检测与真机手机俯拍未实测**：本地检测状态机、默认关闭、显式 `consent_version` 开关、零图像帧存储/上传（`G-I6`）与局域网手机俯拍 HTTP 降级接口均已通过自动化校验，真实光线/摄像头硬件下的检测灵敏度与真机支架俯拍体验待实机验证。
+
+**怎么验收**
+
+1. 确认默认状态下摄像头完全关闭，且不开摄像头不影响任何学习、课堂与奖励功能。
+2. 在设置/课堂顶部栏显式打开本机摄像头存在感监测，确认顶部常驻录制/监测指示器且可一键关闭；抓包或检查 SQLite 确认仅上报 `{state, away_ms, source}` 聚合字段、零原始图像字节落盘或上传。
+3. 在手机端打开俯拍桌面模式，验证 HTTP 局域网降级上传单张草稿/桌面快照用于判题时的清晰提示与安全可控行为。
+
+**已落地**
+
+- 后端：`services/api/app/scenes/camera.py`、`services/api/app/api/routes/scenes.py`（默认关闭、严格白名单聚合状态上报与状态切换审计）。
+- 前端：`apps/web/src/features/focus/` 摄像头存在感开关、常驻指示灯、一键关闭与手机俯拍组件。
+
+---
+
+### G9 · 离线场景素材包 — 代码完成（自动化通过）（2026-11-28）
+
+**待完成与待验证（坏消息在前）**
+
+- **Google Genie / 视频生成条款前置法务核查与真实素材录制待所有者完成（D10）**：仓库内仅交付场景包 Schema、导入校验器、全赛道开放播放器与拍摄清单（`tools/scenes/genie-shotlist.md`），不含任何 Genie 生成视频文件；正式对外分发前须由所有者核读条款并把结论补记至 `DECISIONS.md`。
+- **记忆宫殿（HY-World 2.0）经评估后决定暂缓**：区域许可限制（排除欧盟/英国/韩国且需附 Notice）、本地显存/导出体积门槛及 WebGL 查看器许可评估结论已写入 `DECISIONS.md`。
+
+**怎么验收**
+
+1. 审阅 `tools/scenes/genie-shotlist.md` 录制清单与 `libs/schemas/scene.schema.json` 契约。
+2. 在 `<data_dir>/scene_packs/` 放入符合 Schema 的测试场景包，进入 `/scenes` 确认校验通过、全赛道可用、强制显示「AI 生成示意」角标（`G-I9`）、拒收超 40 秒或包含需阅读文字的异常场景包。
+
+**已落地**
+
+- 契约与工具：`libs/schemas/scene.schema.json`、`tools/scenes/genie-shotlist.md`。
+- 后端与前端：`services/api/app/scenes/catalog.py`、`services/api/app/api/routes/scenes.py`、`apps/web/src/features/scenes/` 场景包库与受控播放器。
+
+---
+
+### G 阶段汇总本地验证（终审全量通过，2026-11-28）
+
+- 完整门禁：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gate.ps1 -Frontend -Contract` 退出码 **`0`**：
+  - `ruff check services/api` 通过；
+  - `pytest services/api/tests -q` **612 passed / 2 skipped**；
+  - `npm run generate:api:check`（191 OpenAPI 路径 / 227 操作 / 0 重复）与 `scripts/check_no_fakes.py` 通过；
+  - `tsc --noEmit`、`eslint src tests`、Web Vitest **33 文件 / 187 项通过**、`vite build`（1.01s）通过。
+- 独立包与工具单测：
+  - `npm.cmd run test --workspace @companion-space/avatar-engine`：**3 文件 / 14 项通过**（退出码 `0`）；
+  - `pytest tools/puppet/tests/test_puppet_tools.py -q`：**3 passed**（退出码 `0`）。
+- 并发稳定性回归：`test_u2b_lobby_resilience.py` 连续 5×5（35/35）通过、`test_g3_supervision_rewards.py` 10/10 通过。
+- 浏览器 E2E（Edge）：`$env:PLAYWRIGHT_CHANNEL="msedge"; npm run test:e2e` **35/35 通过**（退出码 `0`，含 `tests/e2e/g-stage.spec.ts` 覆盖 8 条新路由在 1440×900 与 390×844 下零 `pageerror` / 零 `console.error` / 单一 `<h1>` / 零水平溢出）；8 张实屏截图归档至本地忽略目录 `docs/rebuild/review/G-final/`。
+- 仍未验证项（再次置顶提醒）：`.env.eval` 真实 LLM / 视觉模型评测、真机多设备局域网配对与竞赛房、真机摄像头/麦克风硬件测试、GM 真机 300ms 时延与主观打分、所有者视觉与原创检查表签字、Genie 法务条款核读与真实素材录制、以及延后至 G10 的全部未成年人年龄与合规门禁。

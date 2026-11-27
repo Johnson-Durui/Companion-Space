@@ -241,3 +241,24 @@
 | D16 | 未成年人学习时段管控 | **延后至 G10** | 按 v3 指令，未满 14 岁时段硬拦截、14–17 岁提醒（`G-I13`）、22:00 休息提醒与护眼提醒延后至 G10。 |
 
 - **G 阶段配套文档与基线收口（G0）**：计划书、任务单与 6 份调研报告已入库至 `docs/rebuild/G-PLAN.md`、`docs/rebuild/TASK-G.md` 与 `docs/rebuild/research/`；两份对抗评审原文归档至本地忽略目录 `docs/rebuild/review/G-plan-review/`。151 项前期未提交改动（303 个文件）已按 6 个独立关注点分提交至 `rebuild/tutor`。
+
+## G 阶段架构与实现决定（G0.5–G9 + GM，2026-11-27）
+
+- **统一 SQLite 迁移 `v13 -> v14`（零破坏冻结核）**：在 `services/api/app/repositories/migrations.py` 增量升级 `CURRENT_SCHEMA_VERSION = 14`，严格不动 `schema_base.py`、`schema_compat.py` 与既有 `v1..v13` 迁移函数，确保 `test_v5_and_fresh_schema_match` 的 `sqlite_master` DDL 逐字一致。扩充 5 张既有表（`owner_sessions`、`study_spaces`、`exam_papers`、`exam_items`、`review_cards`）并新建 29 张 G 阶段表；全部课程作用域表统一挂载 `space_id REFERENCES study_spaces(id) ON DELETE CASCADE` 及索引，且零原始音频/摄像头帧 BLOB 字段（守住 `G-I6` / `G-I14`）。
+- **默认拒绝会话角色体系与无摩擦家长只读配对（G3b / G-I10）**：在 `owner_sessions` 引入 `role`（`owner | parent_ro`）与 `scope`，辅以内存态局域网临时客人令牌 `guest:<room_id>`（`services/api/app/services/guest_tokens.py`，关房/重启即清空）。按 v3 指令，本机桌面端通过回环 `require_local_http` 直接生成 `parent_ro` 配对二维码与 6 位 PIN，免除额外家长 PIN 门禁；全站路由通过 `require_owner` / `require_roles` 强制显式白名单，递归遍历 FastAPI `_IncludedRouter` 审计零裸路由（`test_g3b_session_roles.py`）。
+- **统一 LLM 安全层静态注册表（G-I18）**：在 `services/api/app/llm/safety.py` 维护 `SAFE_LLM_ENTRYPOINTS` 静态白名单，由 `LLMGateway._prepare()` 无条件注入中立安全指令并对自伤/暴力/求助危机返回静态热线模板；AST 门禁测试（`test_g_safety_registry.py`）确保全部 50 处 `LLMGateway` 调用入口均已注册，零裸模型调用绕过。
+- **纯 Pydantic v2 赛道包校验与动态防特化防空壳门禁（G1a / G-I1）**：在 `libs/schemas/{track,track-modules,scene}.schema.json` 定义契约，7 条赛道包（`content/tracks/`：`k12-primary` / `k12-junior` / `k12-senior` / `cet4` / `cet6` / `ielts` / `lawmaster`）采用纯 Pydantic v2 校验，避免引入额外 `jsonschema` 运行时依赖；`scripts/check_no_fakes.py` 升级为动态读取各 `track.json` 的 `id` 与 `reserved_terms` 扫描全部产品代码，并将 `PYTHON_FEATURES` / `WEB_FEATURES` 扩展至 G 阶段全目录（拦截 ≥ 4 个汉字字面量、禁用占位词及超 60 字 UI 文案）。
+- **考前冲刺与考前 3 天锁定（G0.5）**：在 `services/api/app/learning/{profiles,sprint,planner,replanning,interview}.py` 落地 `LearnerProfile` / `CourseEnrollment`、`build_sprint_today_plan()` 固定四步冲刺流与积木笔记转闪卡；`build_plan` 在 `exam_date` 距今 ≤ 3 天时自动切换为纯复习锁定（不排新课），常规大于 3 天日程保持原重排逻辑不变。
+- **增量切题缓存、单调考情加权与试卷复盘闸门（G2a–G2c / G-I4）**：切题采用 `paper_segment_cache(content_hash)` 内容哈希增量缓存；考情加权公式按赛道 `recency` / `region_match` / `breakpoints` / `multi_set_sitting` 单调计算，无赛道配置时兼容旧版 `exp(-0.35 * Δyear)`；练习汇总（`practice_summary.py`）与试卷拍照复盘（`paper_review.py`）强制经由 `ItemVerifier` 与 `student_confirmed` 双门禁后方可写入 `mastery`（`EvidenceSource` 扩充 `"paper_review"`）；`version_gate.py` 按赛道配置以通用机制识别 `superseded` / `unknown` 规则状态（零法硕硬编码）。
+- **独立专注计时器与权威后端监督奖励引擎（G3a / G3c / G-I5 / G-I8）**：课堂专注计时器在 `teaching/timers.py` 与 `teaching/runtime.py` 独立于既有 `_arm` 静默槽运行，支持 L0–L4 温和阶梯提醒、自习室 0 XP 专注与老师来电 `.ics` 导出；后端 `supervision/{rewards,reports}.py` 权威维护连击、冻结合成卡、48 小时恢复机制、确定性里程碑奖励（零抽卡/零概率/零付费）、有据可查的晚间反馈卡与透明 `settings_change_log`，单例配置行（`id = 1`）统一采用 `INSERT OR IGNORE` 消除并发竞争。
+- **三档受众视觉令牌与纯 CSS/SVG 轻量化装饰（G4a–G4b / G-I12）**：在 `apps/web/src/styles/theme.css` 通过 `[data-audience="primary|teen|adult"]` 驱动 3 套视觉体系（由赛道与年级自动推导，不询问年龄段），并全面遵循 `@media (prefers-reduced-motion: reduce)`；老师房间装饰与里程碑旅途图/专注成长盆栽/伴学宠物/长图导出（`ExportImageButton`）全部采用零重依赖纯 CSS/SVG 实现。
+- **Canvas 2D 分层木偶引擎与动作自然度门禁（G5 / GM）**：在 `packages/avatar-engine` 新增 `puppet` 渲染档（`< 2 MB`、含口型同步与呼吸/眨眼/点头/挥手状态机），新增 4 个 Apache-2.0 原创非动漫木偶形象（`tutor-panda` 胖达、`tutor-rabbit` 小白兔、`tutor-hero` 星盾侠——零奥特曼特征、`tutor-robot` 小铁）并附带 `tools/puppet/` 流水线与 `tools/tutorpack/measure-motion.mjs`；`choreographer.ts` 引入 60 秒滚动窗口防重复门禁（5 分钟讲解 ≥ 6 种片段且任意 60 秒内同片段 ≤ 2 次）。同步补齐 `tutor-sufeiyu` 全部 27/27 段 H3 短片。
+- **零云端账号竞争体系（G6 / G-I7）**：`services/api/app/compete/` 实现幽灵复盘赛、处处标注 `is_ai: true` 的 AI 陪练与仅按掌握度提升排名的周赛、零个人信息的挑战码 + 纯 Python QR SVG 分享、以及纯内存局域网竞赛房（非羞辱计分板、关闭即刻清空）。
+- **11 项通用赛道专项模块（G7a–G7c / G-I14）**：在 `services/api/app/specialties/` 完整交付 `dictation`、`recitation`、`homework_check`、`rubric_grading`、`oral_exam`、`listening_drill`、`retake_advisor`、`source_cloze`（逐字核对）、`syllabus_diff`、`case_template`、`error_print`（含 QR 回跳）；麦克风音频仅实时转写不落盘。
+- **可选本机摄像头存在感检测与手机俯拍（G8 / G-I6）**：`services/api/app/scenes/camera.py` 与前端 `focus` 特性默认关闭，开启需显式提交 `consent_version`（去年龄/PIN 门禁），仅本地计算/上报白名单聚合字段 `{state, away_ms, source}`，严禁保存或上传任何原始图像帧；另提供局域网手机俯拍桌面 HTTP 降级链路。
+- **离线场景包全赛道开放（G9 / G-I9）**：`services/api/app/scenes/catalog.py` 扫描 `<data_dir>/scene_packs/` 校验 `scene.schema.json` 与许可元数据，强制 `ai_generated: true`（渲染「AI 生成示意」角标）、时长 `≤ 40s`、`contains_readable_text: false`，Genie 录制素材绝不进开源仓库；录制脚本清单落库至 `tools/scenes/genie-shotlist.md`。
+- **G9 §6 记忆宫殿（HY-World 2.0）后置评估结论（暂缓实施）**：
+  - **区域与许可限制**：HY-World 2.0 许可条款明确排除欧盟、英国与韩国地区使用，且对外分发必须随附官方 `Notice` 声明，对面向广域用户的开源桌面分发存在明显合规约束。
+  - **本地硬件与导出体积门槛**：生成端高显存需求远超普通学生端消费级核显/轻薄本配置，且单个 3D 场景/高斯泼溅导出体积动辄数百 MB，违背本仓库轻量化（木偶 `< 2 MB`、静态场景包小体积离线分发）与低硬件门槛原则。
+  - **WebGL 查看器许可与维护负担**：在桌面/手机浏览器内稳定渲染大型 3D 场景需引入并逐一审查第三方 WebGL/Gaussian Splatting 查看器许可及移动端 GPU 兼容适配。
+  - **拍板结论**：**暂缓实施（Deferred）**，待后续硬件分级策略、Genie/视频生成法务审查及区域许可边界明确后再单独立项评估。
