@@ -3,13 +3,27 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from graphlib import CycleError, TopologicalSorter
+from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
 from app.analysis.course_data import CourseData, dumps
-from app.analysis.exam_stats import exam_statistics
-from app.analysis.models import CourseMap, CourseUnit, ExamItem, KnowledgePoint, PointUpdate
+from app.analysis.exam_stats import compute_exam_analysis, exam_statistics
+from app.analysis.model_analysis import normalize_name
+from app.analysis.models import (
+    CourseMap,
+    CourseUnit,
+    ExamItem,
+    ExamReport,
+    ExamReportKp,
+    ImprovementItem,
+    KnowledgePoint,
+    NovelPatternEntry,
+    PaperWeightBreakdown,
+    PointUpdate,
+)
 from app.core.errors import ResourceNotFoundError
 from app.repositories.mixins.common import _to_db, utcnow
+from app.tracks.loader import get_track
 
 
 def _point_rows(conn, space_id: str) -> list[dict]:
@@ -40,20 +54,65 @@ def _item_rows(conn, space_id: str) -> list[dict]:
         links[row["item_id"]].append(row["kp_id"])
     records = []
     for row in conn.execute(
-        """SELECT i.*, p.name AS exam_name, p.year FROM exam_items i
+        """SELECT i.*, p.name AS exam_name, p.year, p.source_kind, p.region,
+                  p.paper_variant, p.sitting, p.set_no
+           FROM exam_items i
            LEFT JOIN exam_papers p ON p.id = i.paper_id AND p.space_id = i.space_id
            WHERE i.space_id = ? ORDER BY p.year DESC, i.rowid""", (space_id,),
     ):
         item = dict(row)
         item["options"] = json.loads(item.pop("options_json") or "{}")
         item["page_refs"] = json.loads(item.pop("page_refs_json") or "[]")
+        item["rule_refs"] = json.loads(item.pop("rule_refs_json", None) or "[]")
+        item["rule_status"] = item.get("rule_status") or "current"
         item["kp_ids"] = links[item["id"]]
         records.append(item)
     return records
 
 
-def _stats(conn, space_id: str, points: list[dict], papers: list[dict], items: list[dict]) -> None:
-    results = exam_statistics(points, papers, items)
+def _course_context_from_conn(conn, space_id: str) -> dict[str, Any]:
+    space = conn.execute(
+        "SELECT track_id, subject_id FROM study_spaces WHERE id = ?", (space_id,),
+    ).fetchone()
+    enrollment_row = conn.execute(
+        "SELECT enrollment_json FROM course_enrollment WHERE space_id = ?", (space_id,),
+    ).fetchone()
+    profile_row = conn.execute(
+        "SELECT profile_json FROM learner_profile WHERE id = 1",
+    ).fetchone()
+    enrollment = json.loads(enrollment_row["enrollment_json"] or "{}") if enrollment_row else {}
+    profile = json.loads(profile_row["profile_json"] or "{}") if profile_row else {}
+    track_id = enrollment.get("track_id") or (space["track_id"] if space else None)
+    subject_id = enrollment.get("subject_id") or (space["subject_id"] if space else None)
+    return {
+        "track_id": track_id,
+        "subject_id": subject_id,
+        "learner_region": enrollment.get("region") or profile.get("region"),
+        "learner_variant": enrollment.get("exam_variant") or profile.get("exam_variant"),
+        "local_reform_year": enrollment.get("local_reform_year"),
+    }
+
+
+def _stats(
+    conn,
+    space_id: str,
+    points: list[dict],
+    papers: list[dict],
+    items: list[dict],
+    *,
+    context: dict[str, Any] | None = None,
+) -> dict[str, dict[str, Any]]:
+    ctx = context if context is not None else _course_context_from_conn(conn, space_id)
+    results = exam_statistics(
+        points,
+        papers,
+        items,
+        track_id=ctx.get("track_id"),
+        subject_id=ctx.get("subject_id"),
+        learner_region=ctx.get("learner_region"),
+        learner_variant=ctx.get("learner_variant"),
+        local_reform_year=ctx.get("local_reform_year"),
+    )
     conn.execute("DELETE FROM kp_exam_stats WHERE space_id = ?", (space_id,))
     now = _to_db(utcnow())
     conn.executemany(
@@ -61,6 +120,50 @@ def _stats(conn, space_id: str, points: list[dict], papers: list[dict], items: l
         [(key, space_id, item["n_items"], item["score_share"], item["recency_weight"], item["trend"],
           dumps(item["types"]), dumps(item["novel_flags"]), item["weight"], now) for key, item in results.items()],
     )
+    return results
+
+
+def _active_reserved_paper_ids(conn, space_id: str) -> set[str]:
+    """Identify papers locked by an in-progress reserved-paper practice exam run."""
+    runs = conn.execute(
+        """SELECT item_refs_json FROM practice_runs
+           WHERE space_id = ? AND status = 'active' AND kind != 'practice'""",
+        (space_id,),
+    ).fetchall()
+    if not runs:
+        return set()
+    locked: set[str] = {
+        row["id"]
+        for row in conn.execute(
+            "SELECT id FROM exam_papers WHERE space_id = ? AND reserved_for_mock = 1",
+            (space_id,),
+        )
+    }
+    item_refs = [
+        ref
+        for run in runs
+        for ref in json.loads(run["item_refs_json"] or "[]")
+        if isinstance(ref, str)
+    ]
+    if item_refs:
+        placeholders = ",".join("?" for _ in item_refs)
+        for row in conn.execute(
+            f"""SELECT DISTINCT i.paper_id FROM item_bank b
+                JOIN exam_items i ON i.id = b.exam_item_id
+                WHERE b.space_id = ? AND b.id IN ({placeholders}) AND i.paper_id IS NOT NULL""",
+            (space_id, *item_refs),
+        ):
+            locked.add(row["paper_id"])
+    return locked
+
+
+def _is_bank_item_allowed(rule_status: str, *, version_gate_enabled: bool) -> bool:
+    """Enforce G-I4 for item_bank / scoring / diagnosis / mastery eligibility."""
+    if rule_status == "superseded":
+        return False
+    if version_gate_enabled and rule_status == "unknown":
+        return False
+    return True
 
 
 def _redirect(point_id: str, records: dict[str, dict]) -> str | None:
@@ -109,6 +212,36 @@ class CourseResults:
         with self.repository.connection() as conn:
             return _point_rows(conn, space_id)
 
+    def papers(self, space_id: str) -> list[dict]:
+        with self.repository.connection() as conn:
+            return [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT * FROM exam_papers WHERE space_id = ? ORDER BY year DESC, id",
+                    (space_id,),
+                )
+            ]
+
+    def locked_reserved_paper_id(self, space_id: str) -> str | None:
+        with self.repository.connection() as conn:
+            locked = sorted(_active_reserved_paper_ids(conn, space_id))
+        return locked[0] if locked else None
+
+    def existing_item_mappings(
+        self, space_id: str,
+    ) -> tuple[dict[str, list[str]], dict[tuple[str, str], list[str]]]:
+        """Return existing item->KP mappings by item id and by (normalized_stem, type)."""
+        with self.repository.connection() as conn:
+            rows = _item_rows(conn, space_id)
+        by_id: dict[str, list[str]] = {}
+        by_signature: dict[tuple[str, str], list[str]] = {}
+        for item in rows:
+            if item["kp_ids"]:
+                by_id[item["id"]] = list(item["kp_ids"])
+                sig = (normalize_name(item["stem"]), item["type"])
+                by_signature.setdefault(sig, list(item["kp_ids"]))
+        return by_id, by_signature
+
     def course_map(self, space_id: str) -> CourseMap:
         course = self.data.course(space_id)
         with self.repository.connection() as conn:
@@ -122,7 +255,10 @@ class CourseResults:
                 stats[row["kp_id"]] = {
                     **dict(row), "types": json.loads(row["types_json"]), "novel_flags": json.loads(row["novel_json"]),
                 }
-            has_exams = bool(conn.execute("SELECT 1 FROM exam_papers WHERE space_id = ? LIMIT 1", (space_id,)).fetchone())
+            has_exams = bool(conn.execute(
+                "SELECT 1 FROM exam_papers WHERE space_id = ? AND source_kind = 'past_paper' LIMIT 1",
+                (space_id,),
+            ).fetchone())
         by_unit = defaultdict(list)
         for point in point_rows:
             if point["status"] == "active":
@@ -144,6 +280,155 @@ class CourseResults:
             ExamItem.model_validate(item) for item in records
             if (kp_id is None or kp_id in item["kp_ids"]) and (not unmapped or not item["kp_ids"])
         ]
+
+    def exam_report(self, space_id: str, *, current_year: int | None = None) -> ExamReport:
+        """Build the full structured Exam Report with breakdowns and high-leverage improvements."""
+        self.data.course(space_id)
+        with self.repository.connection() as conn:
+            ctx = _course_context_from_conn(conn, space_id)
+            point_rows = _point_rows(conn, space_id)
+            active_points = [point for point in point_rows if point["status"] == "active"]
+            papers = [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT * FROM exam_papers WHERE space_id = ? ORDER BY year DESC, id",
+                    (space_id,),
+                )
+            ]
+            items = _item_rows(conn, space_id)
+            mastery_map = {
+                row["kp_id"]: {"p": float(row["p"]), "status": row["status"]}
+                for row in conn.execute(
+                    "SELECT kp_id, p, status FROM kp_mastery WHERE space_id = ?",
+                    (space_id,),
+                )
+            }
+            materials = {
+                row["id"]: dict(row)
+                for row in conn.execute(
+                    "SELECT id, title, filename, role FROM materials WHERE space_id = ?",
+                    (space_id,),
+                )
+            }
+
+        stats, raw_report = compute_exam_analysis(
+            active_points,
+            papers,
+            items,
+            track_id=ctx.get("track_id"),
+            subject_id=ctx.get("subject_id"),
+            learner_region=ctx.get("learner_region"),
+            learner_variant=ctx.get("learner_variant"),
+            local_reform_year=ctx.get("local_reform_year"),
+            current_year=current_year,
+        )
+
+        kp_entries: list[ExamReportKp] = []
+        novel_patterns: list[NovelPatternEntry] = []
+        improvements: list[ImprovementItem] = []
+
+        for point in active_points:
+            kp_id = point["id"]
+            st = stats.get(kp_id, {
+                "n_items": 0, "score_share": 0.0, "recency_weight": 0.0,
+                "trend": "unknown", "types": {}, "novel_flags": [], "weight": 0.0,
+            })
+            kp_entry = ExamReportKp(
+                kp_id=kp_id,
+                name=point["name"],
+                importance=point["importance"],
+                weight=float(st["weight"]),
+                score_share=float(st["score_share"]),
+                recency_weight=float(st["recency_weight"]),
+                n_items=int(st["n_items"]),
+                trend=str(st["trend"]),
+                types=dict(st["types"]),
+                novel_flags=list(st["novel_flags"]),
+                source_refs=list(point.get("source_refs") or []),
+            )
+            kp_entries.append(kp_entry)
+            if st["novel_flags"]:
+                novel_patterns.append(
+                    NovelPatternEntry(
+                        kp_id=kp_id,
+                        kp_name=point["name"],
+                        novel_types=list(st["novel_flags"]),
+                        weight=float(st["weight"]),
+                    ),
+                )
+            if not point.get("assumed"):
+                m_entry = mastery_map.get(kp_id, {"p": 0.0, "status": "unseen"})
+                m_prob = float(m_entry["p"])
+                leverage = float(st["weight"]) * (1.0 - m_prob)
+                improvements.append(
+                    ImprovementItem(
+                        kp_id=kp_id,
+                        kp_name=point["name"],
+                        weight=float(st["weight"]),
+                        mastery=m_prob,
+                        leverage=round(leverage, 6),
+                        status=str(m_entry["status"]),
+                        trend=str(st["trend"]),
+                    ),
+                )
+
+        kp_entries.sort(key=lambda entry: (-entry.weight, entry.kp_id))
+        rising_kps = [entry for entry in kp_entries if entry.trend == "rising"]
+        falling_kps = [entry for entry in kp_entries if entry.trend == "falling"]
+        novel_patterns.sort(key=lambda entry: (-entry.weight, entry.kp_id))
+        improvements.sort(key=lambda entry: (-entry.leverage, -entry.weight, entry.kp_id))
+
+        provenance: list[dict[str, Any]] = []
+        for paper in papers:
+            mat = materials.get(paper["material_id"], {})
+            provenance.append({
+                "kind": "paper",
+                "paper_id": paper["id"],
+                "material_id": paper["material_id"],
+                "title": paper.get("name") or mat.get("title") or "",
+                "source_kind": paper.get("source_kind") or "past_paper",
+                "year": paper.get("year"),
+                "sitting": paper.get("sitting"),
+                "set_no": paper.get("set_no"),
+                "region": paper.get("region"),
+                "paper_variant": paper.get("paper_variant"),
+            })
+        for point in active_points:
+            if point.get("source_refs"):
+                provenance.append({
+                    "kind": "knowledge_point",
+                    "kp_id": point["id"],
+                    "kp_name": point["name"],
+                    "page_refs": point["source_refs"],
+                })
+
+        return ExamReport(
+            course_id=space_id,
+            track_id=ctx.get("track_id"),
+            subject_id=ctx.get("subject_id"),
+            weighting_mode=raw_report["weighting_mode"],
+            prior_share=float(raw_report["prior_share"]),
+            stale_papers=bool(raw_report["stale_papers"]),
+            summary_metadata=raw_report["summary_metadata"],
+            formula=raw_report["formula"],
+            papers=[PaperWeightBreakdown.model_validate(p) for p in raw_report["papers"]],
+            top_kps=kp_entries[:15],
+            rising_kps=rising_kps,
+            falling_kps=falling_kps,
+            novel_patterns=novel_patterns,
+            breakpoint_notes=raw_report["breakpoint_notes"],
+            region_notes=raw_report["region_notes"],
+            improvement_list=improvements,
+            source_provenance=provenance,
+        )
+
+    def recompute_stats(self, space_id: str) -> dict[str, dict[str, Any]]:
+        with self.repository.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            points = [p for p in _point_rows(conn, space_id) if p["status"] == "active"]
+            papers = [dict(row) for row in conn.execute("SELECT * FROM exam_papers WHERE space_id = ?", (space_id,))]
+            items = _item_rows(conn, space_id)
+            return _stats(conn, space_id, points, papers, items)
 
     def revise_point(self, space_id: str, point_id: str, input: PointUpdate) -> KnowledgePoint:
         with self.repository.connection() as conn:
@@ -238,6 +523,11 @@ class CourseResults:
         active_points = [point for point in points if point["status"] == "active"]
         with self.repository.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
+            ctx = _course_context_from_conn(conn, space_id)
+            pack = get_track(ctx["track_id"]) if ctx.get("track_id") else None
+            version_gate_enabled = bool(pack and pack.modules.version_gate is not None)
+            locked_papers = _active_reserved_paper_ids(conn, space_id)
+
             conn.executemany(
                 """INSERT INTO units(id, space_id, title, ord) VALUES (?, ?, ?, ?)
                    ON CONFLICT(id) DO UPDATE SET title = excluded.title, ord = excluded.ord
@@ -267,23 +557,60 @@ class CourseResults:
                      p["merged_into"], p.get("created_at", now), now),
                 )
             _set_edges(conn, space_id, point_map)
-            conn.execute("DELETE FROM item_bank WHERE space_id = ?", (space_id,))
-            conn.execute("DELETE FROM exam_items WHERE space_id = ?", (space_id,))
-            conn.execute("DELETE FROM exam_papers WHERE space_id = ?", (space_id,))
-            conn.executemany(
-                """INSERT INTO exam_papers(id, space_id, material_id, name, year, full_score, reserved_for_mock)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                [(p["id"], space_id, p["material_id"], p["name"], p["year"], p.get("full_score"),
-                  bool(p.get("reserved_for_mock"))) for p in papers],
-            )
-            for item in items:
+
+            if locked_papers:
+                placeholders = ",".join("?" for _ in locked_papers)
+                locked_tuple = tuple(locked_papers)
                 conn.execute(
-                    """INSERT INTO exam_items(id, space_id, paper_id, material_id, no, type, stem,
-                          options_json, answer, solution, score, difficulty, answer_status, page_refs_json, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    f"""DELETE FROM item_bank WHERE space_id = ?
+                        AND (exam_item_id IS NULL OR exam_item_id NOT IN (
+                            SELECT id FROM exam_items WHERE space_id = ? AND paper_id IN ({placeholders})
+                        ))""",
+                    (space_id, space_id, *locked_tuple),
+                )
+                conn.execute(
+                    f"DELETE FROM exam_items WHERE space_id = ? AND (paper_id IS NULL OR paper_id NOT IN ({placeholders}))",
+                    (space_id, *locked_tuple),
+                )
+                conn.execute(
+                    f"DELETE FROM exam_papers WHERE space_id = ? AND id NOT IN ({placeholders})",
+                    (space_id, *locked_tuple),
+                )
+            else:
+                conn.execute("DELETE FROM item_bank WHERE space_id = ?", (space_id,))
+                conn.execute("DELETE FROM exam_items WHERE space_id = ?", (space_id,))
+                conn.execute("DELETE FROM exam_papers WHERE space_id = ?", (space_id,))
+
+            for p in papers:
+                if p["id"] in locked_papers:
+                    continue
+                conn.execute(
+                    """INSERT INTO exam_papers(
+                        id, space_id, material_id, name, year, term, full_score, reserved_for_mock,
+                        source_kind, region, paper_variant, sitting, set_no)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (p["id"], space_id, p["material_id"], p.get("name"), p.get("year"), p.get("term"),
+                     p.get("full_score"), bool(p.get("reserved_for_mock")),
+                     p.get("source_kind") or "past_paper", p.get("region"),
+                     p.get("paper_variant"), p.get("sitting"), p.get("set_no")),
+                )
+
+            item_rule_statuses: dict[str, str] = {}
+            for item in items:
+                rule_status = item.get("rule_status") or "current"
+                item_rule_statuses[item["id"]] = rule_status
+                if item.get("paper_id") in locked_papers:
+                    continue
+                conn.execute(
+                    """INSERT INTO exam_items(
+                        id, space_id, paper_id, material_id, no, type, stem,
+                        options_json, answer, solution, score, difficulty, answer_status,
+                        page_refs_json, rule_refs_json, rule_status, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (item["id"], space_id, item.get("paper_id"), item["material_id"], item["no"], item["type"],
                      item["stem"], dumps(item["options"]), item.get("answer"), item.get("solution"), item.get("score"),
-                     item.get("difficulty"), item["answer_status"], dumps(item["page_refs"]), now),
+                     item.get("difficulty"), item["answer_status"], dumps(item["page_refs"]),
+                     dumps(item.get("rule_refs", [])), rule_status, now),
                 )
                 item["kp_ids"] = sorted({
                     target for kp in item["kp_ids"] if (target := _redirect(kp, point_map))
@@ -294,20 +621,190 @@ class CourseResults:
                 )
             conn.executemany(
                 "UPDATE exam_items SET parent_item_id = ? WHERE space_id = ? AND id = ?",
-                [(i["parent_item_id"], space_id, i["id"]) for i in items if i.get("parent_item_id")],
+                [(i["parent_item_id"], space_id, i["id"]) for i in items
+                 if i.get("parent_item_id") and i.get("paper_id") not in locked_papers],
             )
             for entry in bank:
                 kp_id = _redirect(entry["kp_id"], point_map)
                 if not kp_id or entry["verify_status"] != "verified":
                     continue
+                exam_item_id = entry.get("exam_item_id")
+                rule_status = item_rule_statuses.get(exam_item_id, "current") if exam_item_id else "current"
+                if not _is_bank_item_allowed(rule_status, version_gate_enabled=version_gate_enabled):
+                    continue
+                bank_id = str(uuid5(NAMESPACE_URL, f"{space_id}:{entry['id']}"))
                 conn.execute(
-                    """INSERT INTO item_bank(id, space_id, kp_id, origin, exam_item_id, purpose, type, difficulty,
-                        item_json, verify_status, reserved, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (str(uuid5(NAMESPACE_URL, f"{space_id}:{entry['id']}")), space_id, kp_id, entry["origin"],
-                     entry.get("exam_item_id"), entry["purpose"], entry["type"], entry.get("difficulty"),
+                    """INSERT OR IGNORE INTO item_bank(
+                        id, space_id, kp_id, origin, exam_item_id, purpose, type, difficulty,
+                        item_json, verify_status, reserved, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (bank_id, space_id, kp_id, entry["origin"],
+                     exam_item_id, entry["purpose"], entry["type"], entry.get("difficulty"),
                      dumps(entry["item"]), entry["verify_status"], bool(entry.get("reserved")), now),
                 )
-            _stats(conn, space_id, active_points, papers, items)
+            all_papers = [dict(row) for row in conn.execute("SELECT * FROM exam_papers WHERE space_id = ?", (space_id,))]
+            _stats(conn, space_id, active_points, all_papers, _item_rows(conn, space_id), context=ctx)
             conn.execute(
                 "UPDATE study_spaces SET brief_json = ?, updated_at = ? WHERE id = ?", (dumps(brief), now, space_id),
             )
+
+    def save_incremental_paper(
+        self,
+        space_id: str,
+        *,
+        paper: dict[str, Any] | None,
+        items: list[dict[str, Any]],
+        bank: list[dict[str, Any]],
+        reserve_fn,
+    ) -> dict[str, Any]:
+        """Upsert one newly imported paper & items without disrupting other papers or active practice exams."""
+        now = _to_db(utcnow())
+        with self.repository.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            ctx = _course_context_from_conn(conn, space_id)
+            pack = get_track(ctx["track_id"]) if ctx.get("track_id") else None
+            version_gate_enabled = bool(pack and pack.modules.version_gate is not None)
+            locked_papers = _active_reserved_paper_ids(conn, space_id)
+            points = _point_rows(conn, space_id)
+            point_map = {point["id"]: point for point in points}
+            active_points = [point for point in points if point["status"] == "active"]
+
+            if paper is not None and paper["id"] not in locked_papers:
+                existing_paper = conn.execute(
+                    "SELECT id FROM exam_papers WHERE space_id = ? AND material_id = ?",
+                    (space_id, paper["material_id"]),
+                ).fetchone()
+                if existing_paper is not None and existing_paper["id"] != paper["id"]:
+                    conn.execute(
+                        "DELETE FROM exam_papers WHERE space_id = ? AND id = ?",
+                        (space_id, existing_paper["id"]),
+                    )
+                conn.execute(
+                    """INSERT INTO exam_papers(
+                        id, space_id, material_id, name, year, term, full_score, reserved_for_mock,
+                        source_kind, region, paper_variant, sitting, set_no)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT(id) DO UPDATE SET
+                         name = excluded.name,
+                         year = excluded.year,
+                         term = excluded.term,
+                         full_score = excluded.full_score,
+                         source_kind = excluded.source_kind,
+                         region = excluded.region,
+                         paper_variant = excluded.paper_variant,
+                         sitting = excluded.sitting,
+                         set_no = excluded.set_no""",
+                    (
+                        paper["id"], space_id, paper["material_id"], paper.get("name"),
+                        paper.get("year"), paper.get("term"), paper.get("full_score"),
+                        bool(paper.get("reserved_for_mock")),
+                        paper.get("source_kind") or "past_paper",
+                        paper.get("region"), paper.get("paper_variant"),
+                        paper.get("sitting"), paper.get("set_no"),
+                    ),
+                )
+
+            item_rule_statuses: dict[str, str] = {}
+            for item in items:
+                rule_status = item.get("rule_status") or "current"
+                item_rule_statuses[item["id"]] = rule_status
+                if item.get("paper_id") in locked_papers:
+                    continue
+                conn.execute(
+                    """INSERT INTO exam_items(
+                        id, space_id, paper_id, material_id, no, type, stem,
+                        options_json, answer, solution, score, difficulty, answer_status,
+                        page_refs_json, rule_refs_json, rule_status, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT(id) DO UPDATE SET
+                         paper_id = excluded.paper_id,
+                         no = excluded.no,
+                         type = excluded.type,
+                         stem = excluded.stem,
+                         options_json = excluded.options_json,
+                         answer = excluded.answer,
+                         solution = excluded.solution,
+                         score = excluded.score,
+                         difficulty = excluded.difficulty,
+                         answer_status = excluded.answer_status,
+                         page_refs_json = excluded.page_refs_json,
+                         rule_refs_json = excluded.rule_refs_json,
+                         rule_status = excluded.rule_status""",
+                    (
+                        item["id"], space_id, item.get("paper_id"), item["material_id"],
+                        item["no"], item["type"], item["stem"], dumps(item.get("options", {})),
+                        item.get("answer"), item.get("solution"), item.get("score"),
+                        item.get("difficulty"), item.get("answer_status", "unverified"),
+                        dumps(item.get("page_refs", [])), dumps(item.get("rule_refs", [])),
+                        rule_status, now,
+                    ),
+                )
+                resolved_kps = sorted({
+                    target for kp in item.get("kp_ids", []) if (target := _redirect(kp, point_map))
+                })
+                item["kp_ids"] = resolved_kps
+                conn.execute("DELETE FROM item_kp WHERE item_id = ?", (item["id"],))
+                conn.executemany(
+                    "INSERT INTO item_kp VALUES (?, ?, ?)",
+                    [(item["id"], kp, item.get("kp_confidence", {}).get(kp, "medium")) for kp in resolved_kps],
+                )
+            conn.executemany(
+                "UPDATE exam_items SET parent_item_id = ? WHERE space_id = ? AND id = ?",
+                [(i["parent_item_id"], space_id, i["id"]) for i in items
+                 if i.get("parent_item_id") and i.get("paper_id") not in locked_papers],
+            )
+
+            all_papers = [dict(row) for row in conn.execute("SELECT * FROM exam_papers WHERE space_id = ?", (space_id,))]
+            locked_id = sorted(locked_papers)[0] if locked_papers else None
+            reserved_ids = reserve_fn(all_papers, locked_reserved_paper_id=locked_id)
+            for row in all_papers:
+                is_reserved = row["id"] in reserved_ids
+                conn.execute(
+                    "UPDATE exam_papers SET reserved_for_mock = ? WHERE space_id = ? AND id = ?",
+                    (int(is_reserved), space_id, row["id"]),
+                )
+                row["reserved_for_mock"] = int(is_reserved)
+                if row["id"] not in locked_papers:
+                    conn.execute(
+                        """UPDATE item_bank SET reserved = ?
+                           WHERE space_id = ? AND exam_item_id IN (
+                               SELECT id FROM exam_items WHERE space_id = ? AND paper_id = ?
+                           )""",
+                        (int(is_reserved), space_id, space_id, row["id"]),
+                    )
+
+            for entry in bank:
+                kp_id = _redirect(entry["kp_id"], point_map)
+                if not kp_id or entry["verify_status"] != "verified":
+                    continue
+                exam_item_id = entry.get("exam_item_id")
+                rule_status = item_rule_statuses.get(exam_item_id, "current") if exam_item_id else "current"
+                if not _is_bank_item_allowed(rule_status, version_gate_enabled=version_gate_enabled):
+                    continue
+                item_paper_id = next(
+                    (it.get("paper_id") for it in items if it["id"] == exam_item_id),
+                    None,
+                )
+                if item_paper_id in locked_papers:
+                    continue
+                bank_id = str(uuid5(NAMESPACE_URL, f"{space_id}:{entry['id']}"))
+                is_reserved = item_paper_id in reserved_ids if item_paper_id else False
+                conn.execute(
+                    """INSERT INTO item_bank(
+                        id, space_id, kp_id, origin, exam_item_id, purpose, type, difficulty,
+                        item_json, verify_status, reserved, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT(id) DO UPDATE SET
+                         kp_id = excluded.kp_id,
+                         item_json = excluded.item_json,
+                         verify_status = excluded.verify_status,
+                         reserved = excluded.reserved""",
+                    (
+                        bank_id, space_id, kp_id, entry["origin"], exam_item_id,
+                        entry["purpose"], entry["type"], entry.get("difficulty"),
+                        dumps(entry["item"]), entry["verify_status"], int(is_reserved), now,
+                    ),
+                )
+
+            stats = _stats(conn, space_id, active_points, all_papers, _item_rows(conn, space_id), context=ctx)
+        return {"reserved_paper_ids": sorted(reserved_ids), "stats": stats}

@@ -1,24 +1,55 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
+import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
-from app.analysis.models import Course, CourseInput, CourseMaterial, MaterialMetadata
+from app.analysis.exam_stats import resolve_recency_rule, season_index_for_month
+from app.analysis.models import (
+    Course,
+    CourseInput,
+    CourseMaterial,
+    MaterialMetadata,
+    map_source_kind_to_role,
+)
 from app.core.errors import ResourceNotFoundError
 from app.models.domain import MaterialKind, StudySpace
 from app.repositories.mixins.common import _to_db, utcnow
 from app.services.material_storage import build_material_storage_key
 from app.services.repository import SQLiteRepository
+from app.tracks.loader import get_track
+from app.tracks.models import TrackPack
 
 _KIND = {".pdf": "pdf", ".docx": "docx", ".pptx": "pptx", ".md": "markdown", ".txt": "text"}
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
+_YM_RE = re.compile(r"(?P<year>(?:19|20)\d{2})\s*[-_/.\u5e74]\s*(?P<month>0?[1-9]|1[0-2])(?!\d)")
+_SEASON_RE = re.compile(r"(?:(?P<year>(?:19|20)\d{2})\s*[-_/]?\s*)?[sS](?P<season>[1-9])(?!\d)")
+_HAN_ORD = "\u7b2c"
+_HAN_SET = "\u5957"
+_HAN_PAPER = "\u5377"
+_SET_NUM_RE = re.compile(
+    r"(?:set|paper|form|booklet)\s*[-_#]?\s*([1-9]\d?(?!\d)|(?<![A-Za-z0-9])[A-C](?![A-Za-z0-9]))|"
+    + f"(?:{_HAN_ORD}\\s*([1-9]\\d?(?!\\d))\\s*{_HAN_SET}|{_HAN_SET}\\s*([1-9]\\d?(?!\\d))|{_HAN_PAPER}\\s*([1-9]\\d?(?!\\d)))",
+    re.IGNORECASE,
+)
+_SET_HAN_MAP = {"\u4e00": "1", "\u4e8c": "2", "\u4e09": "3", "\u56db": "4"}
+_SET_HAN_RE = re.compile(
+    f"(?:{_HAN_ORD}|{_HAN_PAPER}|{_HAN_SET})\\s*([" + "".join(_SET_HAN_MAP) + "])",
+)
+_PAST_TOKENS = ("past paper", "past_paper", "real exam", "\u771f\u9898")
+_PRACTICE_EXAM_TOKENS = ("practice_exam", "simulated", "simulation", "\u6a21\u8003", "\u6a21\u62df")
+_HOMEWORK_TOKENS = ("homework", "assignment", "\u4f5c\u4e1a")
+_ERROR_SET_TOKENS = ("error_set", "wrong", "mistake", "\u9519\u9898")
+_PRACTICE_TOKENS = ("practice", "exercise", "workbook", "drill", "\u7ec3\u4e60", "\u4e60\u9898")
 
 
-def dumps(value) -> str:
+def dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -37,6 +68,121 @@ def suggest_role(filename: str, sample: str) -> str:
     return "textbook"
 
 
+def suggest_source_kind(filename: str, sample: str) -> str:
+    """Heuristically classify a question file into a canonical source_kind."""
+    haystack = (Path(filename).stem + " " + sample[:400]).casefold()
+    if any(token in haystack for token in _ERROR_SET_TOKENS):
+        return "error_set"
+    if any(token in haystack for token in _HOMEWORK_TOKENS):
+        return "homework"
+    if any(token in haystack for token in _PRACTICE_EXAM_TOKENS):
+        return "practice_exam"
+    if any(token in haystack for token in _PAST_TOKENS):
+        return "past_paper"
+    if any(token in haystack for token in _PRACTICE_TOKENS):
+        return "practice"
+    if _YEAR.search(Path(filename).stem):
+        return "past_paper"
+    return "practice"
+
+
+def detect_question_metadata(
+    filename: str,
+    sample: str,
+    *,
+    track_pack: TrackPack | None = None,
+    subject_id: str | None = None,
+) -> dict[str, Any]:
+    """Auto-detect year, sitting/season, set_no, region, paper_variant, and source_kind."""
+    stem = Path(filename).stem
+    combined = f"{stem}\n{sample[:600]}"
+    year: int | None = None
+    sitting: str | None = None
+    set_no: str | None = None
+    region: str | None = None
+    paper_variant: str | None = None
+
+    season_match = _SEASON_RE.search(combined)
+    ym_match = _YM_RE.search(combined)
+    year_match = _YEAR.search(stem) or _YEAR.search(sample[:600])
+    if year_match:
+        year = int(year_match.group())
+
+    recency_rule = resolve_recency_rule(track_pack, subject_id) if track_pack is not None else None
+    if season_match:
+        s_year = int(season_match.group("year")) if season_match.group("year") else year
+        if s_year is not None:
+            year = s_year
+            sitting = f"{s_year}-S{season_match.group('season')}"
+    elif ym_match:
+        ym_year = int(ym_match.group("year"))
+        ym_month = int(ym_match.group("month"))
+        year = ym_year
+        if recency_rule is not None and recency_rule.unit == "season":
+            s_idx = season_index_for_month(ym_month, recency_rule.season_ranges)
+            sitting = f"{ym_year}-S{s_idx + 1}"
+        else:
+            sitting = f"{ym_year}-{ym_month:02d}"
+
+    set_match = _SET_NUM_RE.search(combined)
+    if set_match:
+        set_no = next((group for group in set_match.groups() if group), None)
+    else:
+        han_match = _SET_HAN_RE.search(combined)
+        if han_match:
+            set_no = _SET_HAN_MAP.get(han_match.group(1))
+
+    if track_pack is not None and track_pack.variants:
+        norm_combined = unicodedata.normalize("NFKC", combined).casefold()
+        for variant in track_pack.variants:
+            if (
+                variant.id.casefold() in norm_combined
+                or unicodedata.normalize("NFKC", variant.name).casefold() in norm_combined
+            ):
+                paper_variant = variant.id
+                break
+        for variant in track_pack.variants:
+            for candidate_region in variant.regions or ():
+                norm_region = unicodedata.normalize("NFKC", candidate_region).casefold()
+                if norm_region and norm_region in norm_combined:
+                    region = candidate_region
+                    if paper_variant is None:
+                        paper_variant = variant.id
+                    break
+            if region is not None:
+                break
+
+    return {
+        "source_kind": suggest_source_kind(filename, sample),
+        "year": year,
+        "sitting": sitting,
+        "set_no": set_no,
+        "region": region,
+        "paper_variant": paper_variant,
+        "exam_name": stem[:120],
+    }
+
+
+def normalize_pages_text(pages: list[dict[str, Any]]) -> str:
+    """Canonicalize document page text for deterministic content hashing."""
+    normalized_pages: list[str] = []
+    for page in sorted(pages, key=lambda entry: int(entry.get("page_no", 0))):
+        raw = unicodedata.normalize("NFKC", str(page.get("markdown") or ""))
+        raw = raw.replace("\r\n", "\n").replace("\r", "\n")
+        lines = [re.sub(r"[ \t]+", " ", line).strip() for line in raw.split("\n")]
+        cleaned = "\n".join(line for line in lines if line)
+        normalized_pages.append(f"p{int(page.get('page_no', 0))}:{cleaned}")
+    return "\n\f\n".join(normalized_pages)
+
+
+def compute_content_hash(pages: list[dict[str, Any]]) -> str:
+    return hashlib.sha256(normalize_pages_text(pages).encode("utf-8")).hexdigest()
+
+
+def compute_text_hash(text: str) -> str:
+    return compute_content_hash([{"page_no": 1, "markdown": text}])
+
+
 class CourseData:
     def __init__(self, repository: SQLiteRepository) -> None:
         self.repository = repository
@@ -45,7 +191,7 @@ class CourseData:
     def courses(self) -> list[Course]:
         with self.repository.connection() as conn:
             rows = conn.execute(
-                "SELECT id, name, goal, brief_json FROM study_spaces ORDER BY updated_at DESC, id",
+                "SELECT id, name, goal, brief_json, track_id, subject_id FROM study_spaces ORDER BY updated_at DESC, id",
             ).fetchall()
         return [self._course(row) for row in rows]
 
@@ -60,11 +206,39 @@ class CourseData:
     def course(self, space_id: str) -> Course:
         with self.repository.connection() as conn:
             row = conn.execute(
-                "SELECT id, name, goal, brief_json FROM study_spaces WHERE id = ?", (space_id,),
+                "SELECT id, name, goal, brief_json, track_id, subject_id FROM study_spaces WHERE id = ?",
+                (space_id,),
             ).fetchone()
         if row is None:
             raise ResourceNotFoundError("Course not found")
         return self._course(row)
+
+    def course_weighting_context(self, space_id: str) -> dict[str, Any]:
+        """Load track, subject, region, variant, and reform year for a course."""
+        with self.repository.connection() as conn:
+            space = conn.execute(
+                "SELECT track_id, subject_id FROM study_spaces WHERE id = ?", (space_id,),
+            ).fetchone()
+            if space is None:
+                raise ResourceNotFoundError("Course not found")
+            enrollment_row = conn.execute(
+                "SELECT enrollment_json FROM course_enrollment WHERE space_id = ?", (space_id,),
+            ).fetchone()
+            profile_row = conn.execute(
+                "SELECT profile_json FROM learner_profile WHERE id = 1",
+            ).fetchone()
+        enrollment = json.loads(enrollment_row["enrollment_json"] or "{}") if enrollment_row else {}
+        profile = json.loads(profile_row["profile_json"] or "{}") if profile_row else {}
+        track_id = enrollment.get("track_id") or space["track_id"]
+        subject_id = enrollment.get("subject_id") or space["subject_id"]
+        return {
+            "track_id": track_id,
+            "subject_id": subject_id,
+            "learner_region": enrollment.get("region") or profile.get("region"),
+            "learner_variant": enrollment.get("exam_variant") or profile.get("exam_variant"),
+            "local_reform_year": enrollment.get("local_reform_year"),
+            "track_pack": get_track(track_id) if track_id else None,
+        }
 
     def update_course(self, space_id: str, payload: CourseInput) -> Course:
         existing = self.repository.get_space(space_id)
@@ -115,6 +289,21 @@ class CourseData:
                         )
         return True
 
+    def discard_unlinked_material(self, space_id: str, material_id: str) -> bool:
+        """Remove a freshly staged duplicate material without touching course item_bank or stats."""
+        material = next((row for row in self.material_rows(space_id) if row["id"] == material_id), None)
+        if material is None:
+            return False
+        paths = [self.original(material), self.images_dir(space_id, material_id)]
+        with self._stage_deletion(paths):
+            with self.repository.connection() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute(
+                    "DELETE FROM materials WHERE id = ? AND space_id = ?",
+                    (material_id, space_id),
+                )
+        return True
+
     @contextmanager
     def _stage_deletion(self, paths: list[Path]):
         staged = []
@@ -137,7 +326,15 @@ class CourseData:
 
     @staticmethod
     def _course(row) -> Course:
-        return Course(id=row["id"], name=row["name"], goal=row["goal"], brief=json.loads(row["brief_json"] or "null"))
+        keys = row.keys()
+        return Course(
+            id=row["id"],
+            name=row["name"],
+            goal=row["goal"],
+            brief=json.loads(row["brief_json"] or "null"),
+            track_id=row["track_id"] if "track_id" in keys else None,
+            subject_id=row["subject_id"] if "subject_id" in keys else None,
+        )
 
     def materials(self, space_id: str) -> list[CourseMaterial]:
         self.course(space_id)
@@ -154,6 +351,32 @@ class CourseData:
             record.update(json.loads(record.pop("meta_json") or "{}"))
             records.append(record)
         return records
+
+    def find_material_by_content_hash(self, space_id: str, content_hash: str) -> dict | None:
+        for row in self.material_rows(space_id):
+            if row.get("content_hash") == content_hash or row.get("raw_content_hash") == content_hash:
+                return row
+        return None
+
+    def get_cached_segments(self, content_hash: str) -> dict[str, Any] | None:
+        with self.repository.connection() as conn:
+            row = conn.execute(
+                "SELECT segments_json FROM paper_segment_cache WHERE content_hash = ?",
+                (content_hash,),
+            ).fetchone()
+        return json.loads(row["segments_json"]) if row else None
+
+    def put_cached_segments(self, content_hash: str, segments: dict[str, Any]) -> None:
+        now = _to_db(utcnow())
+        with self.repository.connection() as conn:
+            conn.execute(
+                """INSERT INTO paper_segment_cache(content_hash, segments_json, created_at)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT(content_hash) DO UPDATE SET
+                     segments_json = excluded.segments_json,
+                     created_at = excluded.created_at""",
+                (content_hash, dumps(segments), now),
+            )
 
     @staticmethod
     def _material(row: dict) -> CourseMaterial:
@@ -175,12 +398,16 @@ class CourseData:
                     key = build_material_storage_key(space_id=space_id, material_id=material_id, filename=filename)
                     path = self.safe_path(key)
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    role = metadata.role or suggest_role(filename, sample)
+                    mapped_role = map_source_kind_to_role(metadata.source_kind)
+                    if metadata.source_kind == "own_exam":
+                        raise ValueError("own_exam must be submitted through the paper review workflow.")
+                    role = metadata.role or mapped_role or suggest_role(filename, sample)
                     exam_year = _YEAR.search(filename)
                     meta = metadata.model_dump(exclude_none=True, exclude={"role"})
                     if role == "exam" and "year" not in meta and exam_year:
                         meta["year"] = int(exam_year.group())
                     meta["estimated_pages"] = estimated_pages
+                    meta["raw_content_hash"] = hashlib.sha256(data).hexdigest()
                     title = note_title or Path(filename).stem[:120]
                     kind = MaterialKind.note.value if note_title else _KIND.get(path.suffix, "image")
                     with path.open("xb") as stream:
@@ -192,9 +419,14 @@ class CourseData:
                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                         (material_id, space_id, title, kind, filename, key, now, now, role, dumps(meta)),
                     )
-                    records.append(CourseMaterial(
-                        id=material_id, filename=filename, title=title, role=role, parse_status="pending", **meta,
-                    ))
+                    records.append(CourseMaterial.model_validate({
+                        "id": material_id,
+                        "filename": filename,
+                        "title": title,
+                        "role": role,
+                        "parse_status": "pending",
+                        **meta,
+                    }))
                 conn.execute("UPDATE study_spaces SET updated_at = ? WHERE id = ?", (now, space_id))
         except BaseException:
             for path in files:
@@ -211,8 +443,12 @@ class CourseData:
             if row is None:
                 raise ResourceNotFoundError("Material not found")
             meta = json.loads(row["meta_json"] or "{}")
-            meta.update(payload.model_dump(exclude_unset=True, exclude={"role"}))
-            role = payload.role or row["role"]
+            updates = payload.model_dump(exclude_unset=True, exclude={"role"})
+            if updates.get("source_kind") == "own_exam":
+                raise ValueError("own_exam must be submitted through the paper review workflow.")
+            meta.update(updates)
+            mapped_role = map_source_kind_to_role(payload.source_kind) if payload.source_kind else None
+            role = payload.role or mapped_role or row["role"]
             conn.execute(
                 "UPDATE materials SET role = ?, meta_json = ?, updated_at = ? WHERE space_id = ? AND id = ?",
                 (role, dumps(meta), _to_db(utcnow()), space_id, material_id),
@@ -295,6 +531,16 @@ class CourseData:
     def save_pages(self, material: dict, pages: list[dict], bookmarks: list, *, error: str | None = None) -> None:
         material_id, space_id = material["id"], material["space_id"]
         scanned = sum(page["quality"] == 0 for page in pages)
+        readable_pages = [page for page in pages if page["quality"] > 0 and str(page.get("markdown", "")).strip()]
+        changes: dict[str, Any] = {
+            "page_count": len(pages),
+            "scanned_pages": scanned,
+            "bookmarks": bookmarks,
+            "error": error,
+            "indexed": False,
+        }
+        if readable_pages:
+            changes["content_hash"] = compute_content_hash(readable_pages)
         with self.repository.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute("DELETE FROM material_pages WHERE space_id = ? AND material_id = ?", (space_id, material_id))
@@ -304,10 +550,7 @@ class CourseData:
                 [(material_id, space_id, page["page_no"], page["markdown"], page["source"], page["quality"],
                   page["image_path"]) for page in pages],
             )
-            self._save_parse_state(conn, material, "needs_vision" if scanned else "parsed", {
-                "page_count": len(pages), "scanned_pages": scanned, "bookmarks": bookmarks, "error": error,
-                "indexed": False,
-            })
+            self._save_parse_state(conn, material, "needs_vision" if scanned else "parsed", changes)
 
     def save_sections(self, material: dict, sections: list[dict]) -> None:
         material_id, space_id = material["id"], material["space_id"]

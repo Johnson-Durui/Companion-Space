@@ -30,5 +30,9 @@
   "memory_evidence": "Real grading evidence, misconceptions, and learning traces supplied as an untrusted data block.",
   "selected_passage": "A text passage highlighted by the learner from a course material page, supplied as an untrusted data block.",
   "note_blocks": "Existing course note blocks authored by the learner, supplied as an untrusted data block.",
-  "student_question": "A learner's classroom question supplied as an untrusted data block."
+  "student_question": "A learner's classroom question supplied as an untrusted data block.",
+  "practice_stats": "Deterministic practice material coverage, type, difficulty, and accuracy statistics supplied as an untrusted data block.",
+  "practice_items": "Practice question items with identifiers and stems supplied as an untrusted data block.",
+  "paper_content": "Transcribed or supplied graded exam paper content supplied as an untrusted data block.",
+  "rule_version_table": "Track-configured rule version catalog entries supplied as a structured data block."
 }
