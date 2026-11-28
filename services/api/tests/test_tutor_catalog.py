@@ -753,5 +753,43 @@ def test_builtin_four_puppet_tutors_discover_puppet_tier_and_layers(client, owne
         assert teacher["pack_metadata"]["allow_redistribution"] is True
 
 
+def test_builtin_anime_tutors_expose_and_serve_lipsync_rig_and_atlas(client, owner_token):
+    auth = {"Authorization": f"Bearer {owner_token}"}
+    roster = client.get("/api/v2/characters", headers=auth).json()
+    by_id = {entry["id"]: entry for entry in roster}
+    anime_ids = (
+        "tutor-chutang",
+        "tutor-guqingyan",
+        "tutor-lanyin",
+        "tutor-lanyue",
+        "tutor-lingyao",
+        "tutor-lumian",
+        "tutor-qingheng",
+        "tutor-shenyan",
+        "tutor-sufeiyu",
+        "tutor-tangling",
+        "tutor-xiaxingye",
+        "tutor-xuechuan",
+    )
+    for char_id in anime_ids:
+        assert char_id in by_id, f"Missing anime tutor {char_id}"
+        lp = by_id[char_id]["video_avatar"]["loop_pack"]
+        lipsync_url = lp.get("lipsync_url")
+        assert lipsync_url == f"/static/avatars/packs/{char_id}/lipsync.json", (char_id, lipsync_url)
+        rig_res = client.get(lipsync_url)
+        assert rig_res.status_code == 200, char_id
+        rig = rig_res.json()
+        assert rig["schema_version"] == 1
+        assert rig["visemes"] == ["sil", "ih", "aa", "oh", "ou", "ee"]
+        assert len(rig["clips"]) == 27
+        assert rig["mouth"]["width"] >= 80 and rig["mouth"]["height"] >= 56
+        atlas_url = f"/static/avatars/packs/{char_id}/{rig['atlasUrl']}"
+        atlas_res = client.get(atlas_url)
+        assert atlas_res.status_code == 200, atlas_url
+        assert atlas_res.headers["content-type"].startswith("image/webp")
+        assert atlas_res.content[:4] == b"RIFF"
+
+
+
 
 

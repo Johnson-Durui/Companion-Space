@@ -18,9 +18,11 @@ import {
   type PuppetRigSnapshot,
 } from "./puppet-types";
 import type {
+  AudioLipSyncFrame,
   ClipSlot,
   InstantAction,
   ITutorVideoDriver,
+  LipSyncViseme,
   OneShotKind,
   SemanticCueDirective,
   Situation,
@@ -30,6 +32,7 @@ import type {
   VideoAvatarRuntimeConfig,
   VideoDriverCapabilities,
   VideoDriverStatusEvent,
+  WordTiming,
 } from "./types";
 
 const PUPPET_INSTANT_ACTIONS: readonly InstantAction[] = [
@@ -272,6 +275,14 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
   private speechTarget = 0;
   private speechSmooth = 0;
   private mouthOpenRatio = 0;
+  private telemetryActive = false;
+  private telemetryVoiced = false;
+  private telemetryViseme: LipSyncViseme = "sil";
+  private telemetryOpen = 0;
+  private telemetrySpread = 0;
+  private telemetryRound = 0;
+  private smoothMouthSpread = 0;
+  private smoothMouthRound = 0;
 
   // Smoothed continuous pose channels (spring-like damping for organic plush softness)
   private smoothLeanY = 0;
@@ -449,10 +460,39 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
   pushSpeechLevel(level: number): void {
     const clamped = Number.isFinite(level) ? clamp(level, 0, 1) : 0;
     this.speechTarget = this.reducedMotion ? 0 : clamped;
+    if (!this.telemetryActive) {
+      this.telemetryOpen = this.speechTarget;
+      this.telemetryVoiced = this.speechTarget > 0.04;
+    }
     if (this.root) {
       this.root.style.setProperty("--speech-level", clamped.toFixed(3));
       this.root.style.setProperty("--speech-presence", this.reducedMotion ? "0" : clamped.toFixed(3));
     }
+  }
+
+  pushAudioTelemetry(frame: AudioLipSyncFrame): void {
+    this.telemetryActive = true;
+    const rms = Number.isFinite(frame.rms) ? clamp(frame.rms, 0, 1) : 0;
+    const open = Number.isFinite(frame.open) ? clamp(frame.open, 0, 1) : 0;
+    const spread = Number.isFinite(frame.spread) ? clamp(frame.spread, 0, 1) : 0;
+    const round = Number.isFinite(frame.round) ? clamp(frame.round, 0, 1) : 0;
+    this.telemetryVoiced = !this.reducedMotion && (frame.voiced || (frame.viseme !== "sil" && open >= 0.06));
+    this.telemetryViseme = this.telemetryVoiced ? frame.viseme : "sil";
+    this.telemetryOpen = this.telemetryVoiced ? Math.max(open, rms * 0.65) : 0;
+    this.telemetrySpread = this.telemetryVoiced ? spread : 0;
+    this.telemetryRound = this.telemetryVoiced ? round : 0;
+    this.speechTarget = this.reducedMotion ? 0 : this.telemetryVoiced ? Math.max(rms, open * 0.85) : 0;
+    if (this.root) {
+      this.root.style.setProperty("--speech-level", rms.toFixed(3));
+      this.root.style.setProperty(
+        "--speech-presence",
+        this.reducedMotion ? "0" : (this.telemetryVoiced ? this.speechTarget : 0).toFixed(3),
+      );
+    }
+  }
+
+  pushWordTimings(_timings: WordTiming[], _startAtMs?: number): void {
+    // Puppet speech envelope is driven directly by pushAudioTelemetry / pushSpeechLevel.
   }
 
   setPose(pose: TutorPose, gen: number): void {
@@ -644,6 +684,13 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     this.speechTarget = 0;
     this.speechSmooth = 0;
     this.mouthOpenRatio = 0;
+    this.telemetryVoiced = false;
+    this.telemetryViseme = "sil";
+    this.telemetryOpen = 0;
+    this.telemetrySpread = 0;
+    this.telemetryRound = 0;
+    this.smoothMouthSpread = 0;
+    this.smoothMouthRound = 0;
     this.showingStillOverride = false;
     this.currentPose = "listening_empathy";
     this.currentSituation = "listening";
@@ -798,23 +845,36 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     const canvas = this.manifest?.canvas ?? { width: 1080, height: 1920 };
     const t = this.timeSec;
 
-    // 1. Speech smoothing & squash-and-stretch
-    const speechAttack = this.speechTarget > this.speechSmooth ? 18 : 9;
+    // 1. Speech smoothing, silence gate & viseme-shaped squash-and-stretch
+    const speechAttack = this.speechTarget > this.speechSmooth ? 22 : 13;
     const speechAlpha = dt > 0 ? 1 - Math.exp(-speechAttack * dt) : 1;
     this.speechSmooth = this.reducedMotion ? 0 : lerp(this.speechSmooth, this.speechTarget, speechAlpha);
-    const speechActive =
-      !this.reducedMotion &&
-      (this.speechSmooth > 0.04 ||
-        this.currentSituation === "speaking" ||
-        this.currentSituation === "speaking_board");
-    const syntheticCadence =
-      !this.reducedMotion &&
-      (this.currentSituation === "speaking" || this.currentSituation === "speaking_board") &&
-      this.speechSmooth < 0.05
-        ? 0.22 + 0.14 * Math.abs(Math.sin(t * 7.2))
-        : 0;
-    const effectiveSpeech = Math.max(this.speechSmooth, syntheticCadence);
-    this.mouthOpenRatio = speechActive ? clamp(effectiveSpeech * 1.25, 0, 1) : 0;
+    const shapeAlpha = dt > 0 ? 1 - Math.exp(-18 * dt) : 1;
+    this.smoothMouthSpread = this.reducedMotion ? 0 : lerp(this.smoothMouthSpread, this.telemetrySpread, shapeAlpha);
+    this.smoothMouthRound = this.reducedMotion ? 0 : lerp(this.smoothMouthRound, this.telemetryRound, shapeAlpha);
+
+    let effectiveSpeech: number;
+    if (this.telemetryActive) {
+      // True audio-driven silence gate: zero synthetic jaw flapping when silent!
+      const voicedOpen = this.telemetryVoiced ? Math.max(this.speechSmooth, this.telemetryOpen) : 0;
+      effectiveSpeech = this.reducedMotion ? 0 : voicedOpen;
+      this.mouthOpenRatio =
+        !this.reducedMotion && this.telemetryVoiced ? clamp(effectiveSpeech * 1.18, 0, 1) : 0;
+    } else {
+      const speechActive =
+        !this.reducedMotion &&
+        (this.speechSmooth > 0.04 ||
+          this.currentSituation === "speaking" ||
+          this.currentSituation === "speaking_board");
+      const cadenceFallback =
+        !this.reducedMotion &&
+        (this.currentSituation === "speaking" || this.currentSituation === "speaking_board") &&
+        this.speechSmooth < 0.05
+          ? 0.16 + 0.1 * Math.abs(Math.sin(t * 6.8))
+          : 0;
+      effectiveSpeech = Math.max(this.speechSmooth, cadenceFallback);
+      this.mouthOpenRatio = speechActive ? clamp(effectiveSpeech * 1.25, 0, 1) : 0;
+    }
 
     // 2. Blink scheduling
     let blinkClosed = false;
@@ -1005,10 +1065,19 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
           dx += this.smoothEyeLookX;
           dy += this.smoothEyeLookY;
         } else if (id === "mouth_open" || layer.role === "mouth_open") {
-          const mScale = 0.55 + this.mouthOpenRatio * 0.65;
+          const visemeScaleY =
+            this.telemetryViseme === "fv"
+              ? 0.72
+              : this.telemetryViseme === "ou"
+                ? 0.88
+                : this.telemetryViseme === "aa"
+                  ? 1.12
+                  : 1.0;
+          const mScale = (0.52 + this.mouthOpenRatio * 0.68) * visemeScaleY;
+          const widthShape = 1 + this.smoothMouthSpread * 0.18 - this.smoothMouthRound * 0.22;
           scaleY *= mScale;
-          scaleX *= 1 + this.mouthOpenRatio * 0.08;
-          opacity *= clamp(this.mouthOpenRatio * 1.4, 0, 1);
+          scaleX *= clamp(widthShape + this.mouthOpenRatio * 0.06, 0.72, 1.24);
+          opacity *= clamp(this.mouthOpenRatio * 1.45, 0, 1);
         } else if (id === "accessory" || layer.role === "accessory") {
           dy += -breatheFollowSin * 2.2;
           rotDeg += Math.sin(t * omega - 0.9) * 1.8;

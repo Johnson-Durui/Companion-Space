@@ -21,7 +21,7 @@
   );
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.14),
-    0 0 0 calc(var(--speech-level, 0) * 3px) color-mix(in srgb, var(--accent-on-dark) 36%, transparent),
+    0 0 0 calc(var(--speech-level, 0) * 1.5px) color-mix(in srgb, var(--accent-on-dark) 20%, transparent),
     var(--shadow-3);
   color: var(--text-primary);
 }
@@ -64,6 +64,22 @@
   height: 100%;
   overflow: hidden;
   --speech-presence: 0;
+  --speech-nod-y: 0px;
+  --speech-tilt-deg: 0deg;
+  --speech-emphasis: 0;
+}
+
+/* Rigid lockstep wrapper holding both <video> layers and the Canvas mouth lip-sync overlay
+   so any camera/prosody micro-transform moves video and mouth pixels identically. */
+.tvb-media-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 42%;
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  pointer-events: none;
 }
 
 .tvb-anchor,
@@ -87,49 +103,47 @@
 
 .tvb-video {
   z-index: 2;
-  transition:
-    opacity var(--tvb-fade-ms, 180ms) cubic-bezier(0.22, 1, 0.36, 1),
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
+  transition: opacity var(--tvb-fade-ms, 180ms) cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
   pointer-events: none;
 }
 
 /* Asymmetric dual-video dissolve: incoming video rises briskly on z-index 3 while
    outgoing video holds opacity briefly underneath on z-index 2, eliminating mid-fade anchor bleed. */
 .tvb-video[data-active="true"] {
-  transition:
-    opacity var(--tvb-fade-ms, 180ms) cubic-bezier(0.16, 1, 0.3, 1),
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity var(--tvb-fade-ms, 180ms) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tvb-video[data-active="false"] {
-  transition:
-    opacity var(--tvb-fade-ms, 180ms) cubic-bezier(0.7, 0, 0.95, 0.5),
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity var(--tvb-fade-ms, 180ms) cubic-bezier(0.7, 0, 0.95, 0.5);
 }
 
-/* Subtle short-drama camera & audio-reactive micro-presence for loop_pack (strictly disabled under reducedMotion) */
-.tvb-loop:not([data-reduced-motion="true"]) .tvb-video {
+/* Audio-coupled camera & vocal emphasis micro-cadence applied to the shared .tvb-media-stage
+   (strictly disabled under reducedMotion). */
+.tvb-loop:not([data-reduced-motion="true"]) .tvb-media-stage {
   transform:
-    translate3d(0, calc(var(--speech-presence, 0) * -0.32%), 0)
-    scale(calc(1.01 + var(--speech-presence, 0) * 0.01));
+    translate3d(0, calc(var(--speech-presence, 0) * -0.28% + var(--speech-nod-y, 0px)), 0)
+    rotate(var(--speech-tilt-deg, 0deg))
+    scale(calc(1.012 + var(--speech-presence, 0) * 0.008 + var(--speech-emphasis, 0) * 0.006));
 }
 
-.tvb-loop:not([data-reduced-motion="true"])[data-situation="listening"] .tvb-video,
-.tvb-loop:not([data-reduced-motion="true"])[data-situation="wait"] .tvb-video {
+.tvb-loop:not([data-reduced-motion="true"])[data-situation="listening"] .tvb-media-stage,
+.tvb-loop:not([data-reduced-motion="true"])[data-situation="wait"] .tvb-media-stage {
   transform: translate3d(0, -0.2%, 0) scale(1.016);
 }
 
-.tvb-loop:not([data-reduced-motion="true"])[data-situation="speaking_board"] .tvb-video {
+.tvb-loop:not([data-reduced-motion="true"])[data-situation="speaking_board"] .tvb-media-stage {
   transform:
-    translate3d(0.32%, calc(-0.14% + var(--speech-presence, 0) * -0.24%), 0)
-    scale(calc(1.015 + var(--speech-presence, 0) * 0.008));
+    translate3d(0.32%, calc(-0.14% + var(--speech-presence, 0) * -0.22% + var(--speech-nod-y, 0px)), 0)
+    rotate(var(--speech-tilt-deg, 0deg))
+    scale(calc(1.015 + var(--speech-presence, 0) * 0.007 + var(--speech-emphasis, 0) * 0.005));
 }
 
-.tvb-loop:not([data-reduced-motion="true"])[data-situation="thinking"] .tvb-video {
+.tvb-loop:not([data-reduced-motion="true"])[data-situation="thinking"] .tvb-media-stage {
   transform: translate3d(-0.18%, -0.1%, 0) scale(1.013);
 }
 
+.tvb-surface[data-reduced-motion="true"] .tvb-media-stage,
 .tvb-surface[data-reduced-motion="true"] .tvb-video,
 .tvb-surface[data-reduced-motion="true"] .tvb-anchor {
   animation: none;
@@ -143,6 +157,15 @@
   pointer-events: none;
 }
 
+.tvb-lipsync-canvas {
+  z-index: 4;
+  transition: opacity 120ms ease;
+}
+
+.tvb-loop[data-reduced-motion="true"] .tvb-lipsync-canvas {
+  opacity: 0;
+}
+
 .tvb-puppet-canvas {
   object-fit: contain;
   object-position: center bottom;
@@ -152,17 +175,17 @@
   opacity: 0;
 }
 
-/* Audio-reactive ambient edge glow for BOTH static portrait and loop_pack tiers */
+/* Subtle inner warmth aura (never a loud neon media-player border) */
 .tvb-halo {
   position: absolute;
-  z-index: 4;
+  z-index: 5;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  border: 2px solid color-mix(in srgb, var(--accent-on-dark) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-on-dark) 22%, transparent);
   box-shadow:
-    inset 0 0 calc(18px + var(--speech-level, 0) * 38px) color-mix(in srgb, var(--accent-on-dark) 36%, transparent);
-  opacity: calc(var(--speech-level, 0) * 0.95);
+    inset 0 0 calc(12px + var(--speech-level, 0) * 20px) color-mix(in srgb, var(--accent-on-dark) 16%, transparent);
+  opacity: calc(var(--speech-level, 0) * 0.45);
   transition: opacity var(--dur-fast) linear;
 }
 
@@ -524,8 +547,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tvb-lipsync-canvas {
+    display: none;
+    opacity: 0;
+  }
   .tvb-static[data-pose="lecturing"] .tvb-anchor,
   .tvb-static[data-pose="greeting"] .tvb-anchor,
+  .tvb-loop:not([data-reduced-motion="true"]) .tvb-media-stage,
+  .tvb-loop:not([data-reduced-motion="true"])[data-situation] .tvb-media-stage,
   .tvb-loop:not([data-reduced-motion="true"]) .tvb-video,
   .tvb-loop:not([data-reduced-motion="true"])[data-situation] .tvb-video {
     animation: none;

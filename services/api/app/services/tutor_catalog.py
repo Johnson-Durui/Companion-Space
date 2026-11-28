@@ -108,6 +108,7 @@ class LoopPackConfig(BaseModel):
     clip_meta: dict[ClipSlot, ClipMeta] = Field(default_factory=dict)
     stills: dict[StillSlot, str] = Field(default_factory=dict)
     media: PackMediaInfo | None = None
+    lipsync_url: str | None = None
 
 
 class LocalSidecarAvatarConfig(BaseModel):
@@ -307,6 +308,7 @@ class TutorCatalog:
                     "clip_meta": {slot: meta.model_dump() for slot, meta in discovered.clip_meta.items()},
                     "stills": discovered.stills,
                     "media": discovered.media.model_dump() if discovered.media else None,
+                    "lipsync_url": discovered.lipsync_url,
                 }
                 has_speak = any(slot in discovered.clips for slot in ("speak_calm", "speak_explain_a", "speak_explain_b"))
                 if discovered.puppet_manifest_url:
@@ -325,7 +327,7 @@ class TutorCatalog:
                     pack_meta_raw["allow_redistribution"] = bool(discovered.license_info.allow_redistribution)
                     normalized["license"] = pack_meta_raw["terms"]
             else:
-                video_raw["loop_pack"] = {"crossfade_ms": 180, "clips": {}, "clip_meta": {}, "stills": {}}
+                video_raw["loop_pack"] = {"crossfade_ms": 180, "clips": {}, "clip_meta": {}, "stills": {}, "lipsync_url": None}
                 if not normalized.get("_tier_explicit") and video_raw.get("preferred_tier") != "puppet":
                     video_raw["preferred_tier"] = "static"
 
@@ -652,7 +654,7 @@ class TutorCatalog:
             normalized = CharacterPathMixin._normalize_requested_asset_path(relative_path)
         except ValueError:
             return None
-        if Path(normalized).suffix.lower() not in _ALLOWED_ASSET_SUFFIXES:
+        if Path(normalized).suffix.lower() not in _ALLOWED_ASSET_SUFFIXES and normalized != "lipsync.json":
             return None
         if character.pack_metadata.source_kind == "builtin":
             packs_root = self.repository.settings.storage_root / "avatar_packs"

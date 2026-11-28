@@ -5,17 +5,20 @@ import {
 } from "./catalog";
 import {
   actionToClipSlot,
+  EXPRESSIVE_SPEAK_GESTURE_SLOTS,
   legacyPoseActionToStill,
   oneShotToInstantAction,
   poseToClipSlot,
   resolveDesiredStill,
   resolveStillUrl,
   selectNextSpeakClip,
-   situationToTutorPose,
+  situationToTutorPose,
   SpeechProsodyTracker,
 } from "./choreographer";
+import { LoopPackLipSyncCompositor, type LipSyncRigData } from "./lip-sync-compositor";
 import { tutorVideoCoordinator, type VideoPlaybackOwner } from "./video-coordinator";
 import type {
+  AudioLipSyncFrame,
   ClipMeta,
   ClipSlot,
   InstantAction,
@@ -29,6 +32,7 @@ import type {
   VideoAvatarRuntimeConfig,
   VideoDriverCapabilities,
   VideoDriverStatusEvent,
+  WordTiming,
 } from "./types";
 
 const ALL_ACTIONS: readonly InstantAction[] = [
@@ -66,6 +70,18 @@ const SPEAK_GROUP_SLOTS = [
   "speak_board",
 ] as const;
 
+function detectLoopPackReducedMotion(configFlag: boolean | undefined): boolean {
+  if (typeof configFlag === "boolean") return configFlag;
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    try {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export function resolveClipUrl(
   clips: Partial<Record<ClipSlot, string>>,
   desired: ClipSlot,
@@ -84,10 +100,18 @@ export function resolveClipUrl(
 export class LoopPackVideoDriver implements ITutorVideoDriver {
   readonly id = "loop-pack-video";
   private root: HTMLDivElement | null = null;
+  private mediaStage: HTMLDivElement | null = null;
   private stillImgs: [HTMLImageElement, HTMLImageElement] | null = null;
   private activeImgIndex: 0 | 1 = 0;
   private players: [HTMLVideoElement, HTMLVideoElement] | null = null;
   private activeSlotIndex: 0 | 1 = 0;
+  private renderedSlot: ClipSlot | null = null;
+  private outgoingSlot: ClipSlot | null = null;
+  private crossfadeStartedAtMs = 0;
+  private activeFadeDurationMs = 180;
+  private lipsyncCanvas: HTMLCanvasElement | null = null;
+  private lipsyncCompositor: LoopPackLipSyncCompositor | null = null;
+  private lipsyncUrl: string | null = null;
   private currentUrl = "";
   private currentSlot: ClipSlot | null = null;
   private currentStill: StillSlot | "anchor" = "anchor";
@@ -112,6 +136,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   private oneShotTimer: number | null = null;
   private revealTimer: number | null = null;
   private speechSettleTimer: number | null = null;
+  private activeClipTrimTimer: number | null = null;
   private reducedStillTimer: number | null = null;
   private prefetchTimer: number | null = null;
   private prefetchIdleId: number | null = null;
@@ -122,6 +147,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   // Rotation, prosody & multi-beat bridge state
   private currentEmotion: TutorEmotion = "neutral";
   private prosody = new SpeechProsodyTracker();
+  private lastTelemetryProsodyMs = -10_000;
   private speakHistory: ClipSlot[] = [];
   private clipWindowHistory: Array<{ slot: ClipSlot; atMs: number }> = [];
   private lastNonSpeakSituation: Situation = "idle";
@@ -164,11 +190,21 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   getCapabilities(): VideoDriverCapabilities {
     return {
       tier: "loop_pack",
-      lipSyncQuality: "ambient",
+      lipSyncQuality: this.lipsyncCompositor?.isReady() || Boolean(this.lipsyncUrl) ? "mouth_overlay" : "ambient",
       supportsInstantActions: ALL_ACTIONS,
       supportsCustomActionPrompt: false,
       hasMeteredCost: false,
     };
+  }
+
+  /** Expose loaded lip-sync compositor diagnostics/rig for deterministic testing and inspection. */
+  getLipSyncCompositor(): LoopPackLipSyncCompositor | null {
+    return this.lipsyncCompositor;
+  }
+
+  /** Attach an already-parsed lip-sync rig + atlas directly (for headless unit tests). */
+  attachLipSyncRig(rig: LipSyncRigData, atlas: HTMLImageElement): void {
+    this.lipsyncCompositor?.attachLoadedRig(rig, atlas);
   }
 
   async mount(container: HTMLElement, config: VideoAvatarRuntimeConfig): Promise<void> {
@@ -176,19 +212,25 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     this.clips = { ...config.loopPack.clips };
     this.clipMeta = { ...(config.loopPack.clipMeta ?? {}) };
     this.stills = { ...(config.loopPack.stills ?? {}) };
+    this.lipsyncUrl = config.loopPack.lipsyncUrl ?? null;
     this.anchorImage = config.anchorImage;
-    this.crossfadeMs = config.reducedMotion ? 0 : Math.max(0, Math.min(600, config.loopPack.crossfadeMs));
-    this.reducedMotion = Boolean(config.reducedMotion);
+    this.reducedMotion = detectLoopPackReducedMotion(config.reducedMotion);
+    this.crossfadeMs = this.reducedMotion ? 0 : Math.max(0, Math.min(600, config.loopPack.crossfadeMs));
     this.disableIdleScheduler = Boolean(config.disableIdleScheduler);
     this.random = config.random ?? Math.random;
     this.currentUrl = "";
     this.currentSlot = null;
+    this.renderedSlot = null;
+    this.outgoingSlot = null;
+    this.crossfadeStartedAtMs = 0;
+    this.activeFadeDurationMs = this.crossfadeMs;
     this.currentStill = "anchor";
     this.currentSituation = "idle";
     this.currentSentenceSeq = 0;
     this.useSituationMode = false;
     this.currentEmotion = "neutral";
     this.prosody.resetTurn(0);
+    this.lastTelemetryProsodyMs = -10_000;
     this.speakHistory = [];
     this.clipWindowHistory = [];
     this.lastNonSpeakSituation = "idle";
@@ -223,6 +265,9 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     root.dataset.reducedMotion = this.reducedMotion ? "true" : "false";
     root.style.setProperty("--speech-level", "0");
     root.style.setProperty("--speech-presence", "0");
+    root.style.setProperty("--speech-nod-y", "0px");
+    root.style.setProperty("--speech-tilt-deg", "0deg");
+    root.style.setProperty("--speech-emphasis", "0");
     root.style.setProperty("--tvb-fade-ms", `${this.crossfadeMs}ms`);
 
     const anchorA = document.createElement("img");
@@ -242,21 +287,43 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     anchorB.style.opacity = "0";
     anchorB.style.zIndex = "1";
 
+    const mediaStage = document.createElement("div");
+    mediaStage.className = "tvb-media-stage";
+
     const videoA = this.createVideoElement();
     const videoB = this.createVideoElement();
+
+    const lipsyncCanvas = document.createElement("canvas");
+    lipsyncCanvas.className = "tvb-canvas tvb-lipsync-canvas";
+    lipsyncCanvas.setAttribute("aria-hidden", "true");
+    lipsyncCanvas.style.opacity = "0";
+
+    mediaStage.append(videoA, videoB, lipsyncCanvas);
 
     const halo = document.createElement("span");
     halo.className = "tvb-halo";
     halo.setAttribute("aria-hidden", "true");
 
-    root.append(anchorA, anchorB, videoA, videoB, halo);
+    root.append(anchorA, anchorB, mediaStage, halo);
     container.replaceChildren(root);
 
     this.root = root;
+    this.mediaStage = mediaStage;
     this.stillImgs = [anchorA, anchorB];
     this.activeImgIndex = 0;
     this.players = [videoA, videoB];
     this.activeSlotIndex = 0;
+    this.lipsyncCanvas = lipsyncCanvas;
+    this.lipsyncCompositor = new LoopPackLipSyncCompositor(
+      lipsyncCanvas,
+      () => this.buildLipSyncPlaybackSnapshot(),
+      (cadence) => {
+        if (!this.root || this.reducedMotion) return;
+        this.root.style.setProperty("--speech-nod-y", `${cadence.nodYPx.toFixed(2)}px`);
+        this.root.style.setProperty("--speech-tilt-deg", `${cadence.tiltDeg.toFixed(3)}deg`);
+        this.root.style.setProperty("--speech-emphasis", cadence.emphasis.toFixed(3));
+      },
+    );
     this.visible = true;
     this.attachVisibilityObserver(root);
 
@@ -274,6 +341,9 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     if (!this.reducedMotion) {
       this.enterIdlePlayback(false);
       this.scheduleTwoTierPrefetch();
+      if (this.lipsyncUrl) {
+        void this.lipsyncCompositor.load(this.lipsyncUrl);
+      }
     }
     this.emitStatus({ state: "ready", tier: "loop_pack" });
   }
@@ -282,6 +352,13 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     this.transitionSeq += 1;
     this.clearTimers();
     this.cancelPrefetch();
+    this.lipsyncCompositor?.dispose();
+    this.lipsyncCompositor = null;
+    this.lipsyncCanvas = null;
+    this.lipsyncUrl = null;
+    this.mediaStage = null;
+    this.renderedSlot = null;
+    this.outgoingSlot = null;
     this.observer?.disconnect();
     this.observer = null;
     this.visible = false;
@@ -311,13 +388,41 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   pushSpeechLevel(level: number): void {
     if (!this.root) return;
     const clamped = Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0;
+    const nowMs = Date.now();
     this.root.style.setProperty("--speech-level", clamped.toFixed(3));
     if (this.reducedMotion) {
       this.root.style.setProperty("--speech-presence", "0");
       return;
     }
+    this.lipsyncCompositor?.pushSpeechLevel(clamped, nowMs);
+    // Avoid double-stepping prosody if pushAudioTelemetry already drove this tick
+    if (nowMs - this.lastTelemetryProsodyMs < 15) return;
+    this.driveProsodySample(clamped, nowMs);
+  }
 
+  pushAudioTelemetry(frame: AudioLipSyncFrame): void {
+    if (!this.root) return;
     const nowMs = Date.now();
+    const rms = Number.isFinite(frame.rms) ? Math.max(0, Math.min(1, frame.rms)) : 0;
+    const open = Number.isFinite(frame.open) ? Math.max(0, Math.min(1, frame.open)) : 0;
+    const effective = frame.voiced ? Math.max(rms, open * 0.85) : 0;
+    this.root.style.setProperty("--speech-level", rms.toFixed(3));
+    if (this.reducedMotion) {
+      this.root.style.setProperty("--speech-presence", "0");
+      return;
+    }
+    this.lipsyncCompositor?.pushAudioTelemetry(frame, nowMs);
+    this.lastTelemetryProsodyMs = nowMs;
+    this.driveProsodySample(effective, nowMs);
+  }
+
+  pushWordTimings(timings: WordTiming[], startAtMs = Date.now()): void {
+    if (this.reducedMotion) return;
+    this.lipsyncCompositor?.pushWordTimings(timings, startAtMs);
+  }
+
+  private driveProsodySample(level: number, nowMs: number): void {
+    if (!this.root) return;
     const isSpeaking =
       (this.useSituationMode
         ? this.currentSituation === "speaking" || this.currentSituation === "speaking_board"
@@ -326,7 +431,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       !this.frozen &&
       !this.showingStillOverride;
 
-    const decision = this.prosody.pushLevel(clamped, nowMs, {
+    const decision = this.prosody.pushLevel(level, nowMs, {
       isSpeaking,
       currentSlot: this.currentSlot,
       emotion: this.currentEmotion,
@@ -427,6 +532,8 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       this.clearActiveOneShotState();
       this.exitIdleScheduler();
       this.inSpeakTurn = false;
+      this.lipsyncCompositor?.resetSpeech();
+      this.lipsyncCompositor?.stop();
       this.hideVideosForStill("anchor");
       return;
     }
@@ -435,18 +542,28 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       this.frozen = true;
       this.clearActiveOneShotState();
       this.exitIdleScheduler();
+      this.lipsyncCompositor?.stop();
       this.pausePlayers();
       return;
     }
 
     this.frozen = false;
+    if (this.visible && this.lipsyncCompositor?.isReady()) {
+      this.lipsyncCompositor.start();
+    }
 
     if (situation === "paused") {
       this.clearActiveOneShotState();
       this.exitIdleScheduler();
       this.inSpeakTurn = false;
       this.lastNonSpeakSituation = "paused";
-      if (this.root) this.root.style.setProperty("--speech-presence", "0");
+      this.lipsyncCompositor?.resetSpeech();
+      if (this.root) {
+        this.root.style.setProperty("--speech-presence", "0");
+        this.root.style.setProperty("--speech-nod-y", "0px");
+        this.root.style.setProperty("--speech-tilt-deg", "0deg");
+        this.root.style.setProperty("--speech-emphasis", "0");
+      }
       this.switchToClip("idle_breathe", false);
       return;
     }
@@ -711,7 +828,11 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       if (this.useSituationMode) this.root.dataset.situation = "listening";
       this.root.style.setProperty("--speech-level", "0");
       this.root.style.setProperty("--speech-presence", "0");
+      this.root.style.setProperty("--speech-nod-y", "0px");
+      this.root.style.setProperty("--speech-tilt-deg", "0deg");
+      this.root.style.setProperty("--speech-emphasis", "0");
     }
+    this.lipsyncCompositor?.resetSpeech();
     this.prosody.resetTurn(Date.now());
     if (this.reducedMotion) {
       this.applyStill("anchor");
@@ -853,14 +974,21 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   private shiftSpeakingClipFromCadence(): void {
     if (this.countAvailableSpeakClips() <= 1) return;
     const counts = this.getRollingWindowCounts();
-    const underCapAlts = SPEAK_GROUP_SLOTS.filter(
+    const underCapCore = SPEAK_GROUP_SLOTS.filter(
       (slot) =>
         Boolean(this.clips[slot]) &&
         slot !== this.currentSlot &&
         (counts.get(slot) ?? 0) < MAX_CLIP_PER_ROLLING_WINDOW,
     );
-    const hasFreshAlt = underCapAlts.some((slot) => (counts.get(slot) ?? 0) === 0);
-    if (!hasFreshAlt && underCapAlts.length < 2) return;
+    const hasFreshCore = underCapCore.some((slot) => (counts.get(slot) ?? 0) === 0);
+    const hasFreshGesture = EXPRESSIVE_SPEAK_GESTURE_SLOTS.some(
+      (slot) =>
+        Boolean(this.clips[slot]) &&
+        slot !== this.currentSlot &&
+        (counts.get(slot) ?? 0) < MAX_CLIP_PER_ROLLING_WINDOW,
+    );
+    // Allow shift whenever core has headroom OR expressive gesture overflow is available (never freeze!)
+    if (!hasFreshCore && underCapCore.length < 2 && !hasFreshGesture) return;
     const next = this.chooseSpeakClip(this.currentSentenceSeq, { intraSentence: true });
     if (next && next !== this.currentSlot) {
       this.lastCadenceShiftAtMs = Date.now();
@@ -874,9 +1002,12 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       this.switchToClip(slot, false, { smoothBridge });
       return;
     }
+    const activeWindow = this.lipsyncCompositor?.getActiveWindowMs(slot);
+    const activeEndMs = activeWindow?.endMs ?? this.clipMeta[slot]?.activeEndMs;
     this.switchToClip(slot, false, {
       forceNonLoop: true,
       smoothBridge,
+      activeEndMs,
       onLoopEnded: () => {
         if (
           (this.currentSituation !== "speaking" && this.currentSituation !== "speaking_board") ||
@@ -929,6 +1060,9 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
           : [];
 
     const rollingWindowCounts = this.getRollingWindowCounts();
+    const allowExpressiveGestures =
+      Boolean(this.lipsyncCompositor?.isReady() || this.lipsyncUrl) &&
+      this.countAvailableSpeakClips() >= 3;
     const selected = selectNextSpeakClip({
       availableClips: this.clips,
       isFirstSentenceOfTurn: isFirstSentence,
@@ -940,6 +1074,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       bridgedFrom,
       hasRecentBoardContext,
       preferredSlot: preferred,
+      allowExpressiveGestures,
       random: this.random,
     });
 
@@ -1014,12 +1149,14 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
         ) {
           return;
         }
-        // When already speaking with >= 3 speak clips, hold the active clip if a prosody cadence
-        // shift just happened (< 2s ago) or if all alternative speak clips have hit the 60s cap (GM).
+        // When already speaking with >= 3 speak clips, hold the active clip briefly if a prosody cadence
+        // shift just happened (< 2s ago), or check both core speak clips and expressive gesture overflow
+        // so long continuous lectures NEVER freeze at the 60s rolling-window cap.
         if (
           this.inSpeakTurn &&
           this.currentSlot &&
-          (SPEAK_GROUP_SLOTS as readonly ClipSlot[]).includes(this.currentSlot) &&
+          ((SPEAK_GROUP_SLOTS as readonly ClipSlot[]).includes(this.currentSlot) ||
+            EXPRESSIVE_SPEAK_GESTURE_SLOTS.includes(this.currentSlot)) &&
           this.countAvailableSpeakClips() >= 3
         ) {
           if (Date.now() - this.lastCadenceShiftAtMs < 2_000) {
@@ -1027,13 +1164,19 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
             return;
           }
           const counts = this.getRollingWindowCounts();
-          const hasUnderCap = SPEAK_GROUP_SLOTS.some(
+          const hasUnderCapCore = SPEAK_GROUP_SLOTS.some(
             (slot) =>
               Boolean(this.clips[slot]) &&
               slot !== this.currentSlot &&
               (counts.get(slot) ?? 0) < MAX_CLIP_PER_ROLLING_WINDOW,
           );
-          if (!hasUnderCap) {
+          const hasUnderCapGesture = EXPRESSIVE_SPEAK_GESTURE_SLOTS.some(
+            (slot) =>
+              Boolean(this.clips[slot]) &&
+              slot !== this.currentSlot &&
+              (counts.get(slot) ?? 0) < MAX_CLIP_PER_ROLLING_WINDOW,
+          );
+          if (!hasUnderCapCore && !hasUnderCapGesture) {
             this.lastSpeakSentenceSeq = sentenceSeq;
             return;
           }
@@ -1406,7 +1549,12 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
 
   private hideVideosForStill(still: StillSlot | "anchor"): void {
     this.showingStillOverride = true;
+    this.clearActiveClipTrimTimer();
     this.applyStill(still);
+    if (this.lipsyncCanvas) {
+      this.lipsyncCanvas.style.opacity = "0";
+    }
+    this.lipsyncCompositor?.stop();
     if (this.players) {
       for (const video of this.players) {
         video.pause?.();
@@ -1464,7 +1612,12 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
   private switchToClip(
     desired: ClipSlot,
     oneShot: boolean,
-    opts?: { forceNonLoop?: boolean; onLoopEnded?: () => void; smoothBridge?: boolean },
+    opts?: {
+      forceNonLoop?: boolean;
+      onLoopEnded?: () => void;
+      smoothBridge?: boolean;
+      activeEndMs?: number;
+    },
   ): void {
     if (!this.players || !this.root) return;
     const resolved = resolveClipUrl(this.clips, desired);
@@ -1472,6 +1625,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
 
     this.clearOneShotTimer();
     this.clearRevealTimer();
+    this.clearActiveClipTrimTimer();
 
     const effectiveFadeMs = this.reducedMotion
       ? 0
@@ -1545,7 +1699,15 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       prevVideo.style.zIndex = "2";
       nextVideo.style.opacity = "1";
       prevVideo.style.opacity = "0";
+      if (this.lipsyncCanvas && this.lipsyncCompositor?.isReady() && !this.reducedMotion) {
+        this.lipsyncCanvas.style.opacity = "1";
+      }
+      const prevRendered = this.renderedSlot;
+      this.outgoingSlot = prevRendered && prevRendered !== resolved.slot ? prevRendered : null;
+      this.renderedSlot = resolved.slot;
       this.activeSlotIndex = nextIndex;
+      this.crossfadeStartedAtMs = Date.now();
+      this.activeFadeDurationMs = effectiveFadeMs;
       this.currentUrl = resolved.url;
       this.currentSlot = resolved.slot;
       this.root.dataset.clip = resolved.slot;
@@ -1560,6 +1722,7 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       if (this.fadeTimer !== null) window.clearTimeout(this.fadeTimer);
       this.fadeTimer = window.setTimeout(() => {
         if (seq !== this.transitionSeq) return;
+        this.outgoingSlot = null;
         prevVideo.pause();
         try {
           prevVideo.currentTime = 0;
@@ -1606,8 +1769,23 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
         const handler = opts.onLoopEnded;
         nextVideo.onended = () => {
           if (seq !== this.transitionSeq) return;
+          this.clearActiveClipTrimTimer();
           handler();
         };
+        // Trim dead frozen hands-down tails on speaking clips when activeEndMs is known from lipsync.json
+        if (
+          !this.reducedMotion &&
+          typeof opts.activeEndMs === "number" &&
+          Number.isFinite(opts.activeEndMs) &&
+          opts.activeEndMs >= 2_000
+        ) {
+          const trimDelayMs = Math.max(1_900, Math.round(opts.activeEndMs - effectiveFadeMs));
+          this.activeClipTrimTimer = window.setTimeout(() => {
+            this.activeClipTrimTimer = null;
+            if (seq !== this.transitionSeq) return;
+            handler();
+          }, trimDelayMs);
+        }
       }
     };
 
@@ -1650,10 +1828,18 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
     }
   }
 
+  private clearActiveClipTrimTimer(): void {
+    if (this.activeClipTrimTimer !== null) {
+      window.clearTimeout(this.activeClipTrimTimer);
+      this.activeClipTrimTimer = null;
+    }
+  }
+
   private clearTimers(): void {
     this.clearOneShotTimer();
     this.clearRevealTimer();
     this.clearSpeechSettleTimer();
+    this.clearActiveClipTrimTimer();
     if (this.reducedStillTimer !== null) {
       window.clearTimeout(this.reducedStillTimer);
       this.reducedStillTimer = null;
@@ -1662,6 +1848,32 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
       window.clearTimeout(this.fadeTimer);
       this.fadeTimer = null;
     }
+  }
+
+  private buildLipSyncPlaybackSnapshot() {
+    const activeVideo = this.players ? this.players[this.activeSlotIndex] : null;
+    const outgoingVideo = this.players ? this.players[this.activeSlotIndex === 0 ? 1 : 0] : null;
+    const fadeDur = Math.max(1, this.activeFadeDurationMs);
+    const crossfadeProgress =
+      this.outgoingSlot === null || this.activeFadeDurationMs <= 0
+        ? 1
+        : Math.max(0, Math.min(1, (Date.now() - this.crossfadeStartedAtMs) / fadeDur));
+    return {
+      activeVideo,
+      activeSlot: this.renderedSlot ?? this.currentSlot,
+      outgoingVideo,
+      outgoingSlot: this.outgoingSlot,
+      crossfadeProgress,
+      isSpeakingSituation:
+        this.currentSituation === "speaking" ||
+        this.currentSituation === "speaking_board" ||
+        this.basePose === "lecturing" ||
+        this.basePose === "greeting",
+      hasActiveOneShot: this.activeOneShotSlot !== null,
+      isVisible: this.visible && !this.showingStillOverride,
+      isFrozen: this.frozen,
+      isReducedMotion: this.reducedMotion,
+    };
   }
 
   private attachVisibilityObserver(target: HTMLElement): void {
@@ -1675,11 +1887,14 @@ export class LoopPackVideoDriver implements ITutorVideoDriver {
         if (nextVisible === this.visible) return;
         this.visible = nextVisible;
         if (!nextVisible) {
+          this.clearActiveClipTrimTimer();
           this.pausePlayers();
+          this.lipsyncCompositor?.stop();
           tutorVideoCoordinator.release(this.playbackOwner);
         } else if (!this.reducedMotion && !this.frozen && !this.showingStillOverride) {
           tutorVideoCoordinator.claim(this.playbackOwner, { primary: true });
           this.resumeActivePlayer();
+          this.lipsyncCompositor?.start();
         }
       },
       { threshold: 0.05 },

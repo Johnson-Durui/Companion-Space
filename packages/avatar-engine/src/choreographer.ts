@@ -669,6 +669,26 @@ export function parseSemanticCue(
 
 export type SpeakClipSlot = "speak_calm" | "speak_explain_a" | "speak_explain_b" | "speak_board";
 
+/**
+ * Closed-mouth expressive upper-body clips that can be smoothly woven into long continuous
+ * lecturing when real-time Canvas lip-sync drives the mouth (or when core speaking clips reach
+ * the 60s anti-repetition cap). Tier-1 clips are dedicated teaching gestures; Tier-2 clips
+ * provide additional attentive posture shifts when Tier-1 clips are already used in the window.
+ */
+export const EXPRESSIVE_SPEAK_GESTURE_SLOTS: readonly ClipSlot[] = [
+  "nod_yes",
+  "hint_finger",
+  "board_glance",
+  "react_encourage",
+  "board_point",
+  "prepare_notes",
+  "listen_tilt",
+  "think_gaze",
+  "idle_glance",
+  "wait_gentle",
+  "listen_nod",
+];
+
 export type ProsodyEnergyBand = "calm" | "active" | "emphatic";
 
 export interface SpeakTransitionInput {
@@ -684,6 +704,8 @@ export interface SpeakTransitionInput {
   bridgedFrom?: "thinking" | "board" | "hint" | null;
   hasRecentBoardContext?: boolean;
   preferredSlot?: ClipSlot | null;
+  /** True when Canvas lip-sync is active so closed-mouth gesture clips can join lecturing cadence. */
+  allowExpressiveGestures?: boolean;
   random?: () => number;
 }
 
@@ -750,6 +772,7 @@ export function selectNextSpeakClip(input: SpeakTransitionInput): ClipSlot | nul
     bridgedFrom = null,
     hasRecentBoardContext = false,
     preferredSlot = null,
+    allowExpressiveGestures = false,
     random = Math.random,
   } = input;
 
@@ -794,6 +817,50 @@ export function selectNextSpeakClip(input: SpeakTransitionInput): ClipSlot | nul
     return lastSlot === "speak_explain_a" ? "speak_explain_b" : "speak_explain_a";
   }
 
+  // Secondary expressive gesture pool for rich 27-clip packs:
+  // - Always available as overflow when all core speaking clips hit the 60s anti-repetition cap
+  //   (eliminates the 60-second motion freeze during long continuous lectures).
+  // - When Canvas lip-sync is active (`allowExpressiveGestures`), also weaves into continuous
+  //   lecturing after the opening beats so body posture stays varied and expressive.
+  const availableGestures = EXPRESSIVE_SPEAK_GESTURE_SLOTS.filter(
+    (slot) => Boolean(availableClips[slot]) && slot !== lastSlot,
+  );
+  const pickExpressiveGesture = (preferUnusedOnly: boolean): ClipSlot | null => {
+    const unused = availableGestures.filter((slot) => countOf(slot) === 0);
+    const underCapGestures = availableGestures.filter((slot) => countOf(slot) < maxPerWindow);
+    const gesturePool = unused.length > 0 ? unused : preferUnusedOnly ? [] : underCapGestures;
+    if (gesturePool.length === 0) return null;
+
+    const weights = gesturePool.map((slot, idx) => {
+      // Favor dedicated Tier-1 teaching gestures before falling back to Tier-2 listening/thinking shifts
+      let w = idx < 6 ? 1.45 : 0.75;
+      if (energyBand === "emphatic") {
+        if (slot === "hint_finger" || slot === "board_point") w *= 1.9;
+        else if (slot === "nod_yes" || slot === "react_encourage") w *= 1.35;
+      } else if (energyBand === "active") {
+        if (slot === "nod_yes" || slot === "board_glance" || slot === "hint_finger") w *= 1.5;
+      } else {
+        if (slot === "nod_yes" || slot === "listen_tilt" || slot === "idle_glance") w *= 1.4;
+      }
+
+      if (hasRecentBoardContext || bridgedFrom === "board") {
+        if (slot === "board_glance" || slot === "board_point") w *= 1.9;
+      }
+      if (emotion === "warm" || emotion === "cheerful") {
+        if (slot === "nod_yes" || slot === "react_encourage") w *= 1.6;
+      } else if (emotion === "focused") {
+        if (slot === "hint_finger" || slot === "board_glance" || slot === "prepare_notes") w *= 1.5;
+      } else if (emotion === "curious" || emotion === "playful") {
+        if (slot === "listen_tilt" || slot === "think_gaze" || slot === "hint_finger") w *= 1.5;
+      }
+
+      if (recentHistory.includes(slot)) w *= 0.35;
+      if (countOf(slot) === 0) w *= 1.4;
+      return Math.max(0.05, w);
+    });
+    return pickWeighted(gesturePool, weights, random);
+  };
+
   // Opening sentence of a turn: calm anchor start unless bridged from thinking/hint/board or window-capped
   if (isFirstSentenceOfTurn && bridgedFrom !== "board") {
     if (bridgedFrom === "thinking" || bridgedFrom === "hint") {
@@ -810,11 +877,15 @@ export function selectNextSpeakClip(input: SpeakTransitionInput): ClipSlot | nul
       });
       return pickWeighted(bridgeCandidates, weights, random);
     }
-    if (availableClips.speak_calm && countOf("speak_calm") < maxPerWindow) return "speak_calm";
+    if (availableClips.speak_calm && countOf("speak_calm") < maxPerWindow && lastSlot !== "speak_calm") {
+      return "speak_calm";
+    }
     const freshOpening = pool.filter((slot) => slot !== lastSlot && countOf(slot) < maxPerWindow);
     if (freshOpening.length > 0) return freshOpening[0]!;
     const anyFreshOpening = pool.filter((slot) => countOf(slot) < maxPerWindow);
     if (anyFreshOpening.length > 0) return anyFreshOpening[0]!;
+    const gestureOverflow = pickExpressiveGesture(false);
+    if (gestureOverflow) return gestureOverflow;
     if (availableClips.speak_calm) return "speak_calm";
     if (availableClips.speak_explain_a) return "speak_explain_a";
     return pool[0]!;
@@ -823,6 +894,37 @@ export function selectNextSpeakClip(input: SpeakTransitionInput): ClipSlot | nul
   const nonImmediate = pool.filter((slot) => slot !== lastSlot);
   const underCap = nonImmediate.filter((slot) => countOf(slot) < maxPerWindow);
   const anyUnderCap = pool.filter((slot) => countOf(slot) < maxPerWindow);
+
+  // If all core speaking clips have hit the 60s rolling cap, draw smoothly from expressive gestures
+  // instead of repeating a capped clip or freezing!
+  if (rollingWindowCounts && underCap.length === 0) {
+    const gestureOverflow = pickExpressiveGesture(false);
+    if (gestureOverflow) {
+      return gestureOverflow;
+    }
+  }
+
+  // When Canvas lip-sync is active on a rich pack and the tutor has already delivered >= 2 speaking
+  // beats (and was not just on a gesture clip), weave an unused expressive gesture periodically
+  // so long lectures combine talking clips and upper-body gestures organically.
+  const lastWasCoreSpeak =
+    lastSlot === "speak_calm" ||
+    lastSlot === "speak_explain_a" ||
+    lastSlot === "speak_explain_b" ||
+    lastSlot === "speak_board";
+  if (
+    allowExpressiveGestures &&
+    lastWasCoreSpeak &&
+    recentHistory.length >= 2 &&
+    availableGestures.length >= 3 &&
+    random() < (allCoreSaturated ? 0.85 : 0.36)
+  ) {
+    const wovenGesture = pickExpressiveGesture(true);
+    if (wovenGesture) {
+      return wovenGesture;
+    }
+  }
+
   const candidates =
     underCap.length > 0
       ? underCap

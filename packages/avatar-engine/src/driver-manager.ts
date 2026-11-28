@@ -5,6 +5,7 @@ import type { PuppetActionName } from "./puppet-types";
 import { LocalSidecarVideoDriver } from "./sidecar-driver";
 import { StaticPortraitDriver } from "./static-driver";
 import type {
+  AudioLipSyncFrame,
   ClipSlot,
   DecodedSpeechChunk,
   InstantAction,
@@ -20,6 +21,7 @@ import type {
   VideoAvatarTier,
   VideoDriverDegradedCode,
   VideoDriverStatusEvent,
+  WordTiming,
 } from "./types";
 
 export interface DriverManagerOptions {
@@ -83,6 +85,18 @@ export class VideoDriverManager {
 
   pushSpeechLevel(level: number): void {
     this.driver?.pushSpeechLevel(level);
+  }
+
+  pushAudioTelemetry(frame: AudioLipSyncFrame): void {
+    if (this.driver?.pushAudioTelemetry) {
+      this.driver.pushAudioTelemetry(frame);
+    } else {
+      this.driver?.pushSpeechLevel(frame.rms);
+    }
+  }
+
+  pushWordTimings(timings: WordTiming[], startAtMs?: number): void {
+    this.driver?.pushWordTimings?.(timings, startAtMs);
   }
 
   pushSpeechChunk(chunk: DecodedSpeechChunk): void {

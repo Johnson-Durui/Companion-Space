@@ -3,6 +3,7 @@ import { VideoDriverManager } from "./driver-manager";
 import type { PuppetActionName } from "./puppet-types";
 import { tutorVideoCoordinator } from "./video-coordinator";
 import type {
+  AudioLipSyncFrame,
   ClipSlot,
   DecodedSpeechChunk,
   InstantAction,
@@ -19,6 +20,7 @@ import type {
   VideoDriverCostEvent,
   VideoDriverDegradedCode,
   VideoDriverStatusEvent,
+  WordTiming,
 } from "./types";
 
 export interface TutorVideoBoxLabels {
@@ -33,6 +35,8 @@ export interface TutorVideoBoxLabels {
 
 export interface TutorVideoBoxHandle {
   pushSpeechLevel: (level: number) => void;
+  pushAudioTelemetry?: (frame: AudioLipSyncFrame) => void;
+  pushWordTimings?: (timings: WordTiming[], startAtMs?: number) => void;
   pushSpeechChunk: (chunk: DecodedSpeechChunk) => void;
   triggerInstantAction: (action: InstantAction, gen: number) => void;
   triggerOneShot: (kind: OneShotKind, gen: number) => void;
@@ -128,6 +132,12 @@ export function TutorVideoBox({
     () => ({
       pushSpeechLevel(level: number) {
         managerRef.current?.pushSpeechLevel(level);
+      },
+      pushAudioTelemetry(frame: AudioLipSyncFrame) {
+        managerRef.current?.pushAudioTelemetry(frame);
+      },
+      pushWordTimings(timings: WordTiming[], startAtMs?: number) {
+        managerRef.current?.pushWordTimings(timings, startAtMs);
       },
       pushSpeechChunk(chunk: DecodedSpeechChunk) {
         managerRef.current?.pushSpeechChunk(chunk);

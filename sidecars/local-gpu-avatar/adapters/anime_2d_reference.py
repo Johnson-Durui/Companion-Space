@@ -55,7 +55,8 @@ class Anime2DReferenceRenderer(BaseAvatarRenderer):
             return
         mean_sq = sum(sample * sample for sample in samples) / len(samples)
         rms = math.sqrt(mean_sq) / 32768.0
-        self._speech_energy = min(1.0, max(self._speech_energy * 0.5, rms * 4.5))
+        # Smooth attack/hold for 40ms paced PCM chunks without clipping
+        self._speech_energy = min(1.0, max(self._speech_energy * 0.62, rms * 4.8))
 
     def on_pose(self, *, pose: str, gen: int) -> None:
         if gen > 0 and gen < self._gen:

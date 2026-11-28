@@ -101,6 +101,8 @@ export interface PackCanvas {
 export interface ClipMeta {
   settleMs?: number;
   durationMs?: number;
+  activeStartMs?: number;
+  activeEndMs?: number;
 }
 
 export interface PackMediaInfo {
@@ -117,6 +119,7 @@ export interface LoopPackConfig {
   clipMeta?: Partial<Record<ClipSlot, ClipMeta>>;
   stills?: Partial<Record<StillSlot, string>>;
   media?: PackMediaInfo;
+  lipsyncUrl?: string | null;
 }
 
 export interface LocalSidecarConfig {
@@ -187,6 +190,26 @@ export interface VideoDriverCostEvent {
   suspended: boolean;
 }
 
+export type LipSyncViseme = "sil" | "aa" | "ih" | "ee" | "oh" | "ou" | "fv";
+
+export interface AudioLipSyncFrame {
+  rms: number;
+  open: number;
+  spread: number;
+  round: number;
+  sibilant: number;
+  viseme: LipSyncViseme;
+  voiced: boolean;
+  emphasis: number;
+  audioTimeMs: number;
+}
+
+export interface WordTiming {
+  offsetMs: number;
+  durationMs: number;
+  text: string;
+}
+
 export interface DecodedSpeechChunk {
   gen: number;
   seg: number;
@@ -240,6 +263,8 @@ export interface ITutorVideoDriver {
   mount(container: HTMLElement, config: VideoAvatarRuntimeConfig): Promise<void>;
   unmount(): Promise<void>;
   pushSpeechLevel(level: number): void;
+  pushAudioTelemetry?(frame: AudioLipSyncFrame): void;
+  pushWordTimings?(timings: WordTiming[], startAtMs?: number): void;
   pushSpeechChunk?(chunk: DecodedSpeechChunk): void;
   setPose(pose: TutorPose, gen: number): void;
   setMood(emotion: TutorEmotion, intensity: number, gen: number): void;

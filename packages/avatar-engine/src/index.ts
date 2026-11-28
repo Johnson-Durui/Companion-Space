@@ -2,6 +2,7 @@ export * from "./catalog";
 export * from "./types";
 export * from "./puppet-types";
 export * from "./choreographer";
+export * from "./lip-sync-compositor";
 export * from "./static-driver";
 export * from "./puppet-driver";
 export * from "./loop-pack-driver";

@@ -1,4 +1,5 @@
 import type {
+  AudioLipSyncFrame,
   DecodedSpeechChunk,
   InstantAction,
   ITutorVideoDriver,
@@ -10,6 +11,7 @@ import type {
   VideoDriverCapabilities,
   VideoDriverDegradedCode,
   VideoDriverStatusEvent,
+  WordTiming,
 } from "./types";
 
 export const TSVA_MAGIC = [0x54, 0x53, 0x56, 0x41] as const; // "TSVA"
@@ -92,6 +94,8 @@ export class LocalSidecarVideoDriver implements ITutorVideoDriver {
   private lastActivityMs = 0;
   private degraded = false;
   private rendering = false;
+  private pendingAudioQueue: DecodedSpeechChunk[] = [];
+  private audioDrainTimer: number | null = null;
 
   constructor(
     private readonly connector: SidecarSessionConnector,
@@ -252,11 +256,56 @@ export class LocalSidecarVideoDriver implements ITutorVideoDriver {
     this.root.style.setProperty("--speech-level", clamped.toFixed(3));
   }
 
+  pushAudioTelemetry(frame: AudioLipSyncFrame): void {
+    if (!this.root) return;
+    const rms = Number.isFinite(frame.rms) ? Math.max(0, Math.min(1, frame.rms)) : 0;
+    this.root.style.setProperty("--speech-level", rms.toFixed(3));
+    this.root.style.setProperty("--speech-presence", (frame.voiced ? Math.max(rms, frame.open * 0.8) : 0).toFixed(3));
+  }
+
+  pushWordTimings(_timings: WordTiming[], _startAtMs?: number): void {
+    // Sidecar neural renderers consume real-time PCM16 chunks via TSVA binary frames.
+  }
+
   pushSpeechChunk(chunk: DecodedSpeechChunk): void {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
     if (chunk.gen < this.currentGen) return;
-    if (this.socket.bufferedAmount > 512_000) return;
+    if (this.pendingAudioQueue.length > 0 || this.socket.bufferedAmount > 384_000) {
+      if (this.pendingAudioQueue.length < 24) {
+        this.pendingAudioQueue.push(chunk);
+        this.scheduleAudioQueueDrain();
+      }
+      return;
+    }
     this.socket.send(encodeTsvaFrame(chunk));
+  }
+
+  private scheduleAudioQueueDrain(): void {
+    if (this.audioDrainTimer !== null) return;
+    this.audioDrainTimer = window.setTimeout(() => {
+      this.audioDrainTimer = null;
+      if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+        this.pendingAudioQueue = [];
+        return;
+      }
+      while (this.pendingAudioQueue.length > 0 && this.socket.bufferedAmount <= 384_000) {
+        const next = this.pendingAudioQueue.shift()!;
+        if (next.gen >= this.currentGen) {
+          this.socket.send(encodeTsvaFrame(next));
+        }
+      }
+      if (this.pendingAudioQueue.length > 0) {
+        this.scheduleAudioQueueDrain();
+      }
+    }, 20);
+  }
+
+  private clearAudioQueue(): void {
+    this.pendingAudioQueue = [];
+    if (this.audioDrainTimer !== null) {
+      window.clearTimeout(this.audioDrainTimer);
+      this.audioDrainTimer = null;
+    }
   }
 
   setPose(pose: TutorPose, gen: number): void {
@@ -284,6 +333,7 @@ export class LocalSidecarVideoDriver implements ITutorVideoDriver {
 
   interrupt(gen: number): void {
     this.currentGen = Math.max(this.currentGen, gen);
+    this.clearAudioQueue();
     if (this.root) {
       delete this.root.dataset.action;
       this.root.dataset.pose = "listening_empathy";
@@ -379,6 +429,7 @@ export class LocalSidecarVideoDriver implements ITutorVideoDriver {
   }
 
   private stopTimers(): void {
+    this.clearAudioQueue();
     if (this.heartbeatTimer !== null) {
       window.clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = null;
