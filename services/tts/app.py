@@ -6,10 +6,12 @@ import logging
 import multiprocessing
 import os
 import queue
+from collections import OrderedDict
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable, Literal
 from uuid import uuid4
 
@@ -51,8 +53,30 @@ _REF_FALLBACK_SPEAKERS = {
     "lumian": "Vivian",
     "sufeiyu": "Serena",
 }
+_BASE_PRESET_REF_SLUGS = {
+    "Vivian": "lumian",
+    "Serena": "chutang",
+    "Dylan": "xuechuan",
+    "Eric": "xiaxingye",
+    "Uncle_Fu": "shenyan",
+}
+_PROMPT_CACHE_MAXSIZE = 32
+_SPEED_STRETCH_DEADZONE = 0.18
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _VOICES_ROOT = (_REPO_ROOT / "assets" / "avatars" / "voices").resolve()
+
+
+def active_source_model_id() -> str:
+    return os.getenv("TTS_SOURCE_MODEL_ID", "").strip() or SOURCE_MODEL_ID
+
+
+def active_model_revision() -> str | None:
+    explicit = os.getenv("TTS_MODEL_REVISION", "").strip()
+    if explicit:
+        return explicit
+    if active_source_model_id() == SOURCE_MODEL_ID:
+        return MODEL_REVISION
+    return None
 
 
 def _safe_ref_audio_path(raw_path: str | None) -> str | None:
@@ -174,22 +198,247 @@ class SpeechRequest(BaseModel):
         return value
 
 
+def _install_fast_code_predictor(tts_model: Any) -> None:
+    """Replace HF GenerationMixin overhead in 15-step code_predictor with a bit-exact CUDA Graph loop."""
+    try:
+        import torch
+        from transformers.cache_utils import Cache
+
+        cp = tts_model.model.talker.code_predictor
+        cfg = cp.config
+        num_steps = int(cfg.num_code_groups) - 1
+        if num_steps <= 0:
+            return
+        embed_layers = cp.model.get_input_embeddings()
+        lm_heads = cp.lm_head
+        proj = cp.small_to_mtp_projection
+        core = cp.model
+        first_param = next(cp.parameters())
+        device = first_param.device
+        dtype = first_param.dtype
+        if device.type != "cuda":
+            return
+    except Exception:
+        return
+
+    max_cache_len = num_steps + 2
+
+    class _FixedSlotKVCache(Cache):
+        def __init__(self) -> None:
+            super().__init__(layers=[])
+            self._keys = [
+                torch.zeros(
+                    (1, cfg.num_key_value_heads, max_cache_len, cfg.head_dim),
+                    device=device,
+                    dtype=dtype,
+                )
+                for _ in range(cfg.num_hidden_layers)
+            ]
+            self._vals = [
+                torch.zeros(
+                    (1, cfg.num_key_value_heads, max_cache_len, cfg.head_dim),
+                    device=device,
+                    dtype=dtype,
+                )
+                for _ in range(cfg.num_hidden_layers)
+            ]
+            self._cursor = 0
+            self._next_len = 0
+
+        def begin_step(self, start_pos: int, seq_len: int) -> None:
+            self._cursor = start_pos
+            self._next_len = start_pos + seq_len
+
+        def update(self, key_states: Any, value_states: Any, layer_idx: int, cache_kwargs: Any = None):
+            start = self._cursor
+            end = self._next_len
+            self._keys[layer_idx][:, :, start:end, :].copy_(key_states)
+            self._vals[layer_idx][:, :, start:end, :].copy_(value_states)
+            return self._keys[layer_idx][:, :, :end, :], self._vals[layer_idx][:, :, :end, :]
+
+        def get_seq_length(self, layer_idx: int = 0) -> int:
+            return self._cursor
+
+        def __len__(self) -> int:
+            return len(self._keys)
+
+    def _sample_next_token(
+        logits: Any,
+        *,
+        do_sample: bool,
+        temperature: float,
+        top_k: int,
+        top_p: float,
+    ) -> Any:
+        if not do_sample:
+            return torch.argmax(logits, dim=-1, keepdim=True)
+        if temperature and temperature != 1.0:
+            logits = logits / temperature
+        if top_k and 0 < top_k < logits.shape[-1]:
+            top_vals, _ = torch.topk(logits, top_k, dim=-1)
+            cutoff = top_vals[..., -1:]
+            logits = logits.masked_fill(logits < cutoff, float("-inf"))
+        if 0.0 < top_p < 1.0:
+            sorted_logits, sorted_indices = torch.sort(logits, descending=True, dim=-1)
+            probs = torch.softmax(sorted_logits, dim=-1)
+            cumprobs = torch.cumsum(probs, dim=-1)
+            remove = cumprobs > top_p
+            remove[..., 1:] = remove[..., :-1].clone()
+            remove[..., 0] = False
+            sorted_logits = sorted_logits.masked_fill(remove, float("-inf"))
+            logits = torch.full_like(logits, float("-inf")).scatter(-1, sorted_indices, sorted_logits)
+        probs = torch.softmax(logits, dim=-1)
+        return torch.multinomial(probs, num_samples=1)
+
+    prefill_pos = torch.tensor([0, 1], device=device, dtype=torch.long)
+    prefill_pos_2d = prefill_pos.unsqueeze(0)
+    decode_pos = [torch.tensor([i + 2], device=device, dtype=torch.long) for i in range(num_steps - 1)]
+    decode_pos_2d = [p.unsqueeze(0) for p in decode_pos]
+    none_mask_dict = {"full_attention": None, "sliding_attention": None}
+
+    def _run_steps(
+        inputs_embeds: Any,
+        kv_cache: _FixedSlotKVCache,
+        *,
+        do_sample: bool,
+        temperature: float,
+        top_k: int,
+        top_p: float,
+    ) -> Any:
+        out_tokens = []
+        kv_cache.begin_step(0, 2)
+        emb = proj(inputs_embeds)
+        out = core(
+            inputs_embeds=emb,
+            attention_mask=none_mask_dict,
+            position_ids=prefill_pos_2d,
+            past_key_values=kv_cache,
+            use_cache=True,
+            cache_position=prefill_pos,
+            output_attentions=False,
+            output_hidden_states=False,
+        )
+        logits = lm_heads[0](out.last_hidden_state[:, -1, :])
+        tok = _sample_next_token(
+            logits, do_sample=do_sample, temperature=temperature, top_k=top_k, top_p=top_p
+        )
+        out_tokens.append(tok)
+
+        for step in range(1, num_steps):
+            kv_cache.begin_step(step + 1, 1)
+            emb = proj(embed_layers[step - 1](tok))
+            out = core(
+                inputs_embeds=emb,
+                attention_mask=none_mask_dict,
+                position_ids=decode_pos_2d[step - 1],
+                past_key_values=kv_cache,
+                use_cache=True,
+                cache_position=decode_pos[step - 1],
+                output_attentions=False,
+                output_hidden_states=False,
+            )
+            logits = lm_heads[step](out.last_hidden_state[:, -1, :])
+            tok = _sample_next_token(
+                logits, do_sample=do_sample, temperature=temperature, top_k=top_k, top_p=top_p
+            )
+            out_tokens.append(tok)
+        return torch.cat(out_tokens, dim=-1)
+
+    graph_state: dict[tuple[bool, float, int, float], tuple[Any, Any, Any, _FixedSlotKVCache]] = {}
+    orig_generate = cp.generate
+
+    def fast_generate(
+        *,
+        inputs_embeds: Any,
+        max_new_tokens: int | None = None,
+        do_sample: bool = True,
+        top_p: float = 1.0,
+        top_k: int = 50,
+        temperature: float = 0.9,
+        **kwargs: Any,
+    ) -> Any:
+        if (
+            not inputs_embeds.is_cuda
+            or inputs_embeds.shape[0] != 1
+            or inputs_embeds.shape[1] != 2
+            or (max_new_tokens is not None and max_new_tokens != num_steps)
+        ):
+            return orig_generate(
+                inputs_embeds=inputs_embeds,
+                max_new_tokens=max_new_tokens,
+                do_sample=do_sample,
+                top_p=top_p,
+                top_k=top_k,
+                temperature=temperature,
+                **kwargs,
+            )
+        key = (bool(do_sample), float(temperature or 1.0), int(top_k or 0), float(top_p or 1.0))
+        entry = graph_state.get(key)
+        if entry is None:
+            static_in = inputs_embeds.clone()
+            kv_cache = _FixedSlotKVCache()
+            side_stream = torch.cuda.Stream()
+            side_stream.wait_stream(torch.cuda.current_stream())
+            with torch.cuda.stream(side_stream):
+                for _ in range(2):
+                    _ = _run_steps(
+                        static_in,
+                        kv_cache,
+                        do_sample=key[0],
+                        temperature=key[1],
+                        top_k=key[2],
+                        top_p=key[3],
+                    )
+            torch.cuda.current_stream().wait_stream(side_stream)
+            graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(graph):
+                static_out = _run_steps(
+                    static_in,
+                    kv_cache,
+                    do_sample=key[0],
+                    temperature=key[1],
+                    top_k=key[2],
+                    top_p=key[3],
+                )
+            entry = (graph, static_in, static_out, kv_cache)
+            graph_state[key] = entry
+        graph, static_in, static_out, _ = entry
+        static_in.copy_(inputs_embeds)
+        graph.replay()
+        return SimpleNamespace(sequences=static_out.clone())
+
+    cp.generate = fast_generate
+    logger.info("Enabled CUDA Graph acceleration for Qwen3-TTS code_predictor")
+
+
 def load_qwen_model() -> Any:
     import torch
     from huggingface_hub import snapshot_download
     from qwen_tts import Qwen3TTSModel
 
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     requested = os.getenv("TTS_DEVICE", "auto").lower()
     use_cuda = requested != "cpu" and torch.cuda.is_available()
     if requested == "cuda" and not use_cuda:
         raise RuntimeError("TTS_DEVICE=cuda but CUDA is unavailable")
 
-    snapshot_path = snapshot_download(
-        repo_id=SOURCE_MODEL_ID,
-        revision=MODEL_REVISION,
-        cache_dir=os.getenv("TTS_MODEL_CACHE", "/models"),
-    )
-    return Qwen3TTSModel.from_pretrained(
+    source_model = active_source_model_id()
+    revision = active_model_revision()
+    download_kwargs: dict[str, Any] = {
+        "repo_id": source_model,
+        "cache_dir": os.getenv("TTS_MODEL_CACHE", "/models"),
+    }
+    if revision is not None:
+        download_kwargs["revision"] = revision
+
+    try:
+        snapshot_path = snapshot_download(**download_kwargs)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        snapshot_path = snapshot_download(**download_kwargs)
+
+    model = Qwen3TTSModel.from_pretrained(
         snapshot_path,
         local_files_only=True,
         device_map="cuda:0" if use_cuda else "cpu",
@@ -197,6 +446,31 @@ def load_qwen_model() -> Any:
         attn_implementation="sdpa",
         use_safetensors=True,
     )
+    if use_cuda and os.getenv("TTS_DISABLE_CUDA_GRAPH", "").strip().lower() not in {"1", "true", "yes"}:
+        _install_fast_code_predictor(model)
+    return model
+
+
+def _get_or_create_clone_prompt(
+    model: Any,
+    prompt_cache: OrderedDict[tuple[str, str], Any],
+    safe_ref: str,
+    prompt_text: str,
+) -> Any:
+    cache_key = (safe_ref, prompt_text)
+    cached = prompt_cache.get(cache_key)
+    if cached is not None:
+        prompt_cache.move_to_end(cache_key)
+        return cached
+    prompt_items = model.create_voice_clone_prompt(
+        ref_audio=safe_ref,
+        ref_text=prompt_text or None,
+        x_vector_only_mode=not bool(prompt_text),
+    )
+    prompt_cache[cache_key] = prompt_items
+    while len(prompt_cache) > _PROMPT_CACHE_MAXSIZE:
+        prompt_cache.popitem(last=False)
+    return prompt_items
 
 
 def _generate_with_model(
@@ -207,21 +481,39 @@ def _generate_with_model(
     instruct: str,
     ref_audio_path: str | None = None,
     prompt_text: str | None = None,
+    prompt_cache: OrderedDict[tuple[str, str], Any] | None = None,
 ) -> tuple[Any, int]:
     safe_ref = _safe_ref_audio_path(ref_audio_path)
+    clean_prompt = (prompt_text or "").strip()
     model_type = getattr(getattr(model, "model", model), "tts_model_type", None)
+    is_base_model = str(model_type or "").lower() == "base"
+    if safe_ref is None and is_base_model:
+        fallback_slug = _BASE_PRESET_REF_SLUGS.get(speaker, "chutang")
+        fallback_ref = resolve_studio_ref(fallback_slug)
+        if fallback_ref is not None:
+            safe_ref = _safe_ref_audio_path(fallback_ref[0])
+            clean_prompt = fallback_ref[1].strip()
     can_clone = (
         safe_ref is not None
         and hasattr(model, "generate_voice_clone")
-        and (model_type is None or str(model_type).lower() == "base")
+        and (model_type is None or is_base_model)
     )
     if can_clone:
         try:
+            if prompt_cache is not None and hasattr(model, "create_voice_clone_prompt"):
+                cached_prompt = _get_or_create_clone_prompt(
+                    model, prompt_cache, safe_ref, clean_prompt
+                )
+                return model.generate_voice_clone(
+                    text=text,
+                    language="Chinese",
+                    voice_clone_prompt=cached_prompt,
+                )
             return model.generate_voice_clone(
                 text=text,
                 language="Chinese",
                 ref_audio=safe_ref,
-                ref_text=prompt_text or "",
+                ref_text=clean_prompt,
             )
         except (ValueError, NotImplementedError):
             logger.debug("Model does not support voice cloning; falling back to custom voice speaker %s", speaker)
@@ -237,8 +529,27 @@ def _model_worker(request_queue: Any, response_queue: Any) -> None:
     try:
         model = load_qwen_model()
     except Exception as exc:
+        logger.exception("Qwen3-TTS worker failed during startup")
         response_queue.put(("startup", False, type(exc).__name__))
         return
+    prompt_cache: OrderedDict[tuple[str, str], Any] = OrderedDict()
+    # Warm up CUDA Graph and default studio voice prompt once before reporting ready
+    try:
+        model_type = getattr(getattr(model, "model", model), "tts_model_type", None)
+        if str(model_type or "").lower() == "base":
+            warmup_ref = resolve_studio_ref("tangling")
+            if warmup_ref is not None:
+                _generate_with_model(
+                    model,
+                    text="你好。",
+                    speaker=warmup_ref[2],
+                    instruct=EMOTION_PROFILES["warm"].instruct,
+                    ref_audio_path=warmup_ref[0],
+                    prompt_text=warmup_ref[1],
+                    prompt_cache=prompt_cache,
+                )
+    except Exception:
+        logger.debug("Optional startup warmup skipped", exc_info=True)
     response_queue.put(("startup", True, None))
     while True:
         job = request_queue.get()
@@ -257,11 +568,13 @@ def _model_worker(request_queue: Any, response_queue: Any) -> None:
                 instruct=instruct,
                 ref_audio_path=ref_audio_path,
                 prompt_text=prompt_text,
+                prompt_cache=prompt_cache,
             )
             response_queue.put(
                 (job_id, True, to_pcm16(wavs[0], sample_rate, speed))
             )
         except Exception as exc:
+            logger.exception("Qwen3-TTS worker synthesis failed")
             response_queue.put((job_id, False, type(exc).__name__))
 
 
@@ -287,6 +600,7 @@ class Runtime:
         self._cleanup_tasks: set[asyncio.Task[None]] = set()
         self._worker_stop_failed = False
         self._closing = False
+        self._prompt_cache: OrderedDict[tuple[str, str], Any] = OrderedDict()
 
     async def load(self) -> None:
         async with self._load_lock:
@@ -351,6 +665,7 @@ class Runtime:
                 instruct=profile.instruct,
                 ref_audio_path=ref_audio_path,
                 prompt_text=prompt_text,
+                prompt_cache=self._prompt_cache,
             )
             return await asyncio.to_thread(to_pcm16, wavs[0], sample_rate, speed)
 
@@ -722,15 +1037,23 @@ def to_pcm16(wav: Any, sample_rate: int, speed: float) -> bytes:
         raise ValueError("model returned empty or non-mono audio")
     if not np.isfinite(audio).all():
         raise ValueError("model returned non-finite audio")
-    if sample_rate != SAMPLE_RATE or speed != 1.0:
+    needs_stretch = abs(speed - 1.0) > _SPEED_STRETCH_DEADZONE
+    if sample_rate != SAMPLE_RATE or needs_stretch:
         import librosa
 
         if sample_rate != SAMPLE_RATE:
             audio = librosa.resample(audio, orig_sr=sample_rate, target_sr=SAMPLE_RATE)
-        if speed != 1.0:
-            audio = librosa.effects.time_stretch(y=audio, rate=speed)
+        if needs_stretch:
+            audio = librosa.effects.time_stretch(y=audio, rate=speed, n_fft=512, hop_length=128)
     if audio.size == 0 or not np.isfinite(audio).all():
         raise ValueError("audio processing returned invalid audio")
+    if audio.size >= 480:
+        audio = audio.copy()
+        fade_len = min(int(SAMPLE_RATE * 0.005), audio.size // 8)
+        if fade_len > 1:
+            ramp = np.linspace(0.0, 1.0, fade_len, dtype=np.float32)
+            audio[:fade_len] *= ramp
+            audio[-fade_len:] *= ramp[::-1]
     audio = np.clip(audio, -1.0, 1.0)
     return (audio * 32767.0).round().astype("<i2").tobytes()
 
@@ -768,8 +1091,8 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
                 "id": MODEL_ID,
                 "object": "model",
                 "owned_by": "Qwen",
-                "source_model": SOURCE_MODEL_ID,
-                "revision": MODEL_REVISION,
+                "source_model": active_source_model_id(),
+                "revision": active_model_revision(),
                 "speakers": list(SPEAKERS),
             }],
         }

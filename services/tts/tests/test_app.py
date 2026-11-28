@@ -1031,6 +1031,100 @@ class SidecarTests(unittest.TestCase):
         self.assertEqual(response.status_code, 499)
         self.assertEqual(response.json()["detail"], "TTS request was cancelled")
 
+    def test_loader_honors_custom_source_model_env_without_stale_revision(self) -> None:
+        calls: dict[str, object] = {}
+        model = object()
+        bfloat16 = object()
+
+        def snapshot_download(**kwargs):
+            calls["snapshot"] = kwargs
+            return "F:/Gemini/caches/huggingface/base-snap"
+
+        class FakeQwenModel:
+            @classmethod
+            def from_pretrained(cls, *args, **kwargs):
+                calls["from_pretrained"] = (args, kwargs)
+                return model
+
+        fake_torch = SimpleNamespace(
+            cuda=SimpleNamespace(is_available=lambda: True),
+            bfloat16=bfloat16,
+            float32=object(),
+        )
+        fake_huggingface_hub = SimpleNamespace(snapshot_download=snapshot_download)
+        fake_qwen_tts = SimpleNamespace(Qwen3TTSModel=FakeQwenModel)
+
+        with (
+            patch.dict(
+                sys.modules,
+                {
+                    "torch": fake_torch,
+                    "huggingface_hub": fake_huggingface_hub,
+                    "qwen_tts": fake_qwen_tts,
+                },
+            ),
+            patch.dict(
+                os.environ,
+                {
+                    "TTS_DEVICE": "cuda",
+                    "TTS_MODEL_CACHE": "F:/Gemini/caches/huggingface",
+                    "TTS_SOURCE_MODEL_ID": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+                    "TTS_MODEL_REVISION": "",
+                },
+                clear=False,
+            ),
+        ):
+            loaded = load_qwen_model()
+
+        self.assertIs(loaded, model)
+        self.assertEqual(
+            calls["snapshot"],
+            {
+                "repo_id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+                "cache_dir": "F:/Gemini/caches/huggingface",
+            },
+        )
+        self.assertNotIn("revision", calls["snapshot"])
+
+    def test_base_model_caches_voice_clone_prompt_and_handles_preset_speakers(self) -> None:
+        class FakeBaseModel:
+            tts_model_type = "base"
+
+            def __init__(self) -> None:
+                self.prompt_calls = []
+                self.clone_calls = []
+
+            def create_voice_clone_prompt(self, **kwargs):
+                self.prompt_calls.append(kwargs)
+                return [SimpleNamespace(ref_audio=kwargs["ref_audio"], ref_text=kwargs["ref_text"])]
+
+            def generate_voice_clone(self, **kwargs):
+                self.clone_calls.append(kwargs)
+                return [np.array([0.0, 0.25, -0.25, 0.1], dtype=np.float32)], 24_000
+
+            def generate_custom_voice(self, **kwargs):
+                raise ValueError("Base model does not support custom_voice")
+
+        fake = FakeBaseModel()
+        runtime = Runtime(loader=lambda: fake)
+        req1 = SpeechRequest(model=MODEL_ID, input="欢迎来学习！", voice="ref_tangling")
+        req2 = SpeechRequest(model=MODEL_ID, input="接下来看第一题。", voice="ref_tangling")
+        req_mascot = SpeechRequest(model=MODEL_ID, input="一起加油！", voice="Vivian")
+
+        pcm1 = asyncio.run(runtime.synthesize(req1))
+        pcm2 = asyncio.run(runtime.synthesize(req2))
+        pcm_mascot = asyncio.run(runtime.synthesize(req_mascot))
+
+        self.assertEqual(len(pcm1), 8)
+        self.assertEqual(len(pcm2), 8)
+        self.assertEqual(len(pcm_mascot), 8)
+        # Tangling prompt encoded ONCE and reused on req2; Vivian encoded once via studio ref fallback
+        self.assertEqual(len(fake.prompt_calls), 2)
+        self.assertTrue(str(fake.prompt_calls[0]["ref_audio"]).endswith("tangling-ref-24k.wav"))
+        self.assertFalse(fake.prompt_calls[0]["x_vector_only_mode"])
+        self.assertEqual(len(fake.clone_calls), 3)
+        self.assertIs(fake.clone_calls[0]["voice_clone_prompt"], fake.clone_calls[1]["voice_clone_prompt"])
+
 
 if __name__ == "__main__":
     unittest.main()

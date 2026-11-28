@@ -207,7 +207,7 @@
       "provider": "local-neural",
       "base_url": "http://127.0.0.1:8001",
       "model": "qwen3-tts-0.6b-customvoice",
-      "supports_zero_shot_reference": false,
+      "supports_zero_shot_reference": true,
       "qualify_model_voice": false,
       "sample_rate_hz": 24000,
       "default_voice_id": "Chelsie",

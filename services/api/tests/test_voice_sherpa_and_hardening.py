@@ -275,23 +275,18 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     monkeypatch.setattr("app.voice.tts.engines.probe_local_neural_health", _sidecar_down)
     monkeypatch.setattr("app.voice.tts.engines.resolve_zipvoice_tts_dir", lambda _settings=None: None)
 
-    # 1. With local_neural stopped & Kokoro-only ready, default resolves to local_sherpa_tts (distinct speaker)
+    # 1. With local_neural stopped, Tier 2 smooth Edge is default and Tier 3 offline Sherpa is fallback
     service, voice = asyncio.run(resolve_tts(container, "tutor-tangling"))
-    assert voice.engine == "local_sherpa_tts"
-    assert voice.voice_id == "zf_001"
+    assert voice.engine == "edge"
     assert "local_sherpa_tts" in service.engines
     assert "edge" in service.engines
+    assert "local_sherpa_tts" in service.fallback_engines
 
-    # 1b. With ZipVoice present too, anime tutors get zero-shot ref_<slug> while mascots stay on Kokoro speaker
+    # 1b. Saving local_sherpa_tts (auto or ref_xuechuan) in Voice Settings preserves ZipVoice ref_<slug>
+    # for anime tutors while mascots stay on distinct Kokoro speakers
     zv_stub = tmp_path / "zipvoice-stub"
     zv_stub.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr("app.voice.tts.engines.resolve_zipvoice_tts_dir", lambda _settings=None: zv_stub)
-    _, voice_anime = asyncio.run(resolve_tts(container, "tutor-tangling"))
-    _, voice_mascot = asyncio.run(resolve_tts(container, "tutor-panda"))
-    assert voice_anime.engine == "local_sherpa_tts" and voice_anime.voice_id == "ref_tangling"
-    assert voice_mascot.engine == "local_sherpa_tts" and voice_mascot.voice_id == "zf_007"
-
-    # 1c. Saving local_sherpa_tts (auto or ref_tangling) in Voice Settings MUST preserve ZipVoice ref_tangling
     saved_auto = client.put(
         "/api/v2/voice/settings",
         headers=headers,
@@ -313,44 +308,50 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     client.put("/api/v2/voice/settings", headers=headers, json={"default": None, "characters": {}})
     monkeypatch.setattr("app.voice.tts.engines.resolve_zipvoice_tts_dir", lambda _settings=None: None)
 
-    # 2. GET /api/v2/voice/engines reports live readiness cleanly
+    # 2. GET /api/v2/voice/engines reports live readiness cleanly (edge active when GPU sidecar stopped)
     engines_resp = client.get("/api/v2/voice/engines", headers=headers)
     assert engines_resp.status_code == 200
     engines_data = engines_resp.json()
-    assert engines_data["active_engine"] == "local_sherpa_tts"
+    assert engines_data["active_engine"] == "edge"
     by_name = {item["engine"]: item for item in engines_data["engines"]}
     assert by_name["local_sherpa_tts"]["ready"] is True
     assert by_name["local_neural"]["ready"] is False
 
-    # 3. When local_neural IS healthy, local_neural wins priority #1 with ref_<slug>
+    # 3. When local_neural IS healthy, local_neural wins Tier 1 with ref_<slug> (tutors) and presets (mascots)
     async def _sidecar_ready(*args, **kwargs) -> bool:
         return True
 
     monkeypatch.setattr("app.voice.tts.engines.probe_local_neural_health", _sidecar_ready)
+    engines_gpu_resp = client.get("/api/v2/voice/engines", headers=headers)
+    assert engines_gpu_resp.status_code == 200
+    assert engines_gpu_resp.json()["active_engine"] == "local_neural"
     service_gpu, voice_gpu = asyncio.run(resolve_tts(container, "tutor-xuechuan"))
+    _, voice_mascot_gpu = asyncio.run(resolve_tts(container, "tutor-panda"))
     assert voice_gpu.engine == "local_neural"
     assert voice_gpu.voice_id == "ref_xuechuan"
     assert voice_gpu.model == LOCAL_NEURAL_TTS_MODEL
-    assert "local_sherpa_tts" in service_gpu.fallback_engines
+    assert voice_mascot_gpu.engine == "local_neural"
+    assert voice_mascot_gpu.voice_id == "Vivian"
+    assert service_gpu.fallback_engines == ("edge", "local_sherpa_tts")
 
-    # 4. Falling back from local_sherpa_tts -> edge records degraded_from in /api/v2/voice/speak
+    # 4. Falling back from edge -> local_sherpa_tts (offline Tier 3) records degraded_from in /api/v2/voice/speak
     monkeypatch.setattr("app.voice.tts.engines.probe_local_neural_health", _sidecar_down)
 
-    def _failing_sherpa(*args, **kwargs) -> SpeechEngine:
+    def _failing_edge(*args, **kwargs) -> SpeechEngine:
         async def _synth(_text: str, _voice: VoiceSpec) -> AsyncIterator[bytes]:
-            raise SpeechSynthesisError("local_sherpa_tts", "simulated load failure")
+            raise SpeechSynthesisError("edge", "simulated network offline")
             yield b""
-
-        return SpeechEngine(name="local_sherpa_tts", format="pcm_s16le", synthesize=_synth, sample_rate_hz=24000)
-
-    def _ok_edge(*args, **kwargs) -> SpeechEngine:
-        async def _synth(_text: str, _voice: VoiceSpec) -> AsyncIterator[bytes]:
-            yield b"EDGE_MP3_BYTES"
 
         return SpeechEngine(name="edge", format="mp3", synthesize=_synth)
 
-    monkeypatch.setattr("app.voice.tts.engines.local_sherpa_tts_engine", _failing_sherpa)
-    monkeypatch.setattr("app.voice.tts.engines.edge_engine", _ok_edge)
+    def _ok_sherpa(*args, **kwargs) -> SpeechEngine:
+        async def _synth(_text: str, _voice: VoiceSpec) -> AsyncIterator[bytes]:
+            yield b"\x01\x00\x02\x00"
+
+        return SpeechEngine(name="local_sherpa_tts", format="pcm_s16le", synthesize=_synth, sample_rate_hz=24000)
+
+    monkeypatch.setattr("app.voice.tts.engines.edge_engine", _failing_edge)
+    monkeypatch.setattr("app.voice.tts.engines.local_sherpa_tts_engine", _ok_sherpa)
 
     speak_resp = client.post(
         "/api/v2/voice/speak",
@@ -360,9 +361,63 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     assert speak_resp.status_code == 200
     body = speak_resp.json()
     assert body["kind"] == "audio"
-    assert body["engine"] == "edge"
-    assert body["degraded_from"] == "local_sherpa_tts"
+    assert body["engine"] == "local_sherpa_tts"
+    assert body["degraded_from"] == "edge"
     assert body["warning"]
+
+
+def test_local_neural_provider_engine_forwards_studio_ref_and_emits_word_timings() -> None:
+    from app.providers.local_neural_tts import LocalNeuralTTSProvider
+    from app.voice.tts.engines import provider_engine
+
+    captured: list[dict[str, object]] = []
+    # 0.5 seconds of 24kHz PCM16 mono = 24000 bytes
+    pcm_payload = b"\x10\x00" * 12000
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        captured.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            request=request,
+            headers={
+                "content-type": "application/octet-stream",
+                "x-audio-format": "pcm_s16le",
+                "x-audio-channels": "1",
+                "x-audio-sample-rate": "24000",
+            },
+            content=pcm_payload,
+        )
+
+    adapter = LocalNeuralTTSProvider(
+        base_url="http://127.0.0.1:8001",
+        transport=httpx.MockTransport(handler),
+    )
+    engine = provider_engine("local_neural", adapter, repo_root=APP_ROOT)
+    service = TTSService({"local_neural": engine}, default_engine="local_neural")
+    spec = VoiceSpec(
+        engine="local_neural",
+        voice_id="ref_tangling",
+        model=LOCAL_NEURAL_TTS_MODEL,
+        options={"_character_id": "tutor-tangling"},
+    )
+
+    async def run():
+        return [c async for c in service.stream("欢迎来学习！", spec)]
+
+    chunks = asyncio.run(run())
+    assert len(captured) == 1
+    assert captured[0]["voice"] == "ref_tangling"
+    assert str(captured[0]["ref_audio_path"]).endswith("tangling-ref-24k.wav")
+    assert captured[0]["prompt_text"]
+
+    audio = b"".join(c.data or b"" for c in chunks if c.kind == "audio")
+    timings = [t for c in chunks if c.word_timings for t in c.word_timings]
+    assert len(audio) == len(pcm_payload)
+    assert [t["text"] for t in timings] == ["欢", "迎", "来", "学", "习"]
+    assert timings[0]["offsetMs"] == 0
+    assert timings[-1]["offsetMs"] > 0
 
 
 def test_probe_local_neural_health_parses_ready_json() -> None:

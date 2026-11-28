@@ -47,6 +47,7 @@ from app.voice.tts.gemini_tts import (
 from app.voice.tts.pipeline import EngineAudioChunk, SpeechEngine, SpeechSynthesisError, TTSService, VoiceSpec
 from app.voice.tts.prosody import resolve_edge_anime_alias
 from app.voice.tts.sherpa_tts import (
+    estimate_word_timings,
     local_sherpa_tts_engine,
     resolve_sherpa_tts_dir,
     resolve_sherpa_voice_name,
@@ -106,6 +107,13 @@ _OPENAI_SPEECH_EXTRA_KEYS = (
 )
 _LOCAL_NEURAL_HEALTH_CACHE: dict[str, tuple[float, bool]] = {}
 _LOCAL_NEURAL_HEALTH_TTL_SEC = 15.0
+_LOCAL_NEURAL_PCM_CHUNK_BYTES = 1920 * 4
+_LOCAL_NEURAL_MASCOT_SPEAKERS: dict[str, str] = {
+    "tutor-panda": "Vivian",
+    "tutor-rabbit": "Serena",
+    "tutor-hero": "Eric",
+    "tutor-robot": "Dylan",
+}
 
 
 def clear_local_neural_health_cache() -> None:
@@ -343,18 +351,31 @@ def provider_engine(
                 raw_emotion = voice.options.get("emotion") or voice.options.get("_prosody_emotion")
                 if isinstance(raw_emotion, str) and raw_emotion in _ALLOWED_COMPANION_EMOTIONS:
                     kwargs["emotion"] = raw_emotion
-                if isinstance(adapter, LocalNeuralTTSProvider) and is_reference_voice_token(voice.voice_id, voice.options):
-                    char_id = voice.options.get("_character_id")
-                    ref = resolve_studio_voice_reference(
-                        voice.voice_id,
-                        character_id=char_id if isinstance(char_id, str) else None,
-                        options=voice.options,
-                        allow_plain_match=True,
-                        repo_root=repo_root,
-                    )
-                    if ref is not None:
-                        kwargs["ref_audio_path"] = str(ref.audio_path(repo_root))
-                        kwargs["prompt_text"] = ref.prompt_text
+                if isinstance(adapter, LocalNeuralTTSProvider):
+                    lowered_vid = voice.voice_id.strip().lower()
+                    if is_reference_voice_token(voice.voice_id, voice.options) or lowered_vid in {
+                        "",
+                        "auto",
+                        "default",
+                        "character",
+                    }:
+                        char_id = voice.options.get("_character_id")
+                        ref = resolve_studio_voice_reference(
+                            voice.voice_id,
+                            character_id=char_id if isinstance(char_id, str) else None,
+                            options=voice.options,
+                            allow_plain_match=True,
+                            repo_root=repo_root,
+                        )
+                        if ref is not None:
+                            effective_voice_id = ref.clone_voice_id
+                            kwargs["ref_audio_path"] = str(ref.audio_path(repo_root))
+                            kwargs["prompt_text"] = ref.prompt_text
+                        elif lowered_vid in {"", "auto", "default", "character"}:
+                            effective_voice_id = _LOCAL_NEURAL_MASCOT_SPEAKERS.get(
+                                char_id if isinstance(char_id, str) else "",
+                                "Vivian",
+                            )
 
             stream = adapter.synthesize_speech_stream(
                 model=voice.model,
@@ -363,6 +384,28 @@ def provider_engine(
                 speed=speed,
                 **kwargs,  # type: ignore[arg-type]
             )
+            if isinstance(adapter, LocalNeuralTTSProvider):
+                pcm_buffer = bytearray()
+                async with aclosing(stream) as chunks:
+                    async for chunk in chunks:
+                        if chunk:
+                            pcm_buffer.extend(chunk)
+                if pcm_buffer:
+                    pcm_bytes = bytes(pcm_buffer)
+                    duration_ms = (len(pcm_bytes) / (2 * 24000)) * 1000.0
+                    timings = estimate_word_timings(text, duration_ms)
+                    first_piece = True
+                    for offset in range(0, len(pcm_bytes), _LOCAL_NEURAL_PCM_CHUNK_BYTES):
+                        piece = pcm_bytes[offset:offset + _LOCAL_NEURAL_PCM_CHUNK_BYTES]
+                        if piece:
+                            yield EngineAudioChunk(
+                                piece,
+                                24000,
+                                word_timings=timings if first_piece and timings else None,
+                            )
+                            first_piece = False
+                return
+
             async with aclosing(stream) as chunks:
                 async for chunk in chunks:
                     yield chunk
@@ -631,7 +674,28 @@ def _bind_character_voice_reference(
                 **voice.options,
             }
             return replace(voice, options=merged_options)
-    elif voice.engine in {"openai_compat", "local_neural"} and is_reference_voice_token(voice.voice_id, voice.options):
+    elif voice.engine == "local_neural":
+        raw_id = voice.voice_id.strip()
+        lowered_id = raw_id.lower()
+        if lowered_id in {"", "auto", "default", "character"} or is_reference_voice_token(raw_id, voice.options):
+            ref = resolve_studio_voice_reference(
+                raw_id if is_reference_voice_token(raw_id, voice.options) else character_id,
+                character_id=character_id,
+                options=voice.options,
+                allow_plain_match=True,
+                repo_root=repo_root,
+            )
+            resolved_id = (
+                ref.clone_voice_id
+                if ref is not None
+                else _LOCAL_NEURAL_MASCOT_SPEAKERS.get(character_id, "Vivian")
+            )
+            return replace(
+                voice,
+                voice_id=resolved_id,
+                options={"_character_id": character_id, **voice.options},
+            )
+    elif voice.engine == "openai_compat" and is_reference_voice_token(voice.voice_id, voice.options):
         ref = resolve_studio_voice_reference(
             voice.voice_id,
             character_id=character_id,
@@ -698,8 +762,6 @@ async def probe_voice_engines(container: ServiceContainer) -> dict[str, object]:
         active_engine = saved_default_engine
     elif local_neural_ready:
         active_engine = "local_neural"
-    elif sherpa_ready and container.settings.builtin_neural_tts_enabled:
-        active_engine = "local_sherpa_tts"
     elif openai_tts_ready:
         active_engine = "openai_compat"
     elif elevenlabs_ready:
@@ -883,7 +945,11 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
         )
         defaults["local_neural"] = VoiceSpec(
             engine="local_neural",
-            voice_id=studio_ref.clone_voice_id if studio_ref is not None else "Chelsie",
+            voice_id=(
+                studio_ref.clone_voice_id
+                if studio_ref is not None
+                else _LOCAL_NEURAL_MASCOT_SPEAKERS.get(character_id, "Vivian")
+            ),
             model=LOCAL_NEURAL_TTS_MODEL,
             rate=voice.rate,
             pitch=voice.pitch,
@@ -938,21 +1004,23 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
         if "local_neural" in engines:
             voice = defaults["local_neural"]
             default_engine = "local_neural"
-            fallback_engines.extend(name for name in ("local_sherpa_tts", "edge") if name in engines)
-        elif "local_sherpa_tts" in engines:
-            voice = defaults["local_sherpa_tts"]
-            default_engine = "local_sherpa_tts"
-            fallback_engines.append("edge")
+            fallback_engines.extend(name for name in ("edge", "local_sherpa_tts") if name in engines)
         else:
             default_engine = "edge"
+            if "local_sherpa_tts" in engines:
+                fallback_engines.append("local_sherpa_tts")
     else:
         default_engine = provider_default or "edge"
 
     if voice.engine != "browser":
-        if "local_sherpa_tts" in engines and "local_sherpa_tts" not in fallback_engines:
-            fallback_engines.append("local_sherpa_tts")
         if "edge" in engines and "edge" not in fallback_engines and default_engine != "edge":
             fallback_engines.append("edge")
+        if (
+            "local_sherpa_tts" in engines
+            and "local_sherpa_tts" not in fallback_engines
+            and default_engine != "local_sherpa_tts"
+        ):
+            fallback_engines.append("local_sherpa_tts")
 
     if not voice.model and voice.engine in defaults and defaults[voice.engine].model:
         voice = replace(voice, model=defaults[voice.engine].model)

@@ -251,10 +251,16 @@ async def synthesize_tutor_speech(
         if lowered_vid.startswith(("zh-", "en-", "anime-")):
             target_engine = "edge"
         elif (
-            lowered_vid.startswith(("zf_", "zm_", "kokoro_", "sherpa_", "ref_", "ref:"))
+            lowered_vid.startswith(("zf_", "zm_", "kokoro_", "sherpa_"))
             and "local_sherpa_tts" in service.engines
         ):
             target_engine = "local_sherpa_tts"
+        elif lowered_vid.startswith(("ref_", "ref:")):
+            if target_engine not in {"local_neural", "local_sherpa_tts", "openai_compat", "gpt_sovits"}:
+                if "local_neural" in service.engines:
+                    target_engine = "local_neural"
+                elif "local_sherpa_tts" in service.engines:
+                    target_engine = "local_sherpa_tts"
         voice = voice.__class__(
             engine=target_engine,
             voice_id=voice_id,

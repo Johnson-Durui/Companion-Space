@@ -99,44 +99,27 @@ export function resampleBufferToPcm16_24k(buffer: AudioBuffer): ArrayBuffer {
 }
 
 /**
- * Build a subtle close-mic presence WebAudio chain (`lowshelf` warmth +
- * `peaking` vocal presence + gentle `DynamicsCompressorNode`) when supported by
- * the host AudioContext. Placed BEFORE `analyser` so `analyser -> gain -> dest`
+ * Build a transparent WebAudio input stage before `analyser` so `analyser -> gain -> dest`
  * stays invariant and telemetry reflects the exact rendered voice signal.
+ * Uses only a gentle peak-safety limiter near 0 dBFS (no EQ coloration or heavy
+ * compression) so neural TTS voices preserve their natural warmth and clarity.
  */
 export function buildVoicePresenceInput(
   context: AudioContext,
   destinationNode: AudioNode,
 ): AudioNode {
-  if (typeof context.createBiquadFilter !== "function") {
+  if (typeof context.createDynamicsCompressor !== "function") {
     return destinationNode;
   }
   try {
-    const warmth = context.createBiquadFilter();
-    warmth.type = "lowshelf";
-    warmth.frequency.value = 180;
-    warmth.gain.value = 1.8;
-
-    const presence = context.createBiquadFilter();
-    presence.type = "peaking";
-    presence.frequency.value = 2800;
-    presence.Q.value = 1.1;
-    presence.gain.value = 1.6;
-
-    warmth.connect(presence);
-    if (typeof context.createDynamicsCompressor === "function") {
-      const compressor = context.createDynamicsCompressor();
-      compressor.threshold.value = -18;
-      compressor.knee.value = 18;
-      compressor.ratio.value = 2.4;
-      compressor.attack.value = 0.008;
-      compressor.release.value = 0.14;
-      presence.connect(compressor);
-      compressor.connect(destinationNode);
-    } else {
-      presence.connect(destinationNode);
-    }
-    return warmth;
+    const limiter = context.createDynamicsCompressor();
+    limiter.threshold.value = -1.5;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 2.0;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.08;
+    limiter.connect(destinationNode);
+    return limiter;
   } catch {
     return destinationNode;
   }
