@@ -163,20 +163,6 @@ function restoreAnswersFromRun(run: Run): {
   return { answers, saveStates };
 }
 
-function speakFallbackBrowser(text: string, voice?: Commentary["browser_voice"]) {
-  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = voice?.lang ?? "zh-CN";
-  utterance.rate = voice?.rate ?? 1;
-  utterance.pitch =
-    voice?.pitch === undefined ? 1 : Math.max(0, Math.min(2, 1 + voice.pitch / 100));
-  utterance.voice =
-    window.speechSynthesis.getVoices().find((candidate) => candidate.name === voice?.voice_id) ??
-    null;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utterance);
-}
-
 export default function Practice() {
   const itemId = useParams().itemId ?? "";
   const queries = useQueryClient();
@@ -326,12 +312,8 @@ export default function Practice() {
     void saveAnswer(item.id, next);
   }
 
-  const speakCommentary = async (text: string, browserVoice?: Commentary["browser_voice"]) => {
-    if (tutor?.id) {
-      const played = await speech.speak({ characterId: tutor.id, text });
-      if (played) return;
-    }
-    speakFallbackBrowser(text, browserVoice);
+  const speakCommentary = async (text: string) => {
+    await speech.speak({ characterId: tutor?.id, text });
   };
 
   const explain = useMutation({
@@ -352,7 +334,7 @@ export default function Practice() {
           : (publicMessage({ code: result.code }) ?? copy.debriefUnavailable),
       }));
       if (result.commentary) {
-        void speakCommentary(result.commentary, result.browser_voice);
+        void speakCommentary(result.commentary);
       }
     },
     onError: (error, variables) =>
@@ -573,7 +555,7 @@ export default function Practice() {
                           variant="ghost"
                           size="sm"
                           leftIcon={<Volume2 size={14} aria-hidden="true" />}
-                          onClick={() => void speakCommentary(comm.commentary ?? "", comm.browser_voice)}
+                          onClick={() => void speakCommentary(comm.commentary ?? "")}
                         >
                           {copy.speakAgain}
                         </Button>
@@ -581,6 +563,17 @@ export default function Practice() {
                       <p aria-live="polite" className="text-ui text-fg-primary">
                         {comm.commentary}
                       </p>
+                      {speech.unavailable || speech.browserFallback ? (
+                        <p role="status" className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
+                          <span>{speech.unavailable ? t.speech.unavailable : t.speech.browserFallback}</span>
+                          <Link
+                            to="/settings/tutor"
+                            className="font-medium text-accent-strong hover:underline"
+                          >
+                            {t.classroom.voiceSettings}
+                          </Link>
+                        </p>
+                      ) : null}
                     </div>
                   ) : null}
 

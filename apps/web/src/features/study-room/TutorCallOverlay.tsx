@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import clsx from "clsx";
+import type { Character } from "../../app/api";
 import { Button } from "../../ui/button";
 import { Calendar, Clock, Play, Volume2, X } from "../../ui/icons";
 import { TutorAvatar } from "../../ui/tutor-avatar";
+import { TeacherPreview } from "../characters/teacher-preview";
 import { usePrefersReducedMotion } from "../visuals";
 
 export interface TutorCallOverlayProps {
@@ -11,6 +13,7 @@ export interface TutorCallOverlayProps {
   courseName: string;
   tutorName: string;
   tutorAvatarUrl?: string | null;
+  character?: Character | null;
   preferredTime?: string;
   greetingText?: string;
   reducedMotion?: boolean;
@@ -25,6 +28,7 @@ export function TutorCallOverlay({
   courseName,
   tutorName,
   tutorAvatarUrl,
+  character,
   preferredTime,
   greetingText,
   reducedMotion,
@@ -75,7 +79,17 @@ export function TutorCallOverlay({
         </div>
 
         <div className="flex flex-col items-center gap-3">
-          {tutorAvatarUrl ? (
+          {character ? (
+            <div className="h-36 w-24 overflow-hidden rounded-xl border-2 border-accent bg-surface-sunken shadow-2">
+              <TeacherPreview
+                character={character}
+                pose="greeting"
+                situation="idle"
+                emotion="cheerful"
+                disableIdleScheduler={false}
+              />
+            </div>
+          ) : tutorAvatarUrl ? (
             <div className="h-32 w-28 overflow-hidden rounded-xl border-2 border-accent bg-surface-sunken shadow-2">
               <img
                 src={tutorAvatarUrl}

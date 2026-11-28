@@ -177,26 +177,44 @@ def _followup_cue_spec(
     if move in _TEACH_MOVES:
         cycle = (
             {"gesture": "point_list", "look": "student", "emotion": "focused"},
-            {"gesture": "think", "look": "thinking", "emotion": "curious"},
-            {"gesture": "glance_board" if has_board else "explain", "look": "board" if has_board else "student", "emotion": "focused"},
+            {"gesture": "hint", "look": "student", "emotion": "playful"},
             {"gesture": "nod", "look": "student", "emotion": "warm"},
+            {
+                "gesture": "glance_board" if has_board else "think",
+                "look": "board" if has_board else "thinking",
+                "emotion": "focused" if has_board else "curious",
+            },
+            {"gesture": "explain", "look": "student", "emotion": "warm"},
+            {"gesture": "check_in", "look": "student", "emotion": "curious"},
+            {
+                "gesture": "point_board" if has_board else "encourage",
+                "look": "board" if has_board else "student",
+                "emotion": "focused" if has_board else "warm",
+            },
+            {"gesture": "think", "look": "thinking", "emotion": "curious"},
         )
     elif ask_after or move in _ASKING_MOVES:
         cycle = (
             {"gesture": "check_in", "look": "student", "emotion": "curious"},
             {"gesture": "encourage", "look": "student", "emotion": "warm"},
+            {"gesture": "hint", "look": "student", "emotion": "playful"},
             {"gesture": "think", "look": "thinking", "emotion": "curious"},
+            {"gesture": "nod", "look": "student", "emotion": "warm"},
         )
     elif move == "FEEDBACK_CORRECT":
         cycle = (
+            {"gesture": "praise", "look": "student", "emotion": "cheerful"},
             {"gesture": "nod", "look": "student", "emotion": "cheerful"},
             {"gesture": "explain", "look": "student", "emotion": "warm"},
+            {"gesture": "encourage", "look": "student", "emotion": "cheerful"},
         )
     else:
         cycle = (
             {"gesture": "explain", "look": "student", "emotion": "warm"},
             {"gesture": "nod", "look": "student", "emotion": "warm"},
+            {"gesture": "point_list", "look": "student", "emotion": "focused"},
             {"gesture": "check_in", "look": "student", "emotion": "curious"},
+            {"gesture": "encourage", "look": "student", "emotion": "warm"},
         )
     chosen = cycle[(say_index - 1) % len(cycle)]
     if chosen["gesture"] == last_gesture:

@@ -5,10 +5,11 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTIVE_CLIP_SLOTS } from "@companion-space/avatar-engine/catalog";
 import { api, type Character } from "../src/app/api";
+import { normalizeWordTimingStartMs } from "../src/features/characters/video-config";
 import type { LessonEvent } from "../src/features/classroom/timeline";
 import { ReplayStage } from "../src/features/replay/replay-stage";
 import { TutorShowcase } from "../src/features/tutors/tutor-showcase";
-import { playBrowserSpeech, type SpeakResult } from "../src/features/voice/use-tutor-speech";
+import { playBrowserSpeech, playEncodedSpeech, type SpeakResult } from "../src/features/voice/use-tutor-speech";
 import t from "../src/locales/zh-CN.json";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -444,7 +445,7 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
     expect(videoBox()?.getAttribute("data-pose")).toBe("idle_companion");
   });
 
-  it("TutorShowcase shows visible browserFallback notice when server TTS degrades to browser speechSynthesis", async () => {
+  it("TutorShowcase does not silently play browser speechSynthesis on tts_unavailable, and allows explicit user retry", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("IntersectionObserver", undefined);
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true } as Response)));
@@ -497,10 +498,22 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(spoken).toHaveLength(1);
-    expect(host.querySelector('[data-testid="tutor-speech-status"]')).toBeNull();
+    // Must NEVER silently trigger robotic browser speechSynthesis on tts_unavailable!
+    expect(spoken).toHaveLength(0);
+    expect(host.querySelector('[data-testid="tutor-speech-status"]')?.textContent).toBe(
+      t.speech.unavailable,
+    );
 
-    // Audible fallback begins -> honest degradation status is shown
+    // Clicking the explicit browser fallback button runs browser speech & shows browserFallback status on start
+    const retryBrowserBtn = host.querySelector<HTMLButtonElement>('[data-testid="tutor-try-browser-speech"]');
+    expect(retryBrowserBtn).not.toBeNull();
+    await act(async () => {
+      retryBrowserBtn!.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(spoken).toHaveLength(1);
+
     await act(async () => {
       spoken[0]!.onstart?.();
       await Promise.resolve();
@@ -514,7 +527,9 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
       spoken[0]!.onend?.();
       await Promise.resolve();
     });
-    expect(host.querySelector('[data-testid="tutor-speech-status"]')?.textContent).toBe(t.speech.browserFallback);
+    expect(host.querySelector('[data-testid="tutor-speech-status"]')?.textContent).toBe(
+      t.speech.browserFallback,
+    );
   });
 
   it("TutorShowcase renders dynamic clip readiness from ACTIVE_CLIP_SLOTS without hardcoded 8/8", async () => {
@@ -636,7 +651,7 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
       "lecturing",
     );
 
-    // Case 2: browser TTS errors -> unavailable = true
+    // Case 2: explicit browser fallback errors -> unavailable = true
     const spoken: ControlledUtterance[] = [];
     const cancel = vi.fn();
     vi.stubGlobal("SpeechSynthesisUtterance", ControlledUtterance);
@@ -647,8 +662,10 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
       cancel,
     });
 
+    const retryBrowserBtn = host.querySelector<HTMLButtonElement>('[data-testid="tutor-try-browser-speech"]');
+    expect(retryBrowserBtn).not.toBeNull();
     await act(async () => {
-      previewBtn!.click();
+      retryBrowserBtn!.click();
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -676,5 +693,47 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
     expect(onStart).not.toHaveBeenCalled();
     expect(onEnd).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("normalizes word-timing startAtMs into Date.now() epoch clock domain for lip-sync anticipation", () => {
+    const nowEpoch = Date.now();
+    // Already wall-clock epoch ms -> passed through verbatim
+    expect(normalizeWordTimingStartMs(nowEpoch - 120)).toBe(nowEpoch - 120);
+
+    // Monotonic performance.now() timestamp (< 1e12) -> converted to wall-clock Date.now()
+    const perfNow = performance.now();
+    const converted = normalizeWordTimingStartMs(Math.max(1, perfNow - 50));
+    expect(converted).toBeGreaterThanOrEqual(1_000_000_000_000);
+    expect(Math.abs(Date.now() - converted)).toBeLessThan(250);
+
+    // Missing/non-positive timestamp -> defaults to Date.now()
+    expect(Math.abs(Date.now() - normalizeWordTimingStartMs(undefined))).toBeLessThan(50);
+    expect(Math.abs(Date.now() - normalizeWordTimingStartMs(0))).toBeLessThan(50);
+
+    // End-to-end check: playEncodedSpeech emits Date.now() epoch ms to onWordTimings
+    vi.stubGlobal("Audio", DeferredAudio);
+    const received: Array<{ count: number; startAtMs: number }> = [];
+    const cleanup = playEncodedSpeech(
+      {
+        kind: "audio",
+        text: "测试",
+        engine: "edge",
+        format: "mp3",
+        audio_b64: "AAAA",
+        word_timings: [{ offsetMs: 0, durationMs: 220, text: "测试" }],
+      },
+      {
+        onWordTimings: (timings, startAtMs) => {
+          received.push({ count: timings.length, startAtMs });
+        },
+      },
+    );
+    expect(DeferredAudio.instances).toHaveLength(1);
+    DeferredAudio.instances[0]!.startAudiblePlayback();
+    expect(received).toHaveLength(1);
+    expect(received[0]!.count).toBe(1);
+    expect(received[0]!.startAtMs).toBeGreaterThanOrEqual(1_000_000_000_000);
+    expect(Math.abs(Date.now() - received[0]!.startAtMs)).toBeLessThan(500);
+    cleanup();
   });
 });

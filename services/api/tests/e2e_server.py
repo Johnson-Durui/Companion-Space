@@ -27,7 +27,13 @@ if __name__ == "__main__":
     with TemporaryDirectory(prefix="companion-browser-test-") as directory:
         port = int(os.environ.get("E2E_API_PORT", "8731"))
         origin = f"http://127.0.0.1:{port}"
-        settings = Settings(COMPANION_DATA_DIR=directory, app_base_url=origin, api_base_url=origin, _env_file=None)
+        settings = Settings(
+            COMPANION_DATA_DIR=directory,
+            app_base_url=origin,
+            api_base_url=origin,
+            builtin_neural_tts_enabled=False,
+            _env_file=None,
+        )
         application = create_app(gateway_factory=BrowserHarnessGateway, settings=settings)
         container = application.dependency_overrides[get_container]()
         fixture_seq = {"n": 0}

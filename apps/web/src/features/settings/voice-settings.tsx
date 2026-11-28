@@ -34,13 +34,45 @@ import {
 } from "../../audio";
 import t from "../../locales/zh-CN.json";
 import { useActiveTutor, tutorGreeting } from "../tutors/use-active-tutor";
+import {
+  buildZeroShotVoiceSetting,
+  EDGE_VOICE_CHOICES,
+  GEMINI_ANIME_VOICE_CHOICES,
+  SHORT_DRAMA_TTS_PRESETS,
+  STUDIO_VOICE_REFERENCES,
+} from "../tutors/voice-catalog";
 import { useTutorSpeech } from "../voice/use-tutor-speech";
 
 const voiceSettingsKey = ["voice-settings"] as const;
+const voiceEnginesKey = ["voice-engines"] as const;
 const sttSettingsKey = ["stt-settings"] as const;
-const defaultVoice = {
-  engine: "edge" as const,
-  voice_id: "zh-CN-XiaoxiaoNeural",
+
+type EditableVoiceEngine = keyof typeof t.voiceSettings.engines;
+
+interface EditableVoiceSetting {
+  engine: EditableVoiceEngine;
+  voice_id: string;
+  model: string;
+  rate: number;
+  pitch: number;
+  options: Record<string, string | number | boolean>;
+}
+
+interface VoiceEngineProbe {
+  engine: string;
+  ready: boolean;
+  active_default: boolean;
+  detail: string;
+}
+
+interface VoiceEnginesStatus {
+  active_engine: string;
+  engines: VoiceEngineProbe[];
+}
+
+const defaultVoice: EditableVoiceSetting = {
+  engine: "local_sherpa_tts",
+  voice_id: "auto",
   model: "",
   rate: 1,
   pitch: 0,
@@ -52,23 +84,134 @@ const ENGINE_OPTIONS = Object.entries(t.voiceSettings.engines).map(([value, labe
   label,
 }));
 
+const SHERPA_VOICE_OPTIONS = [
+  { value: "auto", label: "auto · ZipVoice / Kokoro" },
+  ...STUDIO_VOICE_REFERENCES.map((ref) => ({
+    value: ref.cloneVoiceId,
+    label: `${ref.name} · ${ref.cloneVoiceId} (ZipVoice)`,
+  })),
+  { value: "zf_001", label: "zf_001 · Kokoro Female #1" },
+  { value: "zf_002", label: "zf_002 · Kokoro Female #2" },
+  { value: "zf_003", label: "zf_003 · Kokoro Female #3" },
+  { value: "zf_004", label: "zf_004 · Kokoro Female #4" },
+  { value: "zf_005", label: "zf_005 · Kokoro Female #5" },
+  { value: "zf_006", label: "zf_006 · Kokoro Female #6" },
+  { value: "zf_007", label: "zf_007 · Kokoro Female #7" },
+  { value: "zf_008", label: "zf_008 · Kokoro Female #8" },
+  { value: "zf_017", label: "zf_017 · Kokoro Female #9" },
+  { value: "zm_009", label: "zm_009 · Kokoro Male #1" },
+  { value: "zm_010", label: "zm_010 · Kokoro Male #2" },
+  { value: "zm_011", label: "zm_011 · Kokoro Male #3" },
+  { value: "zm_012", label: "zm_012 · Kokoro Male #4" },
+  { value: "zm_013", label: "zm_013 · Kokoro Male #5" },
+  { value: "zm_014", label: "zm_014 · Kokoro Male #6" },
+  { value: "zm_015", label: "zm_015 · Kokoro Male #7" },
+];
+
+const LOCAL_NEURAL_VOICE_OPTIONS = [
+  { value: "Chelsie", label: "Chelsie" },
+  { value: "Ethan", label: "Ethan" },
+  { value: "Serena", label: "Serena" },
+  { value: "Vivian", label: "Vivian" },
+  { value: "Dylan", label: "Dylan" },
+  ...STUDIO_VOICE_REFERENCES.map((ref) => ({
+    value: ref.cloneVoiceId,
+    label: `${ref.name} · ${ref.cloneVoiceId}`,
+  })),
+];
+
+const EDGE_ONLY_OPTIONS = EDGE_VOICE_CHOICES.filter((c) => !c.id.startsWith("gemini_")).map((choice) => ({
+  value: choice.id,
+  label: `${choice.label} (${choice.note})`,
+}));
+
+const GEMINI_VOICE_OPTIONS = [
+  { value: "gemini_auto", label: "gemini_auto" },
+  ...GEMINI_ANIME_VOICE_CHOICES.map((choice) => ({
+    value: choice.id,
+    label: `${choice.label} (${choice.note})`,
+  })),
+];
+
+const CUSTOM_VOICE_SENTINEL = "__custom__";
+
+function engineLabel(engine: string): string {
+  const map = t.voiceSettings.engines as Record<string, string>;
+  return map[engine] ?? engine;
+}
+
 async function fetchVoiceSettings() {
   return bodyOf(await api.GET("/api/v2/voice/settings"));
 }
 
+async function fetchVoiceEngines(): Promise<VoiceEnginesStatus> {
+  const response = await browserApiFetch("/api/v2/voice/engines");
+  if (!response.ok) {
+    throw new Error(t.common.error);
+  }
+  return (await response.json()) as VoiceEnginesStatus;
+}
+
 type VoiceSettings = Awaited<ReturnType<typeof fetchVoiceSettings>>;
-type VoiceSetting = NonNullable<VoiceSettings["default"]>;
 type Character = Awaited<ReturnType<typeof fetchCharacters>>[number];
 
-function characterVoice(character: Character): VoiceSetting {
+function normalizeVoiceSetting(raw: unknown): EditableVoiceSetting {
+  if (!raw || typeof raw !== "object") return { ...defaultVoice, options: {} };
+  const record = raw as Record<string, unknown>;
+  const rawEngine = typeof record.engine === "string" ? record.engine : "edge";
+  const engine = (rawEngine in t.voiceSettings.engines ? rawEngine : "edge") as EditableVoiceEngine;
+  const rawOptions =
+    record.options && typeof record.options === "object" && !Array.isArray(record.options)
+      ? ({ ...(record.options as Record<string, string | number | boolean>) })
+      : {};
   return {
-    engine: character.voice.engine as VoiceSetting["engine"],
-    voice_id: character.voice.voice_id,
-    model: "",
-    rate: character.voice.rate,
-    pitch: character.voice.pitch,
-    options: {},
+    engine,
+    voice_id: typeof record.voice_id === "string" ? record.voice_id : "",
+    model: typeof record.model === "string" ? record.model : "",
+    rate: typeof record.rate === "number" && Number.isFinite(record.rate) ? record.rate : 1,
+    pitch: typeof record.pitch === "number" && Number.isFinite(record.pitch) ? record.pitch : 0,
+    options: rawOptions,
   };
+}
+
+function characterVoice(character: Character): EditableVoiceSetting {
+  return normalizeVoiceSetting(character.voice);
+}
+
+function presetChoicesForEngine(engine: EditableVoiceEngine): Array<{ value: string; label: string }> {
+  if (engine === "edge") return EDGE_ONLY_OPTIONS;
+  if (engine === "local_sherpa_tts") return SHERPA_VOICE_OPTIONS;
+  if (engine === "gemini_tts") return GEMINI_VOICE_OPTIONS;
+  if (engine === "local_neural") return LOCAL_NEURAL_VOICE_OPTIONS;
+  return [];
+}
+
+function EngineStatusStrip({ status }: { status: VoiceEnginesStatus | undefined }) {
+  if (!status?.engines?.length) return null;
+  const featured = status.engines.filter((item) =>
+    ["local_sherpa_tts", "local_neural", "edge", "gemini_tts", "openai_compat"].includes(item.engine),
+  );
+  return (
+    <div className="grid gap-2 rounded-lg border border-line-subtle bg-surface-page p-3.5" data-testid="voice-engine-status">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-caption font-medium text-fg-secondary">{t.voiceSettings.engineStatusHeading}</span>
+        <Badge tone="accent">{engineLabel(status.active_engine)}</Badge>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {featured.map((item) => (
+          <div
+            key={item.engine}
+            className="inline-flex items-center gap-1.5 rounded-md border border-line-subtle bg-surface-card px-2.5 py-1 text-caption"
+          >
+            <span className="font-medium text-fg-primary">{engineLabel(item.engine)}</span>
+            <Badge tone={item.ready ? "ok" : "neutral"}>
+              {item.ready ? t.voiceSettings.engineReady : t.voiceSettings.engineUnavailable}
+            </Badge>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function VoiceEditor({
@@ -76,16 +219,24 @@ function VoiceEditor({
   initial,
   character,
   settings,
+  enginesStatus,
 }: {
   target: string;
-  initial: VoiceSetting;
+  initial: EditableVoiceSetting;
   character?: Character;
   settings: VoiceSettings;
+  enginesStatus?: VoiceEnginesStatus;
 }) {
   const queries = useQueryClient();
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState<EditableVoiceSetting>(initial);
+  const [customVoiceMode, setCustomVoiceMode] = useState(false);
+  const [presetNotice, setPresetNotice] = useState(false);
   const { saved, notifySaved } = useTransientSaved(t.common.saved);
   const speech = useTutorSpeech();
+
+  const choices = presetChoicesForEngine(draft.engine);
+  const voiceMatchesChoice = choices.some((c) => c.value === draft.voice_id);
+  const showCustomInput = draft.engine !== "browser" && (choices.length === 0 || customVoiceMode || !voiceMatchesChoice);
 
   const save = useMutation({
     mutationFn: async () =>
@@ -93,26 +244,82 @@ function VoiceEditor({
         await api.PUT("/api/v2/voice/settings", {
           body: {
             default: (target === "default" ? draft : (settings.default ?? null)) as unknown as VoiceSettings["default"],
-            characters: character?.id
+            characters: (character?.id
               ? { ...(settings.characters ?? {}), [character.id]: draft }
-              : (settings.characters ?? {}),
+              : (settings.characters ?? {})) as unknown as VoiceSettings["characters"],
           },
         }),
       ),
     onSuccess: (result) => {
       queries.setQueryData(voiceSettingsKey, result);
+      void queries.invalidateQueries({ queryKey: voiceEnginesKey });
+      setPresetNotice(false);
       notifySaved();
     },
   });
 
+  const isDirty = JSON.stringify(draft) !== JSON.stringify(initial);
+
   async function handlePreview() {
     if (!character) return;
-    await save.mutateAsync();
+    if (isDirty) {
+      await save.mutateAsync();
+    }
     const sampleLine = character.greeting || character.persona.catchphrases?.[0] || tutorGreeting(character);
     void speech.speak({
       characterId: character.id,
       text: sampleLine,
-      voiceId: draft.engine === "edge" ? draft.voice_id : undefined,
+    });
+  }
+
+  function applySherpaPreset() {
+    setCustomVoiceMode(false);
+    setDraft({
+      engine: "local_sherpa_tts",
+      voice_id: "auto",
+      model: "",
+      rate: draft.rate,
+      pitch: 0,
+      options: {},
+    });
+    setPresetNotice(true);
+  }
+
+  function applyCatalogPreset(presetId: string) {
+    const built = buildZeroShotVoiceSetting(character?.id ?? "default", presetId, {
+      rate: draft.rate,
+      pitch: draft.pitch,
+    });
+    const nextEngine: EditableVoiceEngine =
+      presetId === "geminiflow-native-tts"
+        ? "gemini_tts"
+        : (built.engine as EditableVoiceEngine);
+    setCustomVoiceMode(false);
+    setDraft({
+      engine: nextEngine,
+      voice_id: built.voice_id,
+      model: built.model,
+      rate: built.rate,
+      pitch: built.pitch,
+      options: { ...built.options },
+    });
+    setPresetNotice(true);
+  }
+
+  function handleEngineChange(next: string) {
+    const nextEngine = next as EditableVoiceEngine;
+    const nextChoices = presetChoicesForEngine(nextEngine);
+    const nextVoiceId =
+      nextEngine === "browser"
+        ? ""
+        : nextChoices.some((c) => c.value === draft.voice_id)
+          ? draft.voice_id
+          : (nextChoices[0]?.value ?? draft.voice_id);
+    setCustomVoiceMode(false);
+    setDraft({
+      ...draft,
+      engine: nextEngine,
+      voice_id: nextVoiceId,
     });
   }
 
@@ -121,96 +328,216 @@ function VoiceEditor({
     save.mutate();
   }
 
+  const featuredPresets = SHORT_DRAMA_TTS_PRESETS.filter((preset) =>
+    ["local-neural-qwen3", "geminiflow-native-tts", "local-gpt-sovits", "siliconflow-cosyvoice2"].includes(preset.id),
+  );
+  const sherpaReady = enginesStatus?.engines.some((e) => e.engine === "local_sherpa_tts" && e.ready);
+
   return (
-    <form className="grid max-w-2xl gap-4" onSubmit={submit}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t.voiceSettings.engine}>
-          <Select
-            aria-label={t.voiceSettings.engine}
-            options={ENGINE_OPTIONS}
-            value={draft.engine}
-            onValueChange={(next) => setDraft({ ...draft, engine: next as VoiceSetting["engine"] })}
-          />
-        </Field>
-        <Field label={t.voiceSettings.voiceId}>
-          <TextInput
-            value={draft.voice_id}
-            maxLength={240}
-            required={draft.engine !== "browser"}
-            onChange={(event) => setDraft({ ...draft, voice_id: event.target.value })}
-          />
-        </Field>
-      </div>
-
-      {!["edge", "browser", "gpt_sovits"].includes(draft.engine) ? (
-        <Field label={t.voiceSettings.model}>
-          <TextInput
-            value={draft.model}
-            maxLength={240}
-            onChange={(event) => setDraft({ ...draft, model: event.target.value })}
-          />
-        </Field>
-      ) : null}
-
-      {draft.engine === "gpt_sovits" ? (
-        <Field label={t.voiceSettings.localEndpoint}>
-          <TextInput
-            type="url"
-            required
-            value={String(draft.options?.base_url ?? "")}
-            placeholder="http://127.0.0.1:9880"
-            onChange={(event) =>
-              setDraft({ ...draft, options: { ...draft.options, base_url: event.target.value } })
-            }
-          />
-        </Field>
-      ) : null}
-
-      <div className="grid gap-2">
-        <div className="flex items-center justify-between text-ui">
-          <span className="font-medium text-fg-primary">{t.voiceSettings.rate}</span>
-          <span className="tabular-nums text-fg-secondary">{draft.rate.toFixed(2)}×</span>
+    <div className="grid gap-5">
+      <div className="grid gap-2.5">
+        <div className="grid gap-0.5">
+          <h4 className="text-ui font-semibold text-fg-primary">{t.voiceSettings.presetsHeading}</h4>
+          <p className="text-caption text-fg-secondary">{t.voiceSettings.presetsHint}</p>
         </div>
-        <Slider
-          value={Math.round(draft.rate * 100)}
-          min={60}
-          max={160}
-          step={5}
-          aria-label={t.voiceSettings.rate}
-          onValueChange={(val) => setDraft({ ...draft, rate: Number((val / 100).toFixed(2)) })}
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 pt-1">
-        <Button type="submit" variant="primary" pending={save.isPending}>
-          {t.common.save}
-        </Button>
-        {character ? (
-          <Button
-            variant="secondary"
-            disabled={save.isPending}
-            pending={speech.loading}
-            leftIcon={<Volume2 size={15} aria-hidden="true" />}
-            onClick={() => void handlePreview()}
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            className={clsx(
+              "grid content-between gap-2.5 rounded-lg border p-3",
+              draft.engine === "local_sherpa_tts"
+                ? "border-accent bg-accent-soft/30"
+                : "border-line-subtle bg-surface-page",
+            )}
           >
-            {t.voice.preview}
-          </Button>
-        ) : null}
-        {saved ? (
-          <span className="inline-flex items-center gap-1 text-ui font-medium text-ok-text">
-            <Check size={15} aria-hidden="true" />
-            {t.common.saved}
-          </span>
+            <div className="grid gap-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ui font-medium text-fg-primary">
+                  {t.voiceSettings.engines.local_sherpa_tts}
+                </span>
+                <Badge tone={sherpaReady ? "ok" : "neutral"}>
+                  {sherpaReady ? t.voiceSettings.engineReady : t.voiceSettings.engineUnavailable}
+                </Badge>
+              </div>
+              <span className="text-caption text-fg-secondary">ZipVoice Zero-Shot + Kokoro · 24 kHz</span>
+            </div>
+            <div>
+              <Button type="button" variant="secondary" size="sm" onClick={applySherpaPreset}>
+                {t.voiceSettings.applyPreset}
+              </Button>
+            </div>
+          </div>
+
+          {featuredPresets.map((preset) => {
+            const isSelected =
+              (preset.id === "geminiflow-native-tts" && draft.engine === "gemini_tts") ||
+              (preset.engine === draft.engine && (!preset.model || preset.model === draft.model));
+            return (
+              <div
+                key={preset.id}
+                className={clsx(
+                  "grid content-between gap-2.5 rounded-lg border p-3",
+                  isSelected
+                    ? "border-accent bg-accent-soft/30"
+                    : "border-line-subtle bg-surface-page",
+                )}
+              >
+                <div className="grid gap-1">
+                  <span className="text-ui font-medium text-fg-primary">{preset.label}</span>
+                  <span className="text-caption text-fg-secondary">{preset.note}</span>
+                </div>
+                <div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => applyCatalogPreset(preset.id)}
+                  >
+                    {t.voiceSettings.applyPreset}
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {presetNotice ? (
+          <p className="text-caption text-accent-strong" role="status">
+            {t.voiceSettings.presetApplied}
+          </p>
         ) : null}
       </div>
 
-      {speech.unavailable ? (
-        <p className="text-caption text-fg-secondary" role="status">
-          {t.speech.unavailable}
-        </p>
-      ) : null}
-      {save.isError ? <Problem error={save.error} /> : null}
-    </form>
+      <form className="grid max-w-2xl gap-4" onSubmit={submit}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t.voiceSettings.engine}>
+            <Select
+              aria-label={t.voiceSettings.engine}
+              options={ENGINE_OPTIONS}
+              value={draft.engine}
+              onValueChange={handleEngineChange}
+            />
+          </Field>
+
+          {draft.engine !== "browser" ? (
+            <Field label={t.voiceSettings.voiceId}>
+              {choices.length > 0 ? (
+                <div className="grid gap-2">
+                  <Select
+                    aria-label={t.voiceSettings.voiceId}
+                    options={[
+                      ...choices,
+                      { value: CUSTOM_VOICE_SENTINEL, label: t.voiceSettings.voiceCustom },
+                    ]}
+                    value={showCustomInput ? CUSTOM_VOICE_SENTINEL : draft.voice_id}
+                    onValueChange={(next) => {
+                      if (next === CUSTOM_VOICE_SENTINEL) {
+                        setCustomVoiceMode(true);
+                      } else {
+                        setCustomVoiceMode(false);
+                        setDraft({ ...draft, voice_id: next });
+                      }
+                    }}
+                  />
+                  {showCustomInput ? (
+                    <TextInput
+                      value={draft.voice_id}
+                      maxLength={240}
+                      required
+                      onChange={(event) => setDraft({ ...draft, voice_id: event.target.value })}
+                    />
+                  ) : null}
+                </div>
+              ) : (
+                <TextInput
+                  value={draft.voice_id}
+                  maxLength={240}
+                  required
+                  onChange={(event) => setDraft({ ...draft, voice_id: event.target.value })}
+                />
+              )}
+            </Field>
+          ) : null}
+        </div>
+
+        {!["edge", "browser", "gpt_sovits", "local_sherpa_tts"].includes(draft.engine) ? (
+          <Field label={t.voiceSettings.model}>
+            <TextInput
+              value={draft.model}
+              maxLength={240}
+              onChange={(event) => setDraft({ ...draft, model: event.target.value })}
+            />
+          </Field>
+        ) : null}
+
+        {draft.engine === "gpt_sovits" ? (
+          <Field label={t.voiceSettings.localEndpoint}>
+            <TextInput
+              type="url"
+              required
+              value={String(draft.options?.base_url ?? "")}
+              placeholder="http://127.0.0.1:9880"
+              onChange={(event) =>
+                setDraft({ ...draft, options: { ...draft.options, base_url: event.target.value } })
+              }
+            />
+          </Field>
+        ) : null}
+
+        <div className="grid gap-2">
+          <div className="flex items-center justify-between text-ui">
+            <span className="font-medium text-fg-primary">{t.voiceSettings.rate}</span>
+            <span className="tabular-nums text-fg-secondary">{draft.rate.toFixed(2)}×</span>
+          </div>
+          <Slider
+            value={Math.round(draft.rate * 100)}
+            min={60}
+            max={160}
+            step={5}
+            aria-label={t.voiceSettings.rate}
+            onValueChange={(val) => setDraft({ ...draft, rate: Number((val / 100).toFixed(2)) })}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <Button type="submit" variant="primary" pending={save.isPending}>
+            {t.common.save}
+          </Button>
+          {character ? (
+            <Button
+              variant="secondary"
+              disabled={save.isPending}
+              pending={speech.loading}
+              leftIcon={<Volume2 size={15} aria-hidden="true" />}
+              onClick={() => void handlePreview()}
+            >
+              {t.voice.preview}
+            </Button>
+          ) : null}
+          {speech.engine && !speech.unavailable ? (
+            <Badge tone="neutral">
+              {t.voiceSettings.engineBadge.replace("{engine}", engineLabel(speech.engine))}
+            </Badge>
+          ) : null}
+          {saved ? (
+            <span className="inline-flex items-center gap-1 text-ui font-medium text-ok-text">
+              <Check size={15} aria-hidden="true" />
+              {t.common.saved}
+            </span>
+          ) : null}
+        </div>
+
+        {speech.degradedFrom ? (
+          <p className="text-caption text-warn-text" role="status">
+            {t.voiceSettings.degradedNotice.replace("{from}", engineLabel(speech.degradedFrom))}
+          </p>
+        ) : null}
+        {speech.unavailable ? (
+          <p className="text-caption text-fg-secondary" role="status">
+            {t.speech.unavailable}
+          </p>
+        ) : null}
+        {save.isError ? <Problem error={save.error} /> : null}
+      </form>
+    </div>
   );
 }
 
@@ -279,6 +606,11 @@ export function TutorVoiceSection() {
   const { tutor: activeTutor } = useActiveTutor(true);
   const settings = useQuery({ queryKey: voiceSettingsKey, queryFn: fetchVoiceSettings });
   const characters = useQuery({ queryKey: charactersKey, queryFn: fetchCharacters });
+  const engines = useQuery({
+    queryKey: voiceEnginesKey,
+    queryFn: fetchVoiceEngines,
+    retry: false,
+  });
 
   if (settings.isPending || characters.isPending) return <Loading />;
   if (settings.isError) return <Problem error={settings.error} onRetry={() => void settings.refetch()} />;
@@ -287,10 +619,44 @@ export function TutorVoiceSection() {
   const requested = selected ?? params.get("teacher") ?? activeTutor?.id;
   const target = characters.data.some((entry) => entry.id === requested) ? requested! : "default";
   const character = characters.data.find((entry) => entry.id === target);
-  const initial =
+  const activeEngine = engines.data?.active_engine;
+  const hasSavedOverride =
     target === "default"
-      ? (settings.data.default ?? defaultVoice)
-      : (settings.data.characters?.[target] ?? (character ? characterVoice(character) : defaultVoice));
+      ? Boolean(settings.data.default)
+      : Boolean(settings.data.characters?.[target]);
+
+  let initial: EditableVoiceSetting;
+  if (target === "default") {
+    initial = settings.data.default
+      ? normalizeVoiceSetting(settings.data.default)
+      : activeEngine && activeEngine in t.voiceSettings.engines
+        ? {
+            ...defaultVoice,
+            engine: activeEngine as EditableVoiceEngine,
+            voice_id: activeEngine === "local_neural" ? "Chelsie" : activeEngine === "edge" ? "zh-CN-XiaoxiaoNeural" : "auto",
+            model: activeEngine === "local_neural" ? "qwen3-tts-0.6b-customvoice" : "",
+            options: {},
+          }
+        : normalizeVoiceSetting(defaultVoice);
+  } else if (settings.data.characters?.[target]) {
+    initial = normalizeVoiceSetting(settings.data.characters[target]);
+  } else if (
+    !settings.data.default &&
+    (activeEngine === "local_sherpa_tts" || activeEngine === "local_neural")
+  ) {
+    const ref = STUDIO_VOICE_REFERENCES.find((r) => r.id === target);
+    initial = {
+      engine: activeEngine,
+      voice_id: ref?.cloneVoiceId ?? "auto",
+      model: activeEngine === "local_neural" ? "qwen3-tts-0.6b-customvoice" : "",
+      rate: character?.voice.rate ?? 1,
+      pitch: 0,
+      options: {},
+    };
+  } else {
+    initial = character ? characterVoice(character) : { ...defaultVoice, options: {} };
+  }
+  const editorKey = hasSavedOverride ? target : `${target}:${initial.engine}:${initial.voice_id}`;
 
   const scopeOptions = [
     { value: "default", label: t.voiceSettings.defaultVoice },
@@ -328,6 +694,7 @@ export function TutorVoiceSection() {
         <div className="grid gap-1 border-b border-line-subtle pb-3">
           <h3 className="text-body font-semibold text-fg-primary">{t.settings.tutorVoiceHeading}</h3>
         </div>
+        <EngineStatusStrip status={engines.data} />
         <div className="max-w-sm">
           <Field label={t.settings.tutorVoiceScope}>
             <Select
@@ -339,11 +706,12 @@ export function TutorVoiceSection() {
           </Field>
         </div>
         <VoiceEditor
-          key={target}
+          key={editorKey}
           target={target}
           initial={initial}
           character={character}
           settings={settings.data}
+          enginesStatus={engines.data}
         />
       </Card>
 

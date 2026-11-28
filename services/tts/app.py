@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import multiprocessing
 import os
 import queue
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Callable, Literal
 from uuid import uuid4
 
@@ -21,12 +24,84 @@ SAMPLE_RATE = 24_000
 SPEAKERS = ("Vivian", "Serena", "Uncle_Fu", "Dylan", "Eric")
 VOICE_ALIASES = {
     "default": "Vivian",
+    "auto": "Vivian",
     "nova": "Vivian",
+    "Chelsie": "Vivian",
+    "chelsie": "Vivian",
+    "Cherry": "Serena",
+    "cherry": "Serena",
+    "Ethan": "Dylan",
+    "ethan": "Dylan",
     "mika-soft-cn": "Vivian",
     "mio-stage-cn": "Serena",
     "rei-midnight": "Dylan",
     "aki-genki-cn": "Eric",
 }
+_REF_FALLBACK_SPEAKERS = {
+    "xuechuan": "Dylan",
+    "shenyan": "Uncle_Fu",
+    "qingheng": "Eric",
+    "lingyao": "Dylan",
+    "xiaxingye": "Eric",
+    "guqingyan": "Uncle_Fu",
+    "lanyue": "Serena",
+    "chutang": "Vivian",
+    "lanyin": "Serena",
+    "tangling": "Vivian",
+    "lumian": "Vivian",
+    "sufeiyu": "Serena",
+}
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_VOICES_ROOT = (_REPO_ROOT / "assets" / "avatars" / "voices").resolve()
+
+
+def _safe_ref_audio_path(raw_path: str | None) -> str | None:
+    if not raw_path or not raw_path.strip():
+        return None
+    try:
+        candidate = Path(raw_path.strip()).resolve()
+        if not candidate.is_relative_to(_VOICES_ROOT) or not candidate.is_file():
+            return None
+        return str(candidate)
+    except (OSError, ValueError):
+        return None
+
+
+@lru_cache(maxsize=1)
+def _studio_voice_refs() -> dict[str, tuple[str, str, str]]:
+    """Map ref tokens (ref_<slug>, tutor-<slug>) -> (abs_wav_path, prompt_text, fallback_speaker)."""
+    manifest = _REPO_ROOT / "assets" / "avatars" / "voices" / "voices_manifest.json"
+    if not manifest.is_file():
+        return {}
+    try:
+        entries = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(entries, list):
+        return {}
+    mapping: dict[str, tuple[str, str, str]] = {}
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        slug = str(item.get("slug") or "").strip().lower()
+        char_id = str(item.get("id") or "").strip().lower()
+        rel_wav = str(item.get("ref_audio_24k") or "").strip()
+        prompt = str(item.get("prompt_text") or "").strip()
+        if not (slug and rel_wav):
+            continue
+        wav_path = (_REPO_ROOT / rel_wav).resolve()
+        if not wav_path.is_file():
+            continue
+        fallback = _REF_FALLBACK_SPEAKERS.get(slug, "Vivian")
+        record = (str(wav_path), prompt, fallback)
+        for key in (f"ref_{slug}", f"ref:{slug}", char_id, slug):
+            if key:
+                mapping[key] = record
+    return mapping
+
+
+def resolve_studio_ref(voice: str) -> tuple[str, str, str] | None:
+    return _studio_voice_refs().get(voice.strip().lower())
 
 Emotion = Literal[
     "neutral", "warm", "cheerful", "curious", "focused", "playful", "concerned"
@@ -67,6 +142,8 @@ class SpeechRequest(BaseModel):
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
     emotion: Emotion = "warm"
     response_format: str = "pcm"
+    ref_audio_path: str | None = None
+    prompt_text: str | None = None
 
     @field_validator("input")
     @classmethod
@@ -85,8 +162,8 @@ class SpeechRequest(BaseModel):
     @field_validator("voice")
     @classmethod
     def require_known_voice(cls, value: str) -> str:
-        if value not in SPEAKERS and value not in VOICE_ALIASES:
-            raise ValueError("voice must be an official preset speaker or supported legacy alias")
+        if value not in SPEAKERS and value not in VOICE_ALIASES and resolve_studio_ref(value) is None:
+            raise ValueError("voice must be an official preset speaker, supported alias, or studio reference")
         return value
 
     @field_validator("response_format")
@@ -122,6 +199,40 @@ def load_qwen_model() -> Any:
     )
 
 
+def _generate_with_model(
+    model: Any,
+    *,
+    text: str,
+    speaker: str,
+    instruct: str,
+    ref_audio_path: str | None = None,
+    prompt_text: str | None = None,
+) -> tuple[Any, int]:
+    safe_ref = _safe_ref_audio_path(ref_audio_path)
+    model_type = getattr(getattr(model, "model", model), "tts_model_type", None)
+    can_clone = (
+        safe_ref is not None
+        and hasattr(model, "generate_voice_clone")
+        and (model_type is None or str(model_type).lower() == "base")
+    )
+    if can_clone:
+        try:
+            return model.generate_voice_clone(
+                text=text,
+                language="Chinese",
+                ref_audio=safe_ref,
+                ref_text=prompt_text or "",
+            )
+        except (ValueError, NotImplementedError):
+            logger.debug("Model does not support voice cloning; falling back to custom voice speaker %s", speaker)
+    return model.generate_custom_voice(
+        text=text,
+        language="Chinese",
+        speaker=speaker,
+        instruct=instruct,
+    )
+
+
 def _model_worker(request_queue: Any, response_queue: Any) -> None:
     try:
         model = load_qwen_model()
@@ -133,13 +244,19 @@ def _model_worker(request_queue: Any, response_queue: Any) -> None:
         job = request_queue.get()
         if job is None:
             return
-        job_id, text, speaker, speed, instruct = job
+        if len(job) == 7:
+            job_id, text, speaker, speed, instruct, ref_audio_path, prompt_text = job
+        else:
+            job_id, text, speaker, speed, instruct = job
+            ref_audio_path, prompt_text = None, None
         try:
-            wavs, sample_rate = model.generate_custom_voice(
+            wavs, sample_rate = _generate_with_model(
+                model,
                 text=text,
-                language="Chinese",
                 speaker=speaker,
                 instruct=instruct,
+                ref_audio_path=ref_audio_path,
+                prompt_text=prompt_text,
             )
             response_queue.put(
                 (job_id, True, to_pcm16(wavs[0], sample_rate, speed))
@@ -206,7 +323,13 @@ class Runtime:
         if self.model is None:
             raise RuntimeError(self.error or "model unavailable")
 
-        speaker = VOICE_ALIASES.get(request.voice, request.voice)
+        studio_ref = resolve_studio_ref(request.voice)
+        ref_audio_path = _safe_ref_audio_path(request.ref_audio_path) or (studio_ref[0] if studio_ref else None)
+        prompt_text = request.prompt_text or (studio_ref[1] if studio_ref else None)
+        if studio_ref is not None:
+            speaker = studio_ref[2]
+        else:
+            speaker = VOICE_ALIASES.get(request.voice, request.voice)
         profile = EMOTION_PROFILES[request.emotion]
         speed = min(2.0, max(0.5, request.speed * profile.speed_multiplier))
         async with self._inference_lock:
@@ -217,13 +340,17 @@ class Runtime:
                     speed=speed,
                     instruct=profile.instruct,
                     inference_id=inference_id,
+                    ref_audio_path=ref_audio_path,
+                    prompt_text=prompt_text,
                 )
             wavs, sample_rate = await asyncio.to_thread(
-                self.model.generate_custom_voice,
+                _generate_with_model,
+                self.model,
                 text=request.input,
-                language="Chinese",
                 speaker=speaker,
                 instruct=profile.instruct,
+                ref_audio_path=ref_audio_path,
+                prompt_text=prompt_text,
             )
             return await asyncio.to_thread(to_pcm16, wavs[0], sample_rate, speed)
 
@@ -279,6 +406,8 @@ class Runtime:
         speed: float,
         instruct: str,
         inference_id: str | None,
+        ref_audio_path: str | None = None,
+        prompt_text: str | None = None,
     ) -> bytes:
         if self._worker is None or not self._worker.is_alive():
             self.model = None
@@ -291,7 +420,10 @@ class Runtime:
         job_id = inference_id or str(uuid4())
         self._active_job_id = job_id
         self._active_job_worker = worker
-        request_queue.put((job_id, text, speaker, speed, instruct))
+        if ref_audio_path:
+            request_queue.put((job_id, text, speaker, speed, instruct, ref_audio_path, prompt_text))
+        else:
+            request_queue.put((job_id, text, speaker, speed, instruct))
         try:
             response_id, ok, payload = await self._read_worker_response(
                 worker=worker,
@@ -583,7 +715,6 @@ class Runtime:
 
 
 def to_pcm16(wav: Any, sample_rate: int, speed: float) -> bytes:
-    import librosa
     import numpy as np
 
     audio = np.asarray(wav, dtype=np.float32).squeeze()
@@ -591,10 +722,13 @@ def to_pcm16(wav: Any, sample_rate: int, speed: float) -> bytes:
         raise ValueError("model returned empty or non-mono audio")
     if not np.isfinite(audio).all():
         raise ValueError("model returned non-finite audio")
-    if sample_rate != SAMPLE_RATE:
-        audio = librosa.resample(audio, orig_sr=sample_rate, target_sr=SAMPLE_RATE)
-    if speed != 1.0:
-        audio = librosa.effects.time_stretch(y=audio, rate=speed)
+    if sample_rate != SAMPLE_RATE or speed != 1.0:
+        import librosa
+
+        if sample_rate != SAMPLE_RATE:
+            audio = librosa.resample(audio, orig_sr=sample_rate, target_sr=SAMPLE_RATE)
+        if speed != 1.0:
+            audio = librosa.effects.time_stretch(y=audio, rate=speed)
     if audio.size == 0 or not np.isfinite(audio).all():
         raise ValueError("audio processing returned invalid audio")
     audio = np.clip(audio, -1.0, 1.0)

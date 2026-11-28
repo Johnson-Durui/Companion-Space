@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
+import type { TutorVideoBoxHandle } from "@companion-space/avatar-engine/video-box";
 import { LessonText } from "@companion-space/board";
 import {
   charactersKey,
@@ -11,9 +12,10 @@ import {
 } from "../../app/api";
 import { Loading, Problem } from "../../app/ui";
 import { ArrowLeft, Badge, Button, ChoiceCardGroup, RefreshCw } from "../../ui";
+import { normalizeWordTimingStartMs } from "../characters/video-config";
 import { restoreClassroom } from "../classroom/lesson-state";
 import { captionDelay } from "../classroom/timeline";
-import { playEncodedSpeech, requestTutorSpeech } from "../voice/use-tutor-speech";
+import { useTutorSpeech } from "../voice/use-tutor-speech";
 import t from "../../locales/zh-CN.json";
 import { ReplayStage } from "./replay-stage";
 import { fetchSample, sampleKey, type Sample } from "./sample-api";
@@ -32,9 +34,11 @@ function SampleRecording({
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [choice, setChoice] = useState<string>();
-  const [browserTts, setBrowserTts] = useState(false);
+  const [voiceDegraded, setVoiceDegraded] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const stopAudioRef = useRef<(() => void) | null>(null);
+  const videoRef = useRef<TutorVideoBoxHandle>(null);
+  const speech = useTutorSpeech();
+  const { speak, stop } = speech;
 
   const row = events[position - 1];
   const finished = position >= events.length;
@@ -44,13 +48,11 @@ function SampleRecording({
   const advancing = playing && !finished && !question;
   const feedback = choice ? options?.[choice] : undefined;
 
-  // D11 + B13: Synthesize sample say lines via unified /api/v2/voice/speak when online;
-  // fall back gracefully to browser speechSynthesis + timed dwell when offline/unavailable.
+  // Synthesize sample say lines via unified useTutorSpeech (WebAudio + 60fps viseme telemetry);
+  // never silently invoke robotic Windows SAPI on failure — degrade cleanly to timed caption dwell with a visible notice.
   useEffect(() => {
     if (!advancing) {
-      stopAudioRef.current?.();
-      stopAudioRef.current = null;
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      stop();
       return;
     }
 
@@ -68,70 +70,55 @@ function SampleRecording({
     let cancelled = false;
     let fallbackTimer = 0;
 
-    const runFallback = () => {
+    const advanceNext = () => {
       if (cancelled) return;
-      setBrowserTts(true);
-      setSpeaking(true);
-      if ("speechSynthesis" in window) {
-        try {
-          const utterance = new SpeechSynthesisUtterance(text);
-          utterance.lang = "zh-CN";
-          utterance.rate = Math.min(2, Math.max(0.5, (teacher.voice.rate ?? 1) * speed));
-          window.speechSynthesis.cancel();
-          window.speechSynthesis.speak(utterance);
-        } catch {
-          // Ignore browser speech synthesis failures in headless environments
-        }
-      }
-      fallbackTimer = window.setTimeout(() => {
-        if (!cancelled) {
-          setSpeaking(false);
-          setPosition((idx) => idx + 1);
-        }
-      }, dwell);
+      window.clearTimeout(fallbackTimer);
+      setSpeaking(false);
+      setPosition((idx) => idx + 1);
     };
 
-    void (async () => {
-      try {
-        const result = await requestTutorSpeech({
-          characterId: teacher.id,
-          text: text.slice(0, 240),
-        });
-        if (cancelled) return;
-        if (result.kind === "audio" && result.audio_b64) {
-          setBrowserTts(false);
-          const finish = () => {
-            if (cancelled) return;
-            window.clearTimeout(fallbackTimer);
-            setSpeaking(false);
-            setPosition((idx) => idx + 1);
-          };
-          fallbackTimer = window.setTimeout(finish, Math.max(dwell + 4000, 12_000));
-          stopAudioRef.current = playEncodedSpeech(result, {
-            playbackRate: speed,
-            onStart: () => {
-              if (!cancelled) setSpeaking(true);
-            },
-            onEnd: finish,
-            onError: runFallback,
-          });
-          return;
-        }
-        runFallback();
-      } catch {
-        runFallback();
-      }
-    })();
+    const runTimedCaptionDwell = () => {
+      if (cancelled) return;
+      setVoiceDegraded(true);
+      setSpeaking(true);
+      fallbackTimer = window.setTimeout(advanceNext, dwell);
+    };
+
+    fallbackTimer = window.setTimeout(advanceNext, Math.max(dwell + 4000, 12_000));
+
+    void speak(
+      {
+        characterId: teacher.id,
+        text: text.slice(0, 240),
+        playbackRate: speed,
+      },
+      {
+        onStart: () => {
+          if (!cancelled) {
+            setVoiceDegraded(false);
+            setSpeaking(true);
+          }
+        },
+        onEnd: advanceNext,
+        onLevel: (level) => videoRef.current?.pushSpeechLevel(level),
+        onAudioTelemetry: (frame) => videoRef.current?.pushAudioTelemetry?.(frame),
+        onSpeechChunk: (chunk) => videoRef.current?.pushSpeechChunk(chunk),
+        onWordTimings: (timings, startAtMs) =>
+          videoRef.current?.pushWordTimings?.(timings, normalizeWordTimingStartMs(startAtMs)),
+      },
+    ).then((played) => {
+      if (cancelled || played) return;
+      window.clearTimeout(fallbackTimer);
+      runTimedCaptionDwell();
+    });
 
     return () => {
       cancelled = true;
       window.clearTimeout(fallbackTimer);
-      stopAudioRef.current?.();
-      stopAudioRef.current = null;
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      stop();
       setSpeaking(false);
     };
-  }, [advancing, row, speed, teacher]);
+  }, [advancing, row, speak, speed, stop, teacher]);
 
   function continueLesson() {
     const answerBeat =
@@ -251,8 +238,9 @@ function SampleRecording({
       position={position}
       playing={playing}
       speed={speed}
-      speaking={speaking}
+      speaking={advancing && speaking}
       teacher={teacher}
+      videoRef={videoRef}
       disablePlay={question}
       tray={tray}
       topbarBadges={
@@ -260,10 +248,15 @@ function SampleRecording({
           <Badge tone="neutral" data-testid="sample-prerecorded-badge">
             {t.classroom.sampleBadge}
           </Badge>
-          {browserTts ? (
-            <Badge tone="warn" data-testid="sample-browser-tts-badge">
-              {t.classroom.browserTtsBadge}
-            </Badge>
+          {voiceDegraded || speech.unavailable ? (
+            <Link
+              to="/settings/tutor"
+              data-testid="sample-voice-degraded-link"
+              className="inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn-soft px-2.5 py-0.5 text-caption font-medium text-warn-text hover:underline"
+            >
+              <span>{t.speech.unavailable}</span>
+              <span>· {t.speech.fixVoice}</span>
+            </Link>
           ) : null}
         </>
       }

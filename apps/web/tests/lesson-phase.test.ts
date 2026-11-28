@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { phaseToSituation } from "@companion-space/avatar-engine/choreographer";
 import {
   isJudgingActive,
   lessonPhase,
   phaseStatusKey,
   reconnectDelayMs,
   resolvePhasePose,
+  SPEAKING_TURN_GRACE_MS,
   type LessonPhaseInput,
 } from "../src/features/classroom/lesson-phase";
 import { advanceClassroom, initialClassroom } from "../src/features/classroom/lesson-state";
+import { resolveReplayChoreography } from "../src/features/replay/replay-choreography";
 import { buildReplayTimeline, formatMediaTime, indexAtTimeMs } from "../src/features/replay/replay-timeline";
 import type { LessonEvent } from "../src/features/classroom/timeline";
 
@@ -219,5 +222,98 @@ describe("lessonPhase explicit state machine (experience-design §5.6.2)", () =>
     expect(indexAtTimeMs(timeline, 0)).toBe(0);
     expect(indexAtTimeMs(timeline, timeline.totalMs)).toBe(4);
     expect(formatMediaTime(65_000)).toBe("01:05");
+  });
+
+  it("holds speaking phase across brief inter-clause buffering gaps without flashing thinking", () => {
+    expect(SPEAKING_TURN_GRACE_MS).toBeGreaterThanOrEqual(800);
+    // Pre-speech buffering (speakingHold=false) MUST remain buffering -> thinking
+    const preSpeech = lessonPhase(baseInput({ audioBuffering: true, audioSpeaking: false, speakingHold: false }));
+    expect(preSpeech).toBe("buffering");
+    expect(phaseToSituation(preSpeech, { speaking: false })).toBe("thinking");
+
+    // Inter-clause buffering gap (speakingHold=true) stays speaking so speaking rotation never resets
+    const interClause = lessonPhase(baseInput({ audioBuffering: true, audioSpeaking: false, speakingHold: true }));
+    expect(interClause).toBe("speaking");
+    expect(phaseToSituation(interClause, { speaking: true })).toBe("speaking");
+
+    // When an ask tray opens, speakingHold does NOT block awaiting
+    const asked = advanceClassroom(initialClassroom, evt(1, 1, "ask", {
+      kind: "ack",
+      purpose: "continue",
+    }));
+    expect(lessonPhase(baseInput({ classroom: asked, audioSpeaking: false, speakingHold: true }))).toBe("awaiting");
+  });
+
+  it("synthesizes varied non-repeating choreography for cue-less replay recordings", () => {
+    const sampleEvents: LessonEvent[] = [
+      evt(1, 1, "state", { stage: "opening" }),
+      evt(2, 1, "say", { seg: 1, text: "你好，今天我们一起看条件概率。" }),
+      evt(3, 1, "state", { stage: "teaching" }),
+      evt(4, 1, "board", { id: "b1", type: "text", content: "P(A|B) = P(AB)/P(B)" }),
+      evt(5, 1, "say", { seg: 2, text: "看黑板上的公式，这是核心定义。" }),
+      evt(6, 1, "say", { seg: 3, text: "你有没有注意到分母变成了事件B？" }),
+      evt(7, 1, "say", { seg: 4, text: "一定要记住这个关键结论！" }),
+      evt(8, 1, "say", { seg: 5, text: "我们再用掷骰子的例子来验证一遍。" }),
+      evt(9, 1, "judge", { verdict: "correct" }),
+    ];
+
+    const opening = resolveReplayChoreography({
+      events: sampleEvents,
+      position: 2,
+      playing: true,
+      speaking: true,
+      hasTray: false,
+      fallbackEmotion: "warm",
+      boardGuiding: false,
+    });
+    expect(opening.oneShot).toBe("greet");
+    expect(opening.situation).toBe("speaking");
+
+    const boardExplain = resolveReplayChoreography({
+      events: sampleEvents,
+      position: 5,
+      playing: true,
+      speaking: true,
+      hasTray: false,
+      fallbackEmotion: "warm",
+      boardGuiding: false,
+    });
+    expect(boardExplain.situation).toBe("speaking_board");
+    expect(boardExplain.cue?.preferredSpeakSlot).toBe("speak_board");
+
+    const question = resolveReplayChoreography({
+      events: sampleEvents,
+      position: 6,
+      playing: true,
+      speaking: true,
+      hasTray: false,
+      fallbackEmotion: "warm",
+      boardGuiding: false,
+    });
+    expect(question.emotion).toBe("curious");
+    expect(question.cue?.oneShot).toBe("ack");
+
+    const emphasis = resolveReplayChoreography({
+      events: sampleEvents,
+      position: 7,
+      playing: true,
+      speaking: true,
+      hasTray: false,
+      fallbackEmotion: "warm",
+      boardGuiding: false,
+    });
+    expect(emphasis.cue?.oneShot).toBe("hint");
+    expect(emphasis.sentenceSeq).toBeGreaterThan(question.sentenceSeq);
+
+    const judge = resolveReplayChoreography({
+      events: sampleEvents,
+      position: 9,
+      playing: true,
+      speaking: false,
+      hasTray: false,
+      fallbackEmotion: "warm",
+      boardGuiding: false,
+    });
+    expect(judge.oneShot).toBe("praise");
   });
 });

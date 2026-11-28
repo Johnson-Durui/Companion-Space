@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router";
 import type { LessonPhase } from "@companion-space/avatar-engine/types";
-import { TutorVideoBox } from "@companion-space/avatar-engine/video-box";
+import { TutorVideoBox, type TutorVideoBoxHandle } from "@companion-space/avatar-engine/video-box";
 import "@companion-space/avatar-engine/video-box.css";
 import type { Character } from "../../app/api";
 import { StageShell, type StageViewMode } from "../../shell/StageShell";
@@ -20,11 +20,13 @@ import {
   Slider,
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
+import { createSidecarConnector } from "../characters/sidecar-connector";
 import { toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
 import { boardMarkdown } from "../classroom/board";
 import { BoardPanel } from "../classroom/board-panel";
 import { restoreClassroom, type ClassroomState } from "../classroom/lesson-state";
 import type { LessonEvent } from "../classroom/timeline";
+import { resolveReplayChoreography } from "./replay-choreography";
 import { buildReplayTimeline, formatMediaTime, indexAtTimeMs } from "./replay-timeline";
 
 const SPEED_OPTIONS = [
@@ -45,6 +47,7 @@ export interface ReplayStageProps {
   speed: number;
   speaking?: boolean;
   teacher?: Character | null;
+  videoRef?: Ref<TutorVideoBoxHandle>;
   topbarBadges?: ReactNode;
   dockExtra?: ReactNode;
   tray?: ReactNode;
@@ -65,6 +68,7 @@ export function ReplayStage({
   speed,
   speaking = false,
   teacher,
+  videoRef,
   topbarBadges,
   dockExtra,
   tray,
@@ -73,6 +77,31 @@ export function ReplayStage({
   onSeekPosition,
   onSpeedChange,
 }: ReplayStageProps) {
+  const internalVideoRef = useRef<TutorVideoBoxHandle | null>(null);
+  const lastDispatchedChoreoRef = useRef<string>("");
+  useImperativeHandle(
+    videoRef,
+    () => ({
+      pushSpeechLevel: (level) => internalVideoRef.current?.pushSpeechLevel(level),
+      pushAudioTelemetry: (frame) => internalVideoRef.current?.pushAudioTelemetry?.(frame),
+      pushWordTimings: (timings, startAtMs) =>
+        internalVideoRef.current?.pushWordTimings?.(timings, startAtMs),
+      pushSpeechChunk: (chunk) => internalVideoRef.current?.pushSpeechChunk(chunk),
+      triggerInstantAction: (action, gen) =>
+        internalVideoRef.current?.triggerInstantAction(action, gen),
+      triggerOneShot: (kind, gen) => internalVideoRef.current?.triggerOneShot(kind, gen),
+      triggerPuppetAction: (action, gen) =>
+        internalVideoRef.current?.triggerPuppetAction(action, gen),
+      applySemanticCue: (cue, gen) => internalVideoRef.current?.applySemanticCue(cue, gen),
+      playClip: (slot, gen) => internalVideoRef.current?.playClip(slot, gen),
+      showStill: (still) => internalVideoRef.current?.showStill(still),
+      interrupt: (gen) => internalVideoRef.current?.interrupt(gen),
+      switchToFreeTier: async () => {
+        await internalVideoRef.current?.switchToFreeTier();
+      },
+    }),
+    [],
+  );
   const [showCaption, setShowCaption] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [storedViewMode, setStoredViewMode] = useState<StageViewMode | null>(null);
@@ -117,6 +146,7 @@ export function ReplayStage({
   const currentMs = timeline.offsetsMs[Math.min(position, timeline.offsetsMs.length - 1)] ?? 0;
 
   const labels = useMemo(() => videoBoxLabels(), []);
+  const sidecarConnector = useMemo(() => createSidecarConnector(), []);
   const teacherConfig = useMemo(
     () => (teacher ? toVideoAvatarConfig(teacher, reducedMotion) : null),
     [teacher, reducedMotion],
@@ -151,6 +181,37 @@ export function ReplayStage({
       : phase === "thinking"
         ? "thinking"
         : "idle_companion";
+
+  const choreography = useMemo(
+    () =>
+      resolveReplayChoreography({
+        events: ordered,
+        position,
+        playing,
+        speaking,
+        hasTray: Boolean(tray),
+        fallbackEmotion: state.avatar.emotion,
+        boardGuiding: state.avatar.pose === "board_guiding",
+      }),
+    [ordered, position, playing, speaking, tray, state.avatar.emotion, state.avatar.pose],
+  );
+
+  // Dispatch synthesized/explicit choreography cues strictly in a committed effect (never during render).
+  useEffect(() => {
+    if (!playing || !current) return;
+    if (current.type === "say" && !speaking) return;
+    const key = `${position}:${current.seq}:${speaking ? 1 : 0}`;
+    if (lastDispatchedChoreoRef.current === key) return;
+    lastDispatchedChoreoRef.current = key;
+    const handle = internalVideoRef.current;
+    if (!handle) return;
+    if (choreography.cue) {
+      handle.applySemanticCue(choreography.cue, state.avatar.gen);
+    }
+    if (choreography.oneShot && !choreography.cue?.oneShot) {
+      handle.triggerOneShot(choreography.oneShot, state.avatar.gen);
+    }
+  }, [choreography, current, playing, position, speaking, state.avatar.gen]);
 
   function downloadBoard() {
     const url = URL.createObjectURL(
@@ -205,10 +266,13 @@ export function ReplayStage({
     <div className="relative flex h-full min-h-0 flex-none items-center justify-center sm:flex-1 sm:w-full">
       {teacherConfig ? (
         <TutorVideoBox
+          ref={internalVideoRef}
           config={teacherConfig}
           pose={resolvedPose}
+          situation={choreography.situation}
+          sentenceSeq={choreography.sentenceSeq}
           phase={phase}
-          emotion={state.avatar.emotion}
+          emotion={choreography.emotion}
           gen={state.avatar.gen}
           statusLabel={statusLabel}
           caption={state.caption || t.history.emptyCaption}
@@ -216,6 +280,7 @@ export function ReplayStage({
           showSoundBars={playing && speaking}
           stageMode
           labels={labels}
+          sidecarConnector={sidecarConnector}
         />
       ) : (
         <div

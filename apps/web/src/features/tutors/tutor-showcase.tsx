@@ -20,6 +20,7 @@ import {
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
 import { TeacherPreview } from "../characters/teacher-preview";
+import { normalizeWordTimingStartMs } from "../characters/video-config";
 import { useTutorSpeech } from "../voice/use-tutor-speech";
 
 const copy = t.tutorsGallery;
@@ -72,6 +73,18 @@ export function TutorShowcase({
     genRef.current += 1;
     setGen(genRef.current);
     return genRef.current;
+  };
+
+  const telemetryCallbacks = {
+    onLevel: (level: number) => videoRef.current?.pushSpeechLevel(level),
+    onAudioTelemetry: (frame: Parameters<NonNullable<TutorVideoBoxHandle["pushAudioTelemetry"]>>[0]) =>
+      videoRef.current?.pushAudioTelemetry?.(frame),
+    onSpeechChunk: (chunk: Parameters<TutorVideoBoxHandle["pushSpeechChunk"]>[0]) =>
+      videoRef.current?.pushSpeechChunk(chunk),
+    onWordTimings: (
+      timings: Parameters<NonNullable<TutorVideoBoxHandle["pushWordTimings"]>>[0],
+      startAtMs: number,
+    ) => videoRef.current?.pushWordTimings?.(timings, normalizeWordTimingStartMs(startAtMs)),
   };
 
   const quote = character.persona.catchphrases[0] || character.greeting || "";
@@ -131,6 +144,7 @@ export function TutorShowcase({
           .speak(
             { characterId: character.id, text: quote },
             {
+              ...telemetryCallbacks,
               onStart: () => {
                 if (!isCurrentChoreo()) return;
                 bumpGen();
@@ -185,6 +199,7 @@ export function TutorShowcase({
         .speak(
           { characterId: character.id, text: chosenGreeting },
           {
+            ...telemetryCallbacks,
             onStart: () => {
               if (!isCurrentChoreo()) return;
               bumpGen();
@@ -234,9 +249,9 @@ export function TutorShowcase({
     }
   }
 
-  function replayQuote() {
+  function replayQuote(allowBrowserFallback = false) {
     if (!quote) return;
-    if (speech.speaking) {
+    if (speech.speaking && !allowBrowserFallback) {
       choreoRef.current += 1;
       speech.stop();
       bumpGen();
@@ -249,8 +264,9 @@ export function TutorShowcase({
     setPose("idle_companion");
     void speech
       .speak(
-        { characterId: character.id, text: quote },
+        { characterId: character.id, text: quote, allowBrowserFallback },
         {
+          ...telemetryCallbacks,
           onStart: () => {
             if (!isCurrentChoreo()) return;
             bumpGen();
@@ -273,6 +289,14 @@ export function TutorShowcase({
 
   const HeadingTag = headingLevel;
   const isSpeaking = speech.speaking;
+  const resolvedSituation =
+    isSpeaking || pose === "lecturing"
+      ? "speaking"
+      : pose === "listening_empathy"
+        ? "listening"
+        : pose === "feedback_reaction"
+          ? "review"
+          : "idle";
 
   return (
     <section
@@ -306,6 +330,8 @@ export function TutorShowcase({
             key={character.id}
             character={character}
             pose={pose}
+            situation={resolvedSituation}
+            sentenceSeq={gen}
             emotion={emotion}
             gen={gen}
             videoRef={videoRef}
@@ -382,7 +408,7 @@ export function TutorShowcase({
                 type="button"
                 aria-label={t.voice.preview}
                 disabled={speech.loading}
-                onClick={replayQuote}
+                onClick={() => replayQuote(false)}
                 className="inline-flex h-11 w-11 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-1 transition-transform duration-fast hover:scale-105 hover:bg-accent-strong active:scale-95"
               >
                 <Play size={16} aria-hidden="true" />
@@ -396,13 +422,37 @@ export function TutorShowcase({
               </span>
             </div>
             {speech.unavailable ? (
-              <p role="status" data-testid="tutor-speech-status" className="text-caption text-fg-tertiary">
-                {t.speech.unavailable}
-              </p>
+              <div className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
+                <p role="status" data-testid="tutor-speech-status">
+                  {t.speech.unavailable}
+                </p>
+                <button
+                  type="button"
+                  data-testid="tutor-try-browser-speech"
+                  onClick={() => replayQuote(true)}
+                  className="font-medium text-fg-secondary underline-offset-4 hover:text-fg-primary hover:underline"
+                >
+                  {t.speech.tryBrowser}
+                </button>
+                <Link
+                  to="/settings/tutor"
+                  className="font-medium text-accent-strong hover:underline"
+                >
+                  {t.speech.fixVoice}
+                </Link>
+              </div>
             ) : speech.browserFallback ? (
-              <p role="status" data-testid="tutor-speech-status" className="text-caption text-fg-tertiary">
-                {t.speech.browserFallback}
-              </p>
+              <div className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
+                <p role="status" data-testid="tutor-speech-status">
+                  {t.speech.browserFallback}
+                </p>
+                <Link
+                  to="/settings/tutor"
+                  className="font-medium text-accent-strong hover:underline"
+                >
+                  {t.speech.fixVoice}
+                </Link>
+              </div>
             ) : null}
           </div>
         ) : null}

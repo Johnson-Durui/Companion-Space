@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ApiError, errorCodeOf, publicMessage } from "../../app/api";
+import t from "../../locales/zh-CN.json";
 import { Button } from "../../ui/button";
 import {
   MessageSquareText,
@@ -11,6 +12,7 @@ import {
   VolumeX,
 } from "../../ui/icons";
 import { usePrefersReducedMotion } from "../visuals";
+import { useTutorSpeech } from "../voice/use-tutor-speech";
 
 export type SceneSource =
   | "genie-4"
@@ -277,18 +279,6 @@ function normalizeSceneInput(
   };
 }
 
-function speakWithBrowserTts(text: string): void {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  try {
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    synth.speak(utterance);
-  } catch {
-    // Graceful no-op in headless environments
-  }
-}
-
 export function ScenePackPlayer({
   scene: rawScene,
   placement,
@@ -302,6 +292,7 @@ export function ScenePackPlayer({
   className,
 }: ScenePackPlayerProps) {
   const reducedMotion = usePrefersReducedMotion();
+  const speech = useTutorSpeech();
   const scene = useMemo(
     () => normalizeSceneInput(rawScene, posterUrl, subtitles),
     [posterUrl, rawScene, subtitles],
@@ -421,7 +412,7 @@ export function ScenePackPlayer({
     if (onSpeakSubtitle) {
       onSpeakSubtitle(text, scene.id);
     } else {
-      speakWithBrowserTts(text);
+      void speech.speak({ text });
     }
   };
 
@@ -639,6 +630,14 @@ export function ScenePackPlayer({
                 </button>
               ))}
             </div>
+            {!onSpeakSubtitle && speech.unavailable ? (
+              <p role="status" className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
+                <span>{t.speech.unavailable}</span>
+                <a href="/settings/tutor" className="font-medium text-accent-strong hover:underline">
+                  {t.speech.fixVoice}
+                </a>
+              </p>
+            ) : null}
           </div>
         ) : null}
 

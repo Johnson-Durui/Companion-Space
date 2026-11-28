@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  AudioLipSyncFrame,
+  DecodedSpeechChunk,
+  WordTiming,
+} from "@companion-space/avatar-engine/types";
 import { api, bodyOf } from "../../app/api";
+import { buildVoicePresenceInput, resampleBufferToPcm16_24k } from "../../audio/speech-output";
+import { AudioVisemeAnalyzer, SILENT_LIPSYNC_FRAME } from "../../audio/viseme-analyzer";
 
 export interface SpeakResult {
   kind: "audio" | "unavailable";
@@ -10,11 +17,42 @@ export interface SpeakResult {
   audio_b64?: string | null;
   warning?: string | null;
   reason_code?: string | null;
+  word_timings?: WordTiming[] | null;
+  degraded_from?: string | null;
+}
+
+export interface SpeakParams {
+  characterId?: string;
+  text?: string;
+  voiceId?: string;
+  playbackRate?: number;
+  /** Only play browser SpeechSynthesis on server TTS failure when explicitly requested. */
+  allowBrowserFallback?: boolean;
 }
 
 export interface SpeakCallbacks {
   onStart?: () => void;
   onEnd?: () => void;
+  onLevel?: (level: number) => void;
+  onAudioTelemetry?: (frame: AudioLipSyncFrame) => void;
+  onSpeechChunk?: (chunk: DecodedSpeechChunk) => void;
+  onWordTimings?: (timings: WordTiming[], startAtMs: number) => void;
+}
+
+export interface PlayEncodedSpeechOptions extends SpeakCallbacks {
+  playbackRate?: number;
+  onError?: () => void;
+}
+
+const PCM_24K_CHUNK_MS = 40;
+const PCM_24K_CHUNK_BYTES = 24000 * 2 * (PCM_24K_CHUNK_MS / 1000);
+
+function getAudioContextCtor(): typeof AudioContext | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  );
 }
 
 export async function requestTutorSpeech(params: {
@@ -42,14 +80,42 @@ function decodeBase64Bytes(b64: string): Uint8Array {
   return bytes;
 }
 
+function playViaHtmlAudioElement(
+  result: SpeakResult,
+  options: PlayEncodedSpeechOptions | undefined,
+  isStopped: () => boolean,
+  notifyStart: () => void,
+): () => void {
+  const audio = new Audio(`data:audio/mpeg;base64,${result.audio_b64}`);
+  if (options?.playbackRate) audio.playbackRate = options.playbackRate;
+  audio.onplaying = notifyStart;
+  audio.onended = () => {
+    options?.onLevel?.(0);
+    options?.onAudioTelemetry?.({ ...SILENT_LIPSYNC_FRAME });
+    if (!isStopped()) options?.onEnd?.();
+  };
+  audio.onerror = () => {
+    options?.onLevel?.(0);
+    options?.onAudioTelemetry?.({ ...SILENT_LIPSYNC_FRAME });
+    if (!isStopped()) options?.onError?.();
+  };
+  void audio.play().then(notifyStart).catch(() => {
+    if (!isStopped()) options?.onError?.();
+  });
+  return () => {
+    audio.onplaying = null;
+    audio.onended = null;
+    audio.onerror = null;
+    audio.pause();
+    audio.src = "";
+    options?.onLevel?.(0);
+    options?.onAudioTelemetry?.({ ...SILENT_LIPSYNC_FRAME });
+  };
+}
+
 export function playEncodedSpeech(
   result: SpeakResult,
-  options?: {
-    playbackRate?: number;
-    onStart?: () => void;
-    onEnd?: () => void;
-    onError?: () => void;
-  },
+  options?: PlayEncodedSpeechOptions,
 ): () => void {
   if (result.kind !== "audio" || !result.audio_b64) {
     options?.onError?.();
@@ -58,80 +124,210 @@ export function playEncodedSpeech(
 
   let stopped = false;
   let started = false;
+  const timers = new Set<number>();
+  let rafId = 0;
+  let fallbackCleanup: (() => void) | null = null;
+
+  const scheduleTimer = (fn: () => void, delayMs: number) => {
+    const handle: { id?: number } = {};
+    let fired = false;
+    handle.id = window.setTimeout(() => {
+      fired = true;
+      if (handle.id !== undefined) timers.delete(handle.id);
+      if (!stopped) fn();
+    }, Math.max(0, delayMs));
+    if (!fired) timers.add(handle.id);
+  };
+
+  const clearAllTimers = () => {
+    for (const id of timers) {
+      if (typeof window !== "undefined" && typeof window.clearTimeout === "function") {
+        window.clearTimeout(id);
+      }
+    }
+    timers.clear();
+  };
+
+  const stopTelemetry = (analyzer?: AudioVisemeAnalyzer) => {
+    if (rafId && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(rafId);
+    }
+    rafId = 0;
+    analyzer?.reset();
+    options?.onLevel?.(0);
+    options?.onAudioTelemetry?.({ ...SILENT_LIPSYNC_FRAME });
+  };
+
   const notifyStart = () => {
     if (stopped || started) return;
     started = true;
     options?.onStart?.();
+    if (result.word_timings?.length) {
+      options?.onWordTimings?.(result.word_timings, Date.now());
+    }
   };
 
-  if (result.format === "pcm_s16le") {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) {
-      options?.onError?.();
-      return () => {};
-    }
-    const ctx = new AudioCtx();
-    const bytes = decodeBase64Bytes(result.audio_b64);
-    const sampleCount = Math.floor(bytes.byteLength / 2);
-    const view = new DataView(bytes.buffer, bytes.byteOffset, sampleCount * 2);
-    const sampleRate = result.sample_rate_hz || 24000;
-    const buffer = ctx.createBuffer(1, Math.max(1, sampleCount), sampleRate);
-    const channel = buffer.getChannelData(0);
-    for (let i = 0; i < sampleCount; i += 1) {
-      channel[i] = view.getInt16(i * 2, true) / 32768;
-    }
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    if (options?.playbackRate) source.playbackRate.value = options.playbackRate;
-    source.connect(ctx.destination);
-    source.onended = () => {
-      if (!stopped) options?.onEnd?.();
-      void ctx.close().catch(() => {});
-    };
-    const startPcm = async () => {
-      try {
-        if (ctx.state === "suspended") {
-          await ctx.resume();
-        }
-        if (stopped) return;
-        source.start();
-        notifyStart();
-      } catch {
-        void ctx.close().catch(() => {});
-        if (!stopped) options?.onError?.();
-      }
-    };
-    void startPcm();
+  const AudioCtx = getAudioContextCtor();
+  const canUseWebAudioForMp3 =
+    Boolean(AudioCtx) &&
+    typeof AudioCtx?.prototype?.decodeAudioData === "function";
+
+  // In environments without WebAudio (or minimal test stubs without decodeAudioData),
+  // fall back to HTMLAudioElement for MP3 while PCM16 requires WebAudio.
+  if (result.format !== "pcm_s16le" && !canUseWebAudioForMp3) {
+    const htmlCleanup = playViaHtmlAudioElement(result, options, () => stopped, notifyStart);
     return () => {
       stopped = true;
-      try {
-        source.stop();
-      } catch {
-        // already stopped
-      }
-      void ctx.close().catch(() => {});
+      clearAllTimers();
+      htmlCleanup();
     };
   }
 
-  const audio = new Audio(`data:audio/mpeg;base64,${result.audio_b64}`);
-  if (options?.playbackRate) audio.playbackRate = options.playbackRate;
-  audio.onplaying = notifyStart;
-  audio.onended = () => {
-    if (!stopped) options?.onEnd?.();
+  if (!AudioCtx) {
+    options?.onError?.();
+    return () => {};
+  }
+
+  const ctx = new AudioCtx();
+  const analyzer = new AudioVisemeAnalyzer();
+  let source: AudioBufferSourceNode | null = null;
+
+  const startWebAudioBuffer = (buffer: AudioBuffer) => {
+    if (stopped) return;
+    const analyser = typeof ctx.createAnalyser === "function" ? ctx.createAnalyser() : null;
+    if (analyser) {
+      analyser.fftSize = 1024;
+      if ("smoothingTimeConstant" in analyser) {
+        try {
+          analyser.smoothingTimeConstant = 0.25;
+        } catch {
+          // ignore read-only stub property
+        }
+      }
+      analyser.connect(ctx.destination);
+    }
+
+    const inputNode = analyser ? buildVoicePresenceInput(ctx, analyser) : ctx.destination;
+    const node = ctx.createBufferSource();
+    source = node;
+    node.buffer = buffer;
+    const rate = options?.playbackRate && options.playbackRate > 0 ? options.playbackRate : 1;
+    if (rate !== 1 && node.playbackRate) node.playbackRate.value = rate;
+    node.connect(inputNode);
+
+    const outputLatency = (ctx as AudioContext & { outputLatency?: number }).outputLatency ?? 0;
+    const hwLatencySec = Math.min(0.4, Math.max(0, outputLatency + (ctx.baseLatency ?? 0)));
+    const startAtSec = ctx.currentTime + 0.01;
+    const audibleDelayMs = Math.max(0, (startAtSec - ctx.currentTime + hwLatencySec) * 1000);
+
+    if (options?.onSpeechChunk) {
+      const pcm16 = resampleBufferToPcm16_24k(buffer);
+      const totalSlices = Math.max(1, Math.ceil(pcm16.byteLength / PCM_24K_CHUNK_BYTES));
+      const sliceDelayMs = PCM_24K_CHUNK_MS / rate;
+      for (let i = 0; i < totalSlices; i += 1) {
+        const byteStart = i * PCM_24K_CHUNK_BYTES;
+        const byteEnd = Math.min(pcm16.byteLength, byteStart + PCM_24K_CHUNK_BYTES);
+        const slice = pcm16.slice(byteStart, byteEnd);
+        const isLast = i === totalSlices - 1;
+        scheduleTimer(() => {
+          options.onSpeechChunk?.({
+            gen: 1,
+            seg: 1,
+            pcm16: slice,
+            sampleRate: 24000,
+            last: isLast,
+          });
+        }, audibleDelayMs + i * sliceDelayMs);
+      }
+    }
+
+    node.onended = () => {
+      clearAllTimers();
+      stopTelemetry(analyzer);
+      if (!stopped) options?.onEnd?.();
+      void ctx.close().catch(() => {});
+    };
+
+    const startTelemetryLoop = () => {
+      if (!analyser || (!options?.onLevel && !options?.onAudioTelemetry)) return;
+      if (typeof requestAnimationFrame !== "function") return;
+      const sample = () => {
+        if (stopped) return;
+        const audioTimeMs = Math.max(0, (ctx.currentTime - startAtSec - hwLatencySec) * 1000);
+        const frame = analyzer.sampleFromAnalyser(analyser, ctx.sampleRate || 24000, audioTimeMs);
+        options?.onAudioTelemetry?.(frame);
+        options?.onLevel?.(Math.min(1, frame.rms * 4));
+        rafId = requestAnimationFrame(sample);
+      };
+      rafId = requestAnimationFrame(sample);
+    };
+
+    node.start(startAtSec);
+    startTelemetryLoop();
+    if (audibleDelayMs <= 4) {
+      notifyStart();
+    } else {
+      scheduleTimer(notifyStart, audibleDelayMs);
+    }
   };
-  audio.onerror = () => {
-    if (!stopped) options?.onError?.();
+
+  const run = async () => {
+    try {
+      if (ctx.state === "suspended") {
+        await ctx.resume();
+      }
+      if (stopped) return;
+
+      const bytes = decodeBase64Bytes(result.audio_b64!);
+      if (result.format === "pcm_s16le") {
+        const sampleCount = Math.floor(bytes.byteLength / 2);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, sampleCount * 2);
+        const sampleRate = result.sample_rate_hz || 24000;
+        const buffer = ctx.createBuffer(1, Math.max(1, sampleCount), sampleRate);
+        const channel = buffer.getChannelData(0);
+        for (let i = 0; i < sampleCount; i += 1) {
+          channel[i] = view.getInt16(i * 2, true) / 32768;
+        }
+        startWebAudioBuffer(buffer);
+        return;
+      }
+
+      const rawCopy = new Uint8Array(bytes).buffer;
+      let decoded: AudioBuffer;
+      try {
+        decoded = await ctx.decodeAudioData(rawCopy);
+      } catch {
+        // If WebAudio cannot decode (e.g., stub bytes in tests or codec edge case),
+        // gracefully fall back to HTMLAudioElement without failing valid audio playback.
+        void ctx.close().catch(() => {});
+        if (!stopped) {
+          fallbackCleanup = playViaHtmlAudioElement(result, options, () => stopped, notifyStart);
+        }
+        return;
+      }
+      if (stopped) return;
+      startWebAudioBuffer(decoded);
+    } catch {
+      stopTelemetry(analyzer);
+      void ctx.close().catch(() => {});
+      if (!stopped) options?.onError?.();
+    }
   };
-  void audio.play().then(notifyStart).catch(() => {
-    if (!stopped) options?.onError?.();
-  });
+
+  void run();
+
   return () => {
     stopped = true;
-    audio.onplaying = null;
-    audio.onended = null;
-    audio.onerror = null;
-    audio.pause();
-    audio.src = "";
+    clearAllTimers();
+    stopTelemetry(analyzer);
+    fallbackCleanup?.();
+    fallbackCleanup = null;
+    try {
+      source?.stop();
+    } catch {
+      // already stopped
+    }
+    void ctx.close().catch(() => {});
   };
 }
 
@@ -196,7 +392,7 @@ export function playBrowserSpeech(
 
 export interface UseTutorSpeechReturn {
   speak: (
-    params: { characterId?: string; text?: string; voiceId?: string },
+    params: SpeakParams,
     callbacks?: SpeakCallbacks,
   ) => Promise<boolean>;
   stop: () => void;
@@ -205,12 +401,17 @@ export interface UseTutorSpeechReturn {
   unavailable: boolean;
   browserFallback: boolean;
   warning: string | null;
+  engine: string | null;
+  degradedFrom: string | null;
+  degradedReason: string | null;
 }
 
 /**
- * B13 unified out-of-classroom tutor speech hook.
+ * Unified out-of-classroom tutor speech hook.
  * Marks `speaking = true` strictly when audible playback begins (`onStart`),
- * never prematurely while waiting for server TTS synthesis or media buffering.
+ * streams real-time WebAudio viseme/energy telemetry (`onAudioTelemetry`),
+ * and NEVER silently falls back to robotic browser SpeechSynthesis unless
+ * browser engine was explicitly configured or `allowBrowserFallback: true`.
  */
 export function useTutorSpeech(): UseTutorSpeechReturn {
   const [loading, setLoading] = useState(false);
@@ -218,6 +419,9 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
   const [unavailable, setUnavailable] = useState(false);
   const [browserFallback, setBrowserFallback] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
+  const [engine, setEngine] = useState<string | null>(null);
+  const [degradedFrom, setDegradedFrom] = useState<string | null>(null);
+  const [degradedReason, setDegradedReason] = useState<string | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
   const seqRef = useRef(0);
 
@@ -233,7 +437,7 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
 
   const speak = useCallback(
     async (
-      params: { characterId?: string; text?: string; voiceId?: string },
+      params: SpeakParams,
       callbacks?: SpeakCallbacks,
     ) => {
       stop();
@@ -242,10 +446,15 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
       setUnavailable(false);
       setBrowserFallback(false);
       setWarning(null);
+      setEngine(null);
+      setDegradedFrom(null);
+      setDegradedReason(null);
       try {
         const result = await requestTutorSpeech(params);
         if (seqRef.current !== mySeq) return false;
+        setEngine(result.engine || null);
         if (result.warning) setWarning(result.warning);
+        if (result.degraded_from) setDegradedFrom(result.degraded_from);
 
         const runPlayback = (
           startPlayback: (handlers: {
@@ -288,6 +497,7 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
                   setSpeaking(false);
                   setBrowserFallback(false);
                   setUnavailable(true);
+                  setDegradedReason("audio_playback_failed");
                 }
                 settle(false);
               },
@@ -300,31 +510,61 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
 
         if (result.kind !== "audio" || !result.audio_b64) {
           const fallbackText = result.text?.trim();
-          if (!fallbackText) {
+          const explicitBrowser = result.reason_code === "browser_engine";
+          const allowFallback = explicitBrowser || params.allowBrowserFallback === true;
+          if (!fallbackText || !allowFallback) {
             setLoading(false);
+            setSpeaking(false);
             setBrowserFallback(false);
             setUnavailable(true);
+            setDegradedReason(result.reason_code || "tts_unavailable");
             return false;
           }
-          const isDegradedFallback = result.reason_code !== "browser_engine";
+          const isDegradedFallback = !explicitBrowser;
+          if (isDegradedFallback) {
+            setDegradedReason(result.reason_code || "tts_unavailable");
+          }
           return await runPlayback(
             (handlers) => playBrowserSpeech(fallbackText, handlers),
             isDegradedFallback,
           );
         }
 
-        return await runPlayback((handlers) => playEncodedSpeech(result, handlers), false);
+        return await runPlayback(
+          (handlers) =>
+            playEncodedSpeech(result, {
+              ...handlers,
+              playbackRate: params.playbackRate,
+              onLevel: callbacks?.onLevel,
+              onAudioTelemetry: callbacks?.onAudioTelemetry,
+              onSpeechChunk: callbacks?.onSpeechChunk,
+              onWordTimings: callbacks?.onWordTimings,
+            }),
+          false,
+        );
       } catch {
         if (seqRef.current !== mySeq) return false;
         setLoading(false);
         setSpeaking(false);
         setBrowserFallback(false);
         setUnavailable(true);
+        setDegradedReason("tts_request_failed");
         return false;
       }
     },
     [stop],
   );
 
-  return { speak, stop, loading, speaking, unavailable, browserFallback, warning };
+  return {
+    speak,
+    stop,
+    loading,
+    speaking,
+    unavailable,
+    browserFallback,
+    warning,
+    engine,
+    degradedFrom,
+    degradedReason,
+  };
 }

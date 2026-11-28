@@ -3162,6 +3162,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/voice/engines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Voice Engines */
+        get: operations["get_voice_engines_api_v2_voice_engines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/voice/microphone-test": {
         parameters: {
             query?: never;
@@ -3794,6 +3811,10 @@ export interface components {
         };
         /** ClipMeta */
         ClipMeta: {
+            /** Active End Ms */
+            active_end_ms?: number | null;
+            /** Active Start Ms */
+            active_start_ms?: number | null;
             /** Duration Ms */
             duration_ms?: number | null;
             /** Settle Ms */
@@ -5665,6 +5686,8 @@ export interface components {
              * @default 180
              */
             crossfade_ms: number;
+            /** Lipsync Url */
+            lipsync_url?: string | null;
             media?: components["schemas"]["PackMediaInfo"] | null;
             /** Stills */
             stills?: {
@@ -8431,6 +8454,33 @@ export interface components {
             /** Voice Id */
             voice_id: string;
         };
+        /** VoiceEngineProbe */
+        VoiceEngineProbe: {
+            /**
+             * Active Default
+             * @default false
+             */
+            active_default: boolean;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "edge" | "openai_compat" | "gemini_tts" | "elevenlabs" | "local_neural" | "local_sherpa_tts" | "gpt_sovits" | "browser";
+            /** Ready */
+            ready: boolean;
+        };
+        /** VoiceEnginesStatus */
+        VoiceEnginesStatus: {
+            /** Active Engine */
+            active_engine: string;
+            /** Engines */
+            engines: components["schemas"]["VoiceEngineProbe"][];
+        };
         /** VoicePreviewRequest */
         VoicePreviewRequest: {
             /** Character Id */
@@ -8465,7 +8515,7 @@ export interface components {
              * @default edge
              * @enum {string}
              */
-            engine: "edge" | "openai_compat" | "elevenlabs" | "local_neural" | "gpt_sovits" | "browser";
+            engine: "edge" | "openai_compat" | "gemini_tts" | "elevenlabs" | "local_neural" | "local_sherpa_tts" | "gpt_sovits" | "browser";
             /**
              * Model
              * @default
@@ -8512,6 +8562,8 @@ export interface components {
         VoiceSpeakResult: {
             /** Audio B64 */
             audio_b64?: string | null;
+            /** Degraded From */
+            degraded_from?: string | null;
             /** Engine */
             engine: string;
             /** Format */
@@ -8529,6 +8581,10 @@ export interface components {
             text: string;
             /** Warning */
             warning?: string | null;
+            /** Word Timings */
+            word_timings?: {
+                [key: string]: unknown;
+            }[] | null;
         };
         /** VoiceStatus */
         VoiceStatus: {
@@ -16455,6 +16511,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_voice_engines_api_v2_voice_engines_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceEnginesStatus"];
                 };
             };
             /** @description Validation Error */

@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate } from "react-router";
 import clsx from "clsx";
+import type { TutorVideoBoxHandle } from "@companion-space/avatar-engine/video-box";
 import {
   charactersKey,
   fetchCharacters,
@@ -47,7 +48,7 @@ import {
   type SprintChecklistItem,
 } from "../analysis/api";
 import { TeacherPreview } from "../characters/teacher-preview";
-import { resolveCharacterStill } from "../characters/video-config";
+import { normalizeWordTimingStartMs, resolveCharacterStill } from "../characters/video-config";
 import { courseKeys, listCourseDashboard, listCourses } from "../courses/api";
 import { resolveCoursePrimaryAction } from "../courses/journey-helpers";
 import type { Course, CourseDashboard } from "../courses/types";
@@ -169,6 +170,8 @@ export default function TodayPage() {
   });
   const readiness = useReadiness();
   const speech = useTutorSpeech();
+  const teacherVideoRef = useRef<TutorVideoBoxHandle>(null);
+  const [speakSeq, setSpeakSeq] = useState(1);
 
   useEffect(() => {
     applyAudienceTheme(profile.data?.theme_band ?? null);
@@ -324,21 +327,26 @@ export default function TodayPage() {
     .filter(Boolean)
     .join(" ");
 
+  function speakWithPreview(textToSpeak: string) {
+    void speech.speak(
+      { characterId: teacher?.id, text: textToSpeak },
+      {
+        onStart: () => setSpeakSeq((n) => n + 1),
+        onLevel: (level) => teacherVideoRef.current?.pushSpeechLevel(level),
+        onAudioTelemetry: (frame) => teacherVideoRef.current?.pushAudioTelemetry?.(frame),
+        onSpeechChunk: (chunk) => teacherVideoRef.current?.pushSpeechChunk(chunk),
+        onWordTimings: (timings, startAtMs) =>
+          teacherVideoRef.current?.pushWordTimings?.(timings, normalizeWordTimingStartMs(startAtMs)),
+      },
+    );
+  }
+
   function handleReadAloud() {
     if (speech.speaking) {
       speech.stop();
       return;
     }
-    if (teacher) {
-      void speech.speak({ characterId: teacher.id, text: readAloudText });
-    } else if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance(readAloudText));
-      } catch {
-        // Ignore browser TTS restriction errors
-      }
-    }
+    speakWithPreview(readAloudText);
   }
 
   const showLegacyTrackPrompt = Boolean(profile.data && !profile.data.track_id);
@@ -401,9 +409,12 @@ export default function TodayPage() {
                       key={teacher.id}
                       character={teacher}
                       pose={speech.speaking ? "lecturing" : "greeting"}
+                      situation={speech.speaking ? "speaking" : "idle"}
+                      sentenceSeq={speakSeq}
                       emotion="cheerful"
-                      gen={speech.speaking ? 2 : 1}
+                      gen={speakSeq}
                       disableIdleScheduler
+                      videoRef={teacherVideoRef}
                     />
                   </div>
                   <span className="hidden sm:inline-flex absolute -bottom-2.5 left-1/2 -translate-x-1/2 items-center gap-1 rounded-full border border-line-subtle bg-surface-card/95 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-fg-primary shadow-1">
@@ -469,6 +480,15 @@ export default function TodayPage() {
                   >
                     {speech.speaking ? trackCopy.stopReadAloud : trackCopy.readAloud}
                   </Button>
+                  {speech.unavailable ? (
+                    <Link
+                      to="/settings/tutor"
+                      role="status"
+                      className="text-caption font-medium text-accent-strong hover:underline"
+                    >
+                      {t.speech.unavailable} · {t.speech.fixVoice}
+                    </Link>
+                  ) : null}
                   {quickImportCourseId ? (
                     <Link
                       className="button quiet min-h-9 px-3 text-caption"
@@ -498,16 +518,22 @@ export default function TodayPage() {
                       <button
                         type="button"
                         aria-label={t.speech.replay}
-                        onClick={() => void speech.speak({ characterId: teacher.id, text: teacherQuote })}
+                        onClick={() => speakWithPreview(teacherQuote)}
                         className="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft/75 text-accent-strong transition-transform duration-fast hover:scale-105 hover:bg-accent-soft active:scale-95"
                       >
                         <Volume2 size={16} aria-hidden="true" />
                       </button>
                     </div>
                     {speech.unavailable ? (
-                      <span role="status" className="text-caption text-fg-tertiary">
-                        {t.speech.unavailable}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
+                        <span role="status">{t.speech.unavailable}</span>
+                        <Link
+                          to="/settings/tutor"
+                          className="font-medium text-accent-strong hover:underline"
+                        >
+                          {t.speech.fixVoice}
+                        </Link>
+                      </div>
                     ) : null}
                   </div>
                 ) : null}
@@ -525,7 +551,7 @@ export default function TodayPage() {
                 <button
                   type="button"
                   aria-label={t.speech.replay}
-                  onClick={() => void speech.speak({ characterId: teacher.id, text: teacherQuote })}
+                  onClick={() => speakWithPreview(teacherQuote)}
                   className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft/75 text-accent-strong active:scale-95"
                 >
                   <Volume2 size={17} aria-hidden="true" />

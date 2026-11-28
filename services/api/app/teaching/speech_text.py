@@ -34,13 +34,14 @@ _MATH_TOKEN = re.compile(
 _PRINTABLE_MATH = re.compile(r"[A-Za-z0-9\u3400-\u9fff.,，、()（）？！?!\s]+")
 
 _LINE_BULLET = re.compile(
-    r"^(?:\s*(?:[-*•·]+|\d{1,2}[.)、]|[（(]\d{1,2}[)）]|[①②③④⑤⑥⑦⑧⑨⑩])\s*)+"
+    r"^(?:\s*(?:[-*•·]+|\d{1,2}(?:\.(?!\d)|[)）、])|[（(]\d{1,2}[)）]|[①②③④⑤⑥⑦⑧⑨⑩])\s*)+"
 )
 _HEADING_PREFIX = re.compile(r"^\s*#{1,6}\s*")
 _BLOCKQUOTE_PREFIX = re.compile(r"^\s*>+\s*")
 _BRACKET_TAG = re.compile(r"【\s*([^【】]{1,24}?)\s*】")
 _CJK_PAREN = re.compile(r"[（(]\s*([^()（）]*[\u3400-\u9fff][^()（）]*)\s*[）)]")
 _RANGE_TILDE = re.compile(r"(?<![A-Za-z])(\d+(?:\.\d+)?)\s*[~～]\s*(\d+(?:\.\d+)?)(?![A-Za-z])")
+_NUMERIC_STAR = re.compile(r"(?<=\d)\s*\*\s*(?=\d)")
 _CJK_SLASH = re.compile(r"(?<=[\u3400-\u9fff])\s*/\s*(?=[\u3400-\u9fff])")
 _UNICODE_SYMBOLS = re.compile(r"[αβγδΔθλμπσωΩ×÷±≠≈≤≥∞∵∴→⇒∈∑∫℃°]")
 _STIFF_DASH = re.compile(r"(?:——+|—|--+|……+|\.{3,}|。{2,})")
@@ -245,6 +246,9 @@ def clean_speech(text: str) -> str:
     text = _STIFF_COLON.sub("，", text)
     text = _STIFF_SEMICOLON.sub("，", text)
 
+    times_word = str(terms.get("×", ""))
+    if times_word:
+        text = _NUMERIC_STAR.sub(f" {times_word} ", text)
     text = re.sub(r"[*#_\x60$~]", "", text)
     text = _ASCII_COMMA_AFTER_HAN.sub("，", text)
     text = _ASCII_QMARK_AFTER_HAN.sub("？", text)

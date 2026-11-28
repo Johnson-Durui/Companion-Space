@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import { ApiError, errorCodeOf, fetchCharacters, fetchSettings, publicMessage } from "../../app/api";
+import {
+  ApiError,
+  errorCodeOf,
+  fetchCharacters,
+  fetchSettings,
+  publicMessage,
+  type Character,
+} from "../../app/api";
 import { Button } from "../../ui/button";
 import {
   Check,
@@ -13,6 +20,7 @@ import {
   VolumeX,
 } from "../../ui/icons";
 import { TutorAvatar } from "../../ui/tutor-avatar";
+import { TeacherPreview } from "../characters/teacher-preview";
 import { CameraPresenceBar, useFocusChannel } from "../focus";
 import {
   FocusGrowthWidget,
@@ -137,6 +145,7 @@ export function StudyRoomPage({
     id: string;
     name: string;
     avatarUrl: string | null;
+    character: Character;
   } | null>(null);
 
   useEffect(() => {
@@ -157,6 +166,7 @@ export function StudyRoomPage({
             id: active.id ?? tutorId,
             name: active.name ?? tutorName,
             avatarUrl: active.appearance.src,
+            character: active,
           });
         }
       })
@@ -171,6 +181,7 @@ export function StudyRoomPage({
   const effectiveTutorId = liveTutor?.id ?? tutorId;
   const effectiveTutorName = liveTutor?.name ?? tutorName;
   const effectiveAvatarUrl = tutorAvatarUrl ?? liveTutor?.avatarUrl ?? null;
+  const effectiveCharacter = tutorAvatarUrl ? null : (liveTutor?.character ?? null);
 
   const workMinutes = themeBand === "primary" ? 15 : 25;
   const breakMinutes = 5;
@@ -350,7 +361,17 @@ export function StudyRoomPage({
           {/* Left: Tutor Seated + Sidekick Companion */}
           <aside className="flex flex-col gap-4 rounded-xl border border-line-subtle bg-surface-card p-4 shadow-1">
             <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-surface-sunken">
-              {effectiveAvatarUrl ? (
+              {effectiveCharacter ? (
+                <TeacherPreview
+                  key={effectiveCharacter.id}
+                  character={effectiveCharacter}
+                  situation={showBreakPrompt ? "ended" : running ? "wait" : "idle"}
+                  pose={running ? "listening_empathy" : "idle_companion"}
+                  emotion={showBreakPrompt ? "cheerful" : "warm"}
+                  gen={running ? 2 : 1}
+                  disableIdleScheduler={false}
+                />
+              ) : effectiveAvatarUrl ? (
                 <img
                   src={effectiveAvatarUrl}
                   alt={effectiveTutorName}
@@ -361,7 +382,7 @@ export function StudyRoomPage({
                   <TutorAvatar name={effectiveTutorName} size="xl" ring />
                 </div>
               )}
-              <span className="absolute bottom-2.5 left-2.5 rounded-full bg-surface-card/90 px-2.5 py-1 text-caption font-semibold text-accent-strong shadow-1">
+              <span className="absolute bottom-2.5 left-2.5 z-10 rounded-full bg-surface-card/90 px-2.5 py-1 text-caption font-semibold text-accent-strong shadow-1">
                 {running ? `${effectiveTutorName}正在陪你安静自习` : `${effectiveTutorName}在书桌旁等你开工`}
               </span>
             </div>

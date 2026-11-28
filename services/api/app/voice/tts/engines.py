@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import aclosing
 from dataclasses import replace
 from pathlib import Path
+from time import monotonic
 from typing import TYPE_CHECKING
 
 import httpx
@@ -17,6 +18,7 @@ from app.providers.errors import (
     ProviderTimeoutError,
     ProviderUnavailableError,
 )
+from app.providers.local_neural_tts import LOCAL_NEURAL_TTS_MODEL, LocalNeuralTTSProvider
 from app.providers.openai_compatible import OpenAICompatibleProvider
 from app.providers.url_policy import is_local_endpoint, validate
 from app.services.settings_store import get_setting
@@ -30,7 +32,11 @@ from app.voice.tts.cloning import (
     list_studio_voice_references,
     resolve_studio_voice_reference,
 )
-from app.voice.tts.edge import DEFAULT_VOICE, EdgeUnavailableError, synthesize as edge_synthesize
+from app.voice.tts.edge import (
+    DEFAULT_VOICE,
+    EdgeUnavailableError,
+    synthesize_with_timings as edge_synthesize_with_timings,
+)
 from app.voice.tts.gemini_tts import (
     default_gemini_tts_model,
     gemini_edge_fallback_alias,
@@ -40,6 +46,13 @@ from app.voice.tts.gemini_tts import (
 )
 from app.voice.tts.pipeline import EngineAudioChunk, SpeechEngine, SpeechSynthesisError, TTSService, VoiceSpec
 from app.voice.tts.prosody import resolve_edge_anime_alias
+from app.voice.tts.sherpa_tts import (
+    local_sherpa_tts_engine,
+    resolve_sherpa_tts_dir,
+    resolve_sherpa_voice_name,
+    resolve_zipvoice_tts_dir,
+    sherpa_runtime_available,
+)
 
 if TYPE_CHECKING:
     from app.api.deps import ServiceContainer
@@ -47,6 +60,7 @@ if TYPE_CHECKING:
 __all__ = [
     "ShortDramaTtsPreset",
     "StudioVoiceReference",
+    "clear_local_neural_health_cache",
     "edge_engine",
     "format_openai_compat_voice",
     "gemini_tts_engine",
@@ -54,6 +68,9 @@ __all__ = [
     "gpt_sovits_engine",
     "list_short_drama_tts_presets",
     "list_studio_voice_references",
+    "local_sherpa_tts_engine",
+    "probe_local_neural_health",
+    "probe_voice_engines",
     "provider_engine",
     "resolve_studio_voice_reference",
     "resolve_tts",
@@ -87,6 +104,47 @@ _OPENAI_SPEECH_EXTRA_KEYS = (
     "temperature",
     "repetition_penalty",
 )
+_LOCAL_NEURAL_HEALTH_CACHE: dict[str, tuple[float, bool]] = {}
+_LOCAL_NEURAL_HEALTH_TTL_SEC = 15.0
+
+
+def clear_local_neural_health_cache() -> None:
+    _LOCAL_NEURAL_HEALTH_CACHE.clear()
+
+
+async def probe_local_neural_health(
+    base_url: str,
+    *,
+    force: bool = False,
+    timeout: float = 0.35,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> bool:
+    """Fast cached health check for the optional local GPU neural TTS sidecar (:8001)."""
+    root = base_url.strip().rstrip("/")
+    if not root or not is_local_endpoint(root):
+        return False
+    now = monotonic()
+    if not force and transport is None:
+        cached = _LOCAL_NEURAL_HEALTH_CACHE.get(root)
+        if cached is not None and now - cached[0] < _LOCAL_NEURAL_HEALTH_TTL_SEC:
+            return cached[1]
+    ready = False
+    try:
+        async with httpx.AsyncClient(
+            base_url=f"{root}/",
+            timeout=timeout,
+            transport=transport,
+            follow_redirects=False,
+        ) as client:
+            response = await client.get("healthz")
+        if response.status_code == 200:
+            payload = response.json()
+            ready = isinstance(payload, dict) and payload.get("status") == "ready"
+    except (httpx.HTTPError, ValueError, OSError):
+        ready = False
+    if transport is None:
+        _LOCAL_NEURAL_HEALTH_CACHE[root] = (now, ready)
+    return ready
 
 
 def _resolve_edge_voice_name(voice_id: str, *, character_id: str | None = None) -> str:
@@ -112,7 +170,7 @@ def edge_engine(gateway: object | None = None) -> SpeechEngine:
         )
         use_gateway_preview = not is_default_impl
 
-    async def synthesize(text: str, voice: VoiceSpec) -> AsyncIterator[bytes]:
+    async def synthesize(text: str, voice: VoiceSpec) -> AsyncIterator[bytes | EngineAudioChunk]:
         char_id = voice.options.get("_character_id")
         resolved_edge_voice = _resolve_edge_voice_name(
             voice.voice_id,
@@ -126,9 +184,21 @@ def edge_engine(gateway: object | None = None) -> SpeechEngine:
                 return
             raw_vol = voice.options.get("_prosody_volume", 0)
             volume = int(raw_vol) if isinstance(raw_vol, (int, float)) and not isinstance(raw_vol, bool) else 0
-            async with aclosing(edge_synthesize(text, resolved_edge_voice, voice.rate, voice.pitch, volume)) as chunks:
-                async for chunk in chunks:
-                    yield chunk
+            pending_timings: list[dict[str, object]] = []
+            async with aclosing(
+                edge_synthesize_with_timings(text, resolved_edge_voice, voice.rate, voice.pitch, volume)
+            ) as events:
+                async for audio_chunk, timing in events:
+                    if timing is not None:
+                        pending_timings.append(timing)
+                    if audio_chunk:
+                        if pending_timings:
+                            yield EngineAudioChunk(audio_chunk, word_timings=pending_timings)
+                            pending_timings = []
+                        else:
+                            yield audio_chunk
+            if pending_timings:
+                yield EngineAudioChunk(b"", word_timings=pending_timings)
         except EdgeUnavailableError as error:
             raise SpeechSynthesisError("edge", str(error)) from error
 
@@ -273,6 +343,18 @@ def provider_engine(
                 raw_emotion = voice.options.get("emotion") or voice.options.get("_prosody_emotion")
                 if isinstance(raw_emotion, str) and raw_emotion in _ALLOWED_COMPANION_EMOTIONS:
                     kwargs["emotion"] = raw_emotion
+                if isinstance(adapter, LocalNeuralTTSProvider) and is_reference_voice_token(voice.voice_id, voice.options):
+                    char_id = voice.options.get("_character_id")
+                    ref = resolve_studio_voice_reference(
+                        voice.voice_id,
+                        character_id=char_id if isinstance(char_id, str) else None,
+                        options=voice.options,
+                        allow_plain_match=True,
+                        repo_root=repo_root,
+                    )
+                    if ref is not None:
+                        kwargs["ref_audio_path"] = str(ref.audio_path(repo_root))
+                        kwargs["prompt_text"] = ref.prompt_text
 
             stream = adapter.synthesize_speech_stream(
                 model=voice.model,
@@ -499,6 +581,29 @@ def _bind_character_voice_reference(
     character_id: str,
     repo_root: Path,
 ) -> VoiceSpec:
+    if voice.engine == "local_sherpa_tts":
+        raw_id = voice.voice_id.strip()
+        lowered_id = raw_id.lower()
+        if lowered_id in {"", "auto", "default", "character"} or is_reference_voice_token(raw_id, voice.options):
+            ref = resolve_studio_voice_reference(
+                raw_id if is_reference_voice_token(raw_id, voice.options) else character_id,
+                character_id=character_id,
+                options=voice.options,
+                allow_plain_match=True,
+                repo_root=repo_root,
+            )
+            resolved_id = (
+                ref.clone_voice_id
+                if ref is not None
+                else resolve_sherpa_voice_name("auto", character_id=character_id)
+            )
+        else:
+            resolved_id = resolve_sherpa_voice_name(raw_id, character_id=character_id)
+        return replace(
+            voice,
+            voice_id=resolved_id,
+            options={"_character_id": character_id, **voice.options},
+        )
     if is_gemini_voice_token(voice.voice_id, model=voice.model, options=voice.options) or voice.engine == "gemini_tts":
         resolved_name = resolve_gemini_voice_name(voice.voice_id, character_id=character_id)
         merged_options = {"_character_id": character_id, **voice.options}
@@ -526,7 +631,7 @@ def _bind_character_voice_reference(
                 **voice.options,
             }
             return replace(voice, options=merged_options)
-    elif voice.engine == "openai_compat" and is_reference_voice_token(voice.voice_id, voice.options):
+    elif voice.engine in {"openai_compat", "local_neural"} and is_reference_voice_token(voice.voice_id, voice.options):
         ref = resolve_studio_voice_reference(
             voice.voice_id,
             character_id=character_id,
@@ -537,6 +642,122 @@ def _bind_character_voice_reference(
             merged_options = {"_character_id": character_id, **voice.options}
             return replace(voice, voice_id=ref.clone_voice_id, options=merged_options)
     return voice
+
+
+async def probe_voice_engines(container: ServiceContainer) -> dict[str, object]:
+    """Return live readiness status of each voice engine for the settings UI."""
+    settings_data = await asyncio.to_thread(get_setting, container.repository, "voice_settings", {})
+    configured_default = settings_data.get("default", {}) if isinstance(settings_data, dict) else {}
+    saved_default_engine = (
+        str(configured_default.get("engine") or "")
+        if isinstance(configured_default, dict)
+        else ""
+    )
+
+    sherpa_dir = await asyncio.to_thread(resolve_sherpa_tts_dir, container.settings)
+    zipvoice_dir = await asyncio.to_thread(resolve_zipvoice_tts_dir, container.settings)
+    sherpa_ready = (sherpa_dir is not None or zipvoice_dir is not None) and sherpa_runtime_available()
+    sherpa_detail = (
+        "zipvoice-clone+kokoro-24k"
+        if (zipvoice_dir is not None and sherpa_dir is not None)
+        else "zipvoice-clone-24k"
+        if zipvoice_dir is not None
+        else "kokoro-v1.1-zh-24k"
+        if sherpa_dir is not None
+        else "model_missing"
+    )
+
+    local_neural_ready = (
+        await probe_local_neural_health(container.settings.local_neural_tts_base_url)
+        if container.settings.builtin_neural_tts_enabled
+        else False
+    )
+
+    gemini_creds = await asyncio.to_thread(
+        _find_gemini_tts_credentials, container, explicit_gemini_requested=False,
+    )
+    gemini_ready = gemini_creds is not None
+
+    roles = await asyncio.to_thread(container.providers.get_roles)
+    openai_tts_ready = False
+    elevenlabs_ready = False
+    if "tts" in roles:
+        try:
+            resolved = await asyncio.to_thread(container.providers.resolve_role, "tts")
+            mapped = _PROVIDER_ENGINES.get(resolved.connection.provider)
+            openai_tts_ready = mapped == "openai_compat"
+            elevenlabs_ready = mapped == "elevenlabs"
+            if mapped == "local_neural":
+                local_neural_ready = await probe_local_neural_health(
+                    resolved.connection.base_url or container.settings.local_neural_tts_base_url,
+                )
+        except ProviderError:
+            pass
+
+    if saved_default_engine:
+        active_engine = saved_default_engine
+    elif local_neural_ready:
+        active_engine = "local_neural"
+    elif sherpa_ready and container.settings.builtin_neural_tts_enabled:
+        active_engine = "local_sherpa_tts"
+    elif openai_tts_ready:
+        active_engine = "openai_compat"
+    elif elevenlabs_ready:
+        active_engine = "elevenlabs"
+    else:
+        active_engine = "edge"
+
+    probes = [
+        {
+            "engine": "local_sherpa_tts",
+            "ready": sherpa_ready,
+            "active_default": active_engine == "local_sherpa_tts",
+            "detail": sherpa_detail if sherpa_ready else "model_missing",
+        },
+        {
+            "engine": "local_neural",
+            "ready": local_neural_ready,
+            "active_default": active_engine == "local_neural",
+            "detail": LOCAL_NEURAL_TTS_MODEL if local_neural_ready else "sidecar_stopped",
+        },
+        {
+            "engine": "edge",
+            "ready": True,
+            "active_default": active_engine == "edge",
+            "detail": "online_neural",
+        },
+        {
+            "engine": "gemini_tts",
+            "ready": gemini_ready,
+            "active_default": active_engine == "gemini_tts",
+            "detail": default_gemini_tts_model() if gemini_ready else "not_connected",
+        },
+        {
+            "engine": "openai_compat",
+            "ready": openai_tts_ready,
+            "active_default": active_engine == "openai_compat",
+            "detail": "configured" if openai_tts_ready else "not_assigned",
+        },
+        {
+            "engine": "elevenlabs",
+            "ready": elevenlabs_ready,
+            "active_default": active_engine == "elevenlabs",
+            "detail": "configured" if elevenlabs_ready else "not_assigned",
+        },
+        {
+            "engine": "gpt_sovits",
+            "ready": False,
+            "active_default": active_engine == "gpt_sovits",
+            "detail": "local_endpoint",
+        },
+        {
+            "engine": "browser",
+            "ready": True,
+            "active_default": active_engine == "browser",
+            "detail": "web_speech_api",
+        },
+    ]
+    return {"active_engine": active_engine, "engines": probes}
 
 
 async def resolve_tts(container: ServiceContainer, character_id: str | None) -> tuple[TTSService, VoiceSpec]:
@@ -557,6 +778,10 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
     configured_default = settings.get("default", {}) if isinstance(settings, dict) else {}
     character_settings = settings.get("characters", {}) if isinstance(settings, dict) else {}
     override = character_settings.get(character_id, {}) if isinstance(character_settings, dict) else {}
+    has_explicit_setting = bool(
+        (isinstance(override, dict) and override)
+        or (isinstance(configured_default, dict) and configured_default)
+    )
 
     voice_data = character.voice.model_dump()
     if isinstance(override, dict) and override:
@@ -569,7 +794,11 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
         raise ValueError("Character voice is incomplete")
     voice = _bind_character_voice_reference(voice, character_id=character_id, repo_root=repo_root)
 
-    edge_fallback_id = gemini_edge_fallback_alias(voice.voice_id, character_id=character_id) or DEFAULT_VOICE
+    edge_fallback_id = (
+        character.voice.voice_id
+        if character.voice.engine == "edge" and character.voice.voice_id
+        else (gemini_edge_fallback_alias(voice.voice_id, character_id=character_id) or DEFAULT_VOICE)
+    )
     engines: dict[str, SpeechEngine] = {"edge": edge_engine(container.gateway)}
     defaults: dict[str, VoiceSpec] = {
         "edge": VoiceSpec(
@@ -580,6 +809,37 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
             options={"_character_id": character_id},
         ),
     }
+
+    sherpa_dir = await asyncio.to_thread(resolve_sherpa_tts_dir, container.settings)
+    zipvoice_dir = await asyncio.to_thread(resolve_zipvoice_tts_dir, container.settings)
+    if (sherpa_dir is not None or zipvoice_dir is not None) and sherpa_runtime_available():
+        engines["local_sherpa_tts"] = local_sherpa_tts_engine(
+            sherpa_dir,
+            zipvoice_dir=zipvoice_dir,
+            num_threads=container.settings.sherpa_tts_threads,
+            repo_root=repo_root,
+        )
+        studio_ref = (
+            resolve_studio_voice_reference(
+                character_id,
+                character_id=character_id,
+                allow_plain_match=True,
+                repo_root=repo_root,
+            )
+            if zipvoice_dir is not None
+            else None
+        )
+        defaults["local_sherpa_tts"] = VoiceSpec(
+            engine="local_sherpa_tts",
+            voice_id=(
+                studio_ref.clone_voice_id
+                if studio_ref is not None
+                else resolve_sherpa_voice_name("auto", character_id=character_id)
+            ),
+            rate=voice.rate,
+            pitch=voice.pitch,
+            options={"_character_id": character_id},
+        )
 
     provider_default = None
     try:
@@ -602,6 +862,33 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
                 model=resolved.assignment.model,
                 rate=float(params.get("rate", 1)),
             )
+
+    if (
+        "local_neural" not in engines
+        and container.settings.builtin_neural_tts_enabled
+        and await probe_local_neural_health(container.settings.local_neural_tts_base_url)
+    ):
+        local_url = container.settings.local_neural_tts_base_url
+        engines["local_neural"] = provider_engine(
+            "local_neural",
+            LocalNeuralTTSProvider(base_url=local_url),
+            base_url=local_url,
+            repo_root=repo_root,
+        )
+        studio_ref = resolve_studio_voice_reference(
+            character_id,
+            character_id=character_id,
+            allow_plain_match=True,
+            repo_root=repo_root,
+        )
+        defaults["local_neural"] = VoiceSpec(
+            engine="local_neural",
+            voice_id=studio_ref.clone_voice_id if studio_ref is not None else "Chelsie",
+            model=LOCAL_NEURAL_TTS_MODEL,
+            rate=voice.rate,
+            pitch=voice.pitch,
+            options={"_character_id": character_id},
+        )
 
     default_voice = _voice_spec(configured_default) if isinstance(configured_default, dict) else None
     if default_voice is not None:
@@ -635,14 +922,37 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
             options={"_character_id": character_id},
         )
 
+    fallback_engines: list[str] = []
     if default_voice is not None:
         default_engine = default_voice.engine
         existing_default = defaults.get(default_engine)
         if not default_voice.model and existing_default is not None and existing_default.model:
             default_voice = replace(default_voice, model=existing_default.model)
         defaults[default_engine] = default_voice
+    elif (
+        container.settings.builtin_neural_tts_enabled
+        and not has_explicit_setting
+        and provider_default is None
+        and voice.engine == "edge"
+    ):
+        if "local_neural" in engines:
+            voice = defaults["local_neural"]
+            default_engine = "local_neural"
+            fallback_engines.extend(name for name in ("local_sherpa_tts", "edge") if name in engines)
+        elif "local_sherpa_tts" in engines:
+            voice = defaults["local_sherpa_tts"]
+            default_engine = "local_sherpa_tts"
+            fallback_engines.append("edge")
+        else:
+            default_engine = "edge"
     else:
         default_engine = provider_default or "edge"
+
+    if voice.engine != "browser":
+        if "local_sherpa_tts" in engines and "local_sherpa_tts" not in fallback_engines:
+            fallback_engines.append("local_sherpa_tts")
+        if "edge" in engines and "edge" not in fallback_engines and default_engine != "edge":
+            fallback_engines.append("edge")
 
     if not voice.model and voice.engine in defaults and defaults[voice.engine].model:
         voice = replace(voice, model=defaults[voice.engine].model)
@@ -653,7 +963,10 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
             if isinstance(base_url, str) and base_url:
                 engines["gpt_sovits"] = gpt_sovits_engine(base_url, repo_root=repo_root)
     return TTSService(
-        engines, default_engine=default_engine, engine_defaults=defaults,
+        engines,
+        default_engine=default_engine,
+        engine_defaults=defaults,
+        fallback_engines=tuple(fallback_engines),
     ), voice
 
 

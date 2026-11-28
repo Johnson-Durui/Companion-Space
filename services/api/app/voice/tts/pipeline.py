@@ -34,12 +34,14 @@ class SpeechChunk:
     data: bytes | None = None
     sample_rate_hz: int | None = None
     reason: str | None = None
+    word_timings: list[dict[str, object]] | None = None
 
 
 @dataclass(frozen=True)
 class EngineAudioChunk:
     data: bytes
-    sample_rate_hz: int
+    sample_rate_hz: int | None = None
+    word_timings: list[dict[str, object]] | None = None
 
 
 Synthesizer = Callable[[str, VoiceSpec], AsyncIterator[bytes | EngineAudioChunk]]
@@ -138,10 +140,12 @@ class TTSService:
         *,
         default_engine: str = "edge",
         engine_defaults: dict[str, VoiceSpec] | None = None,
+        fallback_engines: tuple[str, ...] | list[str] = (),
     ) -> None:
         self.engines = dict(engines)
         self.default_engine = default_engine
         self.engine_defaults = dict(engine_defaults or {})
+        self.fallback_engines = tuple(fallback_engines)
 
     async def stream(
         self,
@@ -160,7 +164,7 @@ class TTSService:
             )
             return
         promoted = _promote_gemini_voice_if_needed(voice, self.engines)
-        candidates = list(dict.fromkeys((promoted.engine, self.default_engine)))
+        candidates = list(dict.fromkeys((promoted.engine, self.default_engine, *self.fallback_engines)))
         last_reason = "No server speech engine is configured."
         attempted = False
         for index, name in enumerate(candidates):
@@ -187,14 +191,22 @@ class TTSService:
                     async for data in chunks:
                         payload = data.data if isinstance(data, EngineAudioChunk) else data
                         sample_rate = (
-                            data.sample_rate_hz if isinstance(data, EngineAudioChunk) else engine.sample_rate_hz
+                            data.sample_rate_hz
+                            if isinstance(data, EngineAudioChunk) and data.sample_rate_hz is not None
+                            else engine.sample_rate_hz
                         )
-                        if not payload:
+                        word_timings = data.word_timings if isinstance(data, EngineAudioChunk) else None
+                        if not payload and not word_timings:
                             continue
-                        yielded = True
+                        if payload:
+                            yielded = True
                         yield SpeechChunk(
-                            kind="audio", engine=name, format=engine.format, data=payload,
+                            kind="audio",
+                            engine=name,
+                            format=engine.format,
+                            data=payload or None,
                             sample_rate_hz=sample_rate,
+                            word_timings=word_timings,
                         )
                 if not yielded:
                     raise SpeechSynthesisError(name, "The speech engine returned no audio.")

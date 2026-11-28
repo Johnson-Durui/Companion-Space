@@ -4,6 +4,7 @@ import type { Ask, ClassroomState } from "./lesson-state";
 
 export const JUDGING_TIMEOUT_MS = 20_000;
 export const TAB_AWAY_PAUSE_MS = 30_000;
+export const SPEAKING_TURN_GRACE_MS = 1_200;
 
 /** Unbounded exponential backoff capped at 15 seconds (§5.6.12). */
 export function reconnectDelayMs(attempt: number): number {
@@ -29,6 +30,8 @@ export interface LessonPhaseInput {
   fatalError: boolean;
   recording: boolean;
   audioSpeaking: boolean;
+  /** True during the brief inter-clause grace window (~1200ms) while a speaking turn is still active. */
+  speakingHold?: boolean;
   audioBuffering: boolean;
   audioMode: boolean;
   pendingSubmit: PendingSubmit | null;
@@ -114,6 +117,8 @@ export function lessonPhase(input: LessonPhaseInput): LessonPhase {
   }
 
   if (input.audioSpeaking) return "speaking";
+
+  if (input.speakingHold && !input.classroom.ask) return "speaking";
 
   if (input.audioBuffering) return "buffering";
 

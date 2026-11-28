@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import clsx from "clsx";
 import { LessonText } from "@companion-space/board";
-import { TutorVideoBox } from "@companion-space/avatar-engine";
+import { TutorVideoBox, type TutorVideoBoxHandle } from "@companion-space/avatar-engine";
 import { charactersKey, fetchCharacters, fetchSettings, publicMessage, settingsKey, type Character } from "../../app/api";
 import { Loading, Problem } from "../../app/ui";
 import { FocusShell } from "../../shell/FocusShell";
@@ -48,7 +48,9 @@ import {
   type SchoolExamItem,
   type TrackSummary,
 } from "../analysis/api";
-import { toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
+import { createSidecarConnector } from "../characters/sidecar-connector";
+import { normalizeWordTimingStartMs, toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
+import { usePrefersReducedMotion } from "../visuals";
 import {
   answerInterview,
   answerPlacement,
@@ -990,6 +992,9 @@ function SetupInterviewStep({
   onComplete: () => void;
 }) {
   const queries = useQueryClient();
+  const reducedMotion = usePrefersReducedMotion();
+  const videoRef = useRef<TutorVideoBoxHandle>(null);
+  const [speakSeq, setSpeakSeq] = useState(1);
   const [freeText, setFreeText] = useState("");
   const [fallbackNotice, setFallbackNotice] = useState(false);
   const [recaps, setRecaps] = useState<Array<{ topic: string; summary: string }>>([]);
@@ -1044,9 +1049,24 @@ function SetupInterviewStep({
     ? data?.question || copy.fixedPrompts[currentTopic as keyof typeof copy.fixedPrompts] || ""
     : "";
 
+  const speakQuestion = (targetText: string, allowBrowserFallback = false) => {
+    if (!targetText || !teacher) return;
+    void speech.speak(
+      { characterId: teacher.id, text: targetText, allowBrowserFallback },
+      {
+        onStart: () => setSpeakSeq((n) => n + 1),
+        onLevel: (level) => videoRef.current?.pushSpeechLevel(level),
+        onAudioTelemetry: (frame) => videoRef.current?.pushAudioTelemetry?.(frame),
+        onSpeechChunk: (chunk) => videoRef.current?.pushSpeechChunk(chunk),
+        onWordTimings: (timings, startAtMs) =>
+          videoRef.current?.pushWordTimings?.(timings, normalizeWordTimingStartMs(startAtMs)),
+      },
+    );
+  };
+
   useEffect(() => {
     if (!currentTopic || !questionText || !teacher) return;
-    void speech.speak({ characterId: teacher.id, text: questionText });
+    speakQuestion(questionText);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTopic, teacher?.id]);
 
@@ -1089,10 +1109,11 @@ function SetupInterviewStep({
   });
 
   const teacherConfig = useMemo(
-    () => (teacher ? toVideoAvatarConfig(teacher, false) : null),
-    [teacher],
+    () => (teacher ? toVideoAvatarConfig(teacher, reducedMotion) : null),
+    [teacher, reducedMotion],
   );
   const labels = useMemo(() => videoBoxLabels(), []);
+  const sidecarConnector = useMemo(() => createSidecarConnector(), []);
 
   if (interviewQuery.isPending) return <Loading />;
   if (interviewQuery.isError) {
@@ -1170,19 +1191,30 @@ function SetupInterviewStep({
       <div className="mx-auto flex h-[208px] w-[117px] flex-col items-center gap-2 sm:h-[340px] sm:w-[191px] md:h-[420px] md:w-[236px]">
         {teacherConfig ? (
           <TutorVideoBox
+            ref={videoRef}
             config={teacherConfig}
             pose={speech.speaking ? "lecturing" : "listening_empathy"}
+            situation={speech.speaking ? "speaking" : "wait"}
+            sentenceSeq={speakSeq}
             phase={speech.speaking ? "speaking" : "awaiting"}
             emotion="warm"
-            gen={0}
+            gen={speakSeq}
             statusLabel={speech.speaking ? t.classroom.speaking : t.classroom.listening}
             showOverlay={false}
             compact
             labels={labels}
+            sidecarConnector={sidecarConnector}
           />
         ) : null}
-        {speech.unavailable ? (
-          <span role="status" className="text-caption text-fg-tertiary">{t.speech.unavailable}</span>
+        {speech.unavailable || speech.browserFallback ? (
+          <div className="flex flex-wrap items-center justify-center gap-1.5 text-center text-caption text-fg-tertiary">
+            <span role="status">
+              {speech.unavailable ? t.speech.unavailable : t.speech.browserFallback}
+            </span>
+            <Link to="/settings/tutor" className="font-medium text-accent-strong hover:underline">
+              {t.speech.fixVoice}
+            </Link>
+          </div>
         ) : null}
       </div>
 
@@ -1235,7 +1267,7 @@ function SetupInterviewStep({
             <button
               type="button"
               aria-label={t.speech.replay}
-              onClick={() => void speech.speak({ characterId: teacher.id, text: questionText })}
+              onClick={() => speakQuestion(questionText)}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-card hover:text-fg-primary sm:h-9 sm:w-9"
             >
               <Volume2 size={16} aria-hidden="true" />

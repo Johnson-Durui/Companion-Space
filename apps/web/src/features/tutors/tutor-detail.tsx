@@ -168,6 +168,9 @@ function PersonaTab({
     },
   });
 
+  const previewSampleText =
+    greeting.trim() || catchphrases[0] || `${name.trim() || character.name}，我们一起开始学习吧。`;
+
   const previewVoice = useMutation({
     mutationFn: async () => {
       const nextVoiceId = voiceId.trim() || character.voice.voice_id;
@@ -195,7 +198,7 @@ function PersonaTab({
       );
       await speech.speak({
         characterId: updated.id,
-        text: greeting.trim() || catchphrases[0] || `${name.trim() || updated.name}，我们一起开始学习吧。`,
+        text: previewSampleText,
       });
     },
   });
@@ -457,13 +460,43 @@ function PersonaTab({
         </div>
 
         {speech.unavailable ? (
-          <p role="status" data-testid="tutor-speech-status" className="text-caption text-fg-tertiary">
-            {t.speech.unavailable}
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
+            <p role="status" data-testid="tutor-speech-status">
+              {t.speech.unavailable}
+            </p>
+            <button
+              type="button"
+              data-testid="tutor-try-browser-speech"
+              onClick={() =>
+                void speech.speak({
+                  characterId: character.id,
+                  text: previewSampleText,
+                  allowBrowserFallback: true,
+                })
+              }
+              className="font-medium text-fg-secondary underline-offset-4 hover:text-fg-primary hover:underline"
+            >
+              {t.speech.tryBrowser}
+            </button>
+            <Link
+              to="/settings/tutor"
+              className="font-medium text-accent-strong hover:underline"
+            >
+              {t.speech.fixVoice}
+            </Link>
+          </div>
         ) : speech.browserFallback ? (
-          <p role="status" data-testid="tutor-speech-status" className="text-caption text-fg-tertiary">
-            {t.speech.browserFallback}
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
+            <p role="status" data-testid="tutor-speech-status">
+              {t.speech.browserFallback}
+            </p>
+            <Link
+              to="/settings/tutor"
+              className="font-medium text-accent-strong hover:underline"
+            >
+              {t.speech.fixVoice}
+            </Link>
+          </div>
         ) : null}
       </Card>
 
@@ -644,6 +677,8 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
             <TeacherPreview
               key={character.id}
               character={character}
+              gen={auditionSeq}
+              sentenceSeq={auditionSeq}
               videoRef={auditionRef}
               disableIdleScheduler
             />

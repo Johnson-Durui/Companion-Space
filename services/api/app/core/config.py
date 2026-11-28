@@ -64,8 +64,28 @@ class Settings(BaseSettings):
     allow_ml_fallback: bool = True
 
     audio_persist_enabled: bool = False
-    builtin_neural_tts_enabled: bool = False
-    local_neural_tts_base_url: str = "http://127.0.0.1:8001"
+    builtin_neural_tts_enabled: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("COMPANION_BUILTIN_NEURAL_TTS", "builtin_neural_tts_enabled"),
+    )
+    local_neural_tts_base_url: str = Field(
+        default="http://127.0.0.1:8001",
+        validation_alias=AliasChoices("COMPANION_LOCAL_NEURAL_TTS_URL", "local_neural_tts_base_url"),
+    )
+    sherpa_tts_dir: str = Field(
+        default="",
+        validation_alias=AliasChoices("COMPANION_SHERPA_TTS_DIR", "sherpa_tts_dir"),
+    )
+    sherpa_zipvoice_dir: str = Field(
+        default="",
+        validation_alias=AliasChoices("COMPANION_SHERPA_ZIPVOICE_DIR", "sherpa_zipvoice_dir"),
+    )
+    sherpa_tts_threads: int = Field(
+        default=8,
+        ge=1,
+        le=16,
+        validation_alias=AliasChoices("COMPANION_SHERPA_TTS_THREADS", "sherpa_tts_threads"),
+    )
     owner_session_ttl_hours: int = 12
     realtime_ticket_ttl_seconds: int = 90
     max_document_size_bytes: int = 50 * 1024 * 1024

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type Ref } from "react";
-import type { Situation, TutorEmotion, TutorPose } from "@companion-space/avatar-engine/types";
+import type { LessonPhase, Situation, TutorEmotion, TutorPose } from "@companion-space/avatar-engine/types";
 import { TutorVideoBox, type TutorVideoBoxHandle } from "@companion-space/avatar-engine/video-box";
 import type { Character } from "../../app/api";
 import t from "../../locales/zh-CN.json";
@@ -24,16 +24,22 @@ export function TeacherPreview({
   character,
   pose = "idle_companion",
   situation,
+  sentenceSeq,
+  phase,
   emotion = "warm",
   gen = 1,
+  statusLabel = t.classroom.waiting,
   disableIdleScheduler = true,
   videoRef,
 }: {
   character: Character;
   pose?: TutorPose;
   situation?: Situation;
+  sentenceSeq?: number;
+  phase?: LessonPhase;
   emotion?: TutorEmotion;
   gen?: number;
+  statusLabel?: string;
   disableIdleScheduler?: boolean;
   videoRef?: Ref<TutorVideoBoxHandle>;
 }) {
@@ -50,9 +56,11 @@ export function TeacherPreview({
       config={config}
       pose={pose}
       situation={situation}
+      sentenceSeq={sentenceSeq}
+      phase={phase}
       emotion={emotion}
       gen={gen}
-      statusLabel={t.classroom.waiting}
+      statusLabel={statusLabel}
       showOverlay={false}
       compact
       labels={labels}

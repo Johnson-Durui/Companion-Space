@@ -98,6 +98,73 @@ def _point_to_cue_payload(point_data: dict) -> dict[str, str]:
     return cue
 
 
+def _merge_pending_cue(existing: dict[str, str] | None, incoming: dict[str, str]) -> dict[str, str]:
+    if existing is None:
+        return dict(incoming)
+    merged = dict(incoming)
+    if "target" not in merged and "target" in existing:
+        merged["target"] = existing["target"]
+    if (
+        merged.get("emotion") in {None, "", "neutral", "focused"}
+        and existing.get("emotion") not in {None, "", "neutral"}
+        and merged.get("gesture") in {"point_board", "glance_board"}
+    ):
+        merged["emotion"] = existing["emotion"]
+    return merged
+
+
+def _continuation_cue(
+    seg: int,
+    emotion: str,
+    *,
+    has_board: bool,
+    last_gesture: str | None,
+) -> dict[str, str]:
+    cycle: tuple[tuple[str, str], ...] = (
+        ("explain", "student"),
+        ("point_list", "student"),
+        ("glance_board" if has_board else "nod", "board" if has_board else "student"),
+        ("check_in", "student"),
+        ("hint", "student"),
+        ("nod", "student"),
+        ("encourage", "student"),
+    )
+    index = max(0, seg - 1) % len(cycle)
+    gesture, look = cycle[index]
+    if gesture == last_gesture:
+        gesture, look = cycle[(index + 1) % len(cycle)]
+    resolved_emotion = emotion if emotion and emotion != "neutral" else ("focused" if look == "board" else "warm")
+    return normalize_cue_data({"gesture": gesture, "look": look, "emotion": resolved_emotion}) or {
+        "gesture": gesture,
+        "look": look,
+        "emotion": resolved_emotion,
+    }
+
+
+def _normalize_word_timings(raw: object) -> list[dict[str, object]]:
+    if not isinstance(raw, (list, tuple)):
+        return []
+    timings: list[dict[str, object]] = []
+    for entry in raw:
+        if isinstance(entry, dict):
+            offset = entry.get("offsetMs", entry.get("offset_ms"))
+            duration = entry.get("durationMs", entry.get("duration_ms"))
+            text = entry.get("text")
+        else:
+            offset = getattr(entry, "offset_ms", getattr(entry, "offsetMs", None))
+            duration = getattr(entry, "duration_ms", getattr(entry, "durationMs", None))
+            text = getattr(entry, "text", None)
+        if not isinstance(text, str) or not text:
+            continue
+        try:
+            offset_ms = max(0, int(round(float(offset))))
+            duration_ms = max(0, int(round(float(duration))))
+        except (TypeError, ValueError):
+            continue
+        timings.append({"offsetMs": offset_ms, "durationMs": duration_ms, "text": text})
+    return timings
+
+
 def _sanitize_outbound_row(row: dict) -> dict | None:
     if row.get("type") != "cue":
         return row
@@ -429,43 +496,66 @@ class LiveLesson:
         preview_gen = self.lesson["gen"] + 1
         latest_emotion = "neutral"
         pending_cue: dict[str, str] | None = None
+        saw_board_visual = bool(self.lesson.get("board"))
+        last_emitted_gesture: str | None = None
 
         prepared_seg_meta: dict[int, tuple[str, dict[str, str] | None]] = {}
         if prepared is not None:
             staged_cue: dict[str, str] | None = None
+            prepared_has_board = saw_board_visual
+            prepared_last_gesture: str | None = None
             seg_counter = 0
             for item_ev in prepared.events:
+                if item_ev.type in {"board", "mark", "board_param"}:
+                    prepared_has_board = True
                 if item_ev.type == "cue":
-                    staged_cue = normalize_cue_data(item_ev.data)
+                    normalized_prepared = normalize_cue_data(item_ev.data)
+                    if normalized_prepared is not None:
+                        staged_cue = _merge_pending_cue(staged_cue, normalized_prepared)
                 elif item_ev.type == "point":
-                    staged_cue = _point_to_cue_payload(item_ev.data)
+                    prepared_has_board = True
+                    staged_cue = _merge_pending_cue(staged_cue, _point_to_cue_payload(item_ev.data))
                 elif item_ev.type == "say":
                     em = normalize_emotion(item_ev.data.get("emotion"), default="neutral")
                     for _part in split_speech(item_ev.data.get("text", "")):
                         seg_counter += 1
-                        prepared_seg_meta[seg_counter] = (em, staged_cue)
+                        chosen_cue = (
+                            staged_cue
+                            if staged_cue is not None
+                            else _continuation_cue(
+                                seg_counter,
+                                em,
+                                has_board=prepared_has_board,
+                                last_gesture=prepared_last_gesture,
+                            )
+                        )
+                        prepared_seg_meta[seg_counter] = (em, chosen_cue)
+                        prepared_last_gesture = chosen_cue.get("gesture") or prepared_last_gesture
                         staged_cue = None
 
         async def observe_stream_event(ev: LspEvent) -> None:
-            nonlocal latest_emotion, pending_cue
+            nonlocal latest_emotion, pending_cue, saw_board_visual
             if not self.audio:
                 return
+            if ev.type in {"board", "mark", "board_param"}:
+                saw_board_visual = True
             if ev.type == "cue":
                 normalized = normalize_cue_data(ev.data)
                 if normalized is not None:
-                    pending_cue = normalized
-                    await self._send("cue.preview", dict(normalized), gen=preview_gen)
+                    pending_cue = _merge_pending_cue(pending_cue, normalized)
+                    await self._send("cue.preview", dict(pending_cue), gen=preview_gen)
             elif ev.type == "point":
+                saw_board_visual = True
                 point_cue = _point_to_cue_payload(ev.data)
-                pending_cue = point_cue
-                await self._send("cue.preview", dict(point_cue), gen=preview_gen)
+                pending_cue = _merge_pending_cue(pending_cue, point_cue)
+                await self._send("cue.preview", dict(pending_cue), gen=preview_gen)
             elif ev.type == "say":
                 latest_emotion = normalize_emotion(ev.data.get("emotion"), default="neutral")
 
         async def prefetch(
             seg: int, text: str, *, row: dict | None = None, send_preview: bool = True,
         ) -> None:
-            nonlocal queue, voice, speaker, pending_cue
+            nonlocal queue, voice, speaker, pending_cue, last_emitted_gesture
             if queue is None:
                 service, voice = await resolve_tts(self.container, self.lesson["character_id"])
                 pace = self.lesson["state"].get("pace")
@@ -483,10 +573,16 @@ class LiveLesson:
                     seg_cue = prepared_cue
                     if send_preview:
                         await self._send("cue.preview", dict(prepared_cue), gen=preview_gen)
+            if seg_cue is None:
+                seg_cue = _continuation_cue(
+                    seg,
+                    seg_emotion,
+                    has_board=saw_board_visual,
+                    last_gesture=last_emitted_gesture,
+                )
+            last_emitted_gesture = seg_cue.get("gesture") or last_emitted_gesture
 
-            preview_payload: dict = {"seg": seg, "text": text, "emotion": seg_emotion}
-            if seg_cue is not None:
-                preview_payload["cue"] = dict(seg_cue)
+            preview_payload: dict = {"seg": seg, "text": text, "emotion": seg_emotion, "cue": dict(seg_cue)}
 
             sayings[seg] = row or {"gen": preview_gen, "seq": 0, "data": preview_payload}
             if send_preview:
@@ -588,17 +684,36 @@ class LiveLesson:
     async def _speak(self, sayings: dict[int, dict], queue: SpeechQueue, voice: VoiceSpec) -> None:
         formats: dict[int, str] = {}
         sample_rates: dict[int, int] = {}
+        word_timings: dict[int, list[dict[str, object]]] = {}
+        sent_timings: set[int] = set()
 
-        async def audio_event(seg: int, *, last: bool, payload: bytes | None = None) -> None:
+        async def audio_event(
+            seg: int,
+            *,
+            last: bool,
+            payload: bytes | None = None,
+            timings: list[dict[str, object]] | None = None,
+        ) -> None:
             row = sayings[seg]
             gen, seq = row["gen"], row["seq"]
             format_ = formats.get(seg, "text")
-            data = {"seg": seg, "format": format_, "sample_rate": sample_rates.get(seg, 24000), "last": last}
+            data: dict[str, object] = {
+                "seg": seg,
+                "format": format_,
+                "sample_rate": sample_rates.get(seg, 24000),
+                "last": last,
+            }
             if format_ == "browser":
                 data["browser_voice"] = {
                     "lang": "zh-CN", "rate": voice.rate, "pitch": max(0.1, 1 + voice.pitch / 100),
                     "voiceId": voice.voice_id if voice.engine == "browser" else "",
                 }
+            resolved_timings = timings if timings else (
+                word_timings.get(seg) if last and seg not in sent_timings else None
+            )
+            if resolved_timings:
+                data["word_timings"] = resolved_timings
+                sent_timings.add(seg)
             await self._send("audio", data, gen=gen, seq=seq)
             if payload:
                 await self.socket.send_bytes(struct.pack(">4sIIHH", b"CSA1", gen, seg, 0, 0) + payload)
@@ -616,14 +731,31 @@ class LiveLesson:
                     if chunk.engine == "browser":
                         formats[seg] = "browser"
                     if voice.engine != "browser":
-                        await self._send("voice.fallback", {"seg": seg, "engine": chunk.engine, "reason": chunk.reason},
-                                         gen=gen, seq=seq)
+                        fallback_payload: dict[str, object] = {
+                            "seg": seg,
+                            "engine": chunk.engine,
+                            "reason": chunk.reason,
+                        }
+                        degraded_from = getattr(chunk, "degraded_from", None)
+                        if isinstance(degraded_from, str) and degraded_from:
+                            fallback_payload["degraded_from"] = degraded_from
+                        await self._send("voice.fallback", fallback_payload, gen=gen, seq=seq)
                 elif chunk.kind == "audio":
                     formats[seg] = chunk.format
                     if chunk.sample_rate_hz:
                         sample_rates[seg] = chunk.sample_rate_hz
+                    chunk_timings = _normalize_word_timings(getattr(chunk, "word_timings", None))
+                    if chunk_timings:
+                        word_timings.setdefault(seg, []).extend(chunk_timings)
                     if chunk.data:
-                        await audio_event(seg, last=False, payload=chunk.data)
+                        await audio_event(
+                            seg,
+                            last=False,
+                            payload=chunk.data,
+                            timings=chunk_timings if chunk_timings else None,
+                        )
+                    elif chunk_timings:
+                        await audio_event(seg, last=False, timings=chunk_timings)
         except SpeechSynthesisError as exc:
             await self._send("voice.fallback", {"engine": "text", "reason": exc.public_detail})
             for seg in sayings:

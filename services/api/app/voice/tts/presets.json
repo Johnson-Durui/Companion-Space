@@ -59,54 +59,117 @@
       "tutor-robot": "Puck"
     }
   },
+  "sherpa_verbalizer": {
+    "digits": ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"],
+    "ten": "十",
+    "hundred": "百",
+    "thousand": "千",
+    "point": "点",
+    "minus": "负",
+    "time_char": "时",
+    "time_when": "的时候",
+    "eq_cues": ["等于", "是", "为", "取"]
+  },
+  "sherpa_kokoro": {
+    "model_id": "kokoro-int8-multi-lang-v1_1",
+    "sample_rate_hz": 24000,
+    "speakers": {
+      "zf_001": 3,
+      "zf_002": 4,
+      "zf_003": 5,
+      "zf_004": 6,
+      "zf_005": 7,
+      "zf_006": 8,
+      "zf_007": 9,
+      "zf_008": 10,
+      "zf_017": 11,
+      "zf_018": 12,
+      "zf_019": 13,
+      "zf_021": 14,
+      "zf_022": 15,
+      "zf_023": 16,
+      "zf_024": 17,
+      "zf_026": 18,
+      "zm_009": 58,
+      "zm_010": 59,
+      "zm_011": 60,
+      "zm_012": 61,
+      "zm_013": 62,
+      "zm_014": 63,
+      "zm_015": 64,
+      "zm_016": 65,
+      "zm_020": 66,
+      "zm_025": 67,
+      "zm_029": 68,
+      "zm_030": 69
+    },
+    "character_defaults": {
+      "tutor-tangling": "zf_001",
+      "tutor-lumian": "zf_002",
+      "tutor-sufeiyu": "zf_003",
+      "tutor-lanyue": "zf_004",
+      "tutor-chutang": "zf_005",
+      "tutor-lanyin": "zf_006",
+      "tutor-panda": "zf_007",
+      "tutor-rabbit": "zf_008",
+      "tutor-robot": "zf_017",
+      "tutor-xuechuan": "zm_009",
+      "tutor-shenyan": "zm_013",
+      "tutor-qingheng": "zm_011",
+      "tutor-lingyao": "zm_012",
+      "tutor-xiaxingye": "zm_010",
+      "tutor-guqingyan": "zm_014",
+      "tutor-hero": "zm_015"
+    }
+  },
   "edge_anime_aliases": {
     "anime-girl-genki": {
       "edge_voice": "zh-CN-XiaoxiaoNeural",
       "archetype": "anime_girl",
-      "rate_mult": 1.05,
-      "pitch_hz": 6,
+      "rate_mult": 1.04,
+      "pitch_hz": 2,
       "volume_pct": 2
     },
     "anime-girl-tsundere": {
       "edge_voice": "zh-CN-XiaoyiNeural",
       "archetype": "anime_girl",
-      "rate_mult": 1.06,
-      "pitch_hz": 5,
+      "rate_mult": 1.05,
+      "pitch_hz": 2,
       "volume_pct": 2
     },
     "anime-girl-healing": {
       "edge_voice": "zh-TW-HsiaoYuNeural",
       "archetype": "anime_girl",
       "rate_mult": 0.99,
-      "pitch_hz": 4,
+      "pitch_hz": 1,
       "volume_pct": 0
     },
     "anime-girl-cool": {
       "edge_voice": "zh-TW-HsiaoChenNeural",
       "archetype": "anime_girl",
       "rate_mult": 1.03,
-      "pitch_hz": 3,
+      "pitch_hz": 1,
       "volume_pct": 1
     },
     "anime-boy-sunny": {
       "edge_voice": "zh-CN-YunxiNeural",
       "archetype": "anime_boy",
-      "rate_mult": 1.05,
-      "pitch_hz": 5,
+      "rate_mult": 1.04,
+      "pitch_hz": 2,
       "volume_pct": 2
     },
     "anime-boy-rebel": {
       "edge_voice": "zh-CN-YunxiaNeural",
       "archetype": "anime_boy",
-      "rate_mult": 1.06,
-      "pitch_hz": -2,
+      "rate_mult": 1.05,
+      "pitch_hz": -1,
       "volume_pct": 2
     },
     "anime-boy-cool": {
       "edge_voice": "zh-CN-YunxiNeural",
       "archetype": "anime_boy",
       "rate_mult": 1.0,
-      "pitch_hz": 2,
+      "pitch_hz": 1,
       "volume_pct": 0
     }
   },

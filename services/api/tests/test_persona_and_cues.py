@@ -499,3 +499,132 @@ def test_student_answer_preempts_inflight_or_parked_confused_quick_action(isolat
 
             assert any(ev["type"] == "judge" and ev["data"].get("verdict") == "incorrect" for ev in post_events)
 
+
+def test_realizer_followup_cues_cover_rich_non_repeating_variety():
+    from app.teaching.realizer import _followup_cue_spec
+
+    # 1. Verify the expanded TEACH follow-up cycle produces >=6 distinct non-repeating gestures
+    gestures: list[str] = []
+    last_gesture: str | None = None
+    for idx in range(8):
+        spec = _followup_cue_spec(
+            "EXPLAIN",
+            say_index=idx,
+            ask_after=False,
+            has_board=True,
+            last_gesture=last_gesture,
+        )
+        gesture = spec["gesture"]
+        gestures.append(gesture)
+        last_gesture = gesture
+
+    assert len(gestures) == 8
+    assert all(a != b for a, b in zip(gestures, gestures[1:]))
+    assert len(set(gestures)) >= 6
+
+    # 2. Verify Realizer emits non-repeating cues across a multi-sentence beat
+    plain_gateway = _CaptureGateway([
+        "<board id=\"b1\" type=\"text\">Main condition</board>"
+        "<say>Sentence one introduces the setup clearly.</say>"
+        "<say>Sentence two unpacks the main condition.</say>"
+        "<say>Sentence three highlights a subtle edge case.</say>"
+    ])
+    events = _run_realizer(
+        Realizer(plain_gateway),
+        {"title": "Lesson", "style_id": "guided", "pace": "normal", "recent_board": []},
+        Decision("EXPLAIN", {}, None, {}),
+    )
+    cue_events = [e for e in events if e.type == "cue"]
+    beat_gestures = [c.data["gesture"] for c in cue_events]
+    assert len(beat_gestures) >= 3
+    assert all(a != b for a, b in zip(beat_gestures, beat_gestures[1:]))
+    assert len(set(beat_gestures)) >= 3
+
+
+class _MultiClauseStreamingGateway(BrowserHarnessGateway):
+    async def stream_text(self, role, system, messages, **options):
+        if role == "live":
+            yield (
+                '<board id="b1" type="text">Core formula</board>'
+                '<cue gesture="point_board" look="board" emotion="focused"/>'
+                '<say emotion="focused">'
+                'First we inspect the main condition written on the whiteboard right here. '
+                'Second we check how each factor transforms step by step in practice. '
+                'Third we verify why the denominator stays strictly positive throughout.'
+                '</say>'
+            )
+            return
+        async for chunk in super().stream_text(role, system, messages, **options):
+            yield chunk
+
+
+def test_live_split_speech_continuation_cues_and_word_timings(isolated_settings, monkeypatch):
+    from app.teaching import live as live_module
+    from app.teaching.live import _normalize_word_timings
+    from app.voice.tts.pipeline import EngineAudioChunk, SpeechEngine, TTSService, VoiceSpec
+
+    normalized = _normalize_word_timings([
+        {"offset_ms": 0, "duration_ms": 180, "text": "Hello"},
+        {"offsetMs": 200, "durationMs": 220, "text": "world"},
+        {"offset_ms": "bad"},
+    ])
+    assert normalized == [
+        {"offsetMs": 0.0, "durationMs": 180.0, "text": "Hello"},
+        {"offsetMs": 200.0, "durationMs": 220.0, "text": "world"},
+    ]
+
+    app = create_app(gateway_factory=_MultiClauseStreamingGateway, settings=isolated_settings)
+    container = app.dependency_overrides[get_container]()
+    seed_classroom(container, "split-cue", character_id="tutor-xuechuan")
+    room = "/api/v2/lessons/browser-split-cue-lesson"
+
+    async def _timed_synth(text, _voice):
+        yield EngineAudioChunk(
+            data=b"\x00\x00" * 480,
+            sample_rate_hz=24000,
+            word_timings=[{"offset_ms": 0, "duration_ms": 150, "text": text[:6]}],
+        )
+
+    timed_service = TTSService({
+        "edge": SpeechEngine(name="edge", format="pcm_s16le", sample_rate_hz=24000, synthesize=_timed_synth),
+    })
+
+    async def _fake_resolve_tts(_container, _character_id):
+        return timed_service, VoiceSpec(engine="edge", voice_id="zh-CN-XiaoyiNeural", rate=1.0, pitch=0)
+
+    monkeypatch.setattr(live_module, "resolve_tts", _fake_resolve_tts)
+
+    with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 51000)) as client:
+        container.vault.bootstrap()
+        owner = container.vault.issue_owner_token()
+        headers = {"Authorization": f"Bearer {owner}"}
+        ticket = client.post(f"{room}/ticket", headers=headers).json()["ticket"]
+        with client.websocket_connect(
+            f"{room}/live",
+            subprotocols=["companion-v1", f"ticket.{ticket}"],
+            headers={"Origin": "http://127.0.0.1:8000"},
+        ) as socket:
+            socket.send_json({"type": "lesson.control", "data": {"action": "resume", "audio": True}})
+            json_frames = []
+            for _ in range(50):
+                msg = socket.receive()
+                if "text" in msg and msg["text"]:
+                    import json as _json
+
+                    frame = _json.loads(msg["text"])
+                    json_frames.append(frame)
+                    if frame["type"] == "beat.end":
+                        break
+
+    say_previews = [f for f in json_frames if f["type"] == "say.preview"]
+    audio_frames = [f for f in json_frames if f["type"] == "audio"]
+    assert len(say_previews) >= 2
+    assert all(isinstance(sp["data"].get("cue"), dict) for sp in say_previews)
+    preview_gestures = [sp["data"]["cue"]["gesture"] for sp in say_previews]
+    assert all(a != b for a, b in zip(preview_gestures, preview_gestures[1:]))
+    assert any(
+        isinstance(af["data"].get("word_timings"), list) and len(af["data"]["word_timings"]) == 1
+        for af in audio_frames
+    )
+
+

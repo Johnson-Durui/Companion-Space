@@ -18,6 +18,24 @@ import type { TutorVideoBoxLabels } from "@companion-space/avatar-engine/video-b
 import type { Character } from "../../app/api";
 import t from "../../locales/zh-CN.json";
 
+const EPOCH_MS_THRESHOLD = 1_000_000_000_000;
+
+/**
+ * Normalize a word-timing start timestamp into wall-clock epoch ms (`Date.now()`).
+ * Accepts either epoch ms (>= 1e12) or a monotonic `performance.now()` timestamp.
+ */
+export function normalizeWordTimingStartMs(startAtMs?: number): number {
+  const nowEpoch = Date.now();
+  if (typeof startAtMs !== "number" || !Number.isFinite(startAtMs) || startAtMs <= 0) {
+    return nowEpoch;
+  }
+  if (startAtMs >= EPOCH_MS_THRESHOLD) {
+    return startAtMs;
+  }
+  const perfNow = typeof performance !== "undefined" ? performance.now() : startAtMs;
+  return nowEpoch - Math.max(0, perfNow - startAtMs);
+}
+
 export function toVideoAvatarConfig(
   character: Pick<Character, "id" | "name" | "appearance" | "video_avatar">,
   reducedMotion = false,
@@ -37,12 +55,23 @@ export function toVideoAvatarConfig(
   if (loopPackRaw?.clip_meta) {
     for (const [slot, meta] of Object.entries(loopPackRaw.clip_meta)) {
       if (!isCatalogClipSlot(slot) || !meta) continue;
+      const metaRec = meta as {
+        settle_ms?: number;
+        duration_ms?: number;
+        active_start_ms?: number;
+        active_end_ms?: number;
+      };
       clipMeta[slot] = {
-        settleMs: typeof meta.settle_ms === "number" ? meta.settle_ms : undefined,
-        durationMs: typeof meta.duration_ms === "number" ? meta.duration_ms : undefined,
+        settleMs: typeof metaRec.settle_ms === "number" ? metaRec.settle_ms : undefined,
+        durationMs: typeof metaRec.duration_ms === "number" ? metaRec.duration_ms : undefined,
+        activeStartMs:
+          typeof metaRec.active_start_ms === "number" ? metaRec.active_start_ms : undefined,
+        activeEndMs: typeof metaRec.active_end_ms === "number" ? metaRec.active_end_ms : undefined,
       };
     }
   }
+  const lipsyncRaw = (loopPackRaw as { lipsync_url?: string | null } | undefined)?.lipsync_url;
+  const lipsyncUrl = typeof lipsyncRaw === "string" && lipsyncRaw ? lipsyncRaw : null;
   const stills: Partial<Record<StillSlot, string>> = {};
   if (loopPackRaw?.stills) {
     for (const [stillKey, url] of Object.entries(loopPackRaw.stills)) {
@@ -77,6 +106,7 @@ export function toVideoAvatarConfig(
       clips,
       clipMeta,
       stills,
+      lipsyncUrl,
       media: loopPackRaw?.media
         ? {
             generator: loopPackRaw.media.generator,

@@ -10,7 +10,7 @@ import {
   type PointerEvent,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   IDLE_COMPANION_MS,
   oneShotToInstantAction,
@@ -21,11 +21,13 @@ import {
   verdictToOneShot,
 } from "@companion-space/avatar-engine/choreographer";
 import type {
+  AudioLipSyncFrame,
   DecodedSpeechChunk,
   InstantAction,
   OneShotKind,
   VideoAvatarTier,
   VideoDriverDegradedCode,
+  WordTiming,
 } from "@companion-space/avatar-engine/types";
 import { TutorVideoBox, type TutorVideoBoxHandle } from "@companion-space/avatar-engine/video-box";
 import "@companion-space/avatar-engine/video-box.css";
@@ -70,7 +72,7 @@ import {
 } from "../../audio";
 import t from "../../locales/zh-CN.json";
 import { Eye, Smartphone } from "../../ui/icons";
-import { toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
+import { normalizeWordTimingStartMs, toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
 import { createSidecarConnector } from "../characters/sidecar-connector";
 import { courseKeys } from "../courses/api";
 import {
@@ -257,6 +259,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const [micHelpOpen, setMicHelpOpen] = useState(false);
   const [micErrorKind, setMicErrorKind] = useState<MicrophoneErrorKind | null>(null);
   const [micInsecureNotice, setMicInsecureNotice] = useState(false);
+  const [dismissedFallback, setDismissedFallback] = useState("");
   const [pipCorner, setPipCorner] = useState<MobilePipCorner | null>(null);
   const [pipDragPos, setPipDragPos] = useState<{ x: number; y: number } | null>(null);
   const pipDragRef = useRef<{
@@ -347,6 +350,12 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const onSpeechChunk = useCallback((chunk: DecodedSpeechChunk) => {
     videoRef.current?.pushSpeechChunk(chunk);
   }, []);
+  const onAudioTelemetry = useCallback((frame: AudioLipSyncFrame) => {
+    videoRef.current?.pushAudioTelemetry?.(frame);
+  }, []);
+  const onWordTimings = useCallback((timings: WordTiming[], startAtMs?: number) => {
+    videoRef.current?.pushWordTimings?.(timings, normalizeWordTimingStartMs(startAtMs));
+  }, []);
   const triggerFastAction = useCallback((action: InstantAction, gen: number) => {
     lastActivityRef.current = Date.now();
     setQuietCompanion(false);
@@ -392,7 +401,15 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     return () => window.clearTimeout(timer);
   }, [burstSeq]);
 
-  const live = useClassroom(id, onSpeechLevel, onSpeechChunk, onJudgePreview);
+  const live = useClassroom(
+    id,
+    onSpeechLevel,
+    onSpeechChunk,
+    onJudgePreview,
+    undefined,
+    onAudioTelemetry,
+    onWordTimings,
+  );
   const liveEnded = Boolean(
     live.recap || live.room?.status === "done" || live.room?.status === "abandoned",
   );
@@ -586,6 +603,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     fatalError: Boolean(live.conflict || live.vaultLocked || (live.fatalError && !live.room)),
     recording,
     audioSpeaking: live.audioSpeaking,
+    speakingHold: live.speakingHold,
     audioBuffering: live.audioBuffering,
     audioMode: live.lastAudio,
     pendingSubmit,
@@ -600,17 +618,18 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     errorSeq: live.errorSeq,
   });
 
+  const effectivelySpeaking = live.audioSpeaking || live.speakingHold;
   const statusKey = phaseStatusKey(phase, quietCompanion);
   const statusLabel = copy[statusKey];
   const resolvedPose = resolvePhasePose(phase, {
     quietCompanion,
     instantAction: instantOverride?.action ?? null,
     classroom: live.classroom,
-    audioSpeaking: live.audioSpeaking,
+    audioSpeaking: effectivelySpeaking,
   });
   const sentenceSeq = live.classroom.avatar.gen * 1000 + live.classroom.avatar.seg;
   const resolvedSituation = phaseToSituation(phase, {
-    speaking: live.audioSpeaking,
+    speaking: effectivelySpeaking,
     hasBoardEvent: live.classroom.avatar.pose === "board_guiding",
     quietCompanion,
     typingRecently,
@@ -1203,7 +1222,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       (phase === "awaiting" || phase === "judging" || phase === "feedback" || phase === "listening"),
   );
   const textMode = !live.lastAudio;
-  const canInterrupt = live.speaking || live.audioSpeaking || live.audioBuffering;
+  const canInterrupt = live.speaking || live.audioSpeaking || live.speakingHold || live.audioBuffering;
 
   const handleBackClick = () => {
     if (phase === "lobby" || phase === "paused" || phase === "failed") {
@@ -1778,7 +1797,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
             statusLabel={statusLabel}
             caption={classroom.caption}
             captionVisible={live.lastAudio && showCaption}
-            showSoundBars={live.lastAudio && phase === "speaking"}
+            showSoundBars={live.lastAudio && live.audioSpeaking}
             stageMode
             labels={labels}
             sidecarConnector={sidecarConnector}
@@ -1921,6 +1940,31 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     </>
   );
 
+  const voiceFallbackBanner =
+    live.fallback && dismissedFallback !== live.fallback ? (
+      <div
+        role="status"
+        data-testid="voice-fallback-banner"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-warn/30 bg-warn-soft px-4 py-2 text-caption text-warn-text"
+      >
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <strong className="font-semibold">{copy.voiceDegradedTitle}</strong>
+          <span>{live.fallback}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            to="/settings/tutor"
+            className="inline-flex min-h-8 items-center rounded-md border border-warn/40 bg-surface-card px-2.5 text-caption font-medium text-fg-primary hover:bg-surface-sunken"
+          >
+            {copy.voiceFallbackSettings}
+          </Link>
+          <Button variant="ghost" size="sm" onClick={() => setDismissedFallback(live.fallback)}>
+            {copy.dismissNotice}
+          </Button>
+        </div>
+      </div>
+    ) : null;
+
   const micErrorBanner = micErrorKind ? (
     <div
       role="alert"
@@ -2018,6 +2062,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         </div>
       ) : null}
 
+      {voiceFallbackBanner}
       {micInsecureBanner}
       {micErrorBanner}
 

@@ -16,11 +16,20 @@ from app.providers.url_policy import is_local_endpoint
 from app.services.settings_store import get_setting, put_setting
 from app.voice.sherpa import ENGINE, MODEL_DOWNLOAD_BYTES, MODEL_LICENSE_URL
 from app.voice.stt import MAX_PCM_BYTES, STT_SETTING_KEY, SttEngine, VoiceTranscriber, get_stt_engine
-from app.voice.tts.engines import resolve_tts
+from app.voice.tts.engines import probe_voice_engines, resolve_tts
 
 router = APIRouter(prefix="/voice", dependencies=[Depends(require_owner)])
 Container = Annotated[ServiceContainer, Depends(get_container)]
-VoiceEngine = Literal["edge", "openai_compat", "elevenlabs", "local_neural", "gpt_sovits", "browser"]
+VoiceEngine = Literal[
+    "edge",
+    "openai_compat",
+    "gemini_tts",
+    "elevenlabs",
+    "local_neural",
+    "local_sherpa_tts",
+    "gpt_sovits",
+    "browser",
+]
 _VOICE_SETTINGS_KEY = "voice_settings"
 
 
@@ -106,6 +115,20 @@ class VoiceSpeakResult(BaseModel):
     audio_b64: str | None = None
     warning: str | None = None
     reason_code: str | None = None
+    word_timings: list[dict[str, object]] | None = None
+    degraded_from: str | None = None
+
+
+class VoiceEngineProbe(BaseModel):
+    engine: VoiceEngine
+    ready: bool
+    active_default: bool = False
+    detail: str = ""
+
+
+class VoiceEnginesStatus(BaseModel):
+    active_engine: str
+    engines: list[VoiceEngineProbe]
 
 
 def load_voice_settings(container: ServiceContainer) -> VoiceSettings:
@@ -191,6 +214,12 @@ def get_voice_status(container: Container) -> VoiceStatus:
     )
 
 
+@router.get("/engines", response_model=VoiceEnginesStatus)
+async def get_voice_engines(container: Container) -> VoiceEnginesStatus:
+    probed = await probe_voice_engines(container)
+    return VoiceEnginesStatus.model_validate(probed)
+
+
 async def synthesize_tutor_speech(
     container: ServiceContainer,
     *,
@@ -217,8 +246,17 @@ async def synthesize_tutor_speech(
         )
     service, voice = await resolve_tts(container, character.id)
     if voice_id:
+        target_engine = "edge" if voice.engine == "browser" else voice.engine
+        lowered_vid = voice_id.strip().lower()
+        if lowered_vid.startswith(("zh-", "en-", "anime-")):
+            target_engine = "edge"
+        elif (
+            lowered_vid.startswith(("zf_", "zm_", "kokoro_", "sherpa_", "ref_", "ref:"))
+            and "local_sherpa_tts" in service.engines
+        ):
+            target_engine = "local_sherpa_tts"
         voice = voice.__class__(
-            engine="edge" if voice.engine == "browser" else voice.engine,
+            engine=target_engine,
             voice_id=voice_id,
             model=voice.model,
             rate=voice.rate,
@@ -231,7 +269,10 @@ async def synthesize_tutor_speech(
         )
 
     audio = bytearray()
+    requested_engine = voice.engine
     engine = voice.engine
+    degraded_from: str | None = None
+    word_timings: list[dict[str, object]] = []
     audio_format: Literal["pcm_s16le", "mp3"] | None = None
     sample_rate = None
     warning = None
@@ -241,6 +282,8 @@ async def synthesize_tutor_speech(
                 engine = chunk.engine
                 if chunk.kind == "fallback":
                     warning = chunk.reason
+                    if degraded_from is None and requested_engine != "browser":
+                        degraded_from = requested_engine
                     if chunk.engine == "browser":
                         return VoiceSpeakResult(
                             kind="unavailable",
@@ -248,10 +291,15 @@ async def synthesize_tutor_speech(
                             engine="browser",
                             warning=warning,
                             reason_code="tts_unavailable",
+                            degraded_from=degraded_from,
                         )
                     continue
-                audio_format = chunk.format
-                sample_rate = chunk.sample_rate_hz
+                if chunk.format is not None:
+                    audio_format = chunk.format
+                if chunk.sample_rate_hz is not None:
+                    sample_rate = chunk.sample_rate_hz
+                if chunk.word_timings:
+                    word_timings.extend(chunk.word_timings)
                 if chunk.data:
                     audio.extend(chunk.data)
                 if len(audio) > 10 * 1024 * 1024:
@@ -260,6 +308,7 @@ async def synthesize_tutor_speech(
                         text=spoken_text,
                         engine=engine,
                         reason_code="tts_too_large",
+                        degraded_from=degraded_from,
                     )
     except Exception:
         return VoiceSpeakResult(
@@ -267,6 +316,7 @@ async def synthesize_tutor_speech(
             text=spoken_text,
             engine=engine,
             reason_code="tts_unavailable",
+            degraded_from=degraded_from or requested_engine,
         )
     if not audio or audio_format is None:
         return VoiceSpeakResult(
@@ -275,6 +325,7 @@ async def synthesize_tutor_speech(
             engine=engine,
             warning=warning,
             reason_code="tts_empty",
+            degraded_from=degraded_from,
         )
     return VoiceSpeakResult(
         kind="audio",
@@ -285,6 +336,8 @@ async def synthesize_tutor_speech(
         audio_b64=base64.b64encode(audio).decode("ascii"),
         warning=warning,
         reason_code=None,
+        word_timings=word_timings or None,
+        degraded_from=degraded_from,
     )
 
 

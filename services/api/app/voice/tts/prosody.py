@@ -39,19 +39,20 @@ _COMPANION_EMOTION_MAP: dict[ProsodyMood, CompanionEmotionTag] = {
 }
 _MOOD_MODULATION: dict[ProsodyMood, tuple[float, int, int]] = {
     "neutral": (1.0, 0, 0),
-    "warm": (1.03, 2, 1),
-    "cheerful": (1.05, 4, 3),
-    "gentle": (0.93, -1, -1),
-    "patient": (0.95, 0, 0),
-    "curious": (0.98, 2, 0),
+    "warm": (1.02, 1, 1),
+    "cheerful": (1.04, 2, 2),
+    "gentle": (0.94, -1, -1),
+    "patient": (0.96, 0, 0),
+    "curious": (0.99, 1, 0),
     "focused": (0.98, 0, 0),
 }
 _ARCHETYPE_TUNING: dict[str, tuple[float, int, int]] = {
-    "anime_girl": (1.03, 4, 1),
-    "anime_boy": (1.03, 3, 1),
-    "anime_youth": (1.03, 4, 1),
+    "anime_girl": (1.03, 2, 1),
+    "anime_boy": (1.03, 2, 1),
+    "anime_youth": (1.03, 2, 1),
 }
 _CADENCE_PITCH_WAVE = (1, 0, -1, 1)
+_MAX_PROSODY_PITCH_SHIFT_HZ = 2
 
 
 @dataclass(frozen=True)
@@ -210,8 +211,9 @@ def derive_prosody(
     elif segment_index > 0 and han_count >= 20:
         rate_mult *= 0.98
 
+    clamped_pitch_delta = max(-_MAX_PROSODY_PITCH_SHIFT_HZ, min(_MAX_PROSODY_PITCH_SHIFT_HZ, int(pitch_delta)))
     final_rate = _clamp_rate(base_rate * rate_mult)
-    final_pitch = _clamp_pitch(base_pitch + pitch_delta)
+    final_pitch = _clamp_pitch(base_pitch + clamped_pitch_delta)
     final_volume = _clamp_volume(volume_delta)
     return ProsodyProfile(
         mood=mood,

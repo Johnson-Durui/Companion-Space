@@ -485,6 +485,18 @@ describe("Frontend usability bug fixes", () => {
       previewBtn!.click();
     });
     await flush();
+    // Anti-silent-SAPI: tts_unavailable does NOT auto-invoke robotic browser speechSynthesis
+    expect(spoken).toHaveLength(0);
+    expect(host.querySelector('[data-testid="tutor-speech-status"]')?.textContent).toBe(t.speech.unavailable);
+    expect(host.querySelector('a[href="/settings/tutor"]')).not.toBeNull();
+
+    // User opts in via explicit browser-retry button -> invokes browser speech and displays browserFallback notice
+    const retryBrowserBtn = host.querySelector<HTMLButtonElement>('[data-testid="tutor-try-browser-speech"]');
+    expect(retryBrowserBtn).not.toBeNull();
+    await act(async () => {
+      retryBrowserBtn!.click();
+    });
+    await flush();
     expect(spoken).toHaveLength(1);
 
     await act(async () => {

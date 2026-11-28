@@ -13,12 +13,19 @@ by their respective license terms. Keep this notice with redistributed copies.
 
 ## Qwen3-TTS
 
-- Optional runtime model: `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice`
+- Optional runtime model: `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` (and optional zero-shot `Qwen/Qwen3-TTS-12Hz-0.6B-Base`)
 - Pinned revision: `85e237c12c027371202489a0ec509ded67b5e4b5`
 - Upstream: [QwenLM/Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)
 - License: Apache License 2.0.
 - Distribution: model weights are downloaded on first use and are not bundled
   with Companion Space release archives.
+
+## Local Offline Neural TTS (`sherpa-onnx` ZipVoice & Kokoro)
+
+- Optional runtime models (downloaded locally to the user's cache directory, never bundled with release archives):
+  - **ZipVoice Distill INT8 (`sherpa-onnx-zipvoice-distill-int8-zh-en-emilia`)**: Upstream [k2-fsa/ZipVoice](https://github.com/k2-fsa/ZipVoice) & [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), Apache License 2.0. Used for runtime zero-shot inference conditioning only; bundled MiniMax H3 voice references are never used for training or fine-tuning.
+  - **Vocos 24 kHz ONNX Vocoder (`vocos_24khz.onnx`)**: Upstream [charactr/vocos-mel-24khz](https://huggingface.co/charactr/vocos-mel-24khz), MIT License.
+  - **Kokoro v1.1-zh INT8 (`kokoro-int8-multi-lang-v1_1`)**: Upstream [hexgrad/Kokoro-82M-v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh), Apache License 2.0.
 
 ## Browser voice activity detection
 

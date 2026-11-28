@@ -87,6 +87,8 @@ class LocalNeuralTTSProvider(ProviderAdapter):
         speed: float = 1.0,
         sample_rate_hz: int = 24000,
         emotion: CompanionEmotion = "warm",
+        ref_audio_path: str | None = None,
+        prompt_text: str | None = None,
     ) -> AsyncIterator[bytes]:
         if not text.strip():
             raise ProviderConfigurationError(
@@ -117,7 +119,7 @@ class LocalNeuralTTSProvider(ProviderAdapter):
         async with self._client() as client:
             for segment in _split_text(text):
                 inference_id = str(uuid4())
-                payload = {
+                payload: dict[str, object] = {
                     "model": model,
                     "input": segment,
                     "voice": voice_id,
@@ -125,6 +127,10 @@ class LocalNeuralTTSProvider(ProviderAdapter):
                     "emotion": emotion,
                     "response_format": "pcm",
                 }
+                if ref_audio_path and ref_audio_path.strip():
+                    payload["ref_audio_path"] = ref_audio_path.strip()
+                if prompt_text and prompt_text.strip():
+                    payload["prompt_text"] = prompt_text.strip()
                 try:
                     async with client.stream(
                         "POST",
