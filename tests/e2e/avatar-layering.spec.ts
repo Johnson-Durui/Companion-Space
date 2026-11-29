@@ -1,5 +1,27 @@
 import { expect, test } from "@playwright/test";
 
+test("the short classroom crops the mouth overlay and tutor video together", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 585 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/lessons/browser-avatar-media-builtin-lesson");
+  const stage = page.getByTestId("lesson-stage");
+  await expect.poll(() => stage.evaluate((host) => {
+    const video = host.querySelector<HTMLVideoElement>('video[data-active="true"]');
+    const mouth = host.querySelector<HTMLCanvasElement>(".tvb-lipsync-canvas");
+    if (!video?.videoWidth || !mouth || video.videoWidth !== mouth.width || video.videoHeight !== mouth.height) {
+      return null;
+    }
+    // With object-fit: cover the scaled frame can extend past the viewport.
+    const cropTop = (layer: HTMLElement) => {
+      const scale = Math.max(layer.clientWidth / video.videoWidth, layer.clientHeight / video.videoHeight);
+      const overflow = video.videoHeight * scale - layer.clientHeight;
+      const [, y] = getComputedStyle(layer).objectPosition.split(" ");
+      return overflow * Number.parseFloat(y) / 100;
+    };
+    return Math.abs(cropTop(video) - cropTop(mouth));
+  })).toBeLessThan(0.5);
+});
+
 test("the classroom plays tutor video in front of the fallback portrait", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/lessons/browser-avatar-media-builtin-lesson");

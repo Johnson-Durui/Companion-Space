@@ -214,7 +214,8 @@ body:has(.cs-stage-shell) {
     height: 100%;
   }
   .cs-stage-left .tvb-anchor,
-  .cs-stage-left .tvb-video {
+  .cs-stage-left .tvb-video,
+  .cs-stage-left .tvb-lipsync-canvas {
     object-position: center 14%;
   }
 }
