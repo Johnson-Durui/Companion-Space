@@ -65,7 +65,15 @@
     "image_generator": "OpenAI Images 2.6",
     "video_generator": "MiniMax H3-Base (FL2VA, local ComfyUI)"
   },
-  "stills": {},
+  "stills": {
+    "caring": "stills/caring.webp",
+    "cheerful": "stills/cheerful.webp",
+    "curious": "stills/curious.webp",
+    "focused": "stills/focused.webp",
+    "playful": "stills/playful.webp",
+    "praise": "stills/praise.webp",
+    "thinking": "stills/thinking.webp"
+  },
   "canvas": {
     "width": 576,
     "height": 1024,

@@ -5,33 +5,33 @@
   "crossfade_ms": 180,
   "anchor": "anchor.webp",
   "clips": {
-    "idle_breathe": "clips/idle_breathe.webm",
-    "listen_nod": "clips/listen_nod.webm",
-    "speak_explain_a": "clips/speak_explain_a.webm",
-    "speak_explain_b": "clips/speak_explain_b.webm",
-    "think_chin": "clips/think_chin.webm",
-    "board_point": "clips/board_point.webm",
-    "react_praise": "clips/react_praise.webm",
-    "react_comfort": "clips/react_comfort.webm",
-    "greet_wave": "clips/greet_wave.webm",
-    "idle_glance": "clips/idle_glance.webm",
-    "prepare_notes": "clips/prepare_notes.webm",
-    "wait_gentle": "clips/wait_gentle.webm",
-    "board_glance": "clips/board_glance.webm",
-    "farewell_wave": "clips/farewell_wave.webm",
-    "idle_fidget": "clips/idle_fidget.webm",
-    "intro_voice": "clips/intro_voice.webm",
-    "listen_tilt": "clips/listen_tilt.webm",
-    "nod_yes": "clips/nod_yes.webm",
-    "react_celebrate": "clips/react_celebrate.webm",
-    "react_clap": "clips/react_clap.webm",
-    "react_encourage": "clips/react_encourage.webm",
-    "react_surprise": "clips/react_surprise.webm",
-    "read_answer": "clips/read_answer.webm",
-    "speak_board": "clips/speak_board.webm",
-    "speak_calm": "clips/speak_calm.webm",
-    "think_gaze": "clips/think_gaze.webm",
-    "hint_finger": "clips/hint_finger.webm"
+    "idle_breathe": "clips/idle_breathe.mp4",
+    "idle_glance": "clips/idle_glance.mp4",
+    "idle_fidget": "clips/idle_fidget.mp4",
+    "listen_nod": "clips/listen_nod.mp4",
+    "listen_tilt": "clips/listen_tilt.mp4",
+    "wait_gentle": "clips/wait_gentle.mp4",
+    "think_gaze": "clips/think_gaze.mp4",
+    "think_chin": "clips/think_chin.mp4",
+    "read_answer": "clips/read_answer.mp4",
+    "prepare_notes": "clips/prepare_notes.mp4",
+    "speak_calm": "clips/speak_calm.mp4",
+    "speak_explain_a": "clips/speak_explain_a.mp4",
+    "speak_explain_b": "clips/speak_explain_b.mp4",
+    "speak_board": "clips/speak_board.mp4",
+    "intro_voice": "clips/intro_voice.mp4",
+    "greet_wave": "clips/greet_wave.mp4",
+    "farewell_wave": "clips/farewell_wave.mp4",
+    "board_point": "clips/board_point.mp4",
+    "board_glance": "clips/board_glance.mp4",
+    "hint_finger": "clips/hint_finger.mp4",
+    "nod_yes": "clips/nod_yes.mp4",
+    "react_praise": "clips/react_praise.mp4",
+    "react_comfort": "clips/react_comfort.mp4",
+    "react_surprise": "clips/react_surprise.mp4",
+    "react_clap": "clips/react_clap.mp4",
+    "react_encourage": "clips/react_encourage.mp4",
+    "react_celebrate": "clips/react_celebrate.mp4"
   },
   "persona": {
     "relationship": "清新温暖的日常伴学老师，擅长鼓励引导与拆解易错点",
@@ -54,15 +54,15 @@
   "default_style_id": "guided",
   "license": {
     "author": "Companion Space (AI-generated)",
-    "terms": "Images: OpenAI Images 2.6 (Apache-2.0); Video clips: MiniMax H3 Community License (regional restrictions apply)",
-    "license_url": "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE",
+    "terms": "Images: OpenAI Images 2.6 (Apache-2.0); Video clips & viseme calibration: Google Flow Omni 1.2 Flash (Google AI Terms, AI-generated, D19-free)",
+    "license_url": null,
     "allow_redistribution": false
   },
   "media": {
-    "generator": "OpenAI Images 2.6 + MiniMax H3-Base (FL2VA)",
+    "generator": "OpenAI Images 2.6 + Google Flow Omni 1.2 Flash (720p Frames Loop)",
     "ai_generated": true,
     "image_generator": "OpenAI Images 2.6",
-    "video_generator": "MiniMax H3-Base (FL2VA, local ComfyUI)"
+    "video_generator": "Google Flow Omni 1.2 Flash (720x1280 @ 24fps, silent closed-mouth base)"
   },
   "stills": {
     "caring": "stills/caring.webp",
@@ -74,104 +74,109 @@
     "thinking": "stills/thinking.webp"
   },
   "canvas": {
-    "width": 576,
-    "height": 1024,
+    "width": 720,
+    "height": 1280,
     "fps": 24
   },
   "clip_meta": {
-    "board_glance": {
-      "duration_ms": 4000,
-      "settle_ms": 3833
-    },
-    "board_point": {
-      "duration_ms": 4125,
-      "settle_ms": 3958
-    },
-    "farewell_wave": {
-      "duration_ms": 3958,
-      "settle_ms": 3792
-    },
-    "greet_wave": {
-      "duration_ms": 4542,
-      "settle_ms": 4375
-    },
-    "hint_finger": {
-      "duration_ms": 4250,
-      "settle_ms": 4083
-    },
     "idle_breathe": {
-      "duration_ms": 6583
-    },
-    "idle_fidget": {
-      "duration_ms": 6583
+      "duration_ms": 5917
     },
     "idle_glance": {
-      "duration_ms": 6583
+      "duration_ms": 5917
     },
-    "intro_voice": {
-      "duration_ms": 6333,
-      "settle_ms": 6167
+    "idle_fidget": {
+      "duration_ms": 5917
     },
     "listen_nod": {
-      "duration_ms": 5167
+      "duration_ms": 4917
     },
     "listen_tilt": {
-      "duration_ms": 5167
-    },
-    "nod_yes": {
-      "duration_ms": 2958,
-      "settle_ms": 2792
-    },
-    "prepare_notes": {
-      "duration_ms": 8000
-    },
-    "react_celebrate": {
-      "duration_ms": 5000,
-      "settle_ms": 4833
-    },
-    "react_clap": {
-      "duration_ms": 4000,
-      "settle_ms": 3833
-    },
-    "react_comfort": {
-      "duration_ms": 4333,
-      "settle_ms": 4167
-    },
-    "react_encourage": {
-      "duration_ms": 4000,
-      "settle_ms": 3833
-    },
-    "react_praise": {
-      "duration_ms": 3792,
-      "settle_ms": 3625
-    },
-    "react_surprise": {
-      "duration_ms": 3750,
-      "settle_ms": 3583
-    },
-    "read_answer": {
-      "duration_ms": 5167
-    },
-    "speak_board": {
-      "duration_ms": 5875
-    },
-    "speak_calm": {
-      "duration_ms": 5167
-    },
-    "speak_explain_a": {
-      "duration_ms": 5167
-    },
-    "speak_explain_b": {
-      "duration_ms": 5875
-    },
-    "think_chin": {
-      "duration_ms": 5875
-    },
-    "think_gaze": {
-      "duration_ms": 5167
+      "duration_ms": 4917
     },
     "wait_gentle": {
-      "duration_ms": 6583
+      "duration_ms": 5917
+    },
+    "think_gaze": {
+      "duration_ms": 5000
+    },
+    "think_chin": {
+      "duration_ms": 5917
+    },
+    "read_answer": {
+      "duration_ms": 4917
+    },
+    "prepare_notes": {
+      "duration_ms": 5917
+    },
+    "speak_calm": {
+      "duration_ms": 5917,
+      "mouth_mode": "closed_base"
+    },
+    "speak_explain_a": {
+      "duration_ms": 5917,
+      "mouth_mode": "closed_base"
+    },
+    "speak_explain_b": {
+      "duration_ms": 5917,
+      "mouth_mode": "closed_base"
+    },
+    "speak_board": {
+      "duration_ms": 5917,
+      "mouth_mode": "closed_base"
+    },
+    "intro_voice": {
+      "duration_ms": 4917,
+      "settle_ms": 4750,
+      "mouth_mode": "closed_base"
+    },
+    "greet_wave": {
+      "duration_ms": 3917,
+      "settle_ms": 3750
+    },
+    "farewell_wave": {
+      "duration_ms": 3917,
+      "settle_ms": 3750
+    },
+    "board_point": {
+      "duration_ms": 3917,
+      "settle_ms": 3750
+    },
+    "board_glance": {
+      "duration_ms": 3917,
+      "settle_ms": 3750
+    },
+    "hint_finger": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "nod_yes": {
+      "duration_ms": 2917,
+      "settle_ms": 2750
+    },
+    "react_praise": {
+      "duration_ms": 3917,
+      "settle_ms": 3750
+    },
+    "react_comfort": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "react_surprise": {
+      "duration_ms": 3917,
+      "settle_ms": 3750
+    },
+    "react_clap": {
+      "duration_ms": 3917,
+      "settle_ms": 3750
+    },
+    "react_encourage": {
+      "duration_ms": 3917,
+      "settle_ms": 3750
+    },
+    "react_celebrate": {
+      "duration_ms": 3917,
+      "settle_ms": 3750
     }
   }
 }

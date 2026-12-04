@@ -1,0 +1,1419 @@
+{
+  "schema_version": 2,
+  "character_id": "tutor-xuechuan",
+  "name": "雪川",
+  "archetype": "anime_25d",
+  "canvas": {
+    "width": 1080,
+    "height": 1920
+  },
+  "rig_25d": {
+    "viewpoints": {
+      "front": {
+        "yaw_deg": 0.0,
+        "landmarks": {
+          "head_pivot": [
+            565,
+            965
+          ],
+          "neck_base": [
+            565,
+            1110
+          ],
+          "shoulder_l": [
+            225,
+            1140
+          ],
+          "shoulder_r": [
+            890,
+            1165
+          ],
+          "eye_l": [
+            441,
+            748
+          ],
+          "eye_r": [
+            648,
+            725
+          ],
+          "eye_box_l": [
+            116,
+            46
+          ],
+          "eye_box_r": [
+            120,
+            48
+          ],
+          "nose": [
+            560,
+            848
+          ],
+          "mouth": [
+            568,
+            912
+          ],
+          "chin": [
+            577,
+            1020
+          ],
+          "ear_l": [
+            350,
+            835
+          ],
+          "ear_r": [
+            752,
+            795
+          ]
+        },
+        "layers": {
+          "background": {
+            "src": "front/background.webp",
+            "z": -10,
+            "optional": true
+          },
+          "back_hair": {
+            "src": "front/back_hair.webp",
+            "bounds": [
+              184,
+              303,
+              689,
+              696
+            ],
+            "pivot": [
+              565,
+              740
+            ],
+            "parent": "head",
+            "z": 10,
+            "depth": -0.38,
+            "mesh": [
+              4,
+              4
+            ]
+          },
+          "body": {
+            "src": "front/body.webp",
+            "bounds": [
+              0,
+              1071,
+              1080,
+              849
+            ],
+            "pivot": [
+              560,
+              1520
+            ],
+            "parent": "root",
+            "z": 20,
+            "depth": -0.1,
+            "mesh": [
+              4,
+              4
+            ]
+          },
+          "arm_upper_l": {
+            "src": "front/arm_upper_l.webp",
+            "bounds": [
+              0,
+              1276,
+              260,
+              444
+            ],
+            "pivot": [
+              330,
+              1360
+            ],
+            "parent": "body",
+            "z": 22,
+            "depth": -0.05
+          },
+          "arm_forearm_l": {
+            "src": "front/arm_forearm_l.webp",
+            "bounds": [
+              0,
+              1616,
+              310,
+              304
+            ],
+            "pivot": [
+              370,
+              1600
+            ],
+            "parent": "arm_upper_l",
+            "z": 24,
+            "depth": 0.05
+          },
+          "hand_l": {
+            "src": "front/hand_l_relaxed.webp",
+            "variants": {
+              "relaxed": "front/hand_l_relaxed.webp",
+              "open": "front/hand_l_open.webp",
+              "point": "front/hand_l_point.webp"
+            },
+            "bounds": [
+              63,
+              1445,
+              618,
+              475
+            ],
+            "pivot": [
+              350,
+              1625
+            ],
+            "parent": "arm_forearm_l",
+            "z": 26,
+            "depth": 0.12
+          },
+          "arm_upper_r": {
+            "src": "front/arm_upper_r.webp",
+            "bounds": [
+              821,
+              1281,
+              259,
+              444
+            ],
+            "pivot": [
+              710,
+              1360
+            ],
+            "parent": "body",
+            "z": 22,
+            "depth": -0.05
+          },
+          "arm_forearm_r": {
+            "src": "front/arm_forearm_r.webp",
+            "bounds": [
+              771,
+              1621,
+              309,
+              299
+            ],
+            "pivot": [
+              670,
+              1600
+            ],
+            "parent": "arm_upper_r",
+            "z": 24,
+            "depth": 0.05
+          },
+          "hand_r": {
+            "src": "front/hand_r_relaxed.webp",
+            "variants": {
+              "relaxed": "front/hand_r_relaxed.webp",
+              "open": "front/hand_r_open.webp",
+              "point": "front/hand_r_point.webp"
+            },
+            "bounds": [
+              360,
+              1445,
+              614,
+              475
+            ],
+            "pivot": [
+              690,
+              1625
+            ],
+            "parent": "arm_forearm_r",
+            "z": 26,
+            "depth": 0.12
+          },
+          "neck": {
+            "src": "front/neck.webp",
+            "bounds": [
+              418,
+              881,
+              313,
+              418
+            ],
+            "pivot": [
+              565,
+              1110
+            ],
+            "parent": "body",
+            "z": 28,
+            "depth": -0.08,
+            "mesh": [
+              3,
+              4
+            ]
+          },
+          "collar": {
+            "src": "front/collar.webp",
+            "bounds": [
+              5,
+              972,
+              1075,
+              507
+            ],
+            "pivot": [
+              565,
+              1185
+            ],
+            "parent": "body",
+            "z": 32,
+            "depth": 0.06,
+            "mesh": [
+              4,
+              3
+            ]
+          },
+          "brooch": {
+            "src": "front/brooch.webp",
+            "bounds": [
+              768,
+              1194,
+              126,
+              158
+            ],
+            "pivot": [
+              834,
+              1266
+            ],
+            "parent": "collar",
+            "z": 35,
+            "depth": 0.1,
+            "optional": true
+          },
+          "ear_l": {
+            "src": "front/ear_l.webp",
+            "bounds": [
+              296,
+              761,
+              113,
+              132
+            ],
+            "pivot": [
+              350,
+              835
+            ],
+            "parent": "head",
+            "z": 38,
+            "depth": -0.18
+          },
+          "ear_r": {
+            "src": "front/ear_r.webp",
+            "bounds": [
+              700,
+              721,
+              103,
+              142
+            ],
+            "pivot": [
+              752,
+              795
+            ],
+            "parent": "head",
+            "z": 38,
+            "depth": -0.18
+          },
+          "face_base": {
+            "src": "front/face_base.webp",
+            "bounds": [
+              354,
+              465,
+              393,
+              561
+            ],
+            "pivot": [
+              565,
+              845
+            ],
+            "parent": "head",
+            "z": 40,
+            "depth": 0.0,
+            "mesh": [
+              6,
+              6
+            ]
+          },
+          "eye_sclera_l": {
+            "src": "front/eye_sclera_l.webp",
+            "bounds": [
+              391,
+              730,
+              101,
+              36
+            ],
+            "pivot": [
+              441,
+              748
+            ],
+            "parent": "face_base",
+            "z": 44,
+            "depth": 0.12
+          },
+          "pupil_l": {
+            "src": "front/pupil_l.webp",
+            "bounds": [
+              407,
+              722,
+              69,
+              57
+            ],
+            "pivot": [
+              441,
+              748
+            ],
+            "parent": "eye_sclera_l",
+            "z": 45,
+            "depth": 0.14,
+            "clipTo": "eye_sclera_l"
+          },
+          "eyelid_l": {
+            "src": "front/eyelid_l_open.webp",
+            "variants": {
+              "open": "front/eyelid_l_open.webp",
+              "half": "front/eyelid_l_half.webp",
+              "closed": "front/eyelid_l_closed.webp",
+              "happy": "front/eyelid_l_happy.webp",
+              "caring": "front/eyelid_l_caring.webp"
+            },
+            "bounds": [
+              360,
+              699,
+              163,
+              102
+            ],
+            "pivot": [
+              441,
+              748
+            ],
+            "parent": "face_base",
+            "z": 46,
+            "depth": 0.16
+          },
+          "eye_sclera_r": {
+            "src": "front/eye_sclera_r.webp",
+            "bounds": [
+              596,
+              707,
+              105,
+              37
+            ],
+            "pivot": [
+              648,
+              725
+            ],
+            "parent": "face_base",
+            "z": 44,
+            "depth": 0.12
+          },
+          "pupil_r": {
+            "src": "front/pupil_r.webp",
+            "bounds": [
+              613,
+              697,
+              71,
+              59
+            ],
+            "pivot": [
+              648,
+              725
+            ],
+            "parent": "eye_sclera_r",
+            "z": 45,
+            "depth": 0.14,
+            "clipTo": "eye_sclera_r"
+          },
+          "eyelid_r": {
+            "src": "front/eyelid_r_open.webp",
+            "variants": {
+              "open": "front/eyelid_r_open.webp",
+              "half": "front/eyelid_r_half.webp",
+              "closed": "front/eyelid_r_closed.webp",
+              "happy": "front/eyelid_r_happy.webp",
+              "caring": "front/eyelid_r_caring.webp"
+            },
+            "bounds": [
+              564,
+              675,
+              169,
+              104
+            ],
+            "pivot": [
+              648,
+              725
+            ],
+            "parent": "face_base",
+            "z": 46,
+            "depth": 0.16
+          },
+          "nose": {
+            "src": "front/nose.webp",
+            "bounds": [
+              534,
+              793,
+              57,
+              77
+            ],
+            "pivot": [
+              560,
+              848
+            ],
+            "parent": "face_base",
+            "z": 48,
+            "depth": 0.24
+          },
+          "mouth": {
+            "src": "front/mouth_closed.webp",
+            "variants": {
+              "closed": "front/mouth_closed.webp",
+              "aa": "front/mouth_aa.webp",
+              "ii": "front/mouth_ii.webp",
+              "uu": "front/mouth_uu.webp",
+              "ee": "front/mouth_ee.webp",
+              "oo": "front/mouth_oo.webp"
+            },
+            "bounds": [
+              492,
+              883,
+              153,
+              75
+            ],
+            "pivot": [
+              568,
+              912
+            ],
+            "parent": "face_base",
+            "z": 50,
+            "depth": 0.2
+          },
+          "brow_l": {
+            "src": "front/brow_l.webp",
+            "bounds": [
+              371,
+              670,
+              141,
+              42
+            ],
+            "pivot": [
+              442,
+              690
+            ],
+            "parent": "face_base",
+            "z": 52,
+            "depth": 0.18
+          },
+          "brow_r": {
+            "src": "front/brow_r.webp",
+            "bounds": [
+              571,
+              643,
+              141,
+              51
+            ],
+            "pivot": [
+              642,
+              668
+            ],
+            "parent": "face_base",
+            "z": 52,
+            "depth": 0.18
+          },
+          "front_hair_l": {
+            "src": "front/front_hair_l.webp",
+            "bounds": [
+              253,
+              314,
+              278,
+              482
+            ],
+            "pivot": [
+              392,
+              480
+            ],
+            "parent": "head",
+            "z": 60,
+            "depth": 0.28,
+            "mesh": [
+              3,
+              4
+            ]
+          },
+          "front_hair_r": {
+            "src": "front/front_hair_r.webp",
+            "bounds": [
+              558,
+              314,
+              278,
+              482
+            ],
+            "pivot": [
+              696,
+              480
+            ],
+            "parent": "head",
+            "z": 60,
+            "depth": 0.28,
+            "mesh": [
+              3,
+              4
+            ]
+          },
+          "front_hair_c": {
+            "src": "front/front_hair_c.webp",
+            "bounds": [
+              457,
+              314,
+              164,
+              471
+            ],
+            "pivot": [
+              544,
+              480
+            ],
+            "parent": "head",
+            "z": 64,
+            "depth": 0.34,
+            "mesh": [
+              4,
+              4
+            ]
+          }
+        }
+      },
+      "left": {
+        "yaw_deg": -30.0,
+        "landmarks": {
+          "head_pivot": [
+            555,
+            962
+          ],
+          "neck_base": [
+            565,
+            1110
+          ],
+          "shoulder_l": [
+            220,
+            1140
+          ],
+          "shoulder_r": [
+            885,
+            1165
+          ],
+          "eye_l": [
+            375,
+            742
+          ],
+          "eye_r": [
+            558,
+            716
+          ],
+          "eye_box_l": [
+            82,
+            44
+          ],
+          "eye_box_r": [
+            124,
+            48
+          ],
+          "nose": [
+            450,
+            830
+          ],
+          "mouth": [
+            488,
+            905
+          ],
+          "chin": [
+            504,
+            1010
+          ],
+          "ear_l": [
+            315,
+            795
+          ],
+          "ear_r": [
+            752,
+            765
+          ]
+        },
+        "layers": {
+          "back_hair": {
+            "src": "left/back_hair.webp",
+            "bounds": [
+              175,
+              297,
+              742,
+              702
+            ],
+            "pivot": [
+              555,
+              740
+            ],
+            "parent": "head",
+            "z": 10,
+            "depth": -0.38,
+            "mesh": [
+              4,
+              4
+            ]
+          },
+          "neck": {
+            "src": "left/neck.webp",
+            "bounds": [
+              428,
+              868,
+              309,
+              431
+            ],
+            "pivot": [
+              565,
+              1110
+            ],
+            "parent": "body",
+            "z": 28,
+            "depth": -0.08,
+            "mesh": [
+              3,
+              4
+            ]
+          },
+          "ear_l": {
+            "src": "left/ear_l.webp",
+            "bounds": [
+              288,
+              746,
+              63,
+              101
+            ],
+            "pivot": [
+              315,
+              795
+            ],
+            "parent": "head",
+            "z": 38,
+            "depth": -0.18
+          },
+          "ear_r": {
+            "src": "left/ear_r.webp",
+            "bounds": [
+              690,
+              678,
+              115,
+              169
+            ],
+            "pivot": [
+              752,
+              765
+            ],
+            "parent": "head",
+            "z": 38,
+            "depth": -0.18
+          },
+          "face_base": {
+            "src": "left/face_base.webp",
+            "bounds": [
+              320,
+              465,
+              409,
+              551
+            ],
+            "pivot": [
+              555,
+              845
+            ],
+            "parent": "head",
+            "z": 40,
+            "depth": 0.0,
+            "mesh": [
+              6,
+              6
+            ]
+          },
+          "eye_sclera_l": {
+            "src": "left/eye_sclera_l.webp",
+            "bounds": [
+              339,
+              725,
+              73,
+              34
+            ],
+            "pivot": [
+              375,
+              742
+            ],
+            "parent": "face_base",
+            "z": 44,
+            "depth": 0.12
+          },
+          "pupil_l": {
+            "src": "left/pupil_l.webp",
+            "bounds": [
+              348,
+              717,
+              55,
+              55
+            ],
+            "pivot": [
+              375,
+              742
+            ],
+            "parent": "eye_sclera_l",
+            "z": 45,
+            "depth": 0.14,
+            "clipTo": "eye_sclera_l"
+          },
+          "eyelid_l": {
+            "src": "left/eyelid_l_open.webp",
+            "variants": {
+              "open": "left/eyelid_l_open.webp",
+              "half": "left/eyelid_l_half.webp",
+              "closed": "left/eyelid_l_closed.webp",
+              "happy": "left/eyelid_l_happy.webp",
+              "caring": "left/eyelid_l_caring.webp"
+            },
+            "bounds": [
+              313,
+              695,
+              124,
+              97
+            ],
+            "pivot": [
+              375,
+              742
+            ],
+            "parent": "face_base",
+            "z": 46,
+            "depth": 0.16
+          },
+          "eye_sclera_r": {
+            "src": "left/eye_sclera_r.webp",
+            "bounds": [
+              505,
+              697,
+              107,
+              38
+            ],
+            "pivot": [
+              558,
+              716
+            ],
+            "parent": "face_base",
+            "z": 44,
+            "depth": 0.12
+          },
+          "pupil_r": {
+            "src": "left/pupil_r.webp",
+            "bounds": [
+              522,
+              689,
+              73,
+              59
+            ],
+            "pivot": [
+              558,
+              716
+            ],
+            "parent": "eye_sclera_r",
+            "z": 45,
+            "depth": 0.14,
+            "clipTo": "eye_sclera_r"
+          },
+          "eyelid_r": {
+            "src": "left/eyelid_r_open.webp",
+            "variants": {
+              "open": "left/eyelid_r_open.webp",
+              "half": "left/eyelid_r_half.webp",
+              "closed": "left/eyelid_r_closed.webp",
+              "happy": "left/eyelid_r_happy.webp",
+              "caring": "left/eyelid_r_caring.webp"
+            },
+            "bounds": [
+              472,
+              665,
+              172,
+              106
+            ],
+            "pivot": [
+              558,
+              716
+            ],
+            "parent": "face_base",
+            "z": 46,
+            "depth": 0.16
+          },
+          "nose": {
+            "src": "left/nose.webp",
+            "bounds": [
+              422,
+              782,
+              63,
+              83
+            ],
+            "pivot": [
+              450,
+              830
+            ],
+            "parent": "face_base",
+            "z": 48,
+            "depth": 0.24
+          },
+          "mouth": {
+            "src": "left/mouth_closed.webp",
+            "variants": {
+              "closed": "left/mouth_closed.webp",
+              "aa": "left/mouth_aa.webp",
+              "ii": "left/mouth_ii.webp",
+              "uu": "left/mouth_uu.webp",
+              "ee": "left/mouth_ee.webp",
+              "oo": "left/mouth_oo.webp"
+            },
+            "bounds": [
+              426,
+              876,
+              125,
+              75
+            ],
+            "pivot": [
+              488,
+              905
+            ],
+            "parent": "face_base",
+            "z": 50,
+            "depth": 0.2
+          },
+          "brow_l": {
+            "src": "left/brow_l.webp",
+            "bounds": [
+              325,
+              673,
+              97,
+              39
+            ],
+            "pivot": [
+              374,
+              692
+            ],
+            "parent": "face_base",
+            "z": 52,
+            "depth": 0.18
+          },
+          "brow_r": {
+            "src": "left/brow_r.webp",
+            "bounds": [
+              477,
+              640,
+              149,
+              58
+            ],
+            "pivot": [
+              552,
+              664
+            ],
+            "parent": "face_base",
+            "z": 52,
+            "depth": 0.18
+          },
+          "front_hair_l": {
+            "src": "left/front_hair_l.webp",
+            "bounds": [
+              180,
+              314,
+              271,
+              461
+            ],
+            "pivot": [
+              312,
+              480
+            ],
+            "parent": "head",
+            "z": 60,
+            "depth": 0.28,
+            "mesh": [
+              3,
+              4
+            ]
+          },
+          "front_hair_r": {
+            "src": "left/front_hair_r.webp",
+            "bounds": [
+              462,
+              316,
+              286,
+              473
+            ],
+            "pivot": [
+              600,
+              480
+            ],
+            "parent": "head",
+            "z": 60,
+            "depth": 0.28,
+            "mesh": [
+              3,
+              4
+            ]
+          },
+          "front_hair_c": {
+            "src": "left/front_hair_c.webp",
+            "bounds": [
+              367,
+              314,
+              168,
+              475
+            ],
+            "pivot": [
+              456,
+              480
+            ],
+            "parent": "head",
+            "z": 64,
+            "depth": 0.34,
+            "mesh": [
+              4,
+              4
+            ]
+          }
+        }
+      },
+      "right": {
+        "yaw_deg": 30.0,
+        "landmarks": {
+          "head_pivot": [
+            565,
+            962
+          ],
+          "neck_base": [
+            565,
+            1110
+          ],
+          "shoulder_l": [
+            230,
+            1140
+          ],
+          "shoulder_r": [
+            895,
+            1165
+          ],
+          "eye_l": [
+            530,
+            736
+          ],
+          "eye_r": [
+            712,
+            720
+          ],
+          "eye_box_l": [
+            124,
+            48
+          ],
+          "eye_box_r": [
+            84,
+            44
+          ],
+          "nose": [
+            668,
+            835
+          ],
+          "mouth": [
+            642,
+            902
+          ],
+          "chin": [
+            638,
+            1008
+          ],
+          "ear_l": [
+            348,
+            800
+          ],
+          "ear_r": [
+            765,
+            775
+          ]
+        },
+        "layers": {
+          "back_hair": {
+            "src": "right/back_hair.webp",
+            "bounds": [
+              131,
+              302,
+              735,
+              697
+            ],
+            "pivot": [
+              565,
+              740
+            ],
+            "parent": "head",
+            "z": 10,
+            "depth": -0.38,
+            "mesh": [
+              4,
+              4
+            ]
+          },
+          "neck": {
+            "src": "right/neck.webp",
+            "bounds": [
+              408,
+              868,
+              315,
+              431
+            ],
+            "pivot": [
+              565,
+              1110
+            ],
+            "parent": "body",
+            "z": 28,
+            "depth": -0.08,
+            "mesh": [
+              3,
+              4
+            ]
+          },
+          "ear_l": {
+            "src": "right/ear_l.webp",
+            "bounds": [
+              296,
+              716,
+              123,
+              157
+            ],
+            "pivot": [
+              348,
+              800
+            ],
+            "parent": "head",
+            "z": 38,
+            "depth": -0.18
+          },
+          "ear_r": {
+            "src": "right/ear_r.webp",
+            "bounds": [
+              738,
+              736,
+              50,
+              92
+            ],
+            "pivot": [
+              765,
+              775
+            ],
+            "parent": "head",
+            "z": 38,
+            "depth": -0.18
+          },
+          "face_base": {
+            "src": "right/face_base.webp",
+            "bounds": [
+              390,
+              465,
+              387,
+              549
+            ],
+            "pivot": [
+              565,
+              845
+            ],
+            "parent": "head",
+            "z": 40,
+            "depth": 0.0,
+            "mesh": [
+              6,
+              6
+            ]
+          },
+          "eye_sclera_l": {
+            "src": "right/eye_sclera_l.webp",
+            "bounds": [
+              477,
+              717,
+              107,
+              38
+            ],
+            "pivot": [
+              530,
+              736
+            ],
+            "parent": "face_base",
+            "z": 44,
+            "depth": 0.12
+          },
+          "pupil_l": {
+            "src": "right/pupil_l.webp",
+            "bounds": [
+              494,
+              709,
+              73,
+              59
+            ],
+            "pivot": [
+              530,
+              736
+            ],
+            "parent": "eye_sclera_l",
+            "z": 45,
+            "depth": 0.14,
+            "clipTo": "eye_sclera_l"
+          },
+          "eyelid_l": {
+            "src": "right/eyelid_l_open.webp",
+            "variants": {
+              "open": "right/eyelid_l_open.webp",
+              "half": "right/eyelid_l_half.webp",
+              "closed": "right/eyelid_l_closed.webp",
+              "happy": "right/eyelid_l_happy.webp",
+              "caring": "right/eyelid_l_caring.webp"
+            },
+            "bounds": [
+              444,
+              685,
+              172,
+              106
+            ],
+            "pivot": [
+              530,
+              736
+            ],
+            "parent": "face_base",
+            "z": 46,
+            "depth": 0.16
+          },
+          "eye_sclera_r": {
+            "src": "right/eye_sclera_r.webp",
+            "bounds": [
+              675,
+              703,
+              75,
+              34
+            ],
+            "pivot": [
+              712,
+              720
+            ],
+            "parent": "face_base",
+            "z": 44,
+            "depth": 0.12
+          },
+          "pupil_r": {
+            "src": "right/pupil_r.webp",
+            "bounds": [
+              685,
+              695,
+              55,
+              55
+            ],
+            "pivot": [
+              712,
+              720
+            ],
+            "parent": "eye_sclera_r",
+            "z": 45,
+            "depth": 0.14,
+            "clipTo": "eye_sclera_r"
+          },
+          "eyelid_r": {
+            "src": "right/eyelid_r_open.webp",
+            "variants": {
+              "open": "right/eyelid_r_open.webp",
+              "half": "right/eyelid_r_half.webp",
+              "closed": "right/eyelid_r_closed.webp",
+              "happy": "right/eyelid_r_happy.webp",
+              "caring": "right/eyelid_r_caring.webp"
+            },
+            "bounds": [
+              649,
+              673,
+              127,
+              97
+            ],
+            "pivot": [
+              712,
+              720
+            ],
+            "parent": "face_base",
+            "z": 46,
+            "depth": 0.16
+          },
+          "nose": {
+            "src": "right/nose.webp",
+            "bounds": [
+              636,
+              782,
+              63,
+              85
+            ],
+            "pivot": [
+              668,
+              835
+            ],
+            "parent": "face_base",
+            "z": 48,
+            "depth": 0.24
+          },
+          "mouth": {
+            "src": "right/mouth_closed.webp",
+            "variants": {
+              "closed": "right/mouth_closed.webp",
+              "aa": "right/mouth_aa.webp",
+              "ii": "right/mouth_ii.webp",
+              "uu": "right/mouth_uu.webp",
+              "ee": "right/mouth_ee.webp",
+              "oo": "right/mouth_oo.webp"
+            },
+            "bounds": [
+              580,
+              874,
+              125,
+              73
+            ],
+            "pivot": [
+              642,
+              902
+            ],
+            "parent": "face_base",
+            "z": 50,
+            "depth": 0.2
+          },
+          "brow_l": {
+            "src": "right/brow_l.webp",
+            "bounds": [
+              459,
+              663,
+              143,
+              45
+            ],
+            "pivot": [
+              532,
+              684
+            ],
+            "parent": "face_base",
+            "z": 52,
+            "depth": 0.18
+          },
+          "brow_r": {
+            "src": "right/brow_r.webp",
+            "bounds": [
+              669,
+              651,
+              93,
+              43
+            ],
+            "pivot": [
+              714,
+              672
+            ],
+            "parent": "face_base",
+            "z": 52,
+            "depth": 0.18
+          },
+          "front_hair_l": {
+            "src": "right/front_hair_l.webp",
+            "bounds": [
+              331,
+              322,
+              290,
+              467
+            ],
+            "pivot": [
+              482,
+              480
+            ],
+            "parent": "head",
+            "z": 60,
+            "depth": 0.28,
+            "mesh": [
+              3,
+              4
+            ]
+          },
+          "front_hair_r": {
+            "src": "right/front_hair_r.webp",
+            "bounds": [
+              624,
+              329,
+              227,
+              460
+            ],
+            "pivot": [
+              762,
+              480
+            ],
+            "parent": "head",
+            "z": 60,
+            "depth": 0.28,
+            "mesh": [
+              3,
+              4
+            ]
+          },
+          "front_hair_c": {
+            "src": "right/front_hair_c.webp",
+            "bounds": [
+              538,
+              322,
+              159,
+              467
+            ],
+            "pivot": [
+              622,
+              480
+            ],
+            "parent": "head",
+            "z": 64,
+            "depth": 0.34,
+            "mesh": [
+              4,
+              4
+            ]
+          }
+        }
+      }
+    },
+    "physics": {
+      "gaze_lead_ms": 115,
+      "head_follow_hz": 5.5,
+      "shoulder_yaw_ratio": 0.28,
+      "max_yaw_deg": 32,
+      "max_pitch_deg": 15,
+      "max_roll_deg": 10,
+      "far_eye_foreshorten": 0.72,
+      "parallax_px_per_30deg": 36,
+      "view_blend_range_deg": [
+        14,
+        20
+      ],
+      "pupil_max_offset_px": [
+        13,
+        8
+      ],
+      "arm_reach_x": [
+        0.15,
+        1.0
+      ],
+      "arm_reach_y": [
+        -0.55,
+        0.55
+      ]
+    }
+  },
+  "layers": [],
+  "motion": {
+    "breathe_hz": 0.24,
+    "breathe_amp": 0.01,
+    "blink_interval_s": [
+      2.8,
+      5.8
+    ],
+    "squash_max": 0.025,
+    "bounce_px": 6
+  },
+  "actions": {},
+  "stills": {
+    "caring": "../stills/caring.webp",
+    "cheerful": "../stills/cheerful.webp",
+    "curious": "../stills/curious.webp",
+    "focused": "../stills/focused.webp",
+    "playful": "../stills/playful.webp",
+    "praise": "../stills/praise.webp",
+    "thinking": "../stills/thinking.webp"
+  },
+  "media": {
+    "generator": "OpenAI Images 2.6 + Companion Space 2.5D Rig Pipeline (Apache-2.0)",
+    "ai_generated": true,
+    "license": "Apache-2.0 (allow_redistribution: true; zero MiniMax-derived assets)"
+  }
+}

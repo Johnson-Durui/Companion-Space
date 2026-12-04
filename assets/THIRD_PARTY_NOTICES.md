@@ -101,36 +101,40 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Original Six Anime Tutor Anchor Portraits & Expression Stills (2026-11-19 / 2026-11-22)
+## Original Twelve Anime Tutor Anchor Portraits & OpenAI Expression Stills (2026-11-19 – 2026-11-26)
 
-- Bundled files (`1080×1920` 9:16 vertical WebP anchors and expression stills under `assets/avatars/portraits/*.webp` and `assets/avatars/packs/tutor-*/stills/*.webp`):
-  - `assets/avatars/portraits/xuechuan.webp` (雪川)
-    (`633f82353aba238e6ea008d5e207fc7f8a6de55363cd23e57d939673c143c386`)
-  - `assets/avatars/portraits/shenyan.webp` (沈砚)
-    (`cbfa2434b3147c47855f1bcdfd894daeff8f3b4409400258273c61e467f24a7c`)
-  - `assets/avatars/portraits/lanyue.webp` (岚玥)
-    (`729191e6bd5c9863c28e8b122600d310b0168612b5a3c670b987df423c222f06`)
-  - `assets/avatars/portraits/chutang.webp` (初棠)
-    (`ba9c6805ec1e48f7440009e049f9b65563eefa3752fa509562da493b63569939`)
-  - `assets/avatars/portraits/qingheng.webp` (青衡)
-    (`c5dd39e6b7fafc198f4a52d6b83d7f055e074e6122d4a9fb42716398485b1678`)
-  - `assets/avatars/portraits/lanyin.webp` (澜音)
-    (`2608f99ec48b5003cefae6362eef7c196184cd1fcf0c8e553f17b9dff670afd8`)
+- Bundled files (`1080×1920` 9:16 vertical WebP anchors under `assets/avatars/portraits/*.webp` and OpenAI-generated expression stills for tutors 01–06 under `assets/avatars/packs/tutor-*/stills/*.webp`):
+  - Tutors 01–06: `xuechuan.webp` (雪川), `shenyan.webp` (沈砚), `lanyue.webp` (岚玥), `chutang.webp` (初棠), `qingheng.webp` (青衡), `lanyin.webp` (澜音) plus 42 expression stills.
+  - Tutors 07–12: `lingyao.webp` (凌曜), `xiaxingye.webp` (夏星野), `guqingyan.webp` (顾清晏), `tangling.webp` (唐零), `lumian.webp` (鹿眠), `sufeiyu.webp` (苏绯羽).
 - Author: Companion Space project owner.
 - Provenance: **AI-generated** original artwork created specifically for Companion Space using **OpenAI Images 2.6** (do not represent as human-painted). None of the images copy a third-party franchise, celebrity, or mascot.
-- License: OpenAI's terms assign output rights to the creator; the project owner distributes these portrait and expression still images under Apache License 2.0.
+- License: OpenAI's terms assign output rights to the creator; the project owner distributes these anchor portrait and OpenAI expression still images under Apache License 2.0.
 - Runtime boundary: these are 9:16 2D anime anchor portraits and expression stills (Tier 0) and base frames for `.tutorpack` loop packs (Tier 1) and optional local GPU sidecar drivers (Tier 2); they do not include Cubism Live2D runtimes.
 
-## Six Anime Tutor Tier 1 Video Loop Packs & Voice References (MiniMax H3-Base, Regional Restrictions Apply)
+## Four Anime Tutor 720p Flow HD Video Loop Packs & Viseme Atlases (Google Flow Omni 1.2 Flash, 2026-12-04)
 
-- Files (`assets/avatars/packs/tutor-*/clips/*.webm` and `assets/avatars/voices/*-ref-24k.wav`):
-  - Silent VP9 `.webm` motion clips (`576×1024`, 24 fps, single keyframe) and 6 normalized 24 kHz dry voice reference WAVs (`assets/avatars/voices/`).
-- Provenance: **AI-generated** locally by the project owner from the six anchor portraits using locally hosted **MiniMax H3-Base** (`H3-Base-FL2VA`) open weights.
+- Files (`assets/avatars/packs/tutor-{xuechuan,shenyan,lanyue,chutang}/clips/*.mp4`, `mouth_atlas.webp`, plus compact 432×768 preview loops and atlases bundled inside `docs/demo/assets/avatars/` for the interactive demo):
+  - 108 silent H.264 `.mp4` closed-mouth motion clips (`720×1280`, 24 fps, `yuv420p`, `mouth_mode: "closed_base"`) and 4 art-matched 720p `mouth_atlas.webp` viseme strips.
+- Provenance: **AI-generated** from the four original Companion Space anchor portraits using **Google Flow Omni 1.2 Flash** (720p Frames Loop & viseme calibration clips).
+- License & Restrictions: **NOT Apache-2.0**. Governed by **Google AI Terms**; marked `allow_redistribution: false` (disclose AI-generated; D19-free) in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Excluded automatically when building Apache-2.0 static-portrait portable releases with `scripts/build-portable.ps1 -ExcludeVideoClips`.
+
+## Eight Anime Tutor 576p Video Loop Packs & Twelve Voice References (MiniMax H3-Base, Regional Restrictions Apply)
+
+- Files (`assets/avatars/packs/tutor-{qingheng,lanyin,lingyao,xiaxingye,guqingyan,tangling,lumian,sufeiyu}/clips/*.webm`, derived expression stills for tutors 07–12 under `stills/*.webp`, and 12 normalized 24 kHz dry voice reference WAVs under `assets/avatars/voices/*-ref-24k.wav`):
+  - Silent VP9 `.webm` motion clips (`576×1024`, 24 fps, single keyframe; plus optional `intro_voice` VP9+Opus clips) and 12 normalized 24 kHz dry voice reference WAVs (`assets/avatars/voices/`).
+- Provenance: **AI-generated** locally by the project owner from the original anchor portraits using locally hosted **MiniMax H3-Base** (`H3-Base-FL2VA`) open weights.
 - License & Restrictions: **NOT Apache-2.0**. Governed by the **MiniMax H3 Community License Agreement (2026-08-02)** (`https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE`):
   - **Regional restriction (Section V.4)**: Excluded territories include the European Union, United Kingdom, South Korea, and United States; outputs may not be used, copied, modified, distributed, or displayed outside permitted territories.
-  - **No model training (Section V.3)**: Outputs (including the 6 voice reference WAVs) must **not** be used to train, fine-tune, or improve any other AI or speech model.
+  - **No model training (Section V.3)**: Outputs (including all 12 voice reference WAVs) must **not** be used to train, fine-tune, or improve any other AI or speech model.
   - **Machine-generated disclosure (Exhibit A §12)**: Public distribution must clearly identify the media as AI/machine-generated.
-  - **Redistribution flag**: Marked `allow_redistribution: false` in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Release packaging supports `-ExcludeVideoClips` (`scripts/build-portable.ps1`) to omit all MiniMax H3 video clips and voice references cleanly while running built-in tutors on static portraits + OpenAI expression stills (and loading optional local clip packs from `<data_dir>/avatar_packs/<tutor-id>/`).
+  - **Redistribution flag**: Marked `allow_redistribution: false` in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Release packaging supports `-ExcludeVideoClips` (`scripts/build-portable.ps1`) to omit all restricted video clips, voice references, and derived stills cleanly while running built-in tutors on Apache-2.0 portraits, stills, and layered puppets (plus optional local clip packs auto-discovered from `<data_dir>/avatar_packs/<tutor-id>/`).
+
+## Four Original Layered Puppets & Experimental 2.5D Rig (Apache-2.0)
+
+- Files:
+  - Layered puppet packs (`assets/avatars/packs/tutor-{panda,rabbit,hero,robot}/`): original 13-layer puppet assets (`puppet.json`, layers, and 7 expression stills per tutor; each pack < 0.65 MB; originality checklists in `tools/puppet/originality-checklists.md`).
+  - Experimental 2.5D rig (`assets/avatars/packs/tutor-xuechuan/rig25d/`): layered parts derived from the Apache-2.0 `tutor-xuechuan` anchor portrait.
+- License: Distributed under Apache License 2.0 (`allow_redistribution: true`).
 
 ## Fonts
 
