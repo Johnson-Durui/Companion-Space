@@ -7,16 +7,28 @@ param(
     [string]$TlsCert = '',
     [string]$TlsKey = '',
     [switch]$NoBrowser,
+    [ValidateSet('Online', 'Offline')][string]$Mode,
+    [switch]$NoLocalTts,
     [switch]$Reinstall
 )
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+if ($Mode) {
+    $env:COMPANION_OFFLINE = if ($Mode -eq 'Offline') { '1' } else { '0' }
+}
+$offline = $env:COMPANION_OFFLINE -match '^(?i:1|true|yes|on)$'
+if ($offline) {
+    $env:HF_HUB_OFFLINE = '1'
+    $env:TRANSFORMERS_OFFLINE = '1'
+    $env:OLLAMA_NO_CLOUD = '1'
+}
 $uv = Get-Command uv.exe -ErrorAction SilentlyContinue
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
 $versionCheck = 'import sys; sys.exit(sys.version_info < (3, 12))'
 
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
+    if ($offline) { throw 'Prepare the application environment in Online mode before starting Offline mode.' }
     $interpreter = $null
     $candidates = @(
         @{ Name = 'py.exe'; Arguments = @('-3') }
@@ -73,7 +85,12 @@ if (-not $needsInstall) {
         }
     }
 }
-if ($needsInstall) {
+if ($needsInstall -and $offline) {
+    & $python -c $importCheck
+    if ($Reinstall -or $LASTEXITCODE -ne 0) {
+        throw 'Prepare Python dependencies in Online mode before starting Offline mode.'
+    }
+} elseif ($needsInstall) {
     $installOptions = @('-r', $requirementsFile)
     if ($Mirror -eq 'cn') { $installOptions += @('--index-url', 'https://pypi.tuna.tsinghua.edu.cn/simple') }
     if ($uv) { & $uv.Source pip install --python $python @installOptions }
@@ -83,6 +100,7 @@ if ($needsInstall) {
 }
 
 if (-not (Test-Path -LiteralPath 'apps/web/dist/index.html' -PathType Leaf)) {
+    if ($offline) { throw 'Build the web app in Online mode before starting Offline mode.' }
     if (-not (Get-Command npx.cmd -ErrorAction SilentlyContinue)) {
         throw 'Install Node.js 24 to build the web app from source.'
     }
@@ -189,10 +207,58 @@ if ($useTls) {
 if ($lanMode) {
     Write-Host "[Companion Space] Mobile LAN mode enabled on ${bindHost}:${Port} (connect phone on the same Wi-Fi; allow TCP ${Port} in firewall)."
 }
+$ttsProcess = $null
 try {
+    $ttsUrl = $env:COMPANION_LOCAL_NEURAL_TTS_URL
+    if (-not $NoLocalTts -and $env:COMPANION_BUILTIN_NEURAL_TTS -notmatch '^(?i:0|false|no|off)$' -and
+        (-not $ttsUrl -or $ttsUrl.TrimEnd('/') -eq 'http://127.0.0.1:8001')) {
+        $ttsPython = if ($env:COMPANION_TTS_PYTHON) {
+            $env:COMPANION_TTS_PYTHON
+        } elseif (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.venv-tts\Scripts\python.exe') -PathType Leaf) {
+            Join-Path $PSScriptRoot '.venv-tts\Scripts\python.exe'
+        } elseif (Test-Path -LiteralPath 'F:\Gemini\envs\local-tts-venv\Scripts\python.exe' -PathType Leaf) {
+            'F:\Gemini\envs\local-tts-venv\Scripts\python.exe'
+        } else {
+            ''
+        }
+        & $python -c $portCheck '127.0.0.1' 8001
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host '[Companion Space] Port 8001 already has a listener. Checking the existing local voice in settings.'
+        } elseif ($ttsPython -and (Test-Path -LiteralPath $ttsPython -PathType Leaf) -and
+                  (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue)) {
+            $cudaDevices = & nvidia-smi.exe -L
+            if ($LASTEXITCODE -ne 0 -or -not ($cudaDevices -match '^GPU [0-9]+:')) {
+                Write-Host '[Companion Space] No CUDA device detected. Using configured voice fallback.'
+                $cudaDevices = $null
+            }
+            $launcher = Join-Path $PSScriptRoot 'START-LOCAL-TTS.ps1'
+            $ttsArguments = @(
+                '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $launcher),
+                '-PythonExe', ('"{0}"' -f $ttsPython), '-CachedOnly'
+            )
+            if ($cudaDevices) {
+                try {
+                    $ttsProcess = Start-Process -FilePath 'powershell.exe' -ArgumentList $ttsArguments -WindowStyle Hidden -PassThru
+                    Write-Host '[Companion Space] Local neural voice starting. Check readiness in Tutor settings.'
+                } catch {
+                    Write-Warning '[Companion Space] Local neural voice could not start. Check Tutor settings.'
+                }
+            }
+        }
+    }
     & $python @uvicornArgs
     exit $LASTEXITCODE
 } finally {
+    if ($ttsProcess -and -not $ttsProcess.HasExited) {
+        $owned = @($ttsProcess.Id)
+        $started = $ttsProcess.StartTime
+        for ($index = 0; $index -lt $owned.Count; $index++) {
+            $children = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($owned[$index])" -ErrorAction SilentlyContinue |
+                Where-Object { $_.CreationDate -ge $started }
+            $owned += @($children | ForEach-Object { [int]$_.ProcessId })
+        }
+        Stop-Process -Id $owned -ErrorAction SilentlyContinue
+    }
     if ($browserJob) {
         Stop-Job -Job $browserJob -ErrorAction SilentlyContinue
         Remove-Job -Job $browserJob -ErrorAction SilentlyContinue

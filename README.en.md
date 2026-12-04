@@ -4,14 +4,15 @@
 
 **Just One API Key — or Your Local Subscription (Antigravity / ChatGPT Codex / Ollama) — Ready Out of the Box**
 
-A local-first, video-call style anime AI 1-on-1 tutor. Drop in your textbooks, slides, notes, and past exams to get a **source-linked course map, 6 built-in anime tutors with full 27/27 pure-video motion packs, an interactive parameterized blackboard, a dual-loop Solve Studio, an immersive Material Reader, block-based Notes, auditable learning memory, and FSRS spaced review** right on your own computer.
+A local-first, video-call style anime AI 1-on-1 tutor. Drop in your textbooks, slides, notes, and past exams to get a **source-linked course map, 16 built-in tutors (4 upgraded 720p Flow HD lip-synced anime tutors + 8 576p animated tutors + 4 Apache-2.0 layered puppets), an interactive parameterized blackboard, a dual-loop Solve Studio, an immersive Material Reader, block-based Notes, 7-track specialty drills, dual Online/Offline mode, and FSRS spaced review** right on your own computer.
 
-[简体中文](README.md) · [English](README.en.md) · [One Key or Local Sub](#one-api-key--or-local-subscription--ready-out-of-the-box) · [Study Studio (Phases 1–4)](#advanced-study-studio-deeptutor-inspired--phases-14) · [Mobile Edition](#mobile-edition-same-wi-fi-qr-connect--pwa-install) · [Interface Tour](#interface-tour-desktop--mobile) · [Quick Start](#quick-start) · [Changelog](CHANGELOG.md) · [Privacy & Data](docs/privacy-and-data.md) · [Asset Licenses](assets/avatars/LICENSES.md) · [Contributing](CONTRIBUTING.md)
+[简体中文](README.md) · [English](README.en.md) · [🚀 Live 40-Min Robotics Lesson Demo](https://johnson-durui.github.io/Companion-Space/) · [One Key or Local Sub](#one-api-key--or-local-subscription--ready-out-of-the-box) · [16 Built-In Tutors](#sixteen-built-in-tutors-4-flow-hd-720p--8-576p--4-layered-puppets) · [Study Studio (Phases 1–4)](#advanced-study-studio-deeptutor-inspired--phases-14) · [Mobile Edition](#mobile-edition-same-wi-fi-qr-connect--pwa-install) · [Quick Start](#quick-start) · [Changelog](CHANGELOG.md) · [Privacy & Data](docs/privacy-and-data.md) · [Asset Licenses](assets/avatars/LICENSES.md) · [Contributing](CONTRIBUTING.md)
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-40--Min_Robotics_Intro_Lesson-c4497a.svg)](https://johnson-durui.github.io/Companion-Space/)
 [![CI](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml/badge.svg)](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Johnson-Durui/Companion-Space?label=release)](https://github.com/Johnson-Durui/Companion-Space/releases)
 [![One-Key / Local Sub](https://img.shields.io/badge/Setup-1_API_Key_or_Local_Subscription-0d9488.svg)](#one-api-key--or-local-subscription--ready-out-of-the-box)
-[![Tutors 27/27](https://img.shields.io/badge/Avatars-6_Tutors_·_27%2F27_H3_Motion-3f66d8.svg)](#six-built-in-anime-tutors-full-2727-h3-motion-animated-out-of-the-box)
+[![16 Tutors](https://img.shields.io/badge/Avatars-16_Tutors_·_4_Flow_HD_720p_+_8_576p_+_4_Puppets-3f66d8.svg)](#sixteen-built-in-tutors-4-flow-hd-720p--8-576p--4-layered-puppets)
 [![Mobile PWA](https://img.shields.io/badge/Mobile-Same_Wi--Fi_QR_·_PWA-2563eb.svg)](#mobile-edition-same-wi-fi-qr-connect--pwa-install)
 [![License](https://img.shields.io/badge/License-Apache--2.0-1f7a6e.svg)](LICENSE)
 [![Local-First](https://img.shields.io/badge/Local--First-127.0.0.1-17625a.svg)](#privacy-security--guardrails)
@@ -19,15 +20,30 @@ A local-first, video-call style anime AI 1-on-1 tutor. Drop in your textbooks, s
 </div>
 
 <p align="center">
-  <img src="docs/images/hero-demo.webp" alt="Companion Space v1.0.0 live walkthrough: One API Key / Local Subscription wizard -> 6 tutors with 27/27 H3 motion -> Zero-scroll classroom with interactive parameterized math plots -> Solve Studio, Material Reader, Block Notes & Auditable Memory" width="960" />
+  <img src="docs/images/hero-demo.webp" alt="Companion Space live walkthrough: One API Key / Local Subscription wizard -> 16 animated tutors -> Zero-scroll classroom with interactive parameterized math plots -> Solve Studio, Material Reader, Block Notes & Auditable Memory" width="960" />
 </p>
 <p align="center">
-  🎬 <strong>Watch the Full HD Demo Video (MP4)</strong>:
+  🚀 <strong>Try the Zero-Backend Interactive Classroom Live (GitHub Pages)</strong>:
+  <a href="https://johnson-durui.github.io/Companion-Space/"><strong>Grade-1 Robotics Intro Lesson · 40-Min Interactive Experience (3-Min Express Mode + 4 Flow HD Tutors)</strong></a>
+  &nbsp;·&nbsp;
+  🎬 <strong>v1.0.0 Walkthrough Video</strong>:
   <a href="https://github.com/Johnson-Durui/Companion-Space/releases/download/v1.0.0/Companion-Space-v1.0.0-demo.mp4"><strong>Companion-Space-v1.0.0-demo.mp4</strong></a>
 </p>
 <p align="center">
-  <sub>Launch and click <b>Sample Lesson (No Setup Required)</b> to try a 30-second animated lesson with zero keys — or connect a local subscription or a single API key to study from your own textbooks and exams.</sub>
+  <sub>Try the full 40-minute robotics lesson right in your browser with zero setup — or launch Companion Space locally to study from your own textbooks and exams in Online or Complete Offline mode.</sub>
 </p>
+
+---
+
+## 🚀 Live Interactive Experience: 40-Minute Grade-1 Robotics Intro Lesson
+
+Experience a full 40-minute AI-tutored introductory robotics classroom directly in your browser with **zero backend and zero API keys**:
+
+- **Live URL**: [**https://johnson-durui.github.io/Companion-Space/**](https://johnson-durui.github.io/Companion-Space/) (self-contained static bundle under [`docs/demo/`](docs/demo/index.html); also runs offline via any local static HTTP server over `docs/`).
+- **Dual Mode & 15-Chapter Timeline**: Switch seamlessly between **40-Minute Full Classroom** (4 modules, 15 interactive chapters, timeline scrubber) and **3-Minute Express Highlights** (6 curated stops).
+- **4 Switchable Flow HD Tutors with Live Lip-Sync**: Switch live between **Chutang (初棠), Xuechuan (雪川), Lanyue (岚玥), and Shenyan (沈砚)** with dynamic theme accents, real-time `<canvas>` viseme compositing, and **98 neural narration audio clips** (with mute, `0.85x–1.5x` speed control, and Web Speech API fallback).
+- **Hands-On Interactive Labs**: Includes True/False robot myth cards, a 7-subject weight bar chart, a playable **10×10 Pixel Coloring Lab**, a playable **6×4 Grid Programming Maze (3 levels with obstacle debugging)**, a Future Robot Builder, a 4-question Quick Quiz, a growing Knowledge Tree, an editable Graduation Certificate, and a collapsible Verbatim Teacher Script & Cue Card drawer.
+- **Bundled In-App Course Pack**: [`content/courses/robotics-intro-40min/`](content/courses/robotics-intro-40min/README.md) provides the structured `textbook.md`, 16-question `quiz-bank.md`, `cue-card.md`, and `course.json` ready to import into local Companion Space for live 1-on-1 AI tutoring.
 
 ---
 
@@ -110,25 +126,33 @@ Review FSRS flashcards from the couch, snap photos of paper homework with your r
 
 ---
 
-## Six Built-In Anime Tutors (Full 27/27 H3 Motion, Animated Out of the Box)
+## Sixteen Built-In Tutors (4 Flow HD 720p + 8 576p + 4 Layered Puppets)
 
-All six original built-in tutors now ship with complete **27/27 full-phase motion packs (162 newly curated `576×1024 @ 24fps` single-keyframe VP9 `.webm` clips totaling 73.72 MB — every pack strictly ≤ 14 MB, every clip ≤ 0.93 MB — plus 42 registered 1080×1920 expression stills, 7/7 per tutor)**:
-- **Full classroom phase coverage**: idle rotation (breathe / glance / fidget), lesson prep (`prepare_notes`), greeting & farewell waves, listening nod & tilt, patient waiting, reading answers, gaze & chin-rest thinking, hint cue (`hint_finger`), acknowledgement nod, 4-clip lecture rotation (calm / explain A / explain B / board talk), board glance & point, praise / clap / streak surprise, comfort & encouragement, lesson celebration, plus optional Opus mono `intro_voice` clips (disabled by default).
-- **WCAG-verified accent palettes & 6 distinct free neural voices**: Switching tutors automatically updates desk and blackboard accents alongside 6 distinct built-in Edge Chinese neural voices (**zero extra TTS setup**), plus 6 normalized **24 kHz studio-dry reference WAVs** ([`assets/avatars/voices/`](assets/avatars/voices/voices_manifest.json)) for optional local GPT-SoVITS voice cloning.
-- **Transparent AI provenance & split-pack licensing**: Anchor portraits and all 42 expression stills are AI-generated with **OpenAI Images 2.6** (Apache-2.0). All 162 motion clips (including 6 VP9+Opus `intro_voice` clips) and 6 voice reference WAVs are AI-generated locally with **MiniMax H3-Base (FL2VA)** and remain governed by the **MiniMax H3 Community License Agreement** (including EU/UK/KR/US territory restrictions and a prohibition on training other AI models; `allow_redistribution: false`). See [`assets/avatars/LICENSES.md`](assets/avatars/LICENSES.md) and [`assets/THIRD_PARTY_NOTICES.md`](assets/THIRD_PARTY_NOTICES.md). Portable builds support `-ExcludeVideoClips` to ship purely Apache-2.0 static portraits + 7 expression stills (200 ms switching), with optional local clip packs auto-discovered from `<data_dir>/avatar_packs/<tutor-id>/`.
+Companion Space ships with **16 original built-in tutors** (12 anime tutors + 4 Apache-2.0 layered puppets), each with a WCAG-verified accent palette, distinct default voice, and full classroom choreography (653 registered media assets tracked in [`assets/avatars/LICENSES.md`](assets/avatars/LICENSES.md)):
+
+- **4 Upgraded 720p Flow HD Anime Tutors (`雪川`, `沈砚`, `岚玥`, `初棠`)**: Full **27/27 silent `720×1280` H.264 `.mp4` closed-mouth loops (108/108 clips, max 1.99 MB each) + 720p face-tracked lip-sync viseme atlases (`mouth_atlas.webp` + `lipsync.json`) + 7 registered 1080×1920 expression stills**; **Xuechuan (雪川)** also includes an experimental `rig25d/` layered 2.5D rig.
+- **8 576p Full-Phase Anime Tutors (`青衡`, `澜音`, `凌曜`, `夏星野`, `顾清晏`, `唐零`, `鹿眠`, `苏绯羽`)**: Complete **27/27 `576×1024` VP9 `.webm` motion packs + 7 expression stills + 24 kHz studio-dry voice reference WAVs** (12 total in [`assets/avatars/voices/`](assets/avatars/voices/voices_manifest.json)).
+- **4 Apache-2.0 Layered Puppets (`团团`, `绒绒`, `星盾侠`, `滴答`)**: Ultra-lightweight 13-layer original puppets (`puppet.json` + 7 stills, < 0.65 MB each) designed for primary learners and low-power laptops.
+- **Transparent AI provenance & split-pack licensing**:
+  - All 12 anime anchor portraits, the first 6 tutors' 42 OpenAI expression stills, and all 4 layered puppets are distributed under **Apache-2.0** (AI-generated artwork disclosed).
+  - The 4 Flow HD tutors' 108 720p `.mp4` clips and 720p viseme atlases are AI-generated with **Google Flow Omni 1.2 Flash** (Google AI Terms; `allow_redistribution: false`; D19-free).
+  - The 8 576p tutors' VP9 `.webm` clips, derived stills for tutors 07–12, and all 12 24 kHz voice reference WAVs are AI-generated locally with **MiniMax H3-Base (FL2VA)** under the **MiniMax H3 Community License Agreement** (EU/UK/KR/US territory restrictions, no AI model training, `allow_redistribution: false`).
+  - See [`assets/avatars/LICENSES.md`](assets/avatars/LICENSES.md) and [`assets/THIRD_PARTY_NOTICES.md`](assets/THIRD_PARTY_NOTICES.md). Portable builds with `-ExcludeVideoClips` cleanly remove restricted clips, voice WAVs, and derived stills while keeping Apache-2.0 portraits, stills, puppets, and `<data_dir>/avatar_packs/<tutor-id>/` auto-discovery.
 
 <p align="center">
-  <img src="docs/images/six-anime-tutors.jpg" alt="Six original built-in anime tutors: Xuechuan, Shenyan, Lanyue, Chutang, Qingheng, Lanyin" width="920" />
+  <img src="docs/images/six-anime-tutors.jpg" alt="Core built-in anime tutors: Xuechuan, Shenyan, Lanyue, Chutang, Qingheng, Lanyin" width="920" />
 </p>
 
-| Tutor | Persona & Specialty | Default Style | Signature Line | Full Motion & Default Voice |
-| :--- | :--- | :--- | :--- | :--- |
-| **雪川 (Xuechuan)** | Clear, patient astronomy TA who maps abstract concepts like star charts | Guided | *"Take your time — let's split this problem into a few anchor stars and connect them."* | 27/27 VP9 + 7 stills · `YunxiNeural` + 24 kHz WAV |
-| **沈砚 (Shenyan)** | Decisive logic & strategy mentor focused on constraints and core conclusions | Direct | *"Check the boundary conditions first, then draw the conclusion straight to the core."* | 27/27 VP9 + 7 stills · `YunjianNeural` + 24 kHz WAV |
-| **岚玥 (Lanyue)** | Graceful literature & imagery tutor who turns dense definitions into vivid mental pictures | Analogy | *"Place a tough definition inside a single image and you'll remember it at a glance."* | 27/27 VP9 + 7 stills · `XiaoyiNeural` + 24 kHz WAV |
-| **初棠 (Chutang)** | Warm everyday study companion focused on encouragement and untangling tricky traps | Guided | *"No worries — you're already onto the key idea, let's take one small step forward."* | 27/27 VP9 + 7 stills · `XiaoxiaoNeural` + 24 kHz WAV |
-| **青衡 (Qingheng)** | Erudite humanities & deduction scholar emphasizing causal chains and solid proof | Rigorous | *"Everything follows a causal thread; once the reasoning lines up, it clicks."* | 27/27 VP9 + 7 stills · `YunyangNeural` + 24 kHz WAV |
-| **澜音 (Lanyin)** | Sharp acoustics & exam-prep coach targeting high-frequency test signals and scoring points | Exam Prep | *"Catch the signal words in the prompt — that's right where points are won or lost."* | 27/27 VP9 + 7 stills · `HsiaoChenNeural` + 24 kHz WAV |
+| Tutor | Avatar Tier | Persona & Style | Default Voice |
+| :--- | :--- | :--- | :--- |
+| **雪川 (Xuechuan)** | **720p Flow HD** (27 `.mp4` + 720p lipsync + `rig25d/`) | Patient astronomy TA mapping concepts like star charts (Guided) | `YunxiNeural` + 24 kHz WAV |
+| **沈砚 (Shenyan)** | **720p Flow HD** (27 `.mp4` + 720p lipsync) | Decisive logic & strategy mentor targeting constraints (Direct) | `YunjianNeural` + 24 kHz WAV |
+| **岚玥 (Lanyue)** | **720p Flow HD** (27 `.mp4` + 720p lipsync) | Graceful imagery tutor turning dense terms into mental pictures (Analogy) | `XiaoyiNeural` + 24 kHz WAV |
+| **初棠 (Chutang)** | **720p Flow HD** (27 `.mp4` + 720p lipsync) | Warm everyday companion untangling tricky pitfalls (Guided) | `XiaoxiaoNeural` + 24 kHz WAV |
+| **青衡 (Qingheng)** | 576p Motion (27 `.webm` + 7 stills) | Erudite scholar emphasizing causal chains & proof (Rigorous) | `YunyangNeural` + 24 kHz WAV |
+| **澜音 (Lanyin)** | 576p Motion (27 `.webm` + 7 stills) | Sharp exam-prep coach spotting high-frequency test signals (Exam Prep) | `HsiaoChenNeural` + 24 kHz WAV |
+| **凌曜 / 夏星野 / 顾清晏 / 唐零 / 鹿眠 / 苏绯羽** | 576p Motion (27 `.webm` + 7 stills each) | Competition coach / Sunny peer / Structured mentor / Geek debugger / Gentle pacer / Crisp solver | 6 custom anime voices + 24 kHz WAVs |
+| **团团 / 绒绒 / 星盾侠 / 滴答** | **Apache-2.0 Puppets** (13 layers + 7 stills) | Plush Panda / Listener Rabbit / Original Hero / LED Robot (K-12 friendly) | 4 gentle / upbeat free voices |
 
 ---
 
@@ -197,6 +221,8 @@ All six original built-in tutors now ship with complete **27/27 full-phase motio
 
 ## Quick Start
 
+> **Online / Complete Offline Mode & Course Archives**: Double-click `start.bat` for standard Online mode, or run `start.bat --offline` (`start.ps1 -Mode Offline`) for strict loopback-only Complete Offline mode with isolated model/voice roles. Choose from 7 original representative track lessons (`content/sample-course/representative/`) or import the 40-minute robotics course pack (`content/courses/robotics-intro-40min/`). To archive or transfer courses (excluding encrypted credentials), run `课程备份与恢复.bat` / `COURSE-DATA.ps1` (or `python -m scripts.course_backup`).
+
 ### Option 1: Windows Portable ZIP (Recommended for Learners · Zero Dependencies)
 
 No Python, Node.js, or terminal required:
@@ -248,12 +274,14 @@ Serves both the FastAPI backend and built web UI in one container, persists stat
 
 ### Optional Local Add-Ons
 
-- **Offline Speech Recognition (Sherpa STT)**: All 6 distinct online Edge neural voices work out of the box; to enable offline in-memory speech recognition in a source install:
+- **Local GPU Zero-Shot Voice Cloning (Qwen3-TTS Sidecar)**: With an NVIDIA CUDA GPU, run `.\START-LOCAL-TTS.ps1` to launch the local `Qwen3-TTS-12Hz-0.6B-Base` sidecar (CUDA Graph acceleration, 24 MiB response reuse cache, synced viseme telemetry, and zero-shot cloning from the 12 bundled 24 kHz WAV references; customize paths via `COMPANION_CACHE_ROOT`, `COMPANION_TTS_VENV`, or `COMPANION_TTS_PYTHON`).
+- **Local GPU Real-Time Talking-Head Sidecar (Ditto-TalkingHead)**: Run `.\START-LOCAL-AVATAR.ps1` to launch [`sidecars/local-gpu-avatar/`](sidecars/local-gpu-avatar/README.md) with the PyTorch CUDA FP16 adapter (configure checkpoint paths via `DITTO_REPO_DIR`, `DITTO_CKPT_DIR`, and `COMPANION_AVATAR_VENV`).
+- **Offline Speech Recognition (Sherpa STT)**: Online neural voices work out of the box; to enable offline in-memory speech recognition in a source install:
   ```bash
   .venv/bin/python -m pip install -r services/api/requirements-local-stt.txt   # .venv\Scripts\python.exe on Windows
   ```
-- **Local Anime Voice Cloning (GPT-SoVITS)**: Point a tutor's voice setting at a local GPT-SoVITS server paired with the bundled 24 kHz dry reference WAVs under [`assets/avatars/voices/`](assets/avatars/voices/voices_manifest.json).
-- **Build Custom 27-Slot `.tutorpack` Archives**: Use [`tools/tutorpack/`](tools/tutorpack/README.md) with automated 27-slot prompt generation, 14 MB tiered adaptive CRF ingest, 7-still registration, strict FFmpeg validation, and ComfyUI workflows:
+- **Local Anime Voice Cloning (GPT-SoVITS)**: Point a tutor's voice setting at a local GPT-SoVITS server paired with the 12 bundled 24 kHz dry reference WAVs under [`assets/avatars/voices/`](assets/avatars/voices/voices_manifest.json).
+- **Build Custom 27-Slot `.tutorpack` Archives**: Use [`tools/tutorpack/`](tools/tutorpack/README.md) with automated 27-slot prompt generation, adaptive ingest, lip-sync extraction, 7-still registration, strict FFmpeg validation, and ComfyUI workflows:
   ```bash
   python tools/tutorpack/cli.py validate assets/avatars/packs/tutor-chutang --strict
   python tools/tutorpack/cli.py pack ./my-tutor-dir -o my-tutor.tutorpack
@@ -280,7 +308,7 @@ flowchart LR
   subgraph Local["Loopback Host (127.0.0.1:8000)"]
     UI["React 19 Study Desk & Stage\n(27/27 TutorVideoBox + Parameterized Board + Solve/Reader/Notes)"]
     API["Single-Process FastAPI\n(Tree Retrieval · Verification · Live WS · Auditable Memory · FSRS)"]
-    DB[("SQLite v13 + storage/\n(space_id Isolation + Encrypted vault.json)")]
+    DB[("SQLite v15 + storage/\n(space_id Isolation + Encrypted vault.json)")]
     UI <-->|"REST + Single-Use WS Ticket"| API
     API <--> DB
   end
@@ -299,24 +327,34 @@ flowchart LR
 
 ```text
 Companion-Space/
-├── apps/web/                  # React 19 + TypeScript + Tailwind v4 web app (Desk/Focus/Stage shells, Solve, Reader, Notes, Memory)
+├── apps/web/                  # React 19 + TypeScript + Tailwind v4 web app (Desk/Focus/Stage shells, Solve, Reader, Notes, Specialties, Study Room, Parent Reports)
 ├── packages/
-│   ├── avatar-engine/         # <TutorVideoBox> 27-slot choreographer, expression stills & single-video coordinator
+│   ├── avatar-engine/         # <TutorVideoBox> 27-slot choreographer, face-tracked lip-sync compositor, puppet & 2.5D rig engines
 │   ├── board/                 # Synchronized blackboard (KaTeX, progressive steps, parameterized interactive plots, Mermaid, notes reuse)
 │   └── api-client/            # OpenAPI-generated typed client
-├── services/api/              # FastAPI backend (local subscriptions & presets, tree retrieval, verification, live WS, solve, memory, notes, FSRS)
+├── services/
+│   ├── api/                   # FastAPI backend (SQLite v15, Online/Offline profiles, tree retrieval, verification, live WS, 11 specialties, memory, FSRS)
+│   └── tts/                   # Local GPU zero-shot Qwen3-TTS CUDA sidecar with 24 MiB reuse cache
 ├── libs/
 │   ├── prompts/v3/            # Prompts for teaching, analysis, verification, solve studio, memory distillation, reader & notes
-│   └── schemas/               # Single-source tutor_media_catalog.json (27 active + 9 reserved clips & 7 stills)
+│   └── schemas/               # Single-source tutor_media_catalog.json (27 active + 9 reserved clips, HD budgets & 7 stills)
 ├── assets/avatars/
-│   ├── portraits/             # 6 original 9:16 anime anchor portraits (1080×1920 WebP)
-│   ├── packs/                 # 6 full 27/27 576×1024 VP9 motion packs (162 .webm clips + 42 expression stills, each ≤ 14 MB)
-│   └── voices/                # 6 normalized 24 kHz studio-dry voice-clone reference WAVs + manifest
-├── content/                   # Built-in tutor personas & distinct voices, zero-key sample lesson replay & math speech map
-├── tools/tutorpack/           # .tutorpack prompt gen / ingest / stills / strict validate / pack CLI & ComfyUI workflow
-├── sidecars/local-gpu-avatar/ # Standalone Apache-2.0 local GPU real-time sidecar template & tests
-├── docs/                      # Privacy, security model, pedagogical safety policy & showcase media
-└── docker-compose.yml         # Single-container local Docker Compose
+│   ├── portraits/             # 12 original 9:16 anime anchor portraits (1080×1920 WebP)
+│   ├── packs/                 # 16 complete tutor packs (4 Flow HD 720p .mp4 + 8 576p VP9 .webm + 4 Apache-2.0 layered puppets)
+│   └── voices/                # 12 normalized 24 kHz studio-dry voice-clone reference WAVs + manifest
+├── content/
+│   ├── characters/            # 16 built-in tutor personas, accent themes & distinct voice configs
+│   ├── courses/robotics-intro-40min/ # 40-min Grade-1 Robotics Intro Lesson textbook, 16-item quiz bank & teacher cue card
+│   ├── sample-course/         # Zero-key sample lesson replay & 7-track representative lessons
+│   └── tracks/                # 7 track packs, scoring rubrics & deterministic milestone rewards
+├── docs/
+│   ├── index.html & demo/     # GitHub Pages zero-backend 40-minute Robotics Intro Lesson interactive experience
+│   └── ...                    # Privacy, security model, pedagogical safety policy & showcase media
+├── tools/                     # .tutorpack CLI (ingest / lipsync / strict validate / pack) & layered puppet / 2.5D rig builders
+├── sidecars/local-gpu-avatar/ # Local GPU real-time talking-head sidecar (Ditto-TalkingHead PyTorch CUDA adapter & tests)
+├── start.ps1 / start.bat / start.sh # One-click launchers (Online, --offline, --mobile LAN pairing)
+├── START-LOCAL-TTS.ps1 / START-LOCAL-AVATAR.ps1 # Local CUDA neural TTS & talking-head sidecar launchers
+└── COURSE-DATA.ps1 / 课程备份与恢复.bat          # Course ZIP backup, restore & offline open utility
 ```
 
 ---
@@ -330,6 +368,6 @@ Companion-Space/
 
 ## License & Acknowledgments
 
-- All repository source code is licensed under **Apache-2.0**. Built-in tutor anchor portraits and 42 expression stills are AI-generated with **OpenAI Images 2.6** (Apache-2.0); all 162 motion clips (including 6 VP9+Opus `intro_voice` clips) and 6 24 kHz voice reference WAVs are AI-generated locally with **MiniMax H3-Base** and remain governed by the **MiniMax H3 Community License Agreement** (including EU/UK/KR/US territory restrictions and a prohibition on training other AI models; `allow_redistribution: false`). See [LICENSE](LICENSE), [NOTICE](NOTICE), [`assets/avatars/LICENSES.md`](assets/avatars/LICENSES.md), and [`assets/THIRD_PARTY_NOTICES.md`](assets/THIRD_PARTY_NOTICES.md).
+- All repository source code is licensed under **Apache-2.0**. Built-in anime anchor portraits (12), the first 6 tutors' 42 OpenAI expression stills, and all 4 layered puppets are distributed under **Apache-2.0** (AI-generated art disclosed); the 4 Flow HD tutors' 108 720p H.264 `.mp4` clips and 720p viseme atlases are AI-generated with **Google Flow Omni 1.2 Flash** (Google AI Terms, `allow_redistribution: false`); the 8 576p tutors' VP9 `.webm` clips, derived stills for tutors 07–12, and all 12 24 kHz voice reference WAVs are AI-generated locally with **MiniMax H3-Base** and remain governed by the **MiniMax H3 Community License Agreement** (EU/UK/KR/US territory restrictions, no AI model training, `allow_redistribution: false`). See [LICENSE](LICENSE), [NOTICE](NOTICE), [`assets/avatars/LICENSES.md`](assets/avatars/LICENSES.md), and [`assets/THIRD_PARTY_NOTICES.md`](assets/THIRD_PARTY_NOTICES.md).
 - Architectural inspiration for the Phases 1–4 Study Studio owes thanks to [HKUDS/DeepTutor](https://github.com/HKUDS/DeepTutor) (Apache-2.0).
 - Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) (never attach real API keys, `vault.json`, or private copyrighted textbooks to reports).

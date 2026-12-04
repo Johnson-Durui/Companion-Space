@@ -29,5 +29,9 @@ All course data is partitioned by `space_id` in SQLite. Context retrieved during
 
 ## Backup & Deletion
 
+Use `python -m scripts.course_backup backup DATA_DIR NEW_ZIP` from the application directory to save a course snapshot. It includes the SQLite progress database, original course files and local tutor/scene assets. It excludes the credential vault, key file, pairing sessions and model caches. Keep the ZIP private. Close the application for large backups so that file copying does not delay course writes.
+
+Use `python -m scripts.course_backup restore ZIP NEW_DATA_DIR` to verify and restore into a fresh directory. Start with `COMPANION_DATA_DIR` pointing at that directory and reconnect model providers if needed. The previous data directory remains available.
+
 - Deleting a course from **Course Hub → More → Delete Course** removes its materials, chunks, plans, lessons, and review records from your local data directory.
 - If you back up `storage/` (or `companion_data` in Docker), treat the backup archive as confidential personal data and prefer encrypted storage if copying it off your machine.

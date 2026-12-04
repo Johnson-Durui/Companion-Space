@@ -16,6 +16,7 @@ apps/web/public/licensed-runtime/
 dist/
 coverage/
 .pytest_cache/
+.pytest-tmp*/
 .ruff_cache/
 __pycache__/
 *.pyc
@@ -62,8 +63,12 @@ apps/web/public/assets/characters/models/.blender-built
 AI-HANDOFF.zh-CN.md
 docs/handoff.zh-CN.md
 companion.db
+*.db
+*.sqlite
+*.sqlite3
 *.db-wal
 *.db-shm
+.caches/
 apps/mobile/dist/
 apps/mobile/android/app/build/
 apps/mobile/android/local.properties
@@ -73,3 +78,5 @@ apps/mobile/android/local.properties
 evals/out/
 docs/rebuild/review/
 assets-src/
+# Machine-local narration derived from a restricted studio voice reference.
+content/sample-course/probability-basics/narration/

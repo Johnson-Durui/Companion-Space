@@ -113,7 +113,7 @@ SOFTWARE.
 
 ## Four Anime Tutor 720p Flow HD Video Loop Packs & Viseme Atlases (Google Flow Omni 1.2 Flash, 2026-12-04)
 
-- Files (`assets/avatars/packs/tutor-{xuechuan,shenyan,lanyue,chutang}/clips/*.mp4`, `mouth_atlas.webp`, plus compact 432×768 preview loops and atlases bundled inside `docs/demo/assets/avatars/` for the interactive demo):
+- Files (`assets/avatars/packs/tutor-{xuechuan,shenyan,lanyue,chutang}/clips/*.mp4`, `mouth_atlas.webp`, plus compact 432×768 preview loops and atlases bundled inside `docs/demo/assets/tutors/` for the interactive demo):
   - 108 silent H.264 `.mp4` closed-mouth motion clips (`720×1280`, 24 fps, `yuv420p`, `mouth_mode: "closed_base"`) and 4 art-matched 720p `mouth_atlas.webp` viseme strips.
 - Provenance: **AI-generated** from the four original Companion Space anchor portraits using **Google Flow Omni 1.2 Flash** (720p Frames Loop & viseme calibration clips).
 - License & Restrictions: **NOT Apache-2.0**. Governed by **Google AI Terms**; marked `allow_redistribution: false` (disclose AI-generated; D19-free) in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Excluded automatically when building Apache-2.0 static-portrait portable releases with `scripts/build-portable.ps1 -ExcludeVideoClips`.

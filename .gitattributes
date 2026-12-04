@@ -21,5 +21,12 @@
 *.mp3 binary
 *.wav binary
 *.ogg binary
+*.opus binary
+*.m4a binary
+*.webm binary
+*.mp4 binary
+*.mov binary
+*.tutorpack binary
+*.psd binary
 *.zip binary
 *.db binary

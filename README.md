@@ -4,14 +4,15 @@
 
 **只需一个 API Key，或直接使用本机订阅（Antigravity / ChatGPT Codex / Ollama）一键全搞定**
 
-像打视频电话一样的本地二次元 AI 1v1 专属导师 —— 放入你的教材、讲义、笔记和历年真题，在自己电脑上获得**可溯源考情课程地图、6 位 27/27 满配纯视频动态老师、参数化交互同步白板、「问一题」独立解题工坊、沉浸式教材伴读、积木笔记、可审计学习记忆与 FSRS 科学复习闭环**。
+像打视频电话一样的本地二次元 AI 1v1 专属导师 —— 放入你的教材、讲义、笔记和历年真题，在自己电脑上获得**可溯源考情课程地图、16 位内置动态导师（含 4 位 720p Flow HD 实时口型导师 + 8 位 576p 动态导师 + 4 位轻量分层木偶）、参数化交互同步白板、「问一题」独立解题工坊、沉浸式教材伴读、积木笔记、七赛道专项训练与 FSRS 科学复习闭环**。
 
-[简体中文](README.md) · [English](README.en.md) · [一个 Key 或本机订阅](#只需一个-api-key或本机订阅开箱即用) · [进阶工坊](#进阶学习工坊deeptutor-参考融合--phase-14) · [手机适配版](#手机适配版同-wi-fi-扫码即用--pwa-主屏安装) · [界面导览](#界面导览桌面与手机双端) · [快速开始](#快速开始) · [更新日志](CHANGELOG.md) · [安全与隐私](docs/privacy-and-data.md) · [素材授权](assets/avatars/LICENSES.md) · [参与贡献](CONTRIBUTING.md)
+[简体中文](README.md) · [English](README.en.md) · [🚀 40分钟机器人启蒙课在线体验](https://johnson-durui.github.io/Companion-Space/) · [一个 Key 或本机订阅](#只需一个-api-key或本机订阅开箱即用) · [16 位内置导师](#十六位内置导师4-位-720p-flow-hd--8-位-576p-动态--4-位分层木偶) · [进阶工坊](#进阶学习工坊deeptutor-参考融合--phase-14) · [手机适配版](#手机适配版同-wi-fi-扫码即用--pwa-主屏安装) · [快速开始](#快速开始) · [更新日志](CHANGELOG.md) · [安全与隐私](docs/privacy-and-data.md) · [素材授权](assets/avatars/LICENSES.md) · [参与贡献](CONTRIBUTING.md)
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-40%E5%88%86%E9%92%9F%E6%9C%BA%E5%99%A8%E4%BA%BA%E5%90%AF%E8%92%99%E8%AF%BE-c4497a.svg)](https://johnson-durui.github.io/Companion-Space/)
 [![CI](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml/badge.svg)](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Johnson-Durui/Companion-Space?label=release)](https://github.com/Johnson-Durui/Companion-Space/releases)
 [![One-Key / Local Sub](https://img.shields.io/badge/Setup-1_API_Key_or_Local_Subscription-0d9488.svg)](#只需一个-api-key或本机订阅开箱即用)
-[![Tutors 27/27](https://img.shields.io/badge/Avatars-6_Tutors_·_27%2F27_H3_Motion-3f66d8.svg)](#六位内置二次元导师2727-满配动态开箱即动)
+[![16 Tutors](https://img.shields.io/badge/Avatars-16_Tutors_·_4_Flow_HD_720p_+_8_576p_+_4_Puppets-3f66d8.svg)](#十六位内置导师4-位-720p-flow-hd--8-位-576p-动态--4-位分层木偶)
 [![Mobile PWA](https://img.shields.io/badge/Mobile-Same_Wi--Fi_QR_·_PWA-2563eb.svg)](#手机适配版同-wi-fi-扫码即用--pwa-主屏安装)
 [![License](https://img.shields.io/badge/License-Apache--2.0-1f7a6e.svg)](LICENSE)
 [![Local-First](https://img.shields.io/badge/Local--First-127.0.0.1-17625a.svg)](#隐私安全与工程红线)
@@ -19,15 +20,30 @@
 </div>
 
 <p align="center">
-  <img src="docs/images/hero-demo.webp" alt="Companion Space v1.0.0 实机演示：一个 API Key 或本机订阅一键接入 → 6 位 27/27 动态导师 → 参数化交互函数白板 1v1 课堂 → 问一题 / 教材伴读 / 积木笔记 / 老师记住的你" width="960" />
+  <img src="docs/images/hero-demo.webp" alt="Companion Space 实机演示：一个 API Key 或本机订阅一键接入 → 16 位动态导师 → 参数化交互函数白板 1v1 课堂 → 问一题 / 教材伴读 / 积木笔记 / 老师记住的你" width="960" />
 </p>
 <p align="center">
-  🎬 <strong>观看完整高清实机演示视频（Full HD MP4）</strong>：
+  🚀 <strong>零后端在线互动体验（GitHub Pages 直接打开）</strong>：
+  <a href="https://johnson-durui.github.io/Companion-Space/"><strong>一年级机器人启蒙课 · 40 分钟交互课堂（含 3 分钟速览与 4 位 Flow HD 实时口型老师）</strong></a>
+  &nbsp;·&nbsp;
+  🎬 <strong>v1.0.0 全功能实机录像</strong>：
   <a href="https://github.com/Johnson-Durui/Companion-Space/releases/download/v1.0.0/Companion-Space-v1.0.0-demo.mp4"><strong>Companion-Space-v1.0.0-demo.mp4</strong></a>
 </p>
 <p align="center">
-  <sub>打开即可免配置点<b>「先看一节示例课（不用配置）」</b>30 秒试听动态老师讲课与同步板书；连上本机订阅或 1 个 API Key 即可围绕你自己的教材与真题 1v1 开课。</sub>
+  <sub>无需安装即可在浏览器直接体验 40 分钟机器人启蒙课；本地启动应用后也可免配置点<b>「先看一节示例课（不用配置）」</b>试听，或连上本机订阅 / 1 个 API Key / 全离线模式围绕你自己的教材与真题 1v1 开课。</sub>
 </p>
+
+---
+
+## 🚀 在线互动体验：一年级机器人启蒙课（40 分钟零后端课堂）
+
+无需部署后端或配置 API Key，打开浏览器即可通过 GitHub Pages 体验由伴学空间 AI 导师授课的完整 **《一年级机器人启蒙课》**：
+
+- **在线地址**：[**https://johnson-durui.github.io/Companion-Space/**](https://johnson-durui.github.io/Companion-Space/)（静态源码位于 [`docs/demo/`](docs/demo/index.html)，本地任意静态 HTTP 服务器托管 `docs/` 即可离线打开）
+- **双模式课堂与 15 站时间轴**：支持 **「40 分钟完整课堂」**（4 大模块、15 个互动环节、进度条自由跳转）与 **「3 分钟精华速览」**（6 站核心亮点）一键切换。
+- **4 位 Flow HD 实时口型老师随切**：内嵌 **初棠 / 雪川 / 岚玥 / 沈砚** 4 位 Flow HD 动态角色与专属主题色，配合实时 `<canvas>` 口型贴图驱动与 **98 段真实神经语音**（支持静音、`0.85x–1.5x` 调速及离线 Web Speech 兜底）。
+- **可动手的互动实验与随堂测验**：涵盖真假机器人辨别、七门学科权重柱状图、可玩 **10×10 像素涂色实验**、**6×4 网格编程送波波回家（3 关含调试排错）**、未来机器人拼装、随堂快问快答、成长知识树、可编辑《小小机器人工程师》毕业证书与教师逐字稿/讲台提词卡抽屉。
+- **配套完整课程包**：[`content/courses/robotics-intro-40min/`](content/courses/robotics-intro-40min/README.md) 收录了完整讲义（`textbook.md`）、16 题随堂题库（`quiz-bank.md`）、1 页讲台提词卡（`cue-card.md`）与结构清单（`course.json`），可直接拖入本地 Companion Space 进行一对一实时 AI 伴学与追问。
 
 ---
 
@@ -110,25 +126,33 @@
 
 ---
 
-## 六位内置二次元导师（27/27 满配动态，开箱即动）
+## 十六位内置导师（4 位 720p Flow HD + 8 位 576p 动态 + 4 位分层木偶）
 
-仓库自带六位原创人设的二次元导师，全部完成 **27/27 全相位动态短片满配（6 位老师合计 162 段 `576×1024 @ 24fps` 单关键帧 VP9 `.webm` 短片，总计 73.72 MB，单包严格 ≤ 14 MB，单段 ≤ 0.93 MB；另含 42 张 1080×1920 静态表情图，全员 7/7）**：
-- **覆盖完整课堂相位**：待机轮换（呼吸 / 看别处 / 小习惯）、备课（`prepare_notes`）、上课问候、下课道别、倾听点头 / 歪头、耐心等待、查看答案、抬眼 / 托腮思考、给点提示（`hint_finger`）、收到点头、多段讲解轮换（平静 / 单手 / 分点 / 看板书）、看白板 / 指白板、答对点赞 / 鼓掌 / 连对惊喜、答错安抚 / 加油鼓励、下课庆祝，以及预留的 Opus 单声道语音自我介绍（`intro_voice`，默认关闭）。
-- **专属主题色 + 6 种互异免费神经声线**：切换老师即同步切换书桌与白板主题色（全通过 WCAG 对比度校验），内置 6 个两两互异的免费 Edge 中文神经声线，**无需额外配置语音模型或第二个 Key**；同时附带 6 条归一化 **24 kHz 棚录级干声参考 WAV**（[`assets/avatars/voices/`](assets/avatars/voices/voices_manifest.json)）供本机 GPT-SoVITS 等扩展使用。
-- **真实诚实的 AI 生成来源与许可边界**：立绘与 42 张静态表情图由 **OpenAI Images 2.6** AI 生成（Apache-2.0）；162 段动态短片（含 6 段 VP9+Opus `intro_voice`）与 6 条干声参考由本机 **MiniMax H3-Base（FL2VA）** AI 生成，受 **MiniMax H3 Community License Agreement** 约束（含欧盟 / 英国 / 韩国 / 美国地域限制、禁止用于训练或微调其他 AI 模型、`allow_redistribution: false`）。完整明细见 [`assets/avatars/LICENSES.md`](assets/avatars/LICENSES.md) 与 [`assets/THIRD_PARTY_NOTICES.md`](assets/THIRD_PARTY_NOTICES.md)；便携打包支持 `-ExcludeVideoClips` 纯静态拆分打包，无短片时内置老师自动降级为静态立绘 + 7 张表情图 200 ms 切换，也可把自制或本地短片包放入 `<数据目录>/avatar_packs/<tutor-id>/` 自动发现。
+仓库内置 **16 位原创角色**（12 位二次元导师 + 4 位 Apache-2.0 分层木偶），全部支持专属全站 WCAG 主题色、互异默认免费声线与完整课堂相位编排（总计 653 项受管媒体资产，详见 [`assets/avatars/LICENSES.md`](assets/avatars/LICENSES.md)）：
+
+- **4 位 720p Flow HD 升级导师（`雪川`、`沈砚`、`岚玥`、`初棠`）**：全员升级至 **27/27 `720×1280` 静音 H.264 `.mp4` 闭口循环短片（108/108，单段 ≤ 1.99 MB）+ 720p 实时人脸追踪口型图集（`mouth_atlas.webp` + `lipsync.json`）+ 7 张 1080×1920 表情图**；其中 **雪川** 额外内置实验性 `rig25d/` 分层 2.5D 骨骼包。
+- **8 位 576p 全相位动态导师（`青衡`、`澜音`、`凌曜`、`夏星野`、`顾清晏`、`唐零`、`鹿眠`、`苏绯羽`）**：全员配备 **27/27 `576×1024` VP9 `.webm` 动态短片 + 7 张表情图 + 24 kHz 棚录级干声参考 WAV**（[`assets/avatars/voices/`](assets/avatars/voices/voices_manifest.json) 合计 12 条）。
+- **4 位 Apache-2.0 轻量分层木偶（`团团`、`绒绒`、`星盾侠`、`滴答`）**：纯原创 13 层矢量/位图分层木偶（`puppet.json` + 7 表情图，单包 < 0.65 MB），零显卡负担，适合小学低年级启蒙与超轻薄设备。
+- **真实诚实的 AI 生成来源与许可边界**：
+  - 12 位二次元导师立绘、首批 6 位导师的 42 张表情图，以及 4 位分层木偶均为 **Apache-2.0**（立绘/表情图由 OpenAI Images 2.6 AI 生成）。
+  - 4 位 Flow HD 导师的 108 段 720p `.mp4` 短片与 720p 口型图集由 **Google Flow Omni 1.2 Flash** AI 生成（`allow_redistribution: false`，Google AI 条款，D19-free）。
+  - 8 位 576p 导师的 VP9 `.webm` 短片、07–12 号导师衍生表情图与 12 条 24 kHz 干声参考由本机 **MiniMax H3-Base（FL2VA）** AI 生成，受 **MiniMax H3 Community License Agreement** 约束（含欧盟 / 英国 / 韩国 / 美国地域限制、禁止用于训练或微调其他 AI 模型、`allow_redistribution: false`）。
+  - 完整声明见 [`assets/avatars/LICENSES.md`](assets/avatars/LICENSES.md) 与 [`assets/THIRD_PARTY_NOTICES.md`](assets/THIRD_PARTY_NOTICES.md)。便携打包传入 `-ExcludeVideoClips` 时会统一移除受限短片、干声与衍生帧，保留 Apache-2.0 立绘/表情图与 4 位分层木偶，同时支持从 `<数据目录>/avatar_packs/<tutor-id>/` 自动发现本地扩展角色包。
 
 <p align="center">
-  <img src="docs/images/six-anime-tutors.jpg" alt="六位内置原创二次元导师：雪川、沈砚、岚玥、初棠、青衡、澜音" width="920" />
+  <img src="docs/images/six-anime-tutors.jpg" alt="核心二次元导师：雪川、沈砚、岚玥、初棠、青衡、澜音" width="920" />
 </p>
 
-| 导师 | 风格定位 | 默认讲法 | 代表台词 | 满配动态与默认声线 |
-| :--- | :--- | :--- | :--- | :--- |
-| **雪川** | 清透耐心的天文助教，擅长把抽象概念画成星空坐标 | 循循善诱 | 「别急，我们把这道题拆成几颗坐标星慢慢连线。」 | 27/27 VP9 + 7 表情图 · `YunxiNeural` + 24 kHz 干声 |
-| **沈砚** | 沉稳果断的策略与逻辑导师，直击核心结论与关键约束 | 直奔结论 | 「先看条件边界，再下结论，我们直奔核心。」 | 27/27 VP9 + 7 表情图 · `YunjianNeural` + 24 kHz 干声 |
-| **岚玥** | 典雅从容的文学与意象导师，善用画面与类比化繁为简 | 画面类比 | 「把晦涩的定义放进一幅画面里，你一眼就能记住。」 | 27/27 VP9 + 7 表情图 · `XiaoyiNeural` + 24 kHz 干声 |
-| **初棠** | 清新温暖的日常伴学老师，擅长鼓励引导与拆解易错点 | 循循善诱 | 「没关系，这一步已经想到点子上了，再往前走一小步。」 | 27/27 VP9 + 7 表情图 · `XiaoxiaoNeural` + 24 kHz 干声 |
-| **青衡** | 儒雅博学的文史与推演导师，重视因果脉络与证据闭环 | 严谨推导 | 「凡事讲求因果脉络，把前后推演理顺便豁然开朗。」 | 27/27 VP9 + 7 表情图 · `YunyangNeural` + 24 kHz 干声 |
-| **澜音** | 敏锐干练的声学与实战提分导师，专注高频考点与精准复盘 | 提分实战 | 「听清题干里的信号词，这里就是最容易丢分的节点。」 | 27/27 VP9 + 7 表情图 · `HsiaoChenNeural` + 24 kHz 干声 |
+| 导师 | 形象档位 | 风格定位 | 默认声线 |
+| :--- | :--- | :--- | :--- |
+| **雪川** | **720p Flow HD**（27 `.mp4` + 720p 口型 + `rig25d/`） | 清透耐心 · 天文坐标拆解（循循善诱） | `YunxiNeural` + 24 kHz 干声 |
+| **沈砚** | **720p Flow HD**（27 `.mp4` + 720p 口型） | 沉稳果断 · 直击条件与边界（直奔结论） | `YunjianNeural` + 24 kHz 干声 |
+| **岚玥** | **720p Flow HD**（27 `.mp4` + 720p 口型） | 典雅从容 · 画面类比化繁为简（画面类比） | `XiaoyiNeural` + 24 kHz 干声 |
+| **初棠** | **720p Flow HD**（27 `.mp4` + 720p 口型） | 清新温暖 · 鼓励引导拆解易错点（循循善诱） | `XiaoxiaoNeural` + 24 kHz 干声 |
+| **青衡** | 576p 动态（27 `.webm` + 7 表情图） | 儒雅博学 · 因果脉络与证据闭环（严谨推导） | `YunyangNeural` + 24 kHz 干声 |
+| **澜音** | 576p 动态（27 `.webm` + 7 表情图） | 敏锐干练 · 高频考点与信号词复盘（提分实战） | `HsiaoChenNeural` + 24 kHz 干声 |
+| **凌曜 / 夏星野 / 顾清晏 / 唐零 / 鹿眠 / 苏绯羽** | 576p 动态（各 27 `.webm` + 7 表情图） | 护短竞赛 / 元气阳光 / 清贵框架 / 极客排雷 / 温软陪跑 / 飒爽斩题 | 6 套二次元定制声线 + 24 kHz 干声 |
+| **团团 / 绒绒 / 星盾侠 / 滴答** | **Apache-2.0 分层木偶**（13 层 + 7 表情图） | 毛绒熊猫 / 倾听兔兔 / 原创英雄 / LED 机器人（小学启蒙友好） | 4 套柔和 / 元气免费声线 |
 
 ---
 
@@ -197,6 +221,12 @@
 
 ## 快速开始
 
+本机完整包为雪川配有示例课《事件及事件发生》的录制原声。进入示例课后可在「示例课配音」切换到当前设置的声线。其他导师跟随各自的语音设置。去除受限素材的版本使用本机配置的朗读引擎；少了语音时页面会提示并继续展示字幕与板书。
+
+当前开发版可从「课程」选择七条赛道的原创代表课，也可在欢迎页用自己的材料或一道题开课。Windows 双击 `start.bat` 使用在线配置，运行 `start.bat --offline` 使用完全离线配置。先在设置中检查本机教学、核题、识图、向量、听写与朗读服务的就绪状态。
+
+关闭应用后，双击「课程备份与恢复.bat」，选择「备份课程」或「从 ZIP 恢复」。恢复工具会把原始材料和学习进度放进一个新目录，可立即以离线档打开。下次双击同一工具，选「打开已恢复课程」并选择该目录，即可接着使用。模型缓存与账户密钥需单独配置。
+
 ### 方式一：下载 Windows 免安装便携包（推荐普通学生 · 零环境配置）
 
 无需安装 Python、Node.js 或命令行工具：
@@ -248,12 +278,14 @@ curl http://127.0.0.1:8000/healthz
 
 ### 可选本地增强
 
-- **离线本地语音识别（Sherpa STT）**：默认免配置即可使用 6 位老师互异在线 Edge 神经语音朗读；如需纯本地内存离线语音转写，可在源码虚拟环境中安装：
+- **本地 GPU 零样本语音克隆（Qwen3-TTS Sidecar）**：有 NVIDIA 独显时可运行 `.\START-LOCAL-TTS.ps1` 启动 `Qwen3-TTS-12Hz-0.6B-Base` 本地 CUDA 语音侧车（支持 CUDA Graph 加速、24 MiB 响应复用缓存、同步口型 viseme 遥测与 12 位导师 24 kHz 干声零样本复刻）；缓存与虚拟环境路径可通过 `COMPANION_CACHE_ROOT` / `COMPANION_TTS_VENV` / `COMPANION_TTS_PYTHON` 自定义。
+- **本地 GPU 实时口型驱动（Ditto-TalkingHead Sidecar）**：运行 `.\START-LOCAL-AVATAR.ps1` 启动 [`sidecars/local-gpu-avatar/`](sidecars/local-gpu-avatar/README.md) 实时驱动服务（支持 PyTorch CUDA FP16 适配器，通过 `DITTO_REPO_DIR` / `DITTO_CKPT_DIR` / `COMPANION_AVATAR_VENV` 指定权重目录）。
+- **离线本地语音识别（Sherpa STT）**：默认免配置即可使用在线神经语音朗读；如需纯本地内存离线语音转写，可在源码虚拟环境中安装：
   ```bash
   .venv/bin/python -m pip install -r services/api/requirements-local-stt.txt   # Windows 用 .venv\Scripts\python.exe
   ```
-- **本地二次元声线克隆（GPT-SoVITS）**：本机启动 GPT-SoVITS 后，可在导师语音设置中填入本机地址并搭配 [`assets/avatars/voices/`](assets/avatars/voices/voices_manifest.json) 内置的 6 条 24 kHz 棚录干声。
-- **自制 `.tutorpack` 27 槽动态角色包**：使用内置工具链 [`tools/tutorpack/`](tools/tutorpack/README.md)（支持 27 槽提示词生成、14 MB 分层自适应 CRF 入库、7 表情图配准、FFmpeg 严格校验与联系表导出）：
+- **本地二次元声线克隆（GPT-SoVITS）**：本机启动 GPT-SoVITS 后，可在导师语音设置中填入本机地址并搭配 [`assets/avatars/voices/`](assets/avatars/voices/voices_manifest.json) 内置的 12 条 24 kHz 棚录干声。
+- **自制 `.tutorpack` 27 槽动态角色包**：使用内置工具链 [`tools/tutorpack/`](tools/tutorpack/README.md)（支持 27 槽提示词生成、自适应入库、口型提取、7 表情图配准、FFmpeg 严格校验与联系表导出）：
   ```bash
   python tools/tutorpack/cli.py validate assets/avatars/packs/tutor-chutang --strict
   python tools/tutorpack/cli.py pack ./my-tutor-dir -o my-tutor.tutorpack
@@ -280,7 +312,7 @@ flowchart LR
   subgraph Local["本机回环 (127.0.0.1:8000)"]
     UI["React 19 书桌与课堂舞台\n(27/27 TutorVideoBox + 参数化同步白板 + 问一题/伴读/笔记)"]
     API["FastAPI 单进程后端\n(树形检索 · 独立复核 · 实时课堂 WS · 三层记忆 · FSRS)"]
-    DB[("SQLite v13 + storage/\n(space_id 强隔离 + 加密 vault.json)")]
+    DB[("SQLite v15 + storage/\n(space_id 强隔离 + 加密 vault.json)")]
     UI <-->|"REST + 单次票据 WS"| API
     API <--> DB
   end
@@ -299,24 +331,34 @@ flowchart LR
 
 ```text
 Companion-Space/
-├── apps/web/                  # React 19 + TypeScript + Tailwind v4 前端（书桌/专注/舞台壳、问一题、伴读、积木笔记、记忆卡片）
+├── apps/web/                  # React 19 + TypeScript + Tailwind v4 前端（书桌/专注/舞台壳、问一题、伴读、笔记、七赛道专项、自习室、家长报告）
 ├── packages/
-│   ├── avatar-engine/         # <TutorVideoBox> 27 槽纯视频编排器、表情图切换与同屏单视频协调器
+│   ├── avatar-engine/         # <TutorVideoBox> 27 槽编排器、实时人脸追踪口型合成器、分层木偶 / 2.5D 骨骼引擎
 │   ├── board/                 # 同步教学白板（KaTeX、逐行推导、声明式参数化交互函数图、Mermaid、积木笔记复用）
 │   └── api-client/            # 基于 OpenAPI 自动生成的类型安全接口客户端
-├── services/api/              # FastAPI 单进程后端（本机订阅与多预设网关、资料树形检索、独立复核、实时课堂、问一题、记忆、伴读笔记、FSRS）
+├── services/
+│   ├── api/                   # FastAPI 单进程后端（SQLite v15、在线/离线双档、树形检索、独立复核、实时课堂 WS、11 类专项、记忆、FSRS）
+│   └── tts/                   # 本地 GPU 零样本神经语音侧车（Qwen3-TTS CUDA Graph + 24 MiB 缓存）
 ├── libs/
 │   ├── prompts/v3/            # 教学、资料分析、解题复核、记忆提炼、伴读与笔记建议提示词模板
-│   └── schemas/               # 单一数据源 tutor_media_catalog.json（27 槽短片 + 9 预留 + 7 表情图规范）
+│   └── schemas/               # 单一数据源 tutor_media_catalog.json（27 槽短片 + HD 规格 + 7 表情图规范）
 ├── assets/avatars/
-│   ├── portraits/             # 6 位原创 9:16 二次元导师锚点原画（1080×1920 WebP）
-│   ├── packs/                 # 6 套 27/27 满配 576×1024 VP9 动态短片包（162 条 .webm + 42 张表情图，全包 ≤ 14 MB）
-│   └── voices/                # 6 条归一化 24 kHz 棚录声音克隆参考干声 WAV + 清单
-├── content/                   # 内置导师人设与互异声线配置、免密钥预生成示例课回放与数学口语读法表
-├── tools/tutorpack/           # .tutorpack 提示词生成/入库/表情图配准/严格校验/打包 CLI 与 ComfyUI 模板
-├── sidecars/local-gpu-avatar/ # 独立 Apache-2.0 本地 GPU 实时驱动参考服务端与协议测试
-├── docs/                      # 隐私边界、安全模型、教学诚信红线与展示素材
-└── docker-compose.yml         # 单容器本地部署编排
+│   ├── portraits/             # 12 位原创 9:16 二次元导师锚点原画（1080×1920 WebP）
+│   ├── packs/                 # 16 套完整角色包（4 套 720p Flow HD .mp4 + 8 套 576p VP9 .webm + 4 套 Apache-2.0 分层木偶）
+│   └── voices/                # 12 条归一化 24 kHz 棚录声音克隆参考干声 WAV + 清单
+├── content/
+│   ├── characters/            # 16 位内置导师人设、主题色与互异声线配置
+│   ├── courses/robotics-intro-40min/ # 《一年级机器人启蒙课》40 分钟完整讲义、16 题题库与提词卡
+│   ├── sample-course/         # 免密钥示例课与七赛道原创代表课（小学/初中/高中/四级/六级/雅思/法硕）
+│   └── tracks/                # 七赛道权重、评分细则与里程碑激励配置
+├── docs/
+│   ├── index.html & demo/     # GitHub Pages 零后端《一年级机器人启蒙课》40 分钟在线互动体验
+│   └── ...                    # 隐私边界、安全模型、教学诚信红线与展示素材
+├── tools/                     # .tutorpack 制作/口型提取/校验 CLI 与 puppet / 2.5D 骨骼构建工具
+├── sidecars/local-gpu-avatar/ # 本地 GPU 实时驱动服务端（支持 Ditto-TalkingHead PyTorch CUDA）
+├── start.ps1 / start.bat / start.sh # 一键启动（支持在线、--offline 离线、--mobile 局域网扫码）
+├── START-LOCAL-TTS.ps1 / START-LOCAL-AVATAR.ps1 # 本地 CUDA 语音 / 实时驱动侧车启动器
+└── COURSE-DATA.ps1 / 课程备份与恢复.bat          # 课程 ZIP 备份、恢复与离线直开工具
 ```
 
 ---
@@ -330,6 +372,6 @@ Companion-Space/
 
 ## 开源协议与致谢
 
-- 本仓库全部源码以 **Apache-2.0** 协议开源；内置六位导师的立绘与 42 张静态表情图由 **OpenAI Images 2.6** AI 生成（Apache-2.0），162 段动态 VP9 短片（含 6 段 VP9+Opus `intro_voice`）与 6 条 24 kHz 干声参考由本机 **MiniMax H3-Base** AI 生成并受 **MiniMax H3 Community License Agreement**（含欧盟 / 英国 / 韩国 / 美国地域限制、禁止用于训练其他 AI 模型、`allow_redistribution: false`）约束，不按 Apache-2.0 再分发。完整声明见 [LICENSE](LICENSE)、[NOTICE](NOTICE)、[`assets/avatars/LICENSES.md`](assets/avatars/LICENSES.md) 与 [`assets/THIRD_PARTY_NOTICES.md`](assets/THIRD_PARTY_NOTICES.md)。
+- 本仓库全部源码以 **Apache-2.0** 协议开源；12 位二次元导师立绘、首批 6 位导师的 42 张表情图及 4 位原创分层木偶均按 **Apache-2.0** 提供（AI 生成原画注明来源）；4 位 720p Flow HD 导师的 108 段 H.264 `.mp4` 短片与 720p 口型图集由 **Google Flow Omni 1.2 Flash** AI 生成（Google AI 条款，`allow_redistribution: false`）；8 位 576p 导师的 VP9 `.webm` 短片、07–12 号导师衍生表情图与 12 条 24 kHz 干声参考由本机 **MiniMax H3-Base** AI 生成并受 **MiniMax H3 Community License Agreement**（含欧盟 / 英国 / 韩国 / 美国地域限制、禁止用于训练其他 AI 模型、`allow_redistribution: false`）约束，均不按 Apache-2.0 再分发。完整声明见 [LICENSE](LICENSE)、[NOTICE](NOTICE)、[`assets/avatars/LICENSES.md`](assets/avatars/LICENSES.md) 与 [`assets/THIRD_PARTY_NOTICES.md`](assets/THIRD_PARTY_NOTICES.md)。
 - 进阶学习工坊（Phase 1–4）部分架构思路参考自开源项目 [HKUDS/DeepTutor](https://github.com/HKUDS/DeepTutor)（Apache-2.0），特此致谢。
 - 欢迎提交 [Issue](https://github.com/Johnson-Durui/Companion-Space/issues) 与 Pull Request（详见 [贡献指南](CONTRIBUTING.md)；反馈问题时请勿附带真实 API Key、`vault.json` 或受版权保护的私人教材）。
