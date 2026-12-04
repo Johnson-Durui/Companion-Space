@@ -7,6 +7,7 @@ import {
   connectionsKey,
   publicMessage,
   rolesKey,
+  voiceStatusKey,
 } from "../../app/api";
 import { Loading, Problem } from "../../app/ui";
 import {
@@ -28,6 +29,7 @@ import {
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
 import { useReadiness } from "./use-readiness";
+import { runtimeStatusKey } from "./use-runtime-status";
 
 const copy = t.connectWizard;
 const CAP_KEYS = ["live", "analysis", "checker", "vision", "stt"] as const;
@@ -52,7 +54,6 @@ type RoleTestEntry = {
 const FREE_BASES = ["https://open.bigmodel.cn/", "https://api.siliconflow.cn/"];
 const FAST_BASES = ["https://api.deepseek.com", "https://dashscope.aliyuncs.com/"];
 const NO_URL_ADAPTERS = new Set(["antigravity-acp", "codex-app-server"]);
-const voiceStatusKey = ["voice-status"] as const;
 
 function presetHasCap(preset: Preset, cap: (typeof CAP_KEYS)[number]): boolean {
   if (cap === "checker") return Boolean(preset.models.checker || preset.models.analysis);
@@ -132,6 +133,7 @@ export function ConnectWizard({
         queries.invalidateQueries({ queryKey: connectionsKey }),
         queries.invalidateQueries({ queryKey: rolesKey }),
         queries.invalidateQueries({ queryKey: voiceStatusKey }),
+        queries.invalidateQueries({ queryKey: runtimeStatusKey }),
       ]);
 
       setStep(3);
@@ -155,7 +157,6 @@ export function ConnectWizard({
       setApiKey("");
       setTestResults(results);
       toast.success(t.common.saved);
-      readiness.refetch();
       const anyFailed = results.some((item) => !item.ok);
       if (!anyFailed) {
         setStep(4);
@@ -450,18 +451,15 @@ export function ConnectWizard({
 
       {step === 4 ? (
         <Card padding="lg" className="grid gap-4">
-          <div className="flex items-center gap-3">
-            <CheckCircle2 size={24} className="text-ok shrink-0" aria-hidden="true" />
-            <div className="grid gap-0.5">
-              <h3 className="text-title font-semibold text-fg-primary">
-                {readiness.readyForLessons ? copy.readyTitle : copy.partialTitle}
-              </h3>
-              <p className="text-ui text-fg-secondary">
-                {readiness.readyForLessons
-                  ? copy.readyHint
-                  : copy.partialMissing.replace("{items}", missingLabels.join("、"))}
-              </p>
-            </div>
+          <div className="grid gap-0.5">
+            <h3 className="text-title font-semibold text-fg-primary">
+              {readiness.readyForLessons ? copy.readyTitle : copy.partialTitle}
+            </h3>
+            <p className="text-ui text-fg-secondary">
+              {readiness.readyForLessons
+                ? copy.readyHint
+                : copy.partialMissing.replace("{items}", missingLabels.join("、"))}
+            </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -469,16 +467,23 @@ export function ConnectWizard({
               [
                 ["live", readiness.canTeach],
                 ["analysis", readiness.canAnalyze],
-                ["checker", readiness.canCheck],
+                ["checker", readiness.checkerSource === "assigned"],
                 ["vision", readiness.canSeeImages],
                 ["stt", readiness.canUseVoice],
               ] as const
-            ).map(([cap, ok]) => (
-              <Badge key={cap} tone={ok ? "ok" : "neutral"}>
-                {copy.caps[cap]} {ok ? "✓" : "—"}
-              </Badge>
-            ))}
+            ).map(([cap, configured]) => {
+              const result = testResults.find((entry) => entry.role === cap);
+              const state = cap === "checker" && readiness.checkerSource === "analysis_fallback"
+                ? "analysis_fallback"
+                : result ? result.ok ? "tested" : "failed" : configured ? "configured" : "missing";
+              return (
+                <Badge key={cap} tone={state === "tested" ? "ok" : state === "failed" ? "warn" : "neutral"}>
+                  {copy.caps[cap]} · {t.runtimeMode[state]}
+                </Badge>
+              );
+            })}
           </div>
+          {testError ? <Problem error={testError} /> : null}
 
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
             {!readiness.readyForLessons ? (

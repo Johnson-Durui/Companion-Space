@@ -6,7 +6,10 @@ import type {
 } from "@companion-space/avatar-engine/types";
 import { api, bodyOf } from "../../app/api";
 import { buildVoicePresenceInput, resampleBufferToPcm16_24k } from "../../audio/speech-output";
-import { AudioVisemeAnalyzer, SILENT_LIPSYNC_FRAME } from "../../audio/viseme-analyzer";
+import {
+  createSilentLipSyncFrame,
+  WebAudioLipSyncSession,
+} from "./voice-lip-sync-analyser";
 
 export interface SpeakResult {
   kind: "audio" | "unavailable";
@@ -26,6 +29,7 @@ export interface SpeakParams {
   text?: string;
   voiceId?: string;
   playbackRate?: number;
+  recordedSampleSeq?: number;
   /** Only play browser SpeechSynthesis on server TTS failure when explicitly requested. */
   allowBrowserFallback?: boolean;
 }
@@ -33,6 +37,7 @@ export interface SpeakParams {
 export interface SpeakCallbacks {
   onStart?: () => void;
   onEnd?: () => void;
+  onError?: () => void;
   onLevel?: (level: number) => void;
   onAudioTelemetry?: (frame: AudioLipSyncFrame) => void;
   onSpeechChunk?: (chunk: DecodedSpeechChunk) => void;
@@ -41,11 +46,19 @@ export interface SpeakCallbacks {
 
 export interface PlayEncodedSpeechOptions extends SpeakCallbacks {
   playbackRate?: number;
+  gen?: number;
   onError?: () => void;
+}
+
+interface TutorSpeechCallbacks extends Omit<SpeakCallbacks, "onStart"> {
+  onStart?: (result: SpeakResult) => void;
 }
 
 const PCM_24K_CHUNK_MS = 40;
 const PCM_24K_CHUNK_BYTES = 24000 * 2 * (PCM_24K_CHUNK_MS / 1000);
+
+let sharedPlaybackAudioCtx: AudioContext | null = null;
+let sharedPlaybackAudioCtor: typeof AudioContext | null = null;
 
 function getAudioContextCtor(): typeof AudioContext | undefined {
   if (typeof window === "undefined") return undefined;
@@ -55,13 +68,52 @@ function getAudioContextCtor(): typeof AudioContext | undefined {
   );
 }
 
+function acquirePlaybackAudioContext(AudioCtx: typeof AudioContext): {
+  ctx: AudioContext;
+  shared: boolean;
+} {
+  const isNativeBrowserCtor =
+    AudioCtx.name === "AudioContext" || AudioCtx.name === "webkitAudioContext";
+  if (!isNativeBrowserCtor) {
+    return { ctx: new AudioCtx(), shared: false };
+  }
+  if (
+    sharedPlaybackAudioCtx &&
+    sharedPlaybackAudioCtor === AudioCtx &&
+    sharedPlaybackAudioCtx.state !== "closed"
+  ) {
+    return { ctx: sharedPlaybackAudioCtx, shared: true };
+  }
+  sharedPlaybackAudioCtx = new AudioCtx();
+  sharedPlaybackAudioCtor = AudioCtx;
+  return { ctx: sharedPlaybackAudioCtx, shared: true };
+}
+
+function warmPlaybackAudioContext(): void {
+  const AudioCtx = getAudioContextCtor();
+  if (!AudioCtx) return;
+  const isNativeBrowserCtor =
+    AudioCtx.name === "AudioContext" || AudioCtx.name === "webkitAudioContext";
+  if (!isNativeBrowserCtor) return;
+  try {
+    const { ctx } = acquirePlaybackAudioContext(AudioCtx);
+    if (ctx.state === "suspended") {
+      void ctx.resume().catch(() => {});
+    }
+  } catch {
+    // ignore autoplay/browser restriction before user gesture
+  }
+}
+
 export async function requestTutorSpeech(params: {
   characterId?: string;
   text?: string;
   voiceId?: string;
-}): Promise<SpeakResult> {
+}, signal?: AbortSignal): Promise<SpeakResult> {
+  warmPlaybackAudioContext();
   return bodyOf(
     await api.POST("/api/v2/voice/speak", {
+      signal,
       body: {
         character_id: params.characterId ?? null,
         text: params.text ? params.text.slice(0, 240) : null,
@@ -69,6 +121,23 @@ export async function requestTutorSpeech(params: {
       },
     }),
   ) as SpeakResult;
+}
+
+export function prepareTutorSpeech(params: SpeakParams, after?: Promise<unknown>) {
+  const controller = new AbortController();
+  const start = () => {
+    controller.signal.throwIfAborted();
+    return params.recordedSampleSeq === undefined ? requestTutorSpeech(params, controller.signal)
+      : fetch(`/api/v2/sample-lesson?audio=${params.recordedSampleSeq}`, { signal: controller.signal })
+        .then(async (response): Promise<SpeakResult> => {
+          if (!response.ok) throw new Error("Sample narration unavailable");
+          return response.json();
+        });
+  };
+  const result = after ? after.then(start, start) : start();
+  // A speculative request may fail before the player reaches it.
+  result.catch(() => undefined);
+  return { result, cancel: () => controller.abort() };
 }
 
 function decodeBase64Bytes(b64: string): Uint8Array {
@@ -91,12 +160,12 @@ function playViaHtmlAudioElement(
   audio.onplaying = notifyStart;
   audio.onended = () => {
     options?.onLevel?.(0);
-    options?.onAudioTelemetry?.({ ...SILENT_LIPSYNC_FRAME });
+    options?.onAudioTelemetry?.(createSilentLipSyncFrame(options?.gen));
     if (!isStopped()) options?.onEnd?.();
   };
   audio.onerror = () => {
     options?.onLevel?.(0);
-    options?.onAudioTelemetry?.({ ...SILENT_LIPSYNC_FRAME });
+    options?.onAudioTelemetry?.(createSilentLipSyncFrame(options?.gen));
     if (!isStopped()) options?.onError?.();
   };
   void audio.play().then(notifyStart).catch(() => {
@@ -109,7 +178,7 @@ function playViaHtmlAudioElement(
     audio.pause();
     audio.src = "";
     options?.onLevel?.(0);
-    options?.onAudioTelemetry?.({ ...SILENT_LIPSYNC_FRAME });
+    options?.onAudioTelemetry?.(createSilentLipSyncFrame(options?.gen));
   };
 }
 
@@ -125,8 +194,9 @@ export function playEncodedSpeech(
   let stopped = false;
   let started = false;
   const timers = new Set<number>();
-  let rafId = 0;
   let fallbackCleanup: (() => void) | null = null;
+  const lipSyncSession = new WebAudioLipSyncSession();
+  const gen = options?.gen;
 
   const scheduleTimer = (fn: () => void, delayMs: number) => {
     const handle: { id?: number } = {};
@@ -148,14 +218,13 @@ export function playEncodedSpeech(
     timers.clear();
   };
 
-  const stopTelemetry = (analyzer?: AudioVisemeAnalyzer) => {
-    if (rafId && typeof cancelAnimationFrame === "function") {
-      cancelAnimationFrame(rafId);
+  const stopTelemetry = () => {
+    if (lipSyncSession.isActive()) {
+      lipSyncSession.stop(gen);
+    } else {
+      options?.onLevel?.(0);
+      options?.onAudioTelemetry?.(createSilentLipSyncFrame(gen));
     }
-    rafId = 0;
-    analyzer?.reset();
-    options?.onLevel?.(0);
-    options?.onAudioTelemetry?.({ ...SILENT_LIPSYNC_FRAME });
   };
 
   const notifyStart = () => {
@@ -188,18 +257,36 @@ export function playEncodedSpeech(
     return () => {};
   }
 
-  const ctx = new AudioCtx();
-  const analyzer = new AudioVisemeAnalyzer();
+  const { ctx, shared: isSharedCtx } = acquirePlaybackAudioContext(AudioCtx);
   let source: AudioBufferSourceNode | null = null;
+  let activeAnalyser: AnalyserNode | null = null;
+
+  const releaseNodes = () => {
+    try {
+      source?.disconnect();
+    } catch {
+      // ignore disconnect errors
+    }
+    try {
+      activeAnalyser?.disconnect();
+    } catch {
+      // ignore disconnect errors
+    }
+    activeAnalyser = null;
+    if (!isSharedCtx) {
+      void ctx.close().catch(() => {});
+    }
+  };
 
   const startWebAudioBuffer = (buffer: AudioBuffer) => {
     if (stopped) return;
     const analyser = typeof ctx.createAnalyser === "function" ? ctx.createAnalyser() : null;
+    activeAnalyser = analyser;
     if (analyser) {
       analyser.fftSize = 1024;
       if ("smoothingTimeConstant" in analyser) {
         try {
-          analyser.smoothingTimeConstant = 0.25;
+          analyser.smoothingTimeConstant = 0.22;
         } catch {
           // ignore read-only stub property
         }
@@ -231,7 +318,7 @@ export function playEncodedSpeech(
         const isLast = i === totalSlices - 1;
         scheduleTimer(() => {
           options.onSpeechChunk?.({
-            gen: 1,
+            gen: gen ?? 1,
             seg: 1,
             pcm16: slice,
             sampleRate: 24000,
@@ -243,23 +330,21 @@ export function playEncodedSpeech(
 
     node.onended = () => {
       clearAllTimers();
-      stopTelemetry(analyzer);
+      stopTelemetry();
+      releaseNodes();
       if (!stopped) options?.onEnd?.();
-      void ctx.close().catch(() => {});
     };
 
     const startTelemetryLoop = () => {
       if (!analyser || (!options?.onLevel && !options?.onAudioTelemetry)) return;
-      if (typeof requestAnimationFrame !== "function") return;
-      const sample = () => {
-        if (stopped) return;
-        const audioTimeMs = Math.max(0, (ctx.currentTime - startAtSec - hwLatencySec) * 1000);
-        const frame = analyzer.sampleFromAnalyser(analyser, ctx.sampleRate || 24000, audioTimeMs);
-        options?.onAudioTelemetry?.(frame);
-        options?.onLevel?.(Math.min(1, frame.rms * 4));
-        rafId = requestAnimationFrame(sample);
-      };
-      rafId = requestAnimationFrame(sample);
+      lipSyncSession.start({
+        analyser,
+        sampleRate: ctx.sampleRate || 24000,
+        getAudioTimeMs: () => Math.max(0, (ctx.currentTime - startAtSec - hwLatencySec) * 1000),
+        gen,
+        onFrame: (frame) => options?.onAudioTelemetry?.(frame),
+        onLevel: options?.onLevel,
+      });
     };
 
     node.start(startAtSec);
@@ -299,7 +384,7 @@ export function playEncodedSpeech(
       } catch {
         // If WebAudio cannot decode (e.g., stub bytes in tests or codec edge case),
         // gracefully fall back to HTMLAudioElement without failing valid audio playback.
-        void ctx.close().catch(() => {});
+        releaseNodes();
         if (!stopped) {
           fallbackCleanup = playViaHtmlAudioElement(result, options, () => stopped, notifyStart);
         }
@@ -308,8 +393,8 @@ export function playEncodedSpeech(
       if (stopped) return;
       startWebAudioBuffer(decoded);
     } catch {
-      stopTelemetry(analyzer);
-      void ctx.close().catch(() => {});
+      stopTelemetry();
+      releaseNodes();
       if (!stopped) options?.onError?.();
     }
   };
@@ -319,7 +404,7 @@ export function playEncodedSpeech(
   return () => {
     stopped = true;
     clearAllTimers();
-    stopTelemetry(analyzer);
+    stopTelemetry();
     fallbackCleanup?.();
     fallbackCleanup = null;
     try {
@@ -327,7 +412,7 @@ export function playEncodedSpeech(
     } catch {
       // already stopped
     }
-    void ctx.close().catch(() => {});
+    releaseNodes();
   };
 }
 
@@ -393,7 +478,8 @@ export function playBrowserSpeech(
 export interface UseTutorSpeechReturn {
   speak: (
     params: SpeakParams,
-    callbacks?: SpeakCallbacks,
+    callbacks?: TutorSpeechCallbacks,
+    prepared?: ReturnType<typeof prepareTutorSpeech>,
   ) => Promise<boolean>;
   stop: () => void;
   loading: boolean;
@@ -438,7 +524,8 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
   const speak = useCallback(
     async (
       params: SpeakParams,
-      callbacks?: SpeakCallbacks,
+      callbacks?: TutorSpeechCallbacks,
+      prepared?: ReturnType<typeof prepareTutorSpeech>,
     ) => {
       stop();
       const mySeq = seqRef.current;
@@ -450,7 +537,9 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
       setDegradedFrom(null);
       setDegradedReason(null);
       try {
-        const result = await requestTutorSpeech(params);
+        const request = prepared ?? prepareTutorSpeech(params);
+        stopRef.current = request.cancel;
+        const result = await request.result;
         if (seqRef.current !== mySeq) return false;
         setEngine(result.engine || null);
         if (result.warning) setWarning(result.warning);
@@ -480,7 +569,7 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
                 setLoading(false);
                 setSpeaking(true);
                 setBrowserFallback(isDegradedBrowserFallback);
-                callbacks?.onStart?.();
+                callbacks?.onStart?.(result);
                 settle(true);
               },
               onEnd: () => {
@@ -498,6 +587,7 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
                   setBrowserFallback(false);
                   setUnavailable(true);
                   setDegradedReason("audio_playback_failed");
+                  callbacks?.onError?.();
                 }
                 settle(false);
               },
@@ -511,7 +601,8 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
         if (result.kind !== "audio" || !result.audio_b64) {
           const fallbackText = result.text?.trim();
           const explicitBrowser = result.reason_code === "browser_engine";
-          const allowFallback = explicitBrowser || params.allowBrowserFallback === true;
+          const allowFallback = result.reason_code !== "offline_tts_unavailable" &&
+            (explicitBrowser || params.allowBrowserFallback === true);
           if (!fallbackText || !allowFallback) {
             setLoading(false);
             setSpeaking(false);
@@ -535,6 +626,7 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
             playEncodedSpeech(result, {
               ...handlers,
               playbackRate: params.playbackRate,
+              gen: mySeq,
               onLevel: callbacks?.onLevel,
               onAudioTelemetry: callbacks?.onAudioTelemetry,
               onSpeechChunk: callbacks?.onSpeechChunk,

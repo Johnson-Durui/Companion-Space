@@ -422,8 +422,12 @@ def test_builtin_six_teachers_auto_discover_full_loop_packs(client, owner_token)
     sample_url = by_id["tutor-chutang"]["video_avatar"]["loop_pack"]["clips"]["idle_breathe"]
     resp = client.get(sample_url)
     assert resp.status_code == 200
-    assert resp.headers["content-type"].startswith("video/webm")
-    assert resp.content[:4] == b"\x1a\x45\xdf\xa3"
+    if sample_url.endswith(".mp4"):
+        assert resp.headers["content-type"].startswith("video/mp4")
+        assert resp.content[4:8] == b"ftyp"
+    else:
+        assert resp.headers["content-type"].startswith("video/webm")
+        assert resp.content[:4] == b"\x1a\x45\xdf\xa3"
 
 
 def test_builtin_themes_default_merge_and_preserve_user_edits(client, owner_token):
@@ -637,8 +641,11 @@ def test_builtin_packs_i22a_invariants():
     catalog = json.loads((APP_ROOT / "libs" / "schemas" / "tutor_media_catalog.json").read_text(encoding="utf-8"))
     valid_clips = {entry["id"] for entry in catalog["clips"]}
     valid_stills = set(catalog["stills"])
-    max_clip_bytes = catalog["limits"]["builtin_max_clip_bytes"]
-    max_total_bytes = catalog["limits"]["builtin_max_pack_clips_bytes"]
+    limits = catalog["limits"]
+    sd_max_clip_bytes = limits["builtin_max_clip_bytes"]
+    sd_max_total_bytes = limits["builtin_max_pack_clips_bytes"]
+    hd_max_clip_bytes = limits.get("builtin_hd_max_clip_bytes", 4_000_000)
+    hd_max_total_bytes = limits.get("builtin_hd_max_pack_clips_bytes", 50_000_000)
 
     packs_root = APP_ROOT / "assets" / "avatars" / "packs"
     pack_dirs = sorted(packs_root.glob("tutor-*"))
@@ -647,6 +654,10 @@ def test_builtin_packs_i22a_invariants():
         manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8-sig"))
         anchor = pack_dir / manifest.get("anchor", "anchor.webp")
         assert anchor.is_file(), f"Missing anchor in {pack_dir.name}"
+        canvas = manifest.get("canvas") or {}
+        is_hd = isinstance(canvas.get("width"), int) and canvas["width"] >= 720
+        max_clip_bytes = hd_max_clip_bytes if is_hd else sd_max_clip_bytes
+        max_total_bytes = hd_max_total_bytes if is_hd else sd_max_total_bytes
         total_clip_bytes = 0
         for slot, rel in (manifest.get("clips") or {}).items():
             assert slot in valid_clips, f"Unknown clip slot {slot} in {pack_dir.name}"

@@ -53,7 +53,7 @@ def test_independent_judge_scores_quality_and_hint_leak_evidence():
 
     events = [
         {"type": "beat.start", "data": {"move": "HINT", "item_id": "q"}},
-        {"type": "board", "data": {"op": "add", "id": "b1", "content": "x = 2"}},
+        {"seq": 12, "type": "board", "data": {"op": "add", "id": "b1", "content": "x = 2"}},
         {"type": "say", "data": {"text": "Start by comparing the two conditions."}},
         {"type": "beat.end", "data": {}},
     ]
@@ -68,10 +68,16 @@ def test_independent_judge_scores_quality_and_hint_leak_evidence():
         "p_before": 0.4, "p_after": 0.6, "detail_json": "private detail",
     }]
     gateway = Gateway()
-    quality = asyncio.run(module._judge_quality(gateway, "weak", events, plan, grade_evidence))
+    learner_turns = [module.learner_turn(
+        {"type": "student_answer", "item_id": "q", "value": "A", "private": "omitted"}, 12,
+    )]
+    quality = asyncio.run(module._judge_quality(
+        gateway, "weak", events, plan, grade_evidence, learner_turns=learner_turns,
+    ))
     leaks = asyncio.run(module._judge_hint_leaks(gateway, events, plan))
     assert quality["scores"]["correctness"] == 4.5
-    assert any(row["type"] == "board" for row in gateway.payload["transcript"])
+    assert any(row["type"] == "board" and row["seq"] == 12 for row in gateway.payload["transcript"])
+    assert gateway.payload["learner_turns"] == [{"type": "student_answer", "after_seq": 12, "item_id": "q", "value": "A"}]
     assert [item["item_id"] for item in gateway.payload["verified_plan"]["verified_items"]] == ["q"]
     assert gateway.payload["grade_evidence"] == [{
         "kp_id": "kp-1", "item_ref": "bank-q", "verdict": "correct",

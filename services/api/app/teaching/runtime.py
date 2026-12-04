@@ -63,7 +63,7 @@ def _item_for_ask(ask: dict | None, plan: dict) -> dict | None:
 
 
 def _public_ask(ask: dict, plan: dict) -> dict:
-    payload = {key: ask[key] for key in ("kind", "purpose", "item_id") if key in ask}
+    payload = {key: ask[key] for key in ("kind", "purpose", "item_id", "target") if key in ask}
     item = _item_for_ask(ask, plan)
     if item:
         payload["widget"] = {
@@ -72,6 +72,106 @@ def _public_ask(ask: dict, plan: dict) -> dict:
             "options": [{key: option[key] for key in ("key", "text")} for option in item.get("options") or []],
         }
     return payload
+
+
+def _resolve_selected_step(
+    board: dict, target: str | None, *, selected_text: str | None = None, student_question: str | None = None,
+) -> dict | None:
+    if not isinstance(target, str) or not target.strip():
+        return None
+    clean_target = target.strip()
+    block_id, sep, line_str = clean_target.partition(".")
+    block = board.get(block_id)
+    if not isinstance(block, dict):
+        if selected_text:
+            payload: dict = {"target": clean_target, "selected_line": selected_text}
+            if student_question:
+                payload["student_question"] = student_question
+            return payload
+        return None
+    content = str(block.get("content") or "")
+    lines = content.splitlines()
+    payload = {
+        "target": clean_target,
+        "block_id": block_id,
+        "block_type": block.get("type"),
+        "block_title": block.get("title"),
+    }
+    if sep and line_str.isascii() and line_str.isdecimal():
+        idx = int(line_str) - 1
+        if 0 <= idx < len(lines):
+            payload["line_no"] = idx + 1
+            payload["selected_line"] = lines[idx]
+            if idx > 0:
+                payload["previous_line"] = lines[idx - 1]
+                payload["preceding_steps"] = lines[:idx]
+        elif selected_text:
+            payload["line_no"] = idx + 1
+            payload["selected_line"] = selected_text
+    else:
+        payload["selected_line"] = selected_text or content[:500]
+    if student_question:
+        payload["student_question"] = student_question
+    return payload
+
+
+def _parked_item(queued: object, plan: dict) -> dict | None:
+    if not isinstance(queued, list):
+        return None
+    for entry in queued:
+        if not isinstance(entry, dict):
+            continue
+        ask = entry.get("ask")
+        if isinstance(ask, dict) and ask.get("kind") == "item":
+            try:
+                found = _item_for_ask(ask, plan)
+            except ValueError:
+                found = None
+            if found is not None:
+                return found
+    return None
+
+
+def _plot_state(board: dict | None) -> list[dict]:
+    if not isinstance(board, dict):
+        return []
+    plots: list[dict] = []
+    for block_id, block in board.items():
+        if not isinstance(block, dict) or block.get("type") != "plot":
+            continue
+        try:
+            spec = json.loads(str(block.get("content") or "{}"))
+        except ValueError:
+            spec = {}
+        if not isinstance(spec, dict):
+            spec = {}
+        declared = spec.get("params") if isinstance(spec.get("params"), list) else []
+        defaults: dict[str, float] = {}
+        for param in declared:
+            if isinstance(param, dict) and isinstance(param.get("name"), str):
+                default_val = param.get("default")
+                if isinstance(default_val, (int, float)) and not isinstance(default_val, bool):
+                    defaults[param["name"]] = float(default_val)
+        overrides = block.get("param_values") if isinstance(block.get("param_values"), dict) else {}
+        current = {**defaults}
+        adjusted: dict[str, dict[str, float | None]] = {}
+        for name, val in overrides.items():
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                fval = float(val)
+                current[name] = fval
+                default_val = defaults.get(name)
+                if default_val is None or fval != default_val:
+                    adjusted[name] = {"default": default_val, "current": fval}
+        entry: dict = {
+            "id": str(block.get("id") or block_id),
+            "title": block.get("title"),
+            "fn": spec.get("fn"),
+            "param_values": current,
+        }
+        if adjusted:
+            entry["adjusted_params"] = adjusted
+        plots.append(entry)
+    return plots
 
 
 class LessonRuntime:
@@ -112,6 +212,35 @@ class LessonRuntime:
             ).fetchone()
         return str(row["title"]) if row is not None and row["title"] else None
 
+    async def save_plot_parameter(self, selection: dict) -> list[dict]:
+        lesson = await asyncio.to_thread(self.repository.get_lesson, self.space_id, self.lesson_id)
+        generation = selection.get("gen")
+        target, name, value = (selection.get(key) for key in ("target", "name", "value"))
+        if (
+            lesson is None or lesson["status"] != "active"
+            or type(generation) is not int or generation != lesson["gen"]
+            or type(value) not in (int, float)
+        ):
+            raise ValueError("Invalid classroom plot selection")
+
+        board = lesson["board"] or {}
+        current = board.get(target, {}).get("param_values", {}).get(name) if (
+            isinstance(target, str) and isinstance(name, str)
+        ) else None
+        event = LspEvent("board_param", {"target": target, "name": name, "value": value, "source": "student"})
+        if not validate_board(event, board):
+            raise ValueError("The plot parameter is unavailable or outside its declared range")
+        if current == event.data["value"]:
+            return []
+        recorded = await asyncio.to_thread(
+            self.repository.append_lesson_events, self.space_id, self.lesson_id,
+            gen=generation, expected_seq=lesson["seq"], state=lesson["state"], board=board, status="active",
+            events=[{"type": event.type, "data": event.data, "t_ms": time_ns() // 1_000_000}],
+        )
+        if recorded is None:
+            raise ValueError("The classroom is unavailable")
+        return recorded
+
     async def step(
         self, event: dict, *, elapsed_ms: int = 0, split_speech: Callable[[str], list[str]] | None = None,
         on_say: Callable[[int, str], Awaitable[None]] | None = None,
@@ -150,7 +279,10 @@ class LessonRuntime:
             heard[lesson["gen"]] = event["heard_seq"]
             board = {}
             for row in history:
-                if row["type"] in {"board", "board_param"} and row["seq"] <= heard.get(row["gen"], lesson["seq"]):
+                student_selection = row["type"] == "board_param" and row["data"].get("source") == "student"
+                if row["type"] in {"board", "board_param"} and (
+                    student_selection or row["seq"] <= heard.get(row["gen"], lesson["seq"])
+                ):
                     validate_board(LspEvent(row["type"], row["data"]), board)
         ask = state.get("active_ask")
         item = _item_for_ask(ask, plan)
@@ -261,7 +393,11 @@ class LessonRuntime:
             await on_judge(preview_verdict)
 
         delivered_praise_ids: list[str] = []
-        decision_item = plan["items"].get(decision.args.get("item_id"))
+        feedback_move = decision.move in {"HINT", "FEEDBACK_CORRECT", "FEEDBACK_PARTIAL", "PROBE"}
+        decision_item_id = decision.args.get("item_id")
+        if feedback_move and not decision_item_id:
+            decision_item_id = (decision.args.get("evidence") or {}).get("item_id")
+        decision_item = plan["items"].get(decision_item_id)
         outbound_item = _item_for_ask(decision.ask, plan)
         if decision.move:
             approach = decision.args.get("approach")
@@ -282,6 +418,42 @@ class LessonRuntime:
                 recent_avatar_action=recent_action,
                 move=decision.move,
             )
+            target = decision.args.get("target")
+            if decision.move == "REEXPLAIN" and isinstance(target, str):
+                point = LspEvent("point", {"target": target})
+                step_info = _resolve_selected_step(
+                    board,
+                    target,
+                    selected_text=decision.args.get("selected_text"),
+                    student_question=decision.args.get("student_question"),
+                )
+                if step_info is not None:
+                    context["selected_step"] = step_info
+                if validate_board(point, board):
+                    block_id, _, line = target.partition(".")
+                    block_text = board[block_id]["content"]
+                    context["selected_passage"] = block_text.splitlines()[int(line) - 1] if line else block_text
+                    add("point", point.data)
+                    if on_visual is not None:
+                        await on_visual(point)
+                elif step_info is not None and step_info.get("selected_line"):
+                    context["selected_passage"] = step_info["selected_line"]
+            elif decision.move == "EXPLAIN" and decision.args.get("student_next_step") and isinstance(target, str):
+                step_info = _resolve_selected_step(board, target)
+                if step_info is not None:
+                    context["selected_step"] = step_info
+                    if step_info.get("selected_line"):
+                        context["selected_passage"] = step_info["selected_line"]
+            if feedback_move:
+                if event["type"] == "student_answer" and "verdict" in event:
+                    context["current_submission"] = {
+                        key: event[key] for key in ("value", "verdict", "right", "gap") if key in event
+                    }
+                elif event["type"] == "ask_reply" and event.get("purpose") == "probe":
+                    context["current_submission"] = {
+                        "explanation": str(event.get("value", ""))[:600],
+                        "reason_verdict": event.get("reason_verdict"),
+                    }
             if decision.move == "OPEN":
                 praise_items = context.get("parent_praise")
                 if isinstance(praise_items, list):
@@ -333,8 +505,14 @@ class LessonRuntime:
                 and prepared.args == decision.args
                 and prepared.ask == decision.ask
             )
+            active_or_parked = decision_item or outbound_item or item
+            if decision.move in {"REEXPLAIN", "EXPLAIN"}:
+                parked = _parked_item(next_state.get("queued"), plan)
+                if parked is not None:
+                    active_or_parked = active_or_parked or parked
+                    context["protect_parked_item"] = True
             generated_events = prepared.events if cached else self.realizer.run(
-                decision, context=context, board=board, item=decision_item or outbound_item or item,
+                decision, context=context, board=board, item=active_or_parked,
             )
             async for generated in _as_async(generated_events):
                 if generated.type == "say":
@@ -346,9 +524,18 @@ class LessonRuntime:
             if not spoken:
                 raise ValueError("The live model returned no usable classroom explanation")
             if outbound_item and decision.move in _INTRO:
-                stem = clean_speech(outbound_item.get("stem_spoken") or outbound_item["stem"])
+                stem = clean_speech(outbound_item.get("stem_spoken") or outbound_item["stem"], question=True)
                 if stem:
                     await say({"text": stem, "emotion": "neutral"})
+            if decision.move == "PREDICT" or (
+                decision.move == "REEXPLAIN"
+                and isinstance(next_state.get("active_ask"), dict)
+                and next_state["active_ask"].get("purpose") == "next_step"
+            ):
+                next_state["active_ask"] = {
+                    **next_state["active_ask"],
+                    "spoken_prompt": [row["data"]["text"] for row in events if row["type"] == "say"],
+                }
             if decision.move == "SHOW_SOLUTION" and decision_item:
                 add("judge", {"item_id": decision.args["item_id"], "correct_answer": decision_item["answer"]})
             if decision.ask:
@@ -484,15 +671,24 @@ class LessonRuntime:
     async def _understand(self, event: dict, state: dict, ask: dict | None, item: dict | None, plan: dict) -> dict:
         if event["type"] == "ask_reply" and event.get("purpose") == "probe" and (ask or {}).get("purpose") == "probe":
             probed_item = _item_for_ask({"kind": "item", "item_id": (state.get("item") or {}).get("id")}, plan)
-            result = await understand(self.gateway, str(event.get("value", "")), item=probed_item, active_ask=ask)
-            if result.get("intent") == "unclear":
+            reply_text = str(event.get("value", "")).strip()
+            if not reply_text:
                 raise InvalidAnswer("The reason could not be understood. Try rephrasing it.")
+            result = await understand(self.gateway, reply_text, item=probed_item, active_ask=ask)
+            if result.get("intent") == "unclear":
+                return {**event, "reason_verdict": "none"}
             return {**event, "reason_verdict": result.get("reason", "none")}
         if event["type"] == "student_utterance" and not event.get("intent"):
             result = await understand(self.gateway, event["text"], item=item, active_ask=ask)
             intent = result["intent"]
             if intent in _QUICK_INTENTS:
-                return {"type": "quick_action", "kind": _QUICK_INTENTS[intent]}
+                quick_event: dict = {"type": "quick_action", "kind": _QUICK_INTENTS[intent]}
+                if intent == "confusion":
+                    if event.get("selected_target") is not None:
+                        quick_event["selected_target"] = event["selected_target"]
+                    if isinstance(event.get("text"), str) and event["text"].strip():
+                        quick_event["text"] = event["text"].strip()
+                return quick_event
             if intent == "request_style":
                 return {"type": "quick_action", "kind": f"style:{result.get('style_id', '')}"}
             if intent == "stop":
@@ -540,6 +736,9 @@ class LessonRuntime:
             "resolved_questions": state.get("items_done", {}),
             "recent_board": list((lesson["board"] or {}).values())[-15:],
         }
+        plot_state = _plot_state(lesson.get("board"))
+        if plot_state:
+            context["student_plot_state"] = plot_state
         if recent_avatar_action:
             context["recent_avatar_action"] = recent_avatar_action
         if move == "OPEN":
@@ -563,12 +762,16 @@ class LessonRuntime:
                 context["teacher"] = {"name": character.name, "persona": character.persona.model_dump()}
         segments = plan["segments"]
         idx = state.get("seg_idx", 0)
-        if idx < len(segments):
+        if move == "WRAP":
+            context.update(self._wrap_sources(segments, idx, state.get("kp_cursor", 0)))
+        elif idx < len(segments):
             segment = segments[idx]
             context["segment"] = {
                 key: segment[key] for key in ("goal", "keypoints", "misconceptions", "backfills") if key in segment
             }
-            if segment.get("sources"):
+            if segment.get("sources") and move in {
+                None, "OPEN", "EXPLAIN", "REEXPLAIN", "REPEAT", "EXAMPLE", "BACKFILL", "ANSWER_QUESTION",
+            }:
                 excerpts = retrieve_for_kp(self.repository, space_id=self.space_id, kp_id=segment["kp_id"], k=4)
                 context["source_excerpts"] = [
                     {"material_id": part.material_id, "page": part.page_no, "text": part.content[:3000]}
@@ -581,6 +784,29 @@ class LessonRuntime:
         if memories:
             context["learner_memories"] = memories
         return context
+
+    def _wrap_sources(self, segments: list[dict], index: int, taught_count: int) -> dict:
+        covered = [(segment, segment.get("keypoints", [])) for segment in segments[:index]]
+        if index < len(segments) and taught_count > 0:
+            active = segments[index]
+            covered.append((active, active.get("keypoints", [])[:taught_count]))
+        excerpts = {}
+        for segment, _ in reversed(covered):
+            if not segment.get("sources"):
+                continue
+            for part in retrieve_for_kp(self.repository, space_id=self.space_id, kp_id=segment["kp_id"], k=4):
+                if part.source_ref:
+                    excerpts.setdefault(part.id, {
+                        "material_id": part.material_id, "page": part.page_no, "text": part.content[:3000],
+                    })
+                if len(excerpts) == 4:
+                    break
+            if len(excerpts) == 4:
+                break
+        return {
+            "covered_keypoints": [point for _, points in covered for point in points],
+            "source_excerpts": list(excerpts.values()),
+        }
 
 
 async def _as_async(events):

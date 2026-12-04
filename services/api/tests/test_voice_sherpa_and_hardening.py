@@ -17,6 +17,7 @@ from app.core.config import APP_ROOT, Settings
 from app.providers.local_neural_tts import LOCAL_NEURAL_TTS_MODEL
 from app.voice.tts import edge as edge_module
 from app.voice.tts.engines import (
+    NeuralHealth,
     clear_local_neural_health_cache,
     edge_engine,
     probe_local_neural_health,
@@ -272,6 +273,10 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     async def _sidecar_down(*args, **kwargs) -> bool:
         return False
 
+    async def _model_loading(*args, **kwargs) -> NeuralHealth:
+        return NeuralHealth("loading", "actual-configured-model")
+
+    monkeypatch.setattr("app.voice.tts.engines.read_local_neural_health", _model_loading)
     monkeypatch.setattr("app.voice.tts.engines.probe_local_neural_health", _sidecar_down)
     monkeypatch.setattr("app.voice.tts.engines.resolve_zipvoice_tts_dir", lambda _settings=None: None)
 
@@ -316,15 +321,23 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     by_name = {item["engine"]: item for item in engines_data["engines"]}
     assert by_name["local_sherpa_tts"]["ready"] is True
     assert by_name["local_neural"]["ready"] is False
+    assert by_name["local_neural"]["detail"] == "loading"
 
     # 3. When local_neural IS healthy, local_neural wins Tier 1 with ref_<slug> (tutors) and presets (mascots)
     async def _sidecar_ready(*args, **kwargs) -> bool:
         return True
 
+    async def _model_on_cuda(*args, **kwargs) -> NeuralHealth:
+        return NeuralHealth("ready", "actual-configured-model", "cuda", True)
+
+    monkeypatch.setattr("app.voice.tts.engines.read_local_neural_health", _model_on_cuda)
     monkeypatch.setattr("app.voice.tts.engines.probe_local_neural_health", _sidecar_ready)
     engines_gpu_resp = client.get("/api/v2/voice/engines", headers=headers)
     assert engines_gpu_resp.status_code == 200
     assert engines_gpu_resp.json()["active_engine"] == "local_neural"
+    neural = next(engine for engine in engines_gpu_resp.json()["engines"] if engine["engine"] == "local_neural")
+    assert neural["model"] == "actual-configured-model"
+    assert neural["device"] == "cuda"
     service_gpu, voice_gpu = asyncio.run(resolve_tts(container, "tutor-xuechuan"))
     _, voice_mascot_gpu = asyncio.run(resolve_tts(container, "tutor-panda"))
     assert voice_gpu.engine == "local_neural"
@@ -628,3 +641,76 @@ def test_real_kokoro_int8_synthesis_produces_audible_24k_pcm() -> None:
     assert duration_s >= 1.0
     assert rms >= 0.08
     assert len(timings) >= 6
+
+
+def test_split_local_neural_clauses_and_incremental_streaming() -> None:
+    from app.providers.local_neural_tts import LocalNeuralTTSProvider, split_local_neural_clauses
+    from app.voice.tts.engines import provider_engine
+
+    # Short utterance stays a single request
+    assert split_local_neural_clauses("欢迎来学习！") == ["欢迎来学习！"]
+
+    # Long utterance splits into a short opening clause + bounded follow-ups without splitting 3.14 or {HH,HT,TH}
+    long_text = (
+        "别急，这道题很有规律。我们先把样本空间 {HH,HT,TH,TT} 写清楚，"
+        "再核对圆周率 3.14 的近似值，最后一步一步把概率算出来。"
+    )
+    clauses = split_local_neural_clauses(long_text)
+    assert len(clauses) >= 2
+    assert len(clauses[0]) <= 30
+    assert any("3.14" in c for c in clauses)
+    assert any("{HH,HT,TH,TT}" in c for c in clauses)
+
+    # provider_engine('local_neural') streams clause-by-clause with cumulative word_timings offsets
+    captured_inputs: list[str] = []
+    # 0.25s per clause at 24kHz mono PCM16 = 12000 bytes
+    pcm_clause = b"\x08\x00" * 6000
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        captured_inputs.append(json.loads(request.content)["input"])
+        return httpx.Response(
+            200,
+            request=request,
+            headers={
+                "content-type": "application/octet-stream",
+                "x-audio-format": "pcm_s16le",
+                "x-audio-channels": "1",
+                "x-audio-sample-rate": "24000",
+            },
+            content=pcm_clause,
+        )
+
+    adapter = LocalNeuralTTSProvider(
+        base_url="http://127.0.0.1:8001",
+        transport=httpx.MockTransport(handler),
+    )
+    engine = provider_engine("local_neural", adapter, repo_root=APP_ROOT)
+    service = TTSService({"local_neural": engine}, default_engine="local_neural")
+    spec = VoiceSpec(
+        engine="local_neural",
+        voice_id="ref_xuechuan",
+        model=LOCAL_NEURAL_TTS_MODEL,
+        options={"_character_id": "tutor-xuechuan"},
+    )
+
+    async def run():
+        first_chunk_calls = 0
+        out = []
+        async for chunk in service.stream(long_text, spec):
+            if chunk.kind == "audio" and first_chunk_calls == 0:
+                first_chunk_calls = len(captured_inputs)
+            out.append(chunk)
+        return first_chunk_calls, out
+
+    first_chunk_calls, chunks = asyncio.run(run())
+    assert first_chunk_calls == 1, "First audio chunk must yield before subsequent clauses synthesize"
+    assert len(captured_inputs) >= 2
+    assert captured_inputs[0] == "别急，这道题很有规律。"
+    audio_chunks = [c for c in chunks if c.kind == "audio"]
+    assert len(audio_chunks) >= len(captured_inputs)
+    timings = [t for c in audio_chunks if c.word_timings for t in c.word_timings]
+    assert timings[0]["offsetMs"] == 0
+    # Cumulative timing advances past first 250ms clause + inter-clause breath pause
+    assert timings[-1]["offsetMs"] >= 300

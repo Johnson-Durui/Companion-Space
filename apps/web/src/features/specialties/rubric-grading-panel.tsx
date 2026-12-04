@@ -15,7 +15,9 @@ import {
   specialtyKeys,
   submitRubricGrade,
   type RubricReviewRecord,
+  type SpecialtyFollowup,
 } from "./api";
+import { FollowupSaveError, ScheduleFollowupButton, useCompleteFollowup } from "./followup-card";
 
 const copy = t.specialties.rubricGrade;
 type RubricMode = "essay" | "writing" | "translation" | "subjective";
@@ -24,16 +26,19 @@ export interface RubricGradingPanelProps {
   courseId: string;
   trackId?: string | null;
   subjectId?: string | null;
+  followup?: SpecialtyFollowup;
 }
 
 export function RubricGradingPanel({
   courseId,
   trackId,
   subjectId,
+  followup,
 }: RubricGradingPanelProps) {
   const queries = useQueryClient();
-  const [mode, setMode] = useState<RubricMode>("essay");
-  const [promptText, setPromptText] = useState("");
+  const complete = useCompleteFollowup(followup);
+  const [mode, setMode] = useState<RubricMode>(followup?.first.mode ?? "essay");
+  const [promptText, setPromptText] = useState(followup?.first.prompt ?? "");
   const [submissionText, setSubmissionText] = useState("");
   const [secondDraft, setSecondDraft] = useState("");
   const [activeReview, setActiveReview] = useState<RubricReviewRecord | null>(null);
@@ -41,7 +46,7 @@ export function RubricGradingPanel({
   const historyQuery = useQuery({
     queryKey: specialtyKeys.rubricGrades(courseId),
     queryFn: () => listRubricGrades(courseId),
-    enabled: Boolean(courseId),
+    enabled: Boolean(courseId) && !followup,
   });
 
   const gradeMutation = useMutation({
@@ -50,13 +55,15 @@ export function RubricGradingPanel({
         submission_text: (opts?.textOverride ?? submissionText).trim(),
         prompt_text: promptText.trim(),
         mode,
-        track_id: trackId ?? undefined,
-        subject_id: subjectId ?? undefined,
-        revision_of_id: opts?.revisionOfId ?? undefined,
+        track_id: followup?.first.track_id ?? trackId ?? undefined,
+        subject_id: followup?.first.subject_id ?? subjectId ?? undefined,
+        rubric_path: followup?.first.rubric_path,
+        revision_of_id: followup?.source_id ?? opts?.revisionOfId ?? undefined,
       }),
     onSuccess: (review) => {
       setActiveReview(review);
       void queries.invalidateQueries({ queryKey: specialtyKeys.rubricGrades(courseId) });
+      if (followup) complete.mutate(review.id);
     },
   });
 
@@ -75,7 +82,7 @@ export function RubricGradingPanel({
             </div>
             <p className="text-ui text-fg-secondary">{copy.subtitle}</p>
           </div>
-          <SegmentedControl
+          {!followup ? <SegmentedControl
             value={mode}
             onValueChange={setMode}
             aria-label={copy.title}
@@ -85,21 +92,21 @@ export function RubricGradingPanel({
               { value: "translation", label: "Translation" },
               { value: "subjective", label: "Subjective" },
             ]}
-          />
+          /> : null}
         </div>
 
         <p className="rounded-md border border-line-subtle bg-surface-page px-3 py-2 text-caption text-fg-secondary">
           {t.specialties.estimateNotice}
         </p>
 
-        <Field label={copy.promptLabel}>
+        {!followup ? <Field label={copy.promptLabel}>
           <Textarea
             rows={2}
             value={promptText}
             onChange={(event) => setPromptText(event.target.value)}
             aria-label={copy.promptLabel}
           />
-        </Field>
+        </Field> : null}
 
         <Field label={copy.answerLabel} required>
           <Textarea
@@ -113,8 +120,8 @@ export function RubricGradingPanel({
         <div>
           <Button
             variant="primary"
-            pending={gradeMutation.isPending}
-            disabled={!submissionText.trim()}
+            pending={gradeMutation.isPending || complete.isPending}
+            disabled={!submissionText.trim() || (Boolean(followup) && Boolean(activeReview))}
             onClick={() => gradeMutation.mutate(undefined)}
           >
             <span>{copy.gradeBtn}</span>
@@ -127,7 +134,11 @@ export function RubricGradingPanel({
           </p>
         ) : null}
 
-        {review ? (
+        {complete.isError && activeReview ? (
+          <FollowupSaveError retry={() => complete.mutate(activeReview.id)} />
+        ) : null}
+
+        {review && !followup ? (
           <div className="grid gap-4 border-t border-line-subtle pt-4" data-testid="rubric-review-result">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/30 bg-accent-soft/40 p-4">
               <div className="grid gap-1">
@@ -182,6 +193,15 @@ export function RubricGradingPanel({
                           </li>
                         ))}
                       </ul>
+                    ) : null}
+                    {dim.feedback || dim.evidence_quotes.length ? (
+                      <ScheduleFollowupButton
+                        key={review.id}
+                        courseId={courseId}
+                        kind="rubric_grading"
+                        sourceId={review.id}
+                        focusKey={dim.id}
+                      />
                     ) : null}
                   </div>
                 ))}

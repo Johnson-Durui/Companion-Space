@@ -5,7 +5,9 @@ from dataclasses import dataclass
 import numpy as np
 
 from app.analysis.documents import ParsedPage
-from app.analysis.structure import MaterialSection
+from app.analysis.structure import MaterialSection, section_pages
+
+INDEX_LAYOUT_VERSION = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,37 +24,17 @@ def chunk_document(
     target_min: int = 500,
     target_max: int = 800,
     overlap: int = 80,
+    use_markdown_headings: bool = True,
 ) -> tuple[IndexChunk, ...]:
     if not 0 <= overlap < target_min <= target_max:
         raise ValueError("Chunk limits must satisfy 0 <= overlap < target_min <= target_max")
-    if not pages or not sections:
-        return ()
-
-    parent_ids = {section.parent_id for section in sections if section.parent_id}
-    leaves = [section for section in sections if section.id not in parent_ids]
     chunks: list[IndexChunk] = []
-    for section in leaves:
-        section_pages = [
-            page
-            for page in pages
-            if section.page_start <= page.page_no <= section.page_end and page.markdown
-        ]
-        if not section_pages:
-            continue
-        text, offsets = _join_pages(section_pages)
-        for start, end in _chunk_ranges(
-            text,
-            target_min=target_min,
-            target_max=target_max,
-            overlap=overlap,
-        ):
-            chunks.append(
-                IndexChunk(
-                    section_id=section.id,
-                    page_no=_page_for_offset(offsets, start),
-                    content=text[start:end],
-                )
-            )
+    for section, source_pages in section_pages(pages, sections, use_markdown_headings=use_markdown_headings):
+        for page in source_pages:
+            for start, end in _chunk_ranges(
+                page.markdown, target_min=target_min, target_max=target_max, overlap=overlap,
+            ):
+                chunks.append(IndexChunk(section.id, page.page_no, page.markdown[start:end]))
     return tuple(chunks)
 
 
@@ -80,20 +62,6 @@ def cosine_similarity(left: bytes, right: bytes) -> float:
     return float(np.dot(left_vector, right_vector) / denominator)
 
 
-def _join_pages(pages: list[ParsedPage]) -> tuple[str, list[tuple[int, int]]]:
-    parts: list[str] = []
-    offsets: list[tuple[int, int]] = []
-    length = 0
-    for page in pages:
-        separator = "\n\n" if parts else ""
-        parts.append(separator)
-        length += len(separator)
-        offsets.append((length, page.page_no))
-        parts.append(page.markdown)
-        length += len(page.markdown)
-    return "".join(parts), offsets
-
-
 def _chunk_ranges(
     text: str,
     *,
@@ -118,12 +86,3 @@ def _chunk_ranges(
             break
         start = end - overlap
     return ranges
-
-
-def _page_for_offset(offsets: list[tuple[int, int]], offset: int) -> int:
-    page_no = offsets[0][1]
-    for page_offset, candidate in offsets:
-        if page_offset > offset:
-            break
-        page_no = candidate
-    return page_no

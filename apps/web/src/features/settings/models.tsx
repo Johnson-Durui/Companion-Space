@@ -10,6 +10,7 @@ import {
   fetchRoles,
   publicMessage,
   rolesKey,
+  voiceStatusKey,
   type Connection,
   type ModelRoles,
 } from "../../app/api";
@@ -36,7 +37,7 @@ import {
 import t from "../../locales/zh-CN.json";
 import { ConnectWizardDialog } from "./connect-wizard";
 import { DiagnosticsPanel } from "./diagnostics";
-import { useReadiness } from "./use-readiness";
+import { runtimeStatusKey, testRuntimeModels, useRuntimeStatus } from "./use-runtime-status";
 
 async function fetchPresets() {
   return bodyOf(await api.GET("/api/v2/providers/presets"));
@@ -53,7 +54,6 @@ const recommendations = {
 };
 const NO_URL_ADAPTERS = new Set(["antigravity-acp", "codex-app-server"]);
 const NO_KEY_ADAPTERS = new Set(["local-neural", "antigravity-acp", "codex-app-server"]);
-const voiceStatusKey = ["voice-status"] as const;
 
 function isLocalSubscriptionPreset(preset: Preset): boolean {
   return !preset.requires_api_key && Boolean(preset.models.live);
@@ -120,6 +120,7 @@ function ConnectForm({ presets }: { presets: Preset[] }) {
         queryClient.invalidateQueries({ queryKey: connectionsKey }),
         queryClient.invalidateQueries({ queryKey: rolesKey }),
         queryClient.invalidateQueries({ queryKey: voiceStatusKey }),
+        queryClient.invalidateQueries({ queryKey: runtimeStatusKey }),
       ]);
       notifySaved();
     },
@@ -272,6 +273,7 @@ function ConnectionRow({
       queries.invalidateQueries({ queryKey: connectionsKey }),
       queries.invalidateQueries({ queryKey: rolesKey }),
       queries.invalidateQueries({ queryKey: voiceStatusKey }),
+      queries.invalidateQueries({ queryKey: runtimeStatusKey }),
     ]);
   };
   const test = useMutation({
@@ -297,6 +299,7 @@ function ConnectionRow({
       ),
     onSuccess: async () => {
       setEditKey("");
+      test.reset();
       await refresh();
       notifySaved();
     },
@@ -638,7 +641,12 @@ export function ModelSettings() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const testChatRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
-  const readiness = useReadiness();
+  const runtime = useRuntimeStatus();
+  const runtimeTests = useMutation<Awaited<ReturnType<typeof testRuntimeModels>>, Error, number>({
+    mutationFn: testRuntimeModels,
+  });
+  // A test describes the runtime snapshot from before the request.
+  const hasCurrentTests = !runtime.isFetching && !runtime.isError && runtimeTests.variables === runtime.dataUpdatedAt;
   const { saved, notifySaved } = useTransientSaved(t.common.saved);
 
   const presets = useQuery({ queryKey: ["presets"], queryFn: fetchPresets });
@@ -657,7 +665,8 @@ export function ModelSettings() {
     onSuccess: (values) => {
       queryClient.setQueryData(rolesKey, values);
       void queryClient.invalidateQueries({ queryKey: voiceStatusKey });
-      readiness.refetch();
+      void queryClient.invalidateQueries({ queryKey: runtimeStatusKey });
+      runtimeTests.reset();
       notifySaved();
     },
   });
@@ -669,24 +678,31 @@ export function ModelSettings() {
     save.mutate(next);
   }
 
+  const runtimeCopy = t.runtimeMode;
   const readinessCaps = [
-    { key: "live", label: t.connectWizard.caps.live, ready: readiness.canTeach, fixTo: null },
-    { key: "analysis", label: t.connectWizard.caps.analysis, ready: readiness.canAnalyze, fixTo: null },
-    { key: "checker", label: t.connectWizard.caps.checker, ready: readiness.canCheck, fixTo: null },
-    { key: "vision", label: t.connectWizard.caps.vision, ready: readiness.canSeeImages, fixTo: null },
-    { key: "stt", label: t.connectWizard.caps.stt, ready: readiness.canUseVoice, fixTo: "/settings/voice" },
+    { key: "live", label: runtimeCopy.labels.live, fixTo: null },
+    { key: "analysis", label: runtimeCopy.labels.analysis, fixTo: null },
+    { key: "checker", label: runtimeCopy.labels.checker, fixTo: null },
+    { key: "vision", label: runtimeCopy.labels.vision, fixTo: null },
+    { key: "embedding", label: runtimeCopy.labels.embedding, fixTo: null },
+    { key: "stt", label: runtimeCopy.labels.stt, fixTo: "/settings/voice" },
+    { key: "tts", label: runtimeCopy.labels.tts, fixTo: "/settings/tutor" },
   ] as const;
 
   return (
     <div className="grid gap-5">
       <ConnectWizardDialog open={wizardOpen} onOpenChange={setWizardOpen} />
 
-      {/* 5-Capability Readiness Overview (§5.13) */}
       <Card padding="lg" className="grid gap-4" data-testid="ai-readiness-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle pb-3">
           <div className="grid gap-0.5">
-            <h2 className="text-title font-semibold text-fg-primary">{t.settings.aiReadiness}</h2>
-            <p className="text-ui text-fg-secondary">{t.settings.aiReadinessHint}</p>
+            <div className="flex items-center gap-2">
+              <h2 className="text-title font-semibold text-fg-primary">{runtimeCopy.heading}</h2>
+              {runtime.data ? <Badge tone="accent">{runtimeCopy[runtime.data.mode]}</Badge> : null}
+            </div>
+            <p className="text-ui text-fg-secondary">
+              {runtime.data?.mode === "offline" ? runtimeCopy.offlineHint : runtimeCopy.onlineHint}
+            </p>
           </div>
           <Button
             variant="primary"
@@ -698,41 +714,75 @@ export function ModelSettings() {
           </Button>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {readinessCaps.map((cap) => (
-            <div
-              key={cap.key}
-              className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface-page px-3.5 py-2"
-            >
-              <span className="inline-flex items-center gap-2 text-ui font-medium text-fg-primary">
-                {cap.ready ? (
-                  <CheckCircle2 size={16} className="text-ok shrink-0" aria-hidden="true" />
+        {runtime.isError ? <Problem error={runtime.error} onRetry={() => void runtime.refetch()} /> : null}
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
+          {readinessCaps.map((cap) => {
+            const detail = runtime.data?.capabilities[cap.key];
+            const result = hasCurrentTests ? runtimeTests.data?.find((entry) => entry.role === cap.key) : undefined;
+            const fallback = detail?.state === "analysis_fallback" || result?.code === "analysis_fallback";
+            const ready = !fallback && (result?.ok ?? detail?.state === "ready");
+            const state = fallback ? runtimeCopy.analysis_fallback : result
+              ? runtimeCopy[result.code === "local_stt_installed" ? "ready" : result.ok ? "tested" : "failed"]
+              : detail ? runtimeCopy[detail.state] : null;
+            const connected = detail?.state === "configured" || detail?.state === "ready";
+            const modelLabel = cap.key === "tts"
+              ? detail?.model ?? (detail?.label === "text" ? runtimeCopy.textVoice
+                : t.voiceSettings.engines[detail?.label as keyof typeof t.voiceSettings.engines])
+              : detail?.model ?? detail?.label;
+            const code = fallback ? "analysis_fallback" : result?.code ?? detail?.reason_code;
+            const issue = code ? t.errors[code as keyof typeof t.errors] : undefined;
+            return (
+              <div
+                key={cap.key}
+                className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface-page px-3.5 py-2"
+              >
+                <span className="inline-flex items-center gap-2 text-ui font-medium text-fg-primary">
+                  {ready ? (
+                    <CheckCircle2 size={16} className="text-ok shrink-0" aria-hidden="true" />
+                  ) : (
+                    <XCircle size={16} className="text-fg-tertiary shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="min-w-0">
+                    <span className="block">{cap.label}</span>
+                    {modelLabel ? <span className="block break-all text-caption font-normal text-fg-secondary">{modelLabel}</span> : null}
+                    {issue && !ready ? (
+                      <span className="block text-caption font-normal text-fg-secondary">{issue}</span>
+                    ) : null}
+                  </span>
+                </span>
+                {connected || result || fallback ? (
+                  <Badge tone={ready ? "ok" : result && !fallback ? "warn" : "neutral"}>{state}</Badge>
+                ) : cap.fixTo ? (
+                  <Link
+                    to={cap.fixTo}
+                    className="-mr-2 inline-flex min-h-11 sm:min-h-8 items-center rounded-md px-3 sm:px-2 text-ui sm:text-caption font-semibold text-accent-strong hover:bg-accent-soft/70 hover:underline"
+                  >
+                    {t.settings.aiFix}
+                  </Link>
                 ) : (
-                  <XCircle size={16} className="text-fg-tertiary shrink-0" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => setWizardOpen(true)}
+                    className="-mr-2 inline-flex min-h-11 sm:min-h-8 items-center rounded-md px-3 sm:px-2 text-ui sm:text-caption font-semibold text-accent-strong hover:bg-accent-soft/70 hover:underline"
+                  >
+                    {t.settings.aiFix}
+                  </button>
                 )}
-                <span>{cap.label}</span>
-              </span>
-              {cap.ready ? (
-                <Badge tone="ok">{t.settings.aiReadinessReady}</Badge>
-              ) : cap.fixTo ? (
-                <Link
-                  to={cap.fixTo}
-                  className="-mr-2 inline-flex min-h-11 sm:min-h-8 items-center rounded-md px-3 sm:px-2 text-ui sm:text-caption font-semibold text-accent-strong hover:bg-accent-soft/70 hover:underline"
-                >
-                  {t.settings.aiFix}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setWizardOpen(true)}
-                  className="-mr-2 inline-flex min-h-11 sm:min-h-8 items-center rounded-md px-3 sm:px-2 text-ui sm:text-caption font-semibold text-accent-strong hover:bg-accent-soft/70 hover:underline"
-                >
-                  {t.settings.aiFix}
-                </button>
-              )}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" pending={runtime.isFetching} onClick={() => void runtime.refetch()}>
+            {runtimeCopy.refresh}
+          </Button>
+          <Button variant="secondary" size="sm" pending={runtimeTests.isPending}
+            onClick={() => runtimeTests.mutate(runtime.dataUpdatedAt)}>
+            {runtimeCopy.test}
+          </Button>
+          <p className="text-caption text-fg-secondary">{runtimeCopy.testHint}</p>
+        </div>
+        {hasCurrentTests && runtimeTests.isError ? <Problem error={runtimeTests.error} /> : null}
       </Card>
 
       {/* Connected Services + Manual Form */}

@@ -47,7 +47,9 @@ async def put_avatar_driver_settings(
 
 
 @router.post("/sidecars/test", response_model=SidecarTestResult)
-async def test_local_sidecar(payload: SidecarProbeRequest, _: Owner) -> SidecarTestResult:
+async def test_local_sidecar(payload: SidecarProbeRequest, container: Container, _: Owner) -> SidecarTestResult:
+    if container.settings.offline_mode:
+        raise HTTPException(409, detail={"code": "offline_avatar_builtin", "message": "Offline mode uses built-in avatars."})
     return await probe_sidecar(payload.base_url, allow_lan=payload.allow_lan)
 
 
@@ -55,6 +57,8 @@ async def test_local_sidecar(payload: SidecarProbeRequest, _: Owner) -> SidecarT
 async def create_sidecar_session(
     payload: SidecarSessionRequest, container: Container, owner: Owner
 ) -> SidecarSessionResponse:
+    if container.settings.offline_mode:
+        raise HTTPException(409, detail={"code": "offline_avatar_builtin", "message": "Offline mode uses built-in avatars."})
     settings = await asyncio.to_thread(load_avatar_driver_settings, container.repository)
     enabled = [entry for entry in settings.local_sidecars if entry.enabled]
     target_id = payload.driver_id or settings.default_sidecar_id

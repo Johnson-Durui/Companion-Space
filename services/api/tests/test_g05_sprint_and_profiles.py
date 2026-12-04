@@ -29,11 +29,12 @@ def _seed_sprint_course(
     with_reserved_paper: bool = False,
     with_due_card: bool = True,
     with_mistake: bool = True,
+    as_of: date | None = None,
 ) -> str:
     headers = {"Authorization": f"Bearer {owner_token}"}
     course_id = client.post("/api/v2/courses", headers=headers, json={"name": "Sprint Course"}).json()["id"]
     now = utcnow().isoformat()
-    past_due = (date.today() - timedelta(days=2)).isoformat() + "T00:00:00+00:00"
+    past_due = ((as_of or date.today()) - timedelta(days=2)).isoformat() + "T00:00:00+00:00"
     item_payload = json.dumps({"stem": "Pick A.", "options": {"A": "Yes", "B": "No"}, "answer": "A"})
     with repository.connection() as conn:
         conn.execute("INSERT INTO units(id, space_id, title, ord) VALUES ('u1', ?, 'Unit 1', 1)", (course_id,))
@@ -244,7 +245,7 @@ def test_sprint_eligibility_checklist_alternation_and_exam_eve(
     assert is_sprint_eligible(None, today) is False
 
     repository = SQLiteRepository(isolated_settings)
-    course_id = _seed_sprint_course(client, owner_token, repository, with_reserved_paper=True)
+    course_id = _seed_sprint_course(client, owner_token, repository, with_reserved_paper=True, as_of=today)
     headers = {"Authorization": f"Bearer {owner_token}"}
 
     # Set exam 14 days out (full-paper alternation day!)
@@ -329,7 +330,7 @@ def test_final_three_days_planner_schedules_no_new_lessons_and_one_click_resched
 
     # One-click reschedule API updates exam_date and rebuilds plan immediately
     repository = SQLiteRepository(isolated_settings)
-    course_id = _seed_sprint_course(client, owner_token, repository, with_reserved_paper=True)
+    course_id = _seed_sprint_course(client, owner_token, repository, with_reserved_paper=True, as_of=today)
     headers = {"Authorization": f"Bearer {owner_token}"}
     client.put(
         f"/api/v2/courses/{course_id}/enrollment",

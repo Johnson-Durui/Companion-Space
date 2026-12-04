@@ -1,0 +1,50 @@
+/* Classroom whiteboard responsive wrapping & horizontal scroll safety (390px mobile + desktop). */
+
+.cs-board-slide-stack > *,
+.cs-board-slide-stack [data-board-line],
+.cs-board-slide-stack [data-board-line] > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cs-board-slide-stack [data-board-line] {
+  overflow-wrap: anywhere;
+}
+
+.cs-board-slide-stack [data-board-line] .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+
+@media (max-width: 639px) {
+  .cs-board-slide-stack [data-board-line] {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 0.3rem;
+  }
+
+  .cs-board-slide-stack [data-board-line] > :not(button[data-testid^="locate-"]):not([aria-hidden="true"]) {
+    flex: 1 1 calc(100% - 1.75rem);
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .cs-board-slide-stack [data-board-line] > button[data-testid^="locate-"] {
+    margin-left: auto;
+    min-height: 24px;
+    padding: 0.1rem 0.55rem;
+    font-size: 0.7rem;
+  }
+
+  .cs-board-slide-stack [data-board-line] .katex {
+    font-size: 0.86em;
+  }
+
+  .cs-board-slide-stack [data-board-line] .katex-display {
+    text-align: left;
+  }
+}

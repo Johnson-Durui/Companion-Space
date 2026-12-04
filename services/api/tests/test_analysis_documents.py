@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from io import BytesIO
 from pathlib import Path
 
@@ -11,14 +12,24 @@ from pptx.util import Inches
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from app.analysis.documents import DocumentParser, ParsedPage, decode_text_bytes, validate_upload
+from app.analysis.course_analysis import _windows
+from app.analysis.documents import (
+    DocumentBookmark,
+    DocumentParser,
+    ParsedPage,
+    decode_text_bytes,
+    validate_upload,
+)
 from app.analysis.indexing import (
     chunk_document,
     cosine_similarity,
     pack_embedding,
     unpack_embedding,
 )
-from app.analysis.structure import build_sections
+from app.analysis.models import CourseInput, MaterialMetadata
+from app.analysis.structure import build_sections, section_pages
+from app.api.deps import get_container
+from app.services.jobs import get_job
 
 
 def _text_pdf_bytes() -> bytes:
@@ -219,3 +230,119 @@ def test_section_fallback_groups_eight_pages() -> None:
     sections = build_sections("material", pages)
 
     assert [(section.page_start, section.page_end) for section in sections] == [(1, 8), (9, 9)]
+
+
+def test_shared_section_pages_cover_first_page_and_split_siblings() -> None:
+    pages = (
+        ParsedPage(1, "# Root\n\nOpening body.\n", "text", 1),
+        ParsedPage(2, "Opening continuation.\n\n## First\n\nFirst body.\n\n## Second\n\nSecond body.", "text", 1),
+        ParsedPage(3, "Second continuation.", "text", 1),
+    )
+    sections = build_sections("material", pages)
+    expected = [
+        ("Root", 1, pages[0].markdown),
+        ("Root", 2, "Opening continuation.\n\n"),
+        ("First", 2, "## First\n\nFirst body.\n\n"),
+        ("Second", 2, "## Second\n\nSecond body."),
+        ("Second", 3, pages[2].markdown),
+    ]
+    titles = {section.id: section.title for section in sections}
+    chunks = chunk_document(pages, sections)
+    assert [(titles[chunk.section_id], chunk.page_no, chunk.content) for chunk in chunks] == expected
+    actual = []
+    for section, parts in section_pages(pages, sections):
+        source = [{"page_no": part.page_no, "markdown": part.markdown} for part in parts]
+        for window in _windows(source):
+            actual.extend((section.title, page["page_no"], page["markdown"]) for page in window)
+    assert actual == expected
+    assert sections[0].page_start == 1
+    assert sections[1].page_start == sections[1].page_end == 2
+
+
+def test_title_only_page_is_indexed_without_requesting_knowledge_points() -> None:
+    title = "<!-- page: 1 -->\n# Root\n"
+    body = "<!-- page: 2 -->\n## Leaf\n\nTeaching material."
+    pages = (ParsedPage(1, title, "text", 1), ParsedPage(2, body, "text", 1))
+    sections = build_sections("material", pages)
+    assert [(chunk.page_no, chunk.content) for chunk in chunk_document(pages, sections)] == [
+        (1, title), (2, body),
+    ]
+    root_pages, leaf_pages = [
+        [{"page_no": page.page_no, "markdown": page.markdown} for page in parts]
+        for _, parts in section_pages(pages, sections)
+    ]
+    assert list(_windows(root_pages)) == []
+    assert list(_windows(leaf_pages)) == [leaf_pages]
+    assert list(_windows(root_pages + leaf_pages)) == [root_pages + leaf_pages]
+
+
+def test_section_end_includes_text_before_heading_on_boundary_page() -> None:
+    pages = (
+        ParsedPage(1, "# First\n\nOpening.", "text", 1),
+        ParsedPage(2, "Continuation.\n\n# Second\n\nNew chapter.", "text", 1),
+    )
+    sections = build_sections("material", pages)
+    assert [(section.page_start, section.page_end) for section in sections] == [(1, 2), (2, 2)]
+    assert [(chunk.section_id, chunk.page_no) for chunk in chunk_document(pages, sections)] == [
+        (sections[0].id, 1), (sections[0].id, 2), (sections[1].id, 2),
+    ]
+
+
+def test_bookmarks_and_untitled_continuations_keep_physical_pages() -> None:
+    pages = (
+        ParsedPage(1, "Preface.", "text", 1),
+        ParsedPage(2, "One shared printed page.", "text", 1),
+        ParsedPage(3, "Continuation.", "text", 1),
+        ParsedPage(4, "New chapter.", "text", 1),
+    )
+    bookmarks = (
+        DocumentBookmark("Root", 1, 1), DocumentBookmark("First", 2, 2),
+        DocumentBookmark("Second", 2, 2), DocumentBookmark("Third", 4, 2),
+    )
+    sections = build_sections("material", pages, bookmarks)
+    titles = {section.id: section.title for section in sections}
+    result = chunk_document(pages, sections, use_markdown_headings=False)
+    assert [(titles[chunk.section_id], chunk.page_no, chunk.content) for chunk in result] == [
+        ("Root", 1, pages[0].markdown), ("Second", 2, pages[1].markdown),
+        ("Second", 3, pages[2].markdown), ("Third", 4, pages[3].markdown),
+    ]
+
+
+def test_legacy_material_is_reindexed_by_normal_analysis_once(isolated_settings, monkeypatch) -> None:
+    container = get_container()
+    pipeline = container.analysis
+    data = pipeline.data
+    course = data.create_course(CourseInput(name="Source coverage", goal="Read the whole source."))
+    source = b"<!-- page: 1 -->\n# Root\n\nOpening.\n<!-- page: 2 -->\n## Leaf\n\nDetail."
+    [stored] = data.store_uploads(course.id, [
+        ("book.md", source, MaterialMetadata(role="textbook"), source.decode(), 2),
+    ])
+    [material] = data.material_rows(course.id)
+    asyncio.run(pipeline._parse(material))
+    data.set_parse_state(material, "parsed", indexed=True, embedding_model=None)
+    monkeypatch.setattr(pipeline, "_parse", None)
+
+    async def analyze(payload):
+        job = await container.jobs.submit("parse", payload=payload, space_id=course.id)
+        await container.jobs._run(job.id)
+        return get_job(container.repository, job.id)
+
+    def chunks():
+        with container.repository.connection() as connection:
+            return connection.execute(
+                "SELECT id, page_no FROM chunks WHERE material_id = ? ORDER BY page_no", (str(stored.id),),
+            ).fetchall()
+
+    first = asyncio.run(analyze({
+        "parse_only": True, "indexed": True, "extracts": {"outdated": []},
+        "revision": [[material["id"], material["updated_at"]]],
+    }))
+    assert first.status == "completed"
+    assert "extracts" not in first.payload
+    [current] = data.material_rows(course.id)
+    assert current["index_layout_version"] == first.payload["index_layout_version"]
+    current_chunks = chunks()
+    assert [chunk["page_no"] for chunk in current_chunks] == [1, 2]
+    second = asyncio.run(analyze({"parse_only": True}))
+    assert second.status == "completed"
+    assert [tuple(chunk) for chunk in chunks()] == [tuple(chunk) for chunk in current_chunks]

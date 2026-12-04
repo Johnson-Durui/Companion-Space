@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTIVE_CLIP_SLOTS } from "@companion-space/avatar-engine/catalog";
-import { api, type Character } from "../src/app/api";
+import { api, charactersKey, settingsKey, type Character } from "../src/app/api";
 import { normalizeWordTimingStartMs } from "../src/features/characters/video-config";
 import type { LessonEvent } from "../src/features/classroom/timeline";
 import { ReplayStage } from "../src/features/replay/replay-stage";
+import SampleLesson from "../src/features/replay/sample";
+import { sampleKey, type Sample } from "../src/features/replay/sample-api";
 import { TutorShowcase } from "../src/features/tutors/tutor-showcase";
 import { playBrowserSpeech, playEncodedSpeech, type SpeakResult } from "../src/features/voice/use-tutor-speech";
 import t from "../src/locales/zh-CN.json";
@@ -351,6 +354,89 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
 
     expect(videoBox?.getAttribute("data-phase")).toBe("speaking");
     expect(videoBox?.getAttribute("data-pose")).toBe("lecturing");
+  });
+
+  it.each([
+    { route: "local neural", engine: "local_neural", degradedFrom: null, rollLookahead: true },
+    { route: "remote", engine: "openai_compat", degradedFrom: null, rollLookahead: false },
+    { route: "remote degraded to local", engine: "local_neural", degradedFrom: "openai_compat", rollLookahead: false },
+  ])("sets the sample lookahead for $route from the response engine", async ({ engine, degradedFrom, rollLookahead }) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("Audio", DeferredAudio);
+    vi.stubGlobal("AudioContext", undefined);
+    vi.stubGlobal("IntersectionObserver", undefined);
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true } as Response)));
+    const events: LessonEvent[] = ["say", "say", "say", "say", "say", "ask", "say"].map((type, index) => ({
+      lesson_id: "sample-1", seq: index + 1, gen: 1, t_ms: 100 * index, type,
+      data: type === "say" ? { seg: index + 1, text: `第${index + 1}句。` } : {},
+    }));
+    const sample: Sample = {
+      schema_version: 1, model: "fixture", recorded_at: "2026-11-29", title: "示例课", course: "练习",
+      events, branches: {}, recap: null,
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    client.setQueryData(sampleKey, sample);
+    client.setQueryData(charactersKey, [sampleCharacter]);
+    client.setQueryData(settingsKey, { default_character_id: sampleCharacter.id });
+    type VoiceResponse = Awaited<ReturnType<typeof api.POST>>;
+    const requests: { text: string; signal?: AbortSignal | null; finish: () => void }[] = [];
+    vi.spyOn(api, "POST").mockImplementation((_, opts: { body: { text: string }; signal?: AbortSignal | null }) => new Promise<VoiceResponse>((resolve) => {
+      const { body: { text }, signal } = opts;
+      requests.push({
+        text, signal,
+        finish: () => resolve({
+          data: { kind: "audio", engine, degraded_from: degradedFrom, format: "mp3", audio_b64: "AA==" },
+          response: { ok: true, status: 200 },
+        } as VoiceResponse),
+      });
+    }));
+    const host = mount(<QueryClientProvider client={client}><MemoryRouter><SampleLesson /></MemoryRouter></QueryClientProvider>);
+    const click = (text: string) => Array.from(host.querySelectorAll("button"))
+      .find((button) => button.textContent?.trim() === text)!.click();
+    const texts = () => requests.map((request) => request.text);
+    await act(async () => { click(t.history.play); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(201); });
+    expect(texts()).toEqual(["第1句。"]);
+
+    await act(async () => { requests[0]!.finish(); });
+    await act(async () => { DeferredAudio.instances[0]!.startAudiblePlayback(); });
+    expect(texts()).toEqual(["第1句。", "第2句。"]);
+    await act(async () => { requests[1]!.finish(); });
+    if (!rollLookahead) {
+      expect(texts()).toEqual(["第1句。", "第2句。"]);
+      await act(async () => { DeferredAudio.instances[0]!.finishAudiblePlayback(); });
+      await act(async () => { DeferredAudio.instances[1]!.startAudiblePlayback(); });
+      expect(texts()).toEqual(["第1句。", "第2句。", "第3句。"]);
+      return;
+    }
+    expect(texts()).toEqual(["第1句。", "第2句。", "第3句。"]);
+    await act(async () => { requests[2]!.finish(); });
+    expect(texts()).toEqual(["第1句。", "第2句。", "第3句。", "第4句。"]);
+    expect(DeferredAudio.instances).toHaveLength(1);
+    await act(async () => { requests[3]!.finish(); });
+    expect(texts()).toHaveLength(4);
+
+    await act(async () => { DeferredAudio.instances[0]!.finishAudiblePlayback(); });
+    await act(async () => { DeferredAudio.instances[1]!.startAudiblePlayback(); });
+    expect(texts()).toEqual(["第1句。", "第2句。", "第3句。", "第4句。", "第5句。"]);
+
+    await act(async () => { click(t.history.pause); });
+    expect(requests[4]!.signal?.aborted).toBe(true);
+    await act(async () => { requests[4]!.finish(); });
+    expect(texts()).toHaveLength(5);
+
+    await act(async () => { click(t.history.play); });
+    await act(async () => { requests[5]!.finish(); });
+    await act(async () => { DeferredAudio.instances[2]!.startAudiblePlayback(); });
+    await act(async () => { requests[6]!.finish(); });
+    await act(async () => { requests[7]!.finish(); });
+    await act(async () => { requests[8]!.finish(); });
+    for (const player of [2, 3, 4, 5]) {
+      await act(async () => { DeferredAudio.instances[player]!.startAudiblePlayback(); });
+      await act(async () => { DeferredAudio.instances[player]!.finishAudiblePlayback(); });
+    }
+    expect(host.querySelector('[data-testid="answer-tray"]')).not.toBeNull();
+    expect(texts()).toEqual(["第1句。", "第2句。", "第3句。", "第4句。", "第5句。", "第2句。", "第3句。", "第4句。", "第5句。"]);
   });
 
   it("TutorShowcase falls back to browser speechSynthesis when /voice/speak returns unavailable with text, keeping mouth closed until onstart", async () => {
@@ -735,5 +821,39 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
     expect(received[0]!.startAtMs).toBeGreaterThanOrEqual(1_000_000_000_000);
     expect(Math.abs(Date.now() - received[0]!.startAtMs)).toBeLessThan(500);
     cleanup();
+  });
+
+  it("playEncodedSpeech emits v2 AudioLipSyncFrame and immediately closes mouth on stop and double-stop", () => {
+    vi.stubGlobal("Audio", DeferredAudio);
+    const frames: Array<{ playing?: boolean; closed?: number; gen?: number }> = [];
+    const cleanup = playEncodedSpeech(
+      {
+        kind: "audio",
+        text: "别急，我们一起看。",
+        engine: "edge",
+        format: "mp3",
+        audio_b64: "AAAA",
+      },
+      {
+        gen: 7,
+        onAudioTelemetry: (frame) => {
+          frames.push({
+            playing: frame.playing,
+            closed: frame.visemeWeights?.closed,
+            gen: frame.gen,
+          });
+        },
+      },
+    );
+    expect(DeferredAudio.instances).toHaveLength(1);
+    DeferredAudio.instances[0]!.startAudiblePlayback();
+    // Stop immediately (simulating barge-in) and call cleanup twice to verify idempotency
+    cleanup();
+    cleanup();
+    expect(frames.length).toBeGreaterThanOrEqual(1);
+    const last = frames[frames.length - 1]!;
+    expect(last.playing).toBe(false);
+    expect(last.closed).toBe(1);
+    expect(last.gen).toBe(7);
   });
 });

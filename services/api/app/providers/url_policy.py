@@ -30,6 +30,15 @@ def validate(url: str, *, provider: str = "connection") -> str:
     return candidate
 
 
+def is_loopback_endpoint(url: str | None) -> bool:
+    if not url:
+        return False
+    try:
+        host = urlsplit(validate(url)).hostname or ""
+        return ip_address(host).is_loopback and "%" not in host
+    except (ValueError, ProviderConfigurationError):
+        return False
+
 
 def is_local_endpoint(url: str | None) -> bool:
     if url is None:

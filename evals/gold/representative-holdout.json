@@ -1,0 +1,44 @@
+{
+  "k12-primary": {
+    "title": "留出 · 操场上的一张纸条",
+    "subject_id": "chinese",
+    "reading": "小榕在操场上捡到一张被雨淋湿的纸条，纸条上只看得清“周二”和“花圃”。他走到花圃边，发现几把小铲子刚洗过，还排在窗台上。下课时，园艺小组的老师来拿铲子。小榕问清楚后，确认纸条是在提醒小组周二到花圃集合。他把信息写在组里的留言板上。回顾故事时，用“看见了什么、据此猜什么、怎样核实”三个问题组织复述。",
+    "practice": "材料：“下课时，园艺小组的老师来拿铲子。小榕问清楚后，确认纸条是在提醒小组周二到花圃集合。”小榕通过哪一步确认了纸条的用途？\n\nA. 看纸条是否湿了。\nB. 数窗台上有几把铲子。\nC. 向来拿铲子的老师询问。\nD. 直接写留言。\n\n答案：C\n\n解析：向来拿铲子的老师询问。"
+  },
+  "k12-junior": {
+    "title": "留出 · 线角与三角形外角",
+    "subject_id": "math",
+    "reading": "延长三角形 ABC 的边 BC 到点 D。角 ACD 与角 ACB 组成邻补角，和为 180°。三角形的三个内角也为 180°，因此角 ACD 等于角 A 与角 B 的和。书写时先确认角 ACB 是相邻的内角，角 A 和角 B 都不与角 ACD 相邻。",
+    "practice": "三角形 ABC 中，角 A 为 31°，角 B 为 42°。延长 BC 到 D，角 ACD 为多少？\n\nA. 11°\nB. 73°\nC. 107°\nD. 138°\n\n答案 B。角 ACD 等于角 A 与角 B 的和。"
+  },
+  "k12-senior": {
+    "title": "留出 · 二次函数交点与参数",
+    "subject_id": "math",
+    "reading": "给定函数 y=x²−4x 与水平直线 y=k。配方得 y=(x−2)²−4，抛物线最低点纵坐标为 −4。若 k 大于 −4，直线有两个交点；若等于 −4，有一个交点；若小于 −4，没有交点。更改水平线的纵坐标时，应先画出顶点再数交点。",
+    "practice": "当 k=−5，直线 y=k 与函数 y=x²−4x 有几个公共点？\n\nA. 0 个\nB. 1 个\nC. 2 个\nD. 3 个\n\n答案 A。水平线低于抛物线的最低点。"
+  },
+  "cet4": {
+    "title": "留出 · 实验室培训通知",
+    "subject_id": "listening",
+    "reading": "Read the following original announcement after listening to a tutor read it. The lab orientation will begin at ten on Friday in Room 212. Anyone who missed the first session should bring a notebook and sign in before entering. Visitors who attended the first session do not need to return. For a listening check, separate the time, place, and eligibility, and listen for the literal contrast in the final sentence.",
+    "practice": "The announcement says, “Anyone who missed the first session should bring a notebook and sign in before entering.” Who is asked to attend the Friday orientation?\n\nA. Only visitors who attended already.\nB. Anyone who missed the first session.\nC. Only people with a lab key.\nD. Everyone should attend the second session.\n\nAnswer: B\n\nExplanation: Anyone who missed the first session."
+  },
+  "cet6": {
+    "title": "留出 · 通知中的条件翻译",
+    "subject_id": "translation",
+    "reading": "当通知含有条件时，先辨认条件控制的是行动、结果还是限制。源文“若当天参观人数较少，志愿者仍会带大家参观”可译为“The volunteers will still lead the tour if only a few visitors turn up.” 译文同时保留条件和“仍然”的让步含义。",
+    "practice": "选择保留了“若遇恶劣天气，活动将延期而不是取消”全部意思的译文。\n\nA. The event will be cancelled in bad weather.\nB. Bad weather is likely to occur.\nC. The event will be postponed rather than cancelled if the weather is severe.\nD. The event will begin earlier in bad weather.\n\n答案 C。条件、延期和不取消均得到保留。"
+  },
+  "ielts": {
+    "title": "留出 · 口语观点和例外",
+    "subject_id": "speaking",
+    "reading": "An opinion answer can explain a rule, illustrate it, and then give a reasonable exception. For the question about paying for local sports facilities, a candidate may support free access for children but explain that classes using scarce equipment might require a small fee. A concrete exception shows the boundary of the argument.",
+    "practice": "Which reply gives a clear exception to a general opinion?\n\nA. It is free and I have been there twice.\nB. In my city most classes are early.\nC. My friends like several sports.\nD. Local facilities should generally be free, but a course with expensive equipment might charge a small fee.\n\nAnswer D. It states a position and qualifies it with a specific condition."
+  },
+  "lawmaster": {
+    "title": "留出 · 虚构寄存规则的过渡条款",
+    "subject_id": "civil-law",
+    "reading": "纯属虚构的寄存练习规则。旧版规定凭纸质凭证取回寄存物品。新版从 2025 年 10 月 1 日起实施，新登记的寄存可凭电子码取回，之前登记的寄存仍需纸质凭证。确定适用规则时看寄存登记日期，取回日期不能代替登记日期。",
+    "practice": "虚构规则：从 2025 年 10 月 1 日起，新登记的寄存可凭电子码取回，之前登记的寄存仍需纸质凭证。丙在 2025 年 9 月 30 日登记寄存，10 月 2 日只出示电子码取回。依据题给规则，保管员应如何处理？\n\nA. 需要纸质凭证。\nB. 电子码已经足够。\nC. 两种凭证都不用。\nD. 由保管员随机决定。\n\n答案：A\n\n解析：需要纸质凭证。"
+  }
+}

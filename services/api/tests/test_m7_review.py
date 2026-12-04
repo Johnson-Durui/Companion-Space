@@ -177,3 +177,169 @@ def test_warmup_prioritizes_direct_prerequisites(isolated_settings):
         conn.execute("INSERT INTO review_cards(id,space_id,kp_id,kind,front,back,due_at,state,created_at,updated_at) VALUES ('other',?,'kp3','flashcard','x','y',?,'pending',?,?)", (course_id, (now - timedelta(days=1)).isoformat(), now.isoformat(), now.isoformat()))
     cards = repository.due_review_cards(course_id, due_at=now.isoformat(), plan_item_id="lesson", limit=5)
     assert cards[0]["kp_id"] == "kp1"
+
+
+def test_finish_lesson_creates_variant_review_card_with_original_answer_and_textbook_citation(
+    client: TestClient, owner_token: str, isolated_settings,
+):
+    import asyncio
+    from app.teaching.finish import finish_lesson
+
+    repository = SQLiteRepository(isolated_settings)
+    course_id = CourseData(repository).create_course(CourseInput(name="Cross-day review course")).id
+    repository.upsert_course_enrollment(course_id, {"self_level": "basic"})
+    now = datetime(2026, 11, 17, 9, tzinfo=timezone.utc)
+    stamp = now.isoformat()
+    orig_item = {
+        "type": "choice",
+        "kp_id": "kp1",
+        "bank_id": "bank-orig",
+        "stem": "原题：小满为什么把图画书移到第二层？",
+        "options": [{"key": "A", "text": "腾地方"}, {"key": "B", "text": "低年级同学够不着最上层"}],
+        "answer": "B",
+        "solution": "最上层太高，低年级同学够不着。",
+        "verify": {"status": "verified"},
+    }
+    variant_item = {
+        "type": "choice",
+        "kp_id": "kp1",
+        "bank_id": "bank-variant",
+        "variant_of": "q1",
+        "stem": "变式题：班级图书角把常用词典从顶格调到中层，这一调整最直接解决什么问题？",
+        "options": [{"key": "A", "text": "顶格太高，身材较矮的同学拿不到"}, {"key": "B", "text": "中层更靠近窗台"}],
+        "answer": "A",
+        "solution": "将高处常用物品移到较低层是为了让身高不够的同学能拿到。",
+        "verify": {"status": "verified"},
+    }
+    with repository.connection() as conn:
+        conn.execute(
+            """INSERT INTO materials (id, space_id, title, kind, filename, storage_path, chunk_count,
+                                      created_at, updated_at, role, parse_status)
+               VALUES ('mat-1', ?, '放学后的小书角', 'markdown', '放学后的小书角.md', 'spaces/book.md',
+                       1, ?, ?, 'textbook', 'parsed')""",
+            (course_id, stamp, stamp),
+        )
+        conn.execute(
+            """INSERT INTO chunks (id, space_id, material_id, title, locator, content, sparse_terms,
+                                   dense_vector, metadata_json, created_at, section_id, page_no)
+               VALUES ('ch-1', ?, 'mat-1', '放学后的小书角', '1',
+                       '最上层的图画书太高，低年级同学够不着，她就把这些书移到第二层。',
+                       '[]', '{}', '{}', ?, 'sec-1', 1)""",
+            (course_id, stamp),
+        )
+        conn.execute(
+            """INSERT INTO knowledge_points (id, space_id, name, norm_name, kind, summary, importance,
+                                             difficulty, ord, source_refs_json, status, created_at, updated_at)
+               VALUES ('kp1', ?, '图书摆放', '图书摆放', 'concept', '移书原因', 'core', 1, 1, ?, 'active', ?, ?)""",
+            (course_id, json.dumps([{"material_id": "mat-1", "page_no": 1}]), stamp, stamp),
+        )
+        for bid, var_of, payload in (("bank-orig", None, orig_item), ("bank-variant", "bank-orig", variant_item)):
+            conn.execute(
+                """INSERT INTO item_bank (id, space_id, kp_id, origin, purpose, type, difficulty, variant_of,
+                                          item_json, verify_status, reserved, created_at)
+                   VALUES (?, ?, 'kp1', 'generated', 'check', 'choice', 1, ?, ?, 'verified', 0, ?)""",
+                (bid, course_id, var_of, json.dumps(payload, ensure_ascii=False), stamp),
+            )
+        conn.execute(
+            "INSERT INTO study_plans(id, space_id, version, status, created_at) VALUES ('sp-1', ?, 1, 'active', ?)",
+            (course_id, stamp),
+        )
+        conn.execute(
+            """INSERT INTO plan_items(id, plan_id, space_id, ord, kind, title, kp_ids_json, est_minutes)
+               VALUES ('pi-1', 'sp-1', ?, 1, 'lesson', '图书摆放', '[\"kp1\"]', 20)""",
+            (course_id,),
+        )
+    plan = {
+        "title": "图书摆放",
+        "segments": [{"id": "s1", "kp_id": "kp1", "keypoints": ["移书原因"], "checks": ["q1", "q2"]}],
+        "items": {"q1": orig_item, "q2": variant_item},
+    }
+    repository.save_lesson_plan(course_id, "pi-1", plan=plan)
+    lesson = repository.create_or_resume_lesson(course_id, "pi-1", state={"stage": "teaching"})
+    # Record original wrong answer on q1 (bank-orig)
+    repository.append_lesson_events(
+        course_id,
+        lesson["id"],
+        gen=1,
+        events=[{"type": "say", "data": {"text": "我们来回顾小书角。"}, "t_ms": 1}],
+        state={"stage": "done", "seg_idx": 1, "items_done": {"q1": "revealed"}},
+        board={},
+        status="active",
+        observation={
+            "record": True,
+            "item_id": "q1",
+            "purpose": "check",
+            "verdict": "incorrect",
+            "hint_level": 0,
+            "item": orig_item,
+            "via": "control",
+            "detail": {"value": "A", "gap": "未抓住低年级同学够不着的原因"},
+        },
+    )
+    class RecapGateway:
+        async def complete_tagged(self, role, prompt_name, variables, *, parse, **options):
+            return parse("<recap>本课练习了图书摆放，待次日用变式题巩固。</recap>")
+
+    recap, cards = asyncio.run(
+        finish_lesson(
+            repository,
+            RecapGateway(),
+            course_id,
+            lesson["id"],
+            plan,
+            {"stage": "done", "seg_idx": 1, "items_done": {"q1": "revealed"}},
+        )
+    )
+    assert len(cards) == 1
+    assert cards[0]["item_ref"] == "bank-variant"
+    assert cards[0]["front"] == variant_item["stem"]
+    assert cards[0]["source_ref"]["is_variant"] is True
+    assert cards[0]["source_ref"]["original_item_ref"] == "bank-orig"
+    assert cards[0]["source_ref"]["original_answer"] == "A"
+    assert cards[0]["source_ref"]["sources"][0]["filename"] == "放学后的小书角.md"
+    # Force due_at to past so card is immediately due in Today / Review queue
+    cards[0]["due_at"] = (now - timedelta(hours=1)).isoformat()
+    repository.append_lesson_events(
+        course_id,
+        lesson["id"],
+        gen=2,
+        events=[{"type": "beat.end", "data": {"ask": False}, "t_ms": 2}],
+        state={"stage": "done", "seg_idx": 1, "items_done": {"q1": "revealed"}},
+        board={},
+        status="done",
+        recap=recap,
+        cards=cards,
+    )
+
+    headers = {"Authorization": f"Bearer {owner_token}"}
+    review_resp = client.get(f"/api/v2/courses/{course_id}/review", headers=headers)
+    assert review_resp.status_code == 200
+    due_cards = review_resp.json()["cards"]
+    assert len(due_cards) == 1
+    due_card = due_cards[0]
+    assert "back" not in due_card
+    assert due_card["is_variant"] is True
+    assert due_card["item"]["stem"] == variant_item["stem"]
+    assert due_card["item"]["stem"] != orig_item["stem"]
+    assert due_card["original_mistake"]["answer"] == "A"
+    assert due_card["original_mistake"]["original_stem"] == orig_item["stem"]
+    assert due_card["source_citations"][0]["filename"] == "放学后的小书角.md"
+    assert due_card["source_citations"][0]["page_no"] == 1
+    assert "图画书太高" in due_card["source_citations"][0]["excerpt"]
+
+    mistakes_resp = client.get(f"/api/v2/courses/{course_id}/mistakes", headers=headers)
+    assert mistakes_resp.status_code == 200
+    mistakes = mistakes_resp.json()["cards"]
+    assert len(mistakes) == 1
+    assert mistakes[0]["is_variant"] is True
+    assert mistakes[0]["original_mistake"]["answer"] == "A"
+    assert mistakes[0]["source_citations"][0]["filename"] == "放学后的小书角.md"
+
+    answered = client.post(
+        f"/api/v2/review/cards/{due_card['id']}/answer",
+        headers=headers,
+        json={"answer": "A"},
+    )
+    assert answered.status_code == 200
+    assert answered.json()["verdict"] == "correct"
+    assert answered.json()["mastery"]["probability"] > answered.json()["before_mastery"]["probability"]

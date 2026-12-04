@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
@@ -34,7 +34,7 @@ import {
 import { applyAudienceTheme } from "../../styles/tutor-themes";
 import { listTracks, trackKeys, type TrackSummary } from "../analysis/api";
 import { TeacherPreview } from "../characters/teacher-preview";
-import { courseKeys, createCourse } from "../courses/api";
+import { courseKeys, createCourse, updateCourse } from "../courses/api";
 import {
   getLearnerProfile,
   learnerKeys,
@@ -48,6 +48,7 @@ import { TutorRoster, TutorShowcase } from "../tutors/tutor-showcase";
 import { tutorGreeting } from "../tutors/use-active-tutor";
 import { useTutorSpeech } from "../voice/use-tutor-speech";
 import t from "../../locales/zh-CN.json";
+import { newDraftId, persistFirstCourseDraft, readFirstCourseDraft, type FirstCourseDraft } from "./first-course-draft";
 
 const copy = t.onboarding;
 const trackCopy = t.tracks;
@@ -71,12 +72,15 @@ export default function Welcome() {
   const readiness = useReadiness();
   const speech = useTutorSpeech();
 
-  const [step, setStep] = useState<OnboardingStep>(1);
-  const [selectedTrackId, setSelectedTrackId] = useState<string>("");
+  const [savedDraft] = useState(readFirstCourseDraft);
+  const retryId = useRef(savedDraft?.id);
+  const [task, setTask] = useState<FirstCourseDraft["task"]>(savedDraft?.task ?? "materials");
+  const [step, setStep] = useState<OnboardingStep>(savedDraft ? 4 : 1);
+  const [selectedTrackId, setSelectedTrackId] = useState<string>(savedDraft?.track ?? "");
   const [grade, setGrade] = useState<number | null>(null);
   const [region, setRegion] = useState("");
   const [examVariant, setExamVariant] = useState("");
-  const [examDate, setExamDate] = useState("");
+  const [examDate, setExamDate] = useState(savedDraft?.date ?? "");
   const [nickname, setNickname] = useState<string | null>(null);
 
   const [focusedTutorId, setFocusedTutorId] = useState<string>();
@@ -84,9 +88,9 @@ export default function Welcome() {
   const [tutorConfirmed, setTutorConfirmed] = useState(false);
 
   const [connectOpen, setConnectOpen] = useState(false);
-  const [subjectId, setSubjectId] = useState("");
-  const [courseName, setCourseName] = useState("");
-  const [courseGoal, setCourseGoal] = useState("");
+  const [subjectId, setSubjectId] = useState(savedDraft?.subject ?? "");
+  const [courseName, setCourseName] = useState(savedDraft?.name ?? "");
+  const [courseGoal, setCourseGoal] = useState(savedDraft?.goal ?? "");
 
   const tracks = useMemo(() => tracksQuery.data ?? [], [tracksQuery.data]);
   const activeTrackId = selectedTrackId || profile.data?.track_id || tracks[0]?.id || "";
@@ -125,7 +129,7 @@ export default function Welcome() {
   });
 
   const saveProfileStep = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (recommended: boolean) => {
       const current = profile.data ?? {
         nickname: "",
         level: "senior" as const,
@@ -144,6 +148,10 @@ export default function Welcome() {
         selectedTrack?.variants?.length
           ? (examVariant || selectedTrack.variants[0].id)
           : null;
+      if (recommended && candidate) {
+        const updated = bodyOf(await api.PUT("/api/v2/settings/default-character", { body: { character_id: candidate.id } }));
+        queries.setQueryData(settingsKey, updated);
+      }
       return saveLearnerProfile({
         ...current,
         approach_order: [
@@ -158,7 +166,7 @@ export default function Welcome() {
         theme_band: selectedTrack?.theme_band ?? current.theme_band ?? null,
       });
     },
-    onSuccess: (saved) => {
+    onSuccess: (saved, recommended) => {
       queries.setQueryData(learnerKeys.profile, saved);
       if (selectedTrack) {
         applyAudienceTheme(selectedTrack.theme_band);
@@ -168,7 +176,7 @@ export default function Welcome() {
           setCourseName(firstSub ? `${selectedTrack.name} · ${firstSub.name}` : selectedTrack.name);
         }
       }
-      setStep(3);
+      setStep(recommended ? 4 : 3);
     },
   });
 
@@ -189,10 +197,19 @@ export default function Welcome() {
 
   const createFirstCourse = useMutation({
     mutationFn: async () => {
+      if (!selectedTrack) throw new Error(trackCopy.title);
+      const id = retryId.current ?? newDraftId();
+      retryId.current = id;
+      persistFirstCourseDraft({ id, track: activeTrackId, subject: subjectId, date: examDate,
+        name: courseName, goal: courseGoal, task });
       const created = await createCourse({
         name: courseName.trim(),
         goal: courseGoal.trim() || undefined,
+        draft_id: id,
       });
+      if (created.name !== courseName.trim() || created.goal !== courseGoal.trim()) {
+        await updateCourse(created.id, { name: courseName.trim(), goal: courseGoal.trim() });
+      }
       if (selectedTrack) {
         const effectiveSubjectId = subjectId || selectedTrack.subjects[0]?.id || null;
         const matchedSubject = selectedTrack.subjects.find((entry) => entry.id === effectiveSubjectId);
@@ -212,15 +229,16 @@ export default function Welcome() {
           subject_id: effectiveSubjectId,
           school_exams: [],
           sprint_mode: false,
-        }).catch(() => {});
+        });
       }
       await completeOnboarding.mutateAsync();
       return created;
     },
     onSuccess: (created) => {
+      persistFirstCourseDraft(null);
       void queries.invalidateQueries({ queryKey: courseKeys.all });
       void queries.invalidateQueries({ queryKey: courseKeys.dashboard });
-      navigate(`/courses/${created.id}/setup`);
+      navigate(`/courses/${created.id}/${task === "solve" ? "solve" : "setup"}`);
     },
   });
 
@@ -272,8 +290,11 @@ export default function Welcome() {
   });
 
   async function handleExit() {
-    await completeOnboarding.mutateAsync().catch(() => {});
-    navigate("/");
+    if (retryId.current || createFirstCourse.isPending) {
+      navigate("/courses");
+      return;
+    }
+    completeOnboarding.mutate(undefined, { onSuccess: () => navigate("/") });
   }
 
   function handleSelectTutor(entry: Character) {
@@ -292,7 +313,7 @@ export default function Welcome() {
 
   function submitDetails(event: FormEvent) {
     event.preventDefault();
-    saveProfileStep.mutate();
+    saveProfileStep.mutate(false);
   }
 
   function submitCourse(event: FormEvent) {
@@ -326,6 +347,7 @@ export default function Welcome() {
       }
     >
       {isLoading ? <Loading /> : null}
+      {completeOnboarding.isError && !createFirstCourse.isError ? <Problem error={completeOnboarding.error} /> : null}
       {roster.isError ? <Problem error={roster.error} onRetry={() => void roster.refetch()} /> : null}
       {settings.isError ? <Problem error={settings.error} onRetry={() => void settings.refetch()} /> : null}
       {tracksQuery.isError ? <Problem error={tracksQuery.error} onRetry={() => void tracksQuery.refetch()} /> : null}
@@ -444,6 +466,13 @@ export default function Welcome() {
               </div>
 
               <form className="grid gap-4 max-w-xl" onSubmit={submitDetails}>
+                <ChoiceCardGroup
+                  label={copy.firstTask}
+                  value={task}
+                  showKey={false}
+                  onChange={(value) => setTask(value === "solve" ? "solve" : "materials")}
+                  options={[{ key: "materials", text: copy.useMaterials }, { key: "solve", text: copy.askQuestion }]}
+                />
                 {selectedTrack.grades?.length ? (
                   <div className="grid gap-1.5">
                     <span className="text-ui font-medium text-fg-primary">{trackCopy.gradeLabel}</span>
@@ -541,14 +570,16 @@ export default function Welcome() {
                 {saveProfileStep.isError ? <Problem error={saveProfileStep.error} /> : null}
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {candidate ? <Button type="button" variant="primary" pending={saveProfileStep.isPending}
+                    onClick={() => saveProfileStep.mutate(true)}>{copy.useRecommended}</Button> : null}
                   <Button
                     type="submit"
-                    variant="primary"
+                    variant="secondary"
                     size="lg"
                     pending={saveProfileStep.isPending}
                     data-testid="welcome-details-continue"
                   >
-                    {copy.continue}
+                    {copy.chooseAnotherTutor}
                   </Button>
                 </div>
               </form>
@@ -732,7 +763,7 @@ export default function Welcome() {
                     />
                   </Field>
 
-                  {createFirstCourse.isError ? <Problem error={createFirstCourse.error} /> : null}
+                  {createFirstCourse.isError ? <Problem error={createFirstCourse.error} onRetry={() => createFirstCourse.mutate()} /> : null}
 
                   <div className="flex flex-wrap items-center gap-3">
                     <Button
@@ -740,10 +771,10 @@ export default function Welcome() {
                       variant="primary"
                       size="lg"
                       pending={createFirstCourse.isPending}
-                      disabled={!courseName.trim()}
+                      disabled={!courseName.trim() || !selectedTrack}
                       data-testid="welcome-create-course-btn"
                     >
-                      {copy.createAndPrepare}
+                      {task === "solve" ? copy.askQuestion : copy.useMaterials}
                     </Button>
                   </div>
                 </form>

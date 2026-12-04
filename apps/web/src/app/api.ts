@@ -10,6 +10,11 @@ export const rolesKey = ["model-roles"] as const;
 export const connectionsKey = ["connections"] as const;
 export const avatarDriversKey = ["avatar-drivers"] as const;
 export const voiceStatusKey = ["voice-status"] as const;
+export const voiceSettingsKey = ["voice-settings"] as const;
+
+export async function fetchVoiceSettings() {
+  return bodyOf(await api.GET("/api/v2/voice/settings"));
+}
 
 export class ApiError extends Error {
   status?: number;

@@ -4,6 +4,7 @@ import asyncio
 import json
 from datetime import date, datetime, timezone
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from fastapi.responses import FileResponse, Response
@@ -13,8 +14,11 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.analysis.documents import validate_upload
 from app.analysis.models import (
-    Course, CourseInput, CourseMap, CourseMaterial, ExamItem, KnowledgePoint, MaterialMetadata,
+    Course, CourseCreateInput, CourseInput, CourseMap, CourseMaterial, ExamItem, KnowledgePoint, MaterialMetadata,
     NoteInput, PageData, PointUpdate, RequestModel,
+)
+from app.analysis.representative_lessons import (
+    RepresentativeLessonSummary, insert_representative_course, load_packs, pack_root,
 )
 from app.analysis.results import CourseResults
 from app.api.deps import ServiceContainer, get_container, require_owner
@@ -42,6 +46,10 @@ class StartAnalysis(RequestModel):
     confirmed: bool = False
     estimate_only: bool = False
     refresh: bool = False
+
+
+class RepresentativeCourseRequest(RequestModel):
+    draft_id: UUID
 
 
 class RetryAnalysis(RequestModel):
@@ -129,6 +137,34 @@ def public_job(job: Job | None) -> Job | None:
 @router.get("/courses")
 def list_courses(container: Container) -> list[Course]:
     return container.analysis.data.courses()
+
+
+@router.get("/representative-lessons")
+def list_representative_lessons(container: Container) -> list[RepresentativeLessonSummary]:
+    return [
+        RepresentativeLessonSummary(track_id=track_id, title=pack.title, subject_id=pack.subject_id)
+        for track_id, pack in load_packs(container.settings.repo_root).items()
+    ]
+
+
+@router.post("/representative-lessons/{track_id}/course", status_code=201)
+async def create_representative_course(
+    track_id: str, payload: RepresentativeCourseRequest, container: Container,
+) -> Course:
+    async with container.analysis.mutation_lock:
+        return await asyncio.to_thread(
+            insert_representative_course, container.analysis.data, track_id, payload.draft_id,
+        )
+
+
+@router.get("/representative-lessons/{track_id}/listening.wav", response_class=FileResponse)
+def representative_listening_audio(track_id: str, container: Container) -> FileResponse:
+    root = container.settings.repo_root
+    pack = load_packs(root).get(track_id)
+    audio = pack_root(root) / track_id / "listening.wav"
+    if not pack or not pack.listening or not audio.is_file():
+        raise ResourceNotFoundError("Representative listening audio not found.")
+    return FileResponse(audio, media_type="audio/wav", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.get("/courses/{course_id}/journey")
@@ -379,8 +415,8 @@ async def reschedule_course(
 
 
 @router.post("/courses", status_code=201)
-def create_course(payload: CourseInput, container: Container) -> Course:
-    return container.analysis.data.create_course(payload)
+def create_course(payload: CourseCreateInput, container: Container) -> Course:
+    return container.analysis.data.create_course(payload, draft_id=payload.draft_id)
 
 
 @router.get("/courses/{course_id}")

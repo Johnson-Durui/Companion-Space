@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 from dataclasses import replace
@@ -18,9 +19,13 @@ from app.providers.errors import (
     ProviderTimeoutError,
     ProviderUnavailableError,
 )
-from app.providers.local_neural_tts import LOCAL_NEURAL_TTS_MODEL, LocalNeuralTTSProvider
+from app.providers.local_neural_tts import (
+    LOCAL_NEURAL_TTS_MODEL,
+    LocalNeuralTTSProvider,
+    split_local_neural_clauses,
+)
 from app.providers.openai_compatible import OpenAICompatibleProvider
-from app.providers.url_policy import is_local_endpoint, validate
+from app.providers.url_policy import is_local_endpoint, is_loopback_endpoint, validate
 from app.services.settings_store import get_setting
 from app.voice.tts.cloning import (
     ShortDramaTtsPreset,
@@ -105,7 +110,15 @@ _OPENAI_SPEECH_EXTRA_KEYS = (
     "temperature",
     "repetition_penalty",
 )
-_LOCAL_NEURAL_HEALTH_CACHE: dict[str, tuple[float, bool]] = {}
+@dataclass(frozen=True)
+class NeuralHealth:
+    state: str
+    source_model: str = ""
+    device: str = ""
+    local_files_only: bool = False
+
+
+_LOCAL_NEURAL_HEALTH_CACHE: dict[str, tuple[float, NeuralHealth]] = {}
 _LOCAL_NEURAL_HEALTH_TTL_SEC = 15.0
 _LOCAL_NEURAL_PCM_CHUNK_BYTES = 1920 * 4
 _LOCAL_NEURAL_MASCOT_SPEAKERS: dict[str, str] = {
@@ -120,6 +133,57 @@ def clear_local_neural_health_cache() -> None:
     _LOCAL_NEURAL_HEALTH_CACHE.clear()
 
 
+async def read_local_neural_health(
+    base_url: str,
+    *,
+    force: bool = False,
+    timeout: float = 0.35,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> NeuralHealth:
+    """Read state of the optional local GPU neural TTS sidecar (:8001)."""
+    root = base_url.strip().rstrip("/")
+    try:
+        if not root or not is_local_endpoint(root):
+            return NeuralHealth("sidecar_stopped")
+    except ProviderError:
+        return NeuralHealth("sidecar_stopped")
+    now = monotonic()
+    if not force and transport is None:
+        cached = _LOCAL_NEURAL_HEALTH_CACHE.get(root)
+        if cached is not None:
+            ttl = _LOCAL_NEURAL_HEALTH_TTL_SEC if cached[1].state == "ready" else 2.0
+            if now - cached[0] < ttl:
+                return cached[1]
+    health = NeuralHealth("sidecar_stopped")
+    try:
+        async with httpx.AsyncClient(
+            base_url=f"{root}/",
+            timeout=timeout,
+            transport=transport,
+            follow_redirects=False,
+            trust_env=False,
+        ) as client:
+            response = await client.get("healthz")
+        if response.status_code in {200, 503}:
+            payload = response.json()
+            if isinstance(payload, dict):
+                state = payload.get("status")
+                if (state == "ready" and response.status_code == 200) or state in ("loading", "error"):
+                    source = payload.get("source_model") or payload.get("model")
+                    device = payload.get("device")
+                    health = NeuralHealth(
+                        state,
+                        source[:240] if isinstance(source, str) else "",
+                        device if device in ("cuda", "cpu") else "",
+                        payload.get("local_files_only") is True,
+                    )
+    except (httpx.HTTPError, ValueError, OSError):
+        health = NeuralHealth("sidecar_stopped")
+    if transport is None:
+        _LOCAL_NEURAL_HEALTH_CACHE[root] = (now, health)
+    return health
+
+
 async def probe_local_neural_health(
     base_url: str,
     *,
@@ -127,32 +191,22 @@ async def probe_local_neural_health(
     timeout: float = 0.35,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> bool:
-    """Fast cached health check for the optional local GPU neural TTS sidecar (:8001)."""
-    root = base_url.strip().rstrip("/")
-    if not root or not is_local_endpoint(root):
-        return False
-    now = monotonic()
-    if not force and transport is None:
-        cached = _LOCAL_NEURAL_HEALTH_CACHE.get(root)
-        if cached is not None and now - cached[0] < _LOCAL_NEURAL_HEALTH_TTL_SEC:
-            return cached[1]
-    ready = False
-    try:
-        async with httpx.AsyncClient(
-            base_url=f"{root}/",
-            timeout=timeout,
-            transport=transport,
-            follow_redirects=False,
-        ) as client:
-            response = await client.get("healthz")
-        if response.status_code == 200:
-            payload = response.json()
-            ready = isinstance(payload, dict) and payload.get("status") == "ready"
-    except (httpx.HTTPError, ValueError, OSError):
-        ready = False
-    if transport is None:
-        _LOCAL_NEURAL_HEALTH_CACHE[root] = (now, ready)
-    return ready
+    return (await read_local_neural_health(
+        base_url, force=force, timeout=timeout, transport=transport,
+    )).state == "ready"
+
+
+async def _builtin_neural_health(container: ServiceContainer, *, force: bool = False) -> NeuralHealth:
+    settings = container.settings
+    if not settings.builtin_neural_tts_enabled:
+        return NeuralHealth("disabled")
+    base_url = settings.local_neural_tts_base_url
+    if settings.offline_mode and not is_loopback_endpoint(base_url):
+        return NeuralHealth("offline_blocked")
+    health = await read_local_neural_health(base_url, force=force)
+    if settings.offline_mode and health.state in {"ready", "loading"} and not health.local_files_only:
+        return NeuralHealth("offline_blocked")
+    return health
 
 
 def _resolve_edge_voice_name(voice_id: str, *, character_id: str | None = None) -> str:
@@ -377,23 +431,39 @@ def provider_engine(
                                 "Vivian",
                             )
 
-            stream = adapter.synthesize_speech_stream(
-                model=voice.model,
-                text=text,
-                voice_id=effective_voice_id,
-                speed=speed,
-                **kwargs,  # type: ignore[arg-type]
-            )
             if isinstance(adapter, LocalNeuralTTSProvider):
-                pcm_buffer = bytearray()
-                async with aclosing(stream) as chunks:
-                    async for chunk in chunks:
-                        if chunk:
-                            pcm_buffer.extend(chunk)
-                if pcm_buffer:
+                clauses = split_local_neural_clauses(text)
+                cumulative_ms = 0.0
+                for clause_idx, clause in enumerate(clauses):
+                    clause_stream = adapter.synthesize_speech_stream(
+                        model=voice.model,
+                        text=clause,
+                        voice_id=effective_voice_id,
+                        speed=speed,
+                        **kwargs,  # type: ignore[arg-type]
+                    )
+                    pcm_buffer = bytearray()
+                    async with aclosing(clause_stream) as chunks:
+                        async for chunk in chunks:
+                            if chunk:
+                                pcm_buffer.extend(chunk)
+                    if not pcm_buffer:
+                        continue
                     pcm_bytes = bytes(pcm_buffer)
                     duration_ms = (len(pcm_bytes) / (2 * 24000)) * 1000.0
-                    timings = estimate_word_timings(text, duration_ms)
+                    timings = estimate_word_timings(
+                        clause,
+                        duration_ms,
+                        start_offset_ms=cumulative_ms,
+                    )
+                    pause_ms = 0.0
+                    if clause_idx < len(clauses) - 1:
+                        strong_end = clause[-1] in "\u3002\uff01\uff1f!?\uff1b;."
+                        pause_ms = 90.0 if strong_end else 55.0
+                        pause_samples = int(round(24000 * (pause_ms / 1000.0)))
+                        if pause_samples > 0:
+                            pcm_bytes += b"\x00\x00" * pause_samples
+                    cumulative_ms += duration_ms + pause_ms
                     first_piece = True
                     for offset in range(0, len(pcm_bytes), _LOCAL_NEURAL_PCM_CHUNK_BYTES):
                         piece = pcm_bytes[offset:offset + _LOCAL_NEURAL_PCM_CHUNK_BYTES]
@@ -405,6 +475,14 @@ def provider_engine(
                             )
                             first_piece = False
                 return
+
+            stream = adapter.synthesize_speech_stream(
+                model=voice.model,
+                text=text,
+                voice_id=effective_voice_id,
+                speed=speed,
+                **kwargs,  # type: ignore[arg-type]
+            )
 
             async with aclosing(stream) as chunks:
                 async for chunk in chunks:
@@ -708,9 +786,9 @@ def _bind_character_voice_reference(
     return voice
 
 
-async def probe_voice_engines(container: ServiceContainer) -> dict[str, object]:
+async def probe_voice_engines(container: ServiceContainer, *, force: bool = False) -> dict[str, object]:
     """Return live readiness status of each voice engine for the settings UI."""
-    settings_data = await asyncio.to_thread(get_setting, container.repository, "voice_settings", {})
+    settings_data = await asyncio.to_thread(get_setting, container.repository, container.settings.voice_settings_key, {})
     configured_default = settings_data.get("default", {}) if isinstance(settings_data, dict) else {}
     saved_default_engine = (
         str(configured_default.get("engine") or "")
@@ -731,13 +809,9 @@ async def probe_voice_engines(container: ServiceContainer) -> dict[str, object]:
         else "model_missing"
     )
 
-    local_neural_ready = (
-        await probe_local_neural_health(container.settings.local_neural_tts_base_url)
-        if container.settings.builtin_neural_tts_enabled
-        else False
-    )
-
-    gemini_creds = await asyncio.to_thread(
+    offline = container.settings.offline_mode
+    neural_health = await _builtin_neural_health(container, force=force)
+    gemini_creds = None if offline else await asyncio.to_thread(
         _find_gemini_tts_credentials, container, explicit_gemini_requested=False,
     )
     gemini_ready = gemini_creds is not None
@@ -745,20 +819,31 @@ async def probe_voice_engines(container: ServiceContainer) -> dict[str, object]:
     roles = await asyncio.to_thread(container.providers.get_roles)
     openai_tts_ready = False
     elevenlabs_ready = False
-    if "tts" in roles:
+    if "tts" in roles and not offline:
         try:
             resolved = await asyncio.to_thread(container.providers.resolve_role, "tts")
             mapped = _PROVIDER_ENGINES.get(resolved.connection.provider)
             openai_tts_ready = mapped == "openai_compat"
             elevenlabs_ready = mapped == "elevenlabs"
             if mapped == "local_neural":
-                local_neural_ready = await probe_local_neural_health(
+                neural_health = await read_local_neural_health(
                     resolved.connection.base_url or container.settings.local_neural_tts_base_url,
+                    force=force,
                 )
         except ProviderError:
             pass
 
-    if saved_default_engine:
+    local_neural_ready = neural_health.state == "ready"
+    if offline:
+        available = {
+            "local_neural": local_neural_ready,
+            "local_sherpa_tts": sherpa_ready,
+        }
+        active_engine = (
+            saved_default_engine if available.get(saved_default_engine)
+            else next((engine for engine, ready in available.items() if ready), "text")
+        )
+    elif saved_default_engine:
         active_engine = saved_default_engine
     elif local_neural_ready:
         active_engine = "local_neural"
@@ -780,7 +865,9 @@ async def probe_voice_engines(container: ServiceContainer) -> dict[str, object]:
             "engine": "local_neural",
             "ready": local_neural_ready,
             "active_default": active_engine == "local_neural",
-            "detail": LOCAL_NEURAL_TTS_MODEL if local_neural_ready else "sidecar_stopped",
+            "detail": neural_health.state,
+            "model": neural_health.source_model or None,
+            "device": neural_health.device or None,
         },
         {
             "engine": "edge",
@@ -819,11 +906,14 @@ async def probe_voice_engines(container: ServiceContainer) -> dict[str, object]:
             "detail": "web_speech_api",
         },
     ]
-    return {"active_engine": active_engine, "engines": probes}
+    if offline:
+        probes = [entry for entry in probes if entry["engine"] in {"local_neural", "local_sherpa_tts"}]
+    return {"mode": "offline" if offline else "online", "active_engine": active_engine, "engines": probes}
 
 
 async def resolve_tts(container: ServiceContainer, character_id: str | None) -> tuple[TTSService, VoiceSpec]:
     repo_root = container.settings.repo_root
+    offline = container.settings.offline_mode
     if character_id is None:
         character_id = await asyncio.to_thread(
             get_setting, container.repository, "default_character_id", None,
@@ -836,7 +926,7 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
     character = await asyncio.to_thread(container.tutors.get_character, character_id)
     if character is None:
         raise ValueError("Character was not found")
-    settings = await asyncio.to_thread(get_setting, container.repository, "voice_settings", {})
+    settings = await asyncio.to_thread(get_setting, container.repository, container.settings.voice_settings_key, {})
     configured_default = settings.get("default", {}) if isinstance(settings, dict) else {}
     character_settings = settings.get("characters", {}) if isinstance(settings, dict) else {}
     override = character_settings.get(character_id, {}) if isinstance(character_settings, dict) else {}
@@ -861,16 +951,17 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
         if character.voice.engine == "edge" and character.voice.voice_id
         else (gemini_edge_fallback_alias(voice.voice_id, character_id=character_id) or DEFAULT_VOICE)
     )
-    engines: dict[str, SpeechEngine] = {"edge": edge_engine(container.gateway)}
-    defaults: dict[str, VoiceSpec] = {
-        "edge": VoiceSpec(
+    engines: dict[str, SpeechEngine] = {}
+    defaults: dict[str, VoiceSpec] = {}
+    if not offline:
+        engines["edge"] = edge_engine(container.gateway)
+        defaults["edge"] = VoiceSpec(
             engine="edge",
             voice_id=edge_fallback_id,
             rate=voice.rate,
             pitch=voice.pitch,
             options={"_character_id": character_id},
-        ),
-    }
+        )
 
     sherpa_dir = await asyncio.to_thread(resolve_sherpa_tts_dir, container.settings)
     zipvoice_dir = await asyncio.to_thread(resolve_zipvoice_tts_dir, container.settings)
@@ -904,10 +995,12 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
         )
 
     provider_default = None
-    try:
-        resolved = await asyncio.to_thread(container.providers.resolve_role, "tts")
-    except ProviderError:
-        resolved = None
+    resolved = None
+    if not offline:
+        try:
+            resolved = await asyncio.to_thread(container.providers.resolve_role, "tts")
+        except ProviderError:
+            resolved = None
     if resolved is not None:
         provider_default = _PROVIDER_ENGINES.get(resolved.connection.provider)
         if provider_default is not None:
@@ -928,7 +1021,10 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
     if (
         "local_neural" not in engines
         and container.settings.builtin_neural_tts_enabled
-        and await probe_local_neural_health(container.settings.local_neural_tts_base_url)
+        and (
+            (await _builtin_neural_health(container)).state == "ready" if offline
+            else await probe_local_neural_health(container.settings.local_neural_tts_base_url)
+        )
     ):
         local_url = container.settings.local_neural_tts_base_url
         engines["local_neural"] = provider_engine(
@@ -961,6 +1057,19 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
         default_voice = _bind_character_voice_reference(
             default_voice, character_id=character_id, repo_root=repo_root,
         )
+
+    if offline:
+        available = tuple(engine for engine in ("local_neural", "local_sherpa_tts") if engine in engines)
+        preferred = voice if voice.engine in {"local_neural", "local_sherpa_tts"} else None
+        if preferred is None:
+            preferred = defaults[available[0]] if available else replace(voice, engine="text")
+        return TTSService(
+            engines,
+            default_engine=available[0] if available else "text",
+            engine_defaults=defaults,
+            fallback_engines=available,
+            final_fallback="text",
+        ), preferred
 
     explicit_gemini = voice.engine == "gemini_tts" or (
         default_voice is not None and default_voice.engine == "gemini_tts"

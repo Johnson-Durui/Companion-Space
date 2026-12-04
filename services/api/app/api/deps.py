@@ -86,7 +86,7 @@ class ServiceContainer:
 def build_container(settings: Settings, gateway_factory: GatewayFactory = LLMGateway) -> ServiceContainer:
     repository = SQLiteRepository(settings)
     vault = VaultService(settings, repository)
-    providers = ProviderRegistryService(repository, vault)
+    providers = ProviderRegistryService(repository, vault, offline=settings.offline_mode)
     tutors = TutorCatalog(repository)
     tutors.seed()
     jobs = JobRunner(repository, concurrency=get_setting(repository, "analysis_concurrency", 4))
@@ -103,7 +103,7 @@ def build_container(settings: Settings, gateway_factory: GatewayFactory = LLMGat
         providers=providers,
         gateway=gateway,
         jobs=jobs,
-        local_stt=LocalSpeechRecognizer(settings.model_cache_dir),
+        local_stt=LocalSpeechRecognizer(settings.model_cache_dir, model_dir=settings.sherpa_stt_dir or None),
         mobile_access=MobileAccessService(settings),
         guest_tokens=GuestTokenManager(),
         preparing_lessons=preparing_lessons,

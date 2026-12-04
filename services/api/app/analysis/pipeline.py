@@ -10,7 +10,7 @@ import numpy as np
 
 from app.analysis.course_data import CourseData
 from app.analysis.documents import DocumentBookmark, DocumentParser, ParsedPage
-from app.analysis.indexing import chunk_document
+from app.analysis.indexing import INDEX_LAYOUT_VERSION, chunk_document
 from app.analysis.structure import build_sections, heading_entries, infer_headings
 from app.llm.gateway import LLMGateway, usage_observer
 from app.providers.errors import MissingRoleError, ProviderError, provider_error_code
@@ -31,7 +31,7 @@ class AnalysisPipeline:
         self.gateway = gateway
         self.parser = DocumentParser(max_pdf_pages=data.repository.settings.max_pdf_pages)
         self.mutation_lock = asyncio.Lock()
-        self.vision_slots = asyncio.Semaphore(3)
+        self.vision_slots = asyncio.Semaphore(1 if data.repository.settings.offline_mode else 3)
         jobs.register("parse", self.run)
 
     async def run(self, job: Job, report: ReportProgress) -> None:
@@ -59,9 +59,9 @@ class AnalysisPipeline:
             raise JobFailure("Import course material first.")
 
         revision = [[row["id"], row["updated_at"]] for row in rows]
-        if job.payload.get("revision") != revision:
+        if job.payload.get("revision") != revision or job.payload.get("index_layout_version") != INDEX_LAYOUT_VERSION:
             job.payload = {key: job.payload[key] for key in ("refresh", "parse_only") if key in job.payload}
-            job.payload["revision"] = revision
+            job.payload.update(revision=revision, index_layout_version=INDEX_LAYOUT_VERSION)
             await asyncio.to_thread(self.jobs.checkpoint, job)
 
         if not job.payload.get("indexed"):
@@ -83,7 +83,8 @@ class AnalysisPipeline:
             rows = [material for material in current if material["id"] in selected]
             for offset, material in enumerate(rows):
                 model = roles["embedding"].model if "embedding" in roles else None
-                if not material.get("indexed") or refresh or material.get("embedding_model") != model:
+                if (not material.get("indexed") or refresh or material.get("embedding_model") != model
+                        or material.get("index_layout_version") != INDEX_LAYOUT_VERSION):
                     await self._index(
                         material, report, 0.17 + 0.08 * offset / counts, "embedding" in roles, roles,
                     )
@@ -168,7 +169,9 @@ class AnalysisPipeline:
         sections = await asyncio.to_thread(build_sections, material["id"], source_pages, bookmarks, inferred=inferred)
         await asyncio.to_thread(self.data.save_sections, material, [asdict(section) for section in sections])
         await report(JobProgress(stage="index", progress=progress + 0.02))
-        chunks = await asyncio.to_thread(chunk_document, source_pages, sections)
+        chunks = await asyncio.to_thread(
+            chunk_document, source_pages, sections, use_markdown_headings=not bookmarks,
+        )
         vectors: list[bytes | None] = [None] * len(chunks)
         model = None
         if embed and chunks:
@@ -176,7 +179,10 @@ class AnalysisPipeline:
             normalized = values / np.maximum(np.linalg.norm(values, axis=1, keepdims=True), 1e-12)
             vectors = [row.astype("<f4", copy=False).tobytes() for row in normalized]
             model = roles["embedding"].model
-        await asyncio.to_thread(self.data.save_chunks, material, [asdict(chunk) for chunk in chunks], vectors, model)
+        await asyncio.to_thread(
+            self.data.save_chunks, material, [asdict(chunk) for chunk in chunks], vectors, model,
+            index_layout_version=INDEX_LAYOUT_VERSION,
+        )
 
     async def _analyze(self, job: Job, report: ReportProgress, materials: list[dict]) -> None:
         from app.analysis.course_analysis import analyze_course

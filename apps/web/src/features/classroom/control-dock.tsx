@@ -56,6 +56,7 @@ export interface ControlDockProps {
   currentStyle: string;
   onTextChange: (next: string) => void;
   onSubmitText: (event: FormEvent) => void;
+  micDataDestination?: string;
   onMicPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
   onMicPointerUp: () => void;
   onMicKey: (event: KeyboardEvent<HTMLButtonElement>) => void;
@@ -97,6 +98,7 @@ export function ControlDock({
   currentStyle,
   onTextChange,
   onSubmitText,
+  micDataDestination,
   onMicPointerDown,
   onMicPointerUp,
   onMicKey,
@@ -168,12 +170,13 @@ export function ControlDock({
                   : copy.holdToSpeak
             }
             aria-pressed={recording}
+            aria-description={micDataDestination}
             title={
               micInsecure
                 ? copy.micInsecureTitle
                 : !sttConfigured
                   ? copy.configureMic
-                  : copy.holdToSpeak
+                  : [copy.holdToSpeak, micDataDestination].filter(Boolean).join(" ")
             }
             data-recording={recording || undefined}
             style={{ "--mic-level": Math.min(1, Math.max(0, micLevel)) } as CSSProperties}
@@ -507,6 +510,9 @@ export function ControlDock({
                 {copy.end}
               </Button>
             </div>
+            {sttConfigured && micDataDestination ? (
+              <p className="border-t border-line-subtle pt-2 text-caption text-fg-secondary">{micDataDestination}</p>
+            ) : null}
             {!sttConfigured && !micInsecure ? (
               <div className="flex items-center justify-between gap-2 border-t border-line-subtle pt-2">
                 <span className="text-caption text-fg-secondary">{copy.configureMic}</span>

@@ -9,7 +9,7 @@ import {
   type Block,
 } from "../board";
 import { BoardPanel } from "../board-panel";
-import { advanceClassroom, initialClassroom, type AnsweredCard } from "../lesson-state";
+import { advanceClassroom, initialClassroom, restoreClassroom, type AnsweredCard } from "../lesson-state";
 import type { LessonEvent } from "../timeline";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,6 +48,17 @@ afterEach(() => {
 });
 
 describe("Single-screen auto-deck blackboard (BoardPanel & buildBoardDeckSlides)", () => {
+  it("restores a student plot selection across an interrupted teacher turn", () => {
+    const board = makeEvent(1, "board", { op: "add", id: "b1", type: "plot", content: "{}" });
+    const teacher = makeEvent(3, "board_param", { target: "b1", name: "a", value: 5 });
+    const student = makeEvent(4, "board_param", { target: "b1", name: "a", value: 2, source: "student" });
+    const cancelled = makeEvent(5, "beat.cancelled", { heard_seq: 1 });
+    const restored = restoreClassroom([board, teacher, student, cancelled], 5);
+    expect(restored.board[0].paramValues).toEqual({ a: 2 });
+    expect(restoreClassroom([board, teacher, student], 1, true).board[0].paramValues).toEqual({ a: 2 });
+    expect(restoreClassroom([board, teacher, student], 1).board[0].paramValues).toBeUndefined();
+  });
+
   it("keeps compact 6-block mixed lesson on Slide 0 at 1440x900 while partitioning dense pages at 720px & with trayOpen", () => {
     // 1. 6-block mixed board (text + 3-line steps + math + 2-row table + plot + diagram fallback) fits on 1 slide at 1440x900
     const sixBlocks: Block[] = [
@@ -186,6 +197,13 @@ describe("Single-screen auto-deck blackboard (BoardPanel & buildBoardDeckSlides)
     expect(pointedLine).not.toBeNull();
     expect(pointedLine?.getAttribute("data-pointed")).toBe("true");
     expect(host.querySelector('[data-testid="back-to-latest"]')).not.toBeNull();
+
+    const latestButton = host.querySelector<HTMLButtonElement>('[data-testid="back-to-latest"]')!;
+    act(() => latestButton.click());
+    expect(Number(boardEl.getAttribute("data-slide-index"))).toBe(slideCount - 1);
+    push("point", { target: "b1.2" });
+    act(() => { root!.render(renderState()); });
+    expect(Number(boardEl.getAttribute("data-slide-index"))).toBe(0);
 
     // 3. Teacher writes a brand new block b7 -> automatically advances back to the latest slide!
     push("board", { op: "add", id: "b7", type: "text", content: "补充一道同型辨析。" });

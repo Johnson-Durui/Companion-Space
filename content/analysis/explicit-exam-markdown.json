@@ -1,0 +1,12 @@
+{
+  "english_question_prefixes": ["question", "questions"],
+  "question_number_characters": "一二三四五六七八九十百零〇两",
+  "numbered_question_prefix": "第",
+  "numbered_question_suffix": "题",
+  "exercise_prefixes": ["练习", "题目"],
+  "reference_labels": {
+    "answer": ["answer", "reference answer", "参考答案", "答案"],
+    "solution": ["solution", "explanation", "解答", "解析"],
+    "rubric": ["reference points", "reference points for practice", "要点"]
+  }
+}

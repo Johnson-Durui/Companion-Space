@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import {
@@ -36,7 +36,8 @@ export function RecitationPanel({ courseId, trackId }: RecitationPanelProps) {
   const [title, setTitle] = useState("");
   const [sourceText, setSourceText] = useState("");
   const [spokenText, setSpokenText] = useState("");
-  const [activeResult, setActiveResult] = useState<RecitationResult | null>(null);
+  const historyId = useId();
+  const [selectedId, setSelectedId] = useState("");
   const [resolvedMap, setResolvedMap] = useState<Record<number, RecitationTokenStatus>>({});
 
   const statusQuery = useQuery({
@@ -60,7 +61,10 @@ export function RecitationPanel({ courseId, trackId }: RecitationPanelProps) {
         track_id: trackId ?? undefined,
       }),
     onSuccess: (result) => {
-      setActiveResult(result);
+      queries.setQueryData<{ results: RecitationResult[] }>(specialtyKeys.recitationList(courseId), (previous) => ({
+        results: [result, ...(previous?.results ?? []).filter((entry) => entry.id !== result.id)],
+      }));
+      setSelectedId(result.id);
       setResolvedMap({});
       void queries.invalidateQueries({ queryKey: specialtyKeys.recitationList(courseId) });
     },
@@ -73,13 +77,16 @@ export function RecitationPanel({ courseId, trackId }: RecitationPanelProps) {
         resolved_statuses: Object.keys(resolvedMap).length > 0 ? resolvedMap : undefined,
       }),
     onSuccess: (updated) => {
-      setActiveResult(updated);
+      queries.setQueryData<{ results: RecitationResult[] }>(specialtyKeys.recitationList(courseId), (previous) =>
+        previous && { results: previous.results.map((entry) => entry.id === updated.id ? updated : entry) },
+      );
       void queries.invalidateQueries({ queryKey: specialtyKeys.recitationList(courseId) });
     },
   });
 
   const modelStatus = statusQuery.data;
-  const result = activeResult ?? historyQuery.data?.results[0] ?? null;
+  const history = historyQuery.data?.results ?? [];
+  const result = history.find((entry) => entry.id === selectedId) ?? history[0];
 
   return (
     <div className="grid gap-4" data-testid="recitation-panel">
@@ -179,11 +186,35 @@ export function RecitationPanel({ courseId, trackId }: RecitationPanelProps) {
           </p>
         ) : null}
 
+        {historyQuery.isError ? <p role="alert">{t.specialties.common.error}</p> : null}
         {result ? (
           <div
             data-testid="recitation-result"
             className="grid gap-4 rounded-lg border border-line-default bg-surface-page p-4"
           >
+            <Field label={copy.historyLabel} htmlFor={historyId}>
+              <select
+                id={historyId}
+                className="min-h-10 w-full rounded-md border border-line-control bg-surface-card px-3 py-2 text-ui"
+                value={result.id}
+                onChange={(event) => {
+                  setSelectedId(event.target.value);
+                  setResolvedMap({});
+                }}
+              >
+                {history.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.title} · {new Date(entry.created_at).toLocaleString()}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="grid gap-1 text-ui">
+              <span className="font-semibold">{copy.passageLabel}</span>
+              <p className="whitespace-pre-wrap">{result.source_text}</p>
+              <span className="font-semibold">{copy.spokenLabel}</span>
+              <p className="whitespace-pre-wrap" data-testid="recitation-transcript">{result.transcript_text}</p>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <div

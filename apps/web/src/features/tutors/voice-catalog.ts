@@ -386,6 +386,23 @@ export const SHORT_DRAMA_TTS_PRESETS: readonly ShortDramaTtsPreset[] = [
       { id: "presenter_male", label: "竞赛学长 · 清隽男声", note: "条理笃定" },
     ],
   },
+  {
+    id: "minimax-speech-26-hd",
+    label: "MiniMax · Speech-2.6-HD（高情感低显存推荐）",
+    note: "新一代二次元/短剧高情感低显存声线 · 少年少女自然对话表现力强",
+    engine: "openai_compat",
+    baseUrl: "https://api.minimaxi.com/v1",
+    model: "speech-2.6-hd",
+    supportsZeroShotReference: false,
+    sampleRateHz: 24000,
+    defaultVoiceId: "male-qn-qingse",
+    recommendedVoices: [
+      { id: "male-qn-qingse", label: "青涩学长 · 干净少年音", note: "二次元少年常用" },
+      { id: "female-shaonv", label: "清甜少女 · 灵动女声", note: "二次元少女常用" },
+      { id: "female-yujie", label: "飒爽学姐 · 沉稳女声", note: "干练清晰" },
+      { id: "presenter_male", label: "竞赛学长 · 清隽男声", note: "条理笃定" },
+    ],
+  },
 ];
 
 export function getStudioVoiceReference(characterIdOrSlug: string): StudioVoiceReference | undefined {

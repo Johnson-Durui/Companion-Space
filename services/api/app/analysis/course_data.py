@@ -8,7 +8,7 @@ import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from app.analysis.exam_stats import resolve_recency_rule, season_index_for_month
 from app.analysis.models import (
@@ -195,8 +195,17 @@ class CourseData:
             ).fetchall()
         return [self._course(row) for row in rows]
 
-    def create_course(self, payload: CourseInput) -> Course:
+    def create_course(self, payload: CourseInput, *, draft_id: UUID | None = None) -> Course:
         now = utcnow()
+        if draft_id is not None:
+            course_id = str(uuid5(NAMESPACE_URL, f"companion:first-course:{draft_id}"))
+            with self.repository.connection() as conn:
+                conn.execute(
+                    """INSERT INTO study_spaces(id, name, topic, goal, created_at, updated_at)
+                       VALUES (?, ?, '', ?, ?, ?) ON CONFLICT(id) DO NOTHING""",
+                    (course_id, payload.name, payload.goal, now.isoformat(), now.isoformat()),
+                )
+            return self.course(course_id)
         space = StudySpace(
             id=str(uuid4()), name=payload.name, goal=payload.goal, created_at=now, updated_at=now,
         )
@@ -566,6 +575,7 @@ class CourseData:
 
     def save_chunks(
         self, material: dict, chunks: list[dict], embeddings: list[bytes | None], model: str | None,
+        *, index_layout_version: int,
     ) -> None:
         material_id, space_id = material["id"], material["space_id"]
         now = _to_db(utcnow())
@@ -586,4 +596,6 @@ class CourseData:
             row = conn.execute(
                 "SELECT parse_status FROM materials WHERE id = ? AND space_id = ?", (material_id, space_id),
             ).fetchone()
-            self._save_parse_state(conn, material, row["parse_status"], {"indexed": True, "embedding_model": model})
+            self._save_parse_state(conn, material, row["parse_status"], {
+                "indexed": True, "embedding_model": model, "index_layout_version": index_layout_version,
+            })

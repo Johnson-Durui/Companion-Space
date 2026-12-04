@@ -1,0 +1,24 @@
+{
+  "sentences": [
+    {
+      "text": "The campus cycling workshop will move indoors because rain is expected tomorrow.",
+      "start_ms": 200,
+      "end_ms": 4438
+    },
+    {
+      "text": "Please meet outside the student center at a quarter past two, instead of at the east gate.",
+      "start_ms": 4818,
+      "end_ms": 9393
+    },
+    {
+      "text": "Bring your student card, but leave your bicycle at home.",
+      "start_ms": 9773,
+      "end_ms": 12350
+    },
+    {
+      "text": "Anyone who has not registered can still sign up online before noon today.",
+      "start_ms": 12730,
+      "end_ms": 16672
+    }
+  ]
+}

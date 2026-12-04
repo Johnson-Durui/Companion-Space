@@ -22,6 +22,7 @@ import {
 } from "@companion-space/avatar-engine/choreographer";
 import type {
   AudioLipSyncFrame,
+  BoardTargetDirective,
   DecodedSpeechChunk,
   InstantAction,
   OneShotKind,
@@ -71,6 +72,7 @@ import {
   type MicrophoneErrorKind,
 } from "../../audio";
 import t from "../../locales/zh-CN.json";
+import { useRuntimeDestination } from "../settings/runtime-data-notice";
 import { Eye, Smartphone } from "../../ui/icons";
 import { normalizeWordTimingStartMs, toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
 import { createSidecarConnector } from "../characters/sidecar-connector";
@@ -89,9 +91,18 @@ import {
   ScenePackPlayer,
   type ScenePackSummary,
 } from "../scenes";
+import { useBargeInController, type InterruptSource } from "../voice";
 import { MicroBurst, SidekickPet, type SidekickPetState } from "../visuals";
 import { AnswerTray } from "./answer-tray";
 import { BoardPanel, formatDividerText } from "./board-panel";
+import {
+  computeBoardTargetVector,
+  extractSelectedBoardLine,
+  resolveBoardTargetElement,
+  toSelectedTargetWirePayload,
+  type ResponsiveLayoutKind,
+  type SelectedBoardLine,
+} from "./board-target";
 import { ControlDock } from "./control-dock";
 import {
   JUDGING_TIMEOUT_MS,
@@ -239,6 +250,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const fromLobby = Boolean(lobbyNavState?.fromLobby);
   const autoStartConsumedRef = useRef(false);
   const videoRef = useRef<TutorVideoBoxHandle>(null);
+  const boardHostRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const spokenScrollRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
@@ -256,6 +268,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [qualityOpen, setQualityOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const micDataDestination = useRuntimeDestination(["stt"]);
   const [micHelpOpen, setMicHelpOpen] = useState(false);
   const [micErrorKind, setMicErrorKind] = useState<MicrophoneErrorKind | null>(null);
   const [micInsecureNotice, setMicInsecureNotice] = useState(false);
@@ -302,6 +315,9 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const [burstSeq, setBurstSeq] = useState(0);
   const [burstCount, setBurstCount] = useState(0);
   const [burstVisible, setBurstVisible] = useState(false);
+  const [selectedLine, setSelectedLine] = useState<SelectedBoardLine | null>(null);
+  const [suppressedAtPointSeq, setSuppressedAtPointSeq] = useState<number | null>(null);
+  const selectedLineRef = useRef<SelectedBoardLine | null>(null);
 
   const effectiveViewMode: StageViewMode = isCompactTablet
     ? (storedViewMode ?? "board-first")
@@ -344,15 +360,51 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     };
   }, []);
 
+  const volumeRef = useRef(volume);
+  const mutedRef = useRef(muted);
+  const activePointSeqRef = useRef<number>(-1);
+  const liveVolumeSetterRef = useRef<((v: number) => void) | null>(null);
+
+  const {
+    controller: bargeInController,
+    triggerInterrupt: bargeInTriggerInterrupt,
+    updateTutorPlayback: bargeInUpdateTutorPlayback,
+    processMicFrame: bargeInProcessMicFrame,
+    filterAudioTelemetry: bargeInFilterAudioTelemetry,
+    cancelCapture: bargeInCancelCapture,
+  } = useBargeInController({
+    onAvatarInterrupt: (cancelledGen, silentFrame) => {
+      setInstantOverride(null);
+      setSuppressedAtPointSeq(activePointSeqRef.current);
+      videoRef.current?.pushAudioTelemetry?.(silentFrame);
+      videoRef.current?.interrupt(cancelledGen);
+    },
+    onDuckTutorAudio: (gainMultiplier) => {
+      if (!mutedRef.current) {
+        liveVolumeSetterRef.current?.(volumeRef.current * gainMultiplier);
+      }
+    },
+  });
+
   const onSpeechLevel = useCallback((level: number) => {
     videoRef.current?.pushSpeechLevel(level);
   }, []);
   const onSpeechChunk = useCallback((chunk: DecodedSpeechChunk) => {
     videoRef.current?.pushSpeechChunk(chunk);
   }, []);
-  const onAudioTelemetry = useCallback((frame: AudioLipSyncFrame) => {
-    videoRef.current?.pushAudioTelemetry?.(frame);
-  }, []);
+  const onAudioTelemetry = useCallback(
+    (frame: AudioLipSyncFrame) => {
+      bargeInUpdateTutorPlayback({
+        speaking: Boolean(frame.playing ?? frame.voiced),
+        rms: frame.rms,
+        gen: frame.gen,
+      });
+      const allowed = bargeInFilterAudioTelemetry(frame);
+      if (!allowed) return;
+      videoRef.current?.pushAudioTelemetry?.(allowed);
+    },
+    [bargeInFilterAudioTelemetry, bargeInUpdateTutorPlayback],
+  );
   const onWordTimings = useCallback((timings: WordTiming[], startAtMs?: number) => {
     videoRef.current?.pushWordTimings?.(timings, normalizeWordTimingStartMs(startAtMs));
   }, []);
@@ -410,6 +462,18 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     onAudioTelemetry,
     onWordTimings,
   );
+  const effectiveSelectedLine = live.classroom.board.length > 0 ? selectedLine : null;
+  const currentPointSeq = live.classroom.activePoint?.seq ?? -1;
+  const boardLookSuppressed =
+    suppressedAtPointSeq !== null && suppressedAtPointSeq === currentPointSeq;
+
+  useEffect(() => {
+    selectedLineRef.current = effectiveSelectedLine;
+    volumeRef.current = volume;
+    mutedRef.current = muted;
+    activePointSeqRef.current = currentPointSeq;
+    liveVolumeSetterRef.current = live.setVolume;
+  }, [currentPointSeq, effectiveSelectedLine, live.setVolume, muted, volume]);
   const liveEnded = Boolean(
     live.recap || live.room?.status === "done" || live.room?.status === "abandoned",
   );
@@ -459,7 +523,11 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
 
   useEffect(() => {
     speakingRef.current = live.speaking || live.audioSpeaking;
-  }, [live.speaking, live.audioSpeaking]);
+    bargeInUpdateTutorPlayback({
+      speaking: live.speaking || live.audioSpeaking,
+      gen: live.classroom.avatar.gen,
+    });
+  }, [bargeInUpdateTutorPlayback, live.speaking, live.audioSpeaking, live.classroom.avatar.gen]);
 
   const markLearnerActivity = useCallback(() => {
     lastActivityRef.current = Date.now();
@@ -764,6 +832,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       vadRequest.current += 1;
       down.current = false;
       micStarted.current = false;
+      bargeInCancelCapture();
       void capture.current?.dispose();
       void vad.current?.destroy();
       capture.current = null;
@@ -778,19 +847,122 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       document.removeEventListener("visibilitychange", release);
       vadRequest.current += 1;
       down.current = false;
+      bargeInCancelCapture();
       void capture.current?.dispose();
       void vad.current?.destroy();
       capture.current = null;
     };
-  }, []);
+  }, [bargeInCancelCapture]);
 
   const currentGen = live.classroom.avatar.gen;
-  const interruptAll = useCallback(() => {
-    markLearnerActivity();
-    setInstantOverride(null);
-    videoRef.current?.interrupt(currentGen);
-    return live.interrupt();
-  }, [currentGen, live, markLearnerActivity]);
+  const responsiveLayout: ResponsiveLayoutKind = isMobile ? "mobile" : effectiveViewMode;
+
+  const computeLiveBoardTarget = useCallback(
+    (targetId: string, mode: "glance" | "point" | "focus", gen: number): BoardTargetDirective => {
+      const avatarEl =
+        videoRef.current?.getContainerElement?.() ??
+        document.querySelector<HTMLElement>('[data-testid="tutor-video-box"]');
+      const targetEl = resolveBoardTargetElement(boardHostRef.current, targetId);
+      const avatarRect = avatarEl?.getBoundingClientRect?.() ?? null;
+      const targetRect = targetEl?.getBoundingClientRect?.() ?? null;
+      return computeBoardTargetVector(avatarRect, targetRect, responsiveLayout, mode, targetId, gen);
+    },
+    [responsiveLayout],
+  );
+
+  // Synchronize live whiteboard DOM coordinates to the 2.5D avatar driver across split / board-first / mobile layouts
+  useEffect(() => {
+    if (boardLookSuppressed || recording || phase === "listening") {
+      videoRef.current?.setBoardTarget?.(null, currentGen);
+      return;
+    }
+
+    const tutorBoardActive =
+      Boolean(live.classroom.activePoint?.blockId) &&
+      (resolvedPose === "board_guiding" || resolvedSituation === "speaking_board");
+    const activeTargetId =
+      effectiveSelectedLine?.target ??
+      (tutorBoardActive && live.classroom.activePoint
+        ? live.classroom.activePoint.line !== undefined
+          ? `${live.classroom.activePoint.blockId}.${live.classroom.activePoint.line}`
+          : live.classroom.activePoint.blockId
+        : null);
+
+    if (!activeTargetId) {
+      videoRef.current?.setBoardTarget?.(null, currentGen);
+      return;
+    }
+
+    const mode: "glance" | "point" | "focus" = effectiveSelectedLine
+      ? "point"
+      : resolvedSituation === "speaking_board"
+        ? "point"
+        : "glance";
+
+    const updateTarget = () => {
+      const directive = computeLiveBoardTarget(activeTargetId, mode, currentGen);
+      videoRef.current?.setBoardTarget?.(directive, currentGen);
+    };
+
+    const raf = window.requestAnimationFrame(updateTarget);
+    const boardHost = boardHostRef.current;
+    boardHost?.addEventListener("scroll", updateTarget, true);
+    const onPointerUp = () => {
+      if (effectiveViewMode === "board-first" || isMobile) {
+        window.requestAnimationFrame(updateTarget);
+      }
+    };
+    window.addEventListener("pointerup", onPointerUp);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      boardHost?.removeEventListener("scroll", updateTarget, true);
+      window.removeEventListener("pointerup", onPointerUp);
+    };
+  }, [
+    boardLookSuppressed,
+    computeLiveBoardTarget,
+    currentGen,
+    effectiveSelectedLine,
+    effectiveViewMode,
+    isMobile,
+    live.classroom.activePoint,
+    mobileView,
+    phase,
+    pipCorner,
+    recording,
+    resolvedPose,
+    resolvedSituation,
+    viewportHeight,
+    viewportWidth,
+  ]);
+
+  const handleSelectBoardLine = useCallback(
+    (target: string) => {
+      markLearnerActivity();
+      const extracted = extractSelectedBoardLine(live.classroom.boardPages, target, "student");
+      if (!extracted) return;
+      setSelectedLine(extracted);
+      setSuppressedAtPointSeq(null);
+      const directive = computeLiveBoardTarget(extracted.target, "point", currentGen);
+      videoRef.current?.setBoardTarget?.(directive, currentGen);
+      videoRef.current?.triggerClassroomAction?.("board_point", currentGen);
+    },
+    [computeLiveBoardTarget, currentGen, live.classroom.boardPages, markLearnerActivity],
+  );
+
+  const handleClearSelectedLine = useCallback(() => {
+    setSelectedLine(null);
+    videoRef.current?.setBoardTarget?.(null, currentGen);
+  }, [currentGen]);
+
+  const interruptAll = useCallback(
+    (source: InterruptSource = "button") => {
+      markLearnerActivity();
+      bargeInTriggerInterrupt(source, currentGen);
+      return live.interrupt(toSelectedTargetWirePayload(selectedLineRef.current));
+    },
+    [bargeInTriggerInterrupt, currentGen, live, markLearnerActivity],
+  );
 
   const surfaceMicError = useCallback((err: unknown) => {
     const kind = classifyMicrophoneError(err);
@@ -836,7 +1008,13 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     try {
       await mic.start(({ pcm16, level }) => {
         if (!down.current || capture.current !== mic) return;
-        if (!micStarted.current) micStarted.current = live.send("microphone.start", { interrupted });
+        if (!micStarted.current) {
+          const selectedTarget = toSelectedTargetWirePayload(selectedLineRef.current);
+          micStarted.current = live.send(
+            "microphone.start",
+            selectedTarget ? { interrupted, selected_target: selectedTarget } : { interrupted },
+          );
+        }
         setMicLevel(level);
         if (micStarted.current) live.upload(pcm16);
       });
@@ -854,13 +1032,14 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     vadRequest.current += 1;
     const instance = vad.current;
     vad.current = null;
+    bargeInCancelCapture();
     setHandsFree(false);
     setHandsFreeLoading(false);
     setRecording(false);
     setMicLevel(0);
     if (instance) await instance.destroy();
     live.send("microphone.cancel");
-  }, [live]);
+  }, [bargeInCancelCapture, live]);
 
   const toggleVad = useCallback(async () => {
     if (handsFree || handsFreeLoading) {
@@ -874,42 +1053,115 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       const { HandsFreeVad } = await import("../../audio/vad");
       if (request !== vadRequest.current) return;
       let framer = new Pcm16Framer(16_000);
+      let vadMicStarted = false;
+      let vadInterruptedThisUtterance = false;
+      let vadPendingFrames: Float32Array[] = [];
+      const MAX_PENDING_VAD_FRAMES = 16;
+
+      const uploadVadFrame = (chunk: Float32Array) => {
+        for (const frame of framer.push(chunk)) {
+          setMicLevel(frame.level);
+          live.upload(frame.pcm16);
+        }
+      };
+
+      const startVadUpload = (interrupted: boolean) => {
+        if (vadMicStarted) return;
+        const selectedTarget = toSelectedTargetWirePayload(selectedLineRef.current);
+        vadMicStarted = live.send(
+          "microphone.start",
+          selectedTarget ? { interrupted, selected_target: selectedTarget } : { interrupted },
+        );
+        if (vadMicStarted) {
+          setRecording(true);
+          for (const buffered of vadPendingFrames) {
+            uploadVadFrame(buffered);
+          }
+          vadPendingFrames = [];
+        }
+      };
+
       const instance = new HandsFreeVad({
         onSpeechStart: () => {
           if (document.hidden || vad.current !== instance) return;
           markLearnerActivity();
           framer = new Pcm16Framer(16_000);
-          setRecording(true);
-          live.send("microphone.start");
+          vadMicStarted = false;
+          vadInterruptedThisUtterance = false;
+          vadPendingFrames = [];
+          bargeInCancelCapture();
+          if (!speakingRef.current) {
+            startVadUpload(false);
+          }
         },
         onFrame: (samples) => {
           if (document.hidden || vad.current !== instance) return;
-          for (const frame of framer.push(samples)) {
-            setMicLevel(frame.level);
-            live.upload(frame.pcm16);
+          if (speakingRef.current && echoProtected.current && !vadMicStarted) {
+            return;
+          }
+          const outcome = bargeInProcessMicFrame(samples, { nowMs: Date.now() });
+          if (outcome.triggeredInterrupt && !vadInterruptedThisUtterance) {
+            vadInterruptedThisUtterance = true;
+            const didInterrupt = live.interrupt(toSelectedTargetWirePayload(selectedLineRef.current));
+            if (didInterrupt) {
+              live.send("microphone.interrupted");
+            }
+            if (!vadMicStarted) {
+              vadPendingFrames.push(samples.slice());
+              if (vadPendingFrames.length > MAX_PENDING_VAD_FRAMES) {
+                vadPendingFrames.shift();
+              }
+              startVadUpload(didInterrupt);
+              return;
+            }
+          }
+          if (vadMicStarted) {
+            uploadVadFrame(samples);
+            return;
+          }
+          vadPendingFrames.push(samples.slice());
+          if (vadPendingFrames.length > MAX_PENDING_VAD_FRAMES) {
+            vadPendingFrames.shift();
+          }
+          if (!speakingRef.current && outcome.state === "capturing") {
+            startVadUpload(false);
           }
         },
         onInterrupt: () => {
-          if (
-            vad.current === instance &&
-            !document.hidden &&
-            !echoProtected.current &&
-            interruptAll()
-          ) {
+          if (vad.current !== instance || document.hidden || echoProtected.current) return;
+          if (vadInterruptedThisUtterance) return;
+          if (bargeInController.getState() === "idle" && speakingRef.current) {
+            return;
+          }
+          if (interruptAll("vad")) {
+            vadInterruptedThisUtterance = true;
             live.send("microphone.interrupted");
+            startVadUpload(true);
           }
         },
         onSpeechEnd: () => {
           if (vad.current !== instance) return;
+          bargeInCancelCapture();
+          vadPendingFrames = [];
+          vadInterruptedThisUtterance = false;
           setRecording(false);
           setMicLevel(0);
-          live.send("microphone.end");
+          if (vadMicStarted) {
+            vadMicStarted = false;
+            live.send("microphone.end");
+          }
         },
         onMisfire: () => {
           if (vad.current !== instance) return;
+          bargeInCancelCapture();
+          vadPendingFrames = [];
+          vadInterruptedThisUtterance = false;
           setRecording(false);
           setMicLevel(0);
-          live.send("microphone.cancel");
+          if (vadMicStarted) {
+            vadMicStarted = false;
+            live.send("microphone.cancel");
+          }
         },
       });
       vad.current = instance;
@@ -922,7 +1174,18 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       await stopVad();
       surfaceMicError(err);
     }
-  }, [handsFree, handsFreeLoading, interruptAll, live, markLearnerActivity, stopVad, surfaceMicError]);
+  }, [
+    bargeInCancelCapture,
+    bargeInController,
+    bargeInProcessMicFrame,
+    handsFree,
+    handsFreeLoading,
+    interruptAll,
+    live,
+    markLearnerActivity,
+    stopVad,
+    surfaceMicError,
+  ]);
 
   const toggleCaption = useCallback(() => {
     setShowCaption((prev) => {
@@ -954,8 +1217,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
 
   const handleQuickAction = useCallback(
     (kind: string) => {
-      markLearnerActivity();
-      live.interrupt();
+      interruptAll("button");
       const instant = quickActionToInstantAction(kind);
       const oneShot = quickActionToOneShot(kind);
       if (oneShot) {
@@ -971,9 +1233,16 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       if (label) {
         live.appendStudentEntry(label, "quick", label);
       }
-      live.send("student.quick", instant ? { kind, recent_avatar_action: instant } : { kind });
+      const locateTarget = kind.startsWith("locate:")
+        ? extractSelectedBoardLine(live.classroom.boardPages, kind.slice("locate:".length), "student")
+        : null;
+      const selectedTarget = toSelectedTargetWirePayload(locateTarget ?? selectedLineRef.current);
+      const quickPayload: Record<string, unknown> = { kind };
+      if (instant) quickPayload.recent_avatar_action = instant;
+      if (selectedTarget) quickPayload.selected_target = selectedTarget;
+      live.send("student.quick", quickPayload);
     },
-    [currentGen, live, markLearnerActivity, triggerFastAction, triggerFastOneShot],
+    [currentGen, interruptAll, live, triggerFastAction, triggerFastOneShot],
   );
 
   const handleSubmitText = useCallback(
@@ -981,22 +1250,33 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       event.preventDefault();
       const trimmed = text.trim();
       if (!trimmed) return;
-      interruptAll();
+      if (effectivelySpeaking || live.audioBuffering) {
+        interruptAll("text");
+      } else {
+        markLearnerActivity();
+      }
       setTypingRecently(false);
       live.appendStudentEntry(trimmed, "text");
       const ask = live.classroom.ask;
       const isReplyToAsk = Boolean(ask && !ask.widget);
+      const selectedTarget = toSelectedTargetWirePayload(selectedLineRef.current);
       const sent = isReplyToAsk
-        ? live.send("student.reply", { purpose: ask!.purpose, value: trimmed })
-        : live.send("student.text", { text: trimmed });
+        ? live.send(
+            "student.reply",
+            selectedTarget
+              ? { purpose: ask!.purpose, value: trimmed, selected_target: selectedTarget }
+              : { purpose: ask!.purpose, value: trimmed },
+          )
+        : live.send(
+            "student.text",
+            selectedTarget ? { text: trimmed, selected_target: selectedTarget } : { text: trimmed },
+          );
       if (sent) {
         setText("");
-        if (!isReplyToAsk) {
-          videoRef.current?.triggerOneShot("ack", currentGen);
-        }
+        videoRef.current?.triggerOneShot("ack", currentGen);
       }
     },
-    [currentGen, interruptAll, live, text],
+    [currentGen, effectivelySpeaking, interruptAll, live, markLearnerActivity, text],
   );
 
   const handleMicPointerDown = useCallback(
@@ -1037,10 +1317,10 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     setEndOpen(false);
     finishMic();
     void stopVad();
-    live.interrupt();
+    interruptAll("button");
     videoRef.current?.triggerOneShot("farewell", currentGen);
     live.send("lesson.control", { action: "end" });
-  }, [currentGen, finishMic, live, stopVad]);
+  }, [currentGen, finishMic, interruptAll, live, stopVad]);
 
   const handleDegraded = useCallback(
     (notice: { code?: VideoDriverDegradedCode; message: string }) => {
@@ -1090,7 +1370,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       }
       if (event.key === "Escape" && ready && (live.speaking || live.audioSpeaking)) {
         event.preventDefault();
-        interruptAll();
+        interruptAll("keyboard");
         return;
       }
       if (event.shiftKey && !event.ctrlKey && !event.metaKey && !isEditable(target)) {
@@ -1451,6 +1731,12 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
                 <span className="tabular-nums text-fg-primary">{live.latency} ms</span>
               </div>
             ) : null}
+            {Object.entries(live.audioTiming ?? {}).map(([metric, value]) => value === undefined ? null : (
+              <div key={metric} className="flex justify-between gap-2">
+                <span>{copy.audioTiming[metric as keyof typeof copy.audioTiming]}</span>
+                <span className="tabular-nums">{value} ms</span>
+              </div>
+            ))}
             {degradedNotice ? (
               <p className="rounded-sm bg-warn-soft p-2 text-warn-text">
                 {(degradedNotice.code &&
@@ -2033,7 +2319,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     ) : null;
 
   const boardNode = (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div ref={boardHostRef} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {burstVisible ? (
         <div className="pointer-events-none absolute right-4 top-3 z-overlay">
           <MicroBurst
@@ -2077,6 +2363,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         answeredCards={[...classroom.answeredCards]}
         activeBlockId={classroom.activeBlockId}
         activePoint={classroom.activePoint}
+        selectedLine={effectiveSelectedLine}
         latestMarkSeq={classroom.latestMarkSeq}
         trayOpen={showTray}
         ready={ready}
@@ -2084,7 +2371,23 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         trayKey={`${showTray ? "open" : "closed"}:${classroom.askSeq ?? 0}:${activeVerdict ?? ""}`}
         topBanner={mobilePreviewBanner}
         onLocate={(target) => {
-          if (ready) handleQuickAction(`locate:${target}`);
+          if (!ready) return;
+          handleQuickAction(`locate:${target}`);
+          handleSelectBoardLine(target);
+        }}
+        onSelectLine={(target) => {
+          if (ready) handleSelectBoardLine(target);
+        }}
+        onClearSelectedLine={handleClearSelectedLine}
+        onAskSelectedLine={(selected) => {
+          if (!ready) return;
+          handleQuickAction(`locate:${selected.target}`);
+          handleSelectBoardLine(selected.target);
+        }}
+        onSavePlotParam={(target, name, value) => {
+          if (!live.send("student.plot_parameter", { gen: classroom.avatar.gen, target, name, value })) {
+            toast.error(copy.connectionError);
+          }
         }}
         onSaveToNote={(block) => {
           void addNoteBlock(room.course_id, "quick", {
@@ -2118,9 +2421,8 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           )}
           onActivity={markLearnerActivity}
           onSubmit={(value, via, dont_know) => {
-            markLearnerActivity();
             focusChannel.markAnswerSubmitted();
-            live.interrupt();
+            interruptAll("button");
             if (dont_know) {
               consecutiveCorrectRef.current = 0;
               lastVerdictWasWrongRef.current = true;
@@ -2162,6 +2464,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
 
   const dockNode = (
     <ControlDock
+      micDataDestination={micDataDestination}
       ready={ready}
       audioMode={live.lastAudio}
       sttConfigured={sttConfigured}

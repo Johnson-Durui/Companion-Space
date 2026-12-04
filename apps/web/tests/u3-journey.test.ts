@@ -110,15 +110,20 @@ describe("U3 coarse analysis stages, ETA, file size, and readiness", () => {
     expect(formatFileSize(2_500_000)).toBe("2.4 MB");
   });
 
-  it("derives 5 readiness flags with checker falling back to analysis", () => {
+  it("keeps lesson-role configuration independent from the source of checking", () => {
     const empty = deriveReadiness({}, false);
     expect(empty.readyForLessons).toBe(false);
-    expect(empty.canCheck).toBe(false);
+    expect(empty.checkerSource).toBe("missing");
 
     const ready = deriveReadiness({ live: { model: "a" }, analysis: { model: "b" }, vision: { model: "c" } }, true);
     expect(ready.readyForLessons).toBe(true);
-    expect(ready.canCheck).toBe(true);
+    expect(ready.checkerSource).toBe("analysis_fallback");
     expect(ready.canSeeImages).toBe(true);
     expect(ready.canUseVoice).toBe(true);
+
+    const shared = { model: "a" };
+    const assigned = deriveReadiness({ live: shared, analysis: shared, checker: shared });
+    expect(assigned.checkerSource).toBe("assigned");
+    expect(assigned.readyForLessons).toBe(true);
   });
 });

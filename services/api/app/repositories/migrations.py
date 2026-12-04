@@ -4,7 +4,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 
-CURRENT_SCHEMA_VERSION = 14
+CURRENT_SCHEMA_VERSION = 15
 
 
 @dataclass(frozen=True)
@@ -805,6 +805,25 @@ def migrate_v13_to_v14(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA user_version = 14")
 
 
+def migrate_v14_to_v15(conn: sqlite3.Connection) -> None:
+    conn.execute("""
+        CREATE TABLE specialty_followups (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL CHECK (kind IN ('rubric_grading', 'oral_exam', 'listening_drill')),
+            source_id TEXT NOT NULL,
+            focus_key TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            first_json TEXT NOT NULL,
+            second_json TEXT,
+            created_at TEXT NOT NULL,
+            UNIQUE (space_id, kind, source_id, focus_key)
+        )
+    """)
+    conn.execute("CREATE INDEX idx_specialty_followups_due ON specialty_followups(due_on, space_id)")
+    conn.execute("PRAGMA user_version = 15")
+
+
 MIGRATIONS = (
     Migration(1, 2, migrate_v1_to_v2),
     Migration(2, 3, migrate_v2_to_v3),
@@ -819,6 +838,7 @@ MIGRATIONS = (
     Migration(11, 12, migrate_v11_to_v12),
     Migration(12, 13, migrate_v12_to_v13),
     Migration(13, 14, migrate_v13_to_v14),
+    Migration(14, 15, migrate_v14_to_v15),
 )
 
 

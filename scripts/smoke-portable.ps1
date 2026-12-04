@@ -3,7 +3,8 @@ param(
     [string]$PackagePath,
     [string]$SmokeRoot = 'E:\Codex\cs-smoke',
     [ValidateRange(15, 300)][int]$TimeoutSeconds = 120,
-    [switch]$KeepExtracted
+    [switch]$KeepExtracted,
+    [ValidateNotNullOrEmpty()][string]$ExistingTempDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,6 +25,52 @@ if (-not $smokeRootFull.StartsWith("$allowedRoot\", [System.StringComparison]::O
 }
 $runRoot = Join-Path $smokeRootFull ([Guid]::NewGuid().ToString('N'))
 
+for ($directory = [System.IO.DirectoryInfo]::new($runRoot); $directory; $directory = $directory.Parent) {
+    if ($directory.Exists -and ($directory.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        throw "Smoke directory must not traverse a junction or link: $($directory.FullName)"
+    }
+    if ($directory.FullName -eq $allowedRoot) { break }
+}
+
+function Resolve-IsolatedPath {
+    param([string]$Path, [string]$Parent)
+
+    $resolved = (Resolve-Path -LiteralPath $Path).ProviderPath
+    if (-not $resolved.StartsWith("$Parent\", [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Expected an isolated path under $Parent, got $resolved."
+    }
+    for ($entry = Get-Item -LiteralPath $resolved -Force; $entry.FullName -ne $Parent;
+         $entry = Get-Item -LiteralPath (Split-Path -Parent $entry.FullName) -Force) {
+        if ($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+            throw "An isolated path must not traverse a junction or link: $($entry.FullName)"
+        }
+    }
+    return $resolved
+}
+
+function Resolve-ExistingTempDirectory {
+    param([string]$Path, [string]$AllowedRoot)
+
+    $fullPath = [System.IO.Path]::GetFullPath($Path).TrimEnd('\')
+    if (-not $fullPath.StartsWith("$AllowedRoot\", [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "ExistingTempDirectory must be a child of $AllowedRoot."
+    }
+    if (-not (Test-Path -LiteralPath $fullPath -PathType Container)) {
+        throw "ExistingTempDirectory must be an existing directory: $fullPath"
+    }
+    for ($entry = [System.IO.DirectoryInfo]::new($fullPath); $entry; $entry = $entry.Parent) {
+        if ($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+            throw "ExistingTempDirectory must not traverse a junction or link: $($entry.FullName)"
+        }
+        if ($entry.FullName -eq $AllowedRoot) { break }
+    }
+    return $fullPath
+}
+
+$sharedTempPath = if ($PSBoundParameters.ContainsKey('ExistingTempDirectory')) {
+    Resolve-ExistingTempDirectory -Path $ExistingTempDirectory -AllowedRoot $allowedRoot
+}
+
 function Stop-ProcessTree {
     param([int]$ProcessId)
     if (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) {
@@ -32,7 +79,12 @@ function Stop-ProcessTree {
 }
 
 New-Item -ItemType Directory -Path $runRoot -Force | Out-Null
+$runRoot = Resolve-IsolatedPath -Path $runRoot -Parent $smokeRootFull
 $process = $null
+$originalEnv = @{}
+foreach ($name in @('COMPANION_DATA_DIR', 'COMPANION_LAN_ACCESS', 'COMPANION_BUILTIN_NEURAL_TTS', 'TEMP', 'TMP')) {
+    $originalEnv[$name] = [System.Environment]::GetEnvironmentVariable($name, 'Process')
+}
 try {
     $checksumPath = "$package.sha256"
     if (Test-Path -LiteralPath $checksumPath -PathType Leaf) {
@@ -43,21 +95,36 @@ try {
     Expand-Archive -LiteralPath $package -DestinationPath $runRoot -Force
     $start = Get-ChildItem -LiteralPath $runRoot -Filter 'start.ps1' -Recurse | Select-Object -First 1
     if (-not $start) { throw 'Portable package does not contain start.ps1.' }
-    $packageRoot = $start.Directory.FullName
+    $startPath = Resolve-IsolatedPath -Path $start.FullName -Parent $runRoot
+    $packageRoot = Split-Path -Parent $startPath
     $runtime = Join-Path $packageRoot 'runtime\python.exe'
     if (-not (Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Portable Python runtime is missing.' }
+    Resolve-IsolatedPath -Path $runtime -Parent $runRoot | Out-Null
 
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
     $listener.Start()
     $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
     $listener.Stop()
     $dataPath = Join-Path $runRoot 'isolated-data'
+    if (Test-Path -LiteralPath $dataPath) { throw 'Smoke data directory must be new.' }
+    New-Item -ItemType Directory -Path $dataPath | Out-Null
+    $tempPath = $sharedTempPath
+    if (-not $tempPath) {
+        $tempPath = Join-Path $runRoot 'isolated-temp'
+        if (Test-Path -LiteralPath $tempPath) { throw 'Smoke temporary directory must be new.' }
+        New-Item -ItemType Directory -Path $tempPath | Out-Null
+        $tempPath = Resolve-IsolatedPath -Path $tempPath -Parent $runRoot
+    }
 
-    $env:COMPANION_DATA_DIR = $dataPath
+    $env:COMPANION_DATA_DIR = Resolve-IsolatedPath -Path $dataPath -Parent $runRoot
+    $env:COMPANION_LAN_ACCESS = '0'
+    $env:COMPANION_BUILTIN_NEURAL_TTS = '0'
+    $env:TEMP = $tempPath
+    $env:TMP = $env:TEMP
     $stdout = Join-Path $runRoot 'server.stdout.log'
     $stderr = Join-Path $runRoot 'server.stderr.log'
     $process = Start-Process powershell.exe -ArgumentList @(
-        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $start.FullName,
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $startPath),
         '-NoBrowser', '-Port', $port
     ) -WorkingDirectory $packageRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
 
@@ -83,10 +150,13 @@ try {
     if (-not (Test-Path -LiteralPath $db -PathType Leaf)) { throw 'Portable runtime did not create its database in isolated storage.' }
     Write-Host "Portable smoke passed: healthz + UI on loopback port $port"
 } finally {
-    Remove-Item Env:COMPANION_DATA_DIR -ErrorAction SilentlyContinue
-    if ($process) { Stop-ProcessTree -ProcessId $process.Id }
+    foreach ($name in $originalEnv.Keys) {
+        [System.Environment]::SetEnvironmentVariable($name, $originalEnv[$name], 'Process')
+    }
+    if ($process -and -not $process.HasExited) { Stop-ProcessTree -ProcessId $process.Id }
     if (-not $KeepExtracted -and (Test-Path -LiteralPath $runRoot)) {
-        Remove-Item -LiteralPath $runRoot -Recurse -Force
+        $checkedRoot = Resolve-IsolatedPath -Path $runRoot -Parent $smokeRootFull
+        Remove-Item -LiteralPath $checkedRoot -Recurse -Force
     }
 }
 

@@ -116,6 +116,8 @@ def test_teaching_checks_the_just_explained_keypoint_before_older_unused_checks(
 
 def test_teaching_falls_back_to_an_older_eligible_check_when_latest_has_none(plan: dict[str, object]) -> None:
     plan["segments"][0]["checks"] = ["c1", "c2"]
+    plan["items"]["c1"]["difficulty"] = "easy"
+    plan["items"]["c2"]["difficulty"] = "medium"
     state = _state(
         stage="teaching",
         kp_cursor=1,
@@ -143,6 +145,23 @@ def test_confusion_uses_distinct_approach_then_backfills_on_third_confusion(plan
     assert third.move == "BACKFILL"
     assert third.ask == {"kind": "item", "item_id": "b1", "purpose": "backfill"}
     assert third.state_patch["backfilled"] == ["pre"]
+
+
+def test_corrected_answer_requires_a_fresh_unhinted_variant_when_available(plan: dict[str, object]) -> None:
+    state = _state(stage="teaching", kp_cursor=1, active_ask={"kind": "item", "item_id": "c1", "purpose": "check"})
+    event = {"type": "student_answer", "item_id": "c1", "verdict": "incorrect"}
+    hint = decide(state, event, {}, plan)
+    assert hint.move == "HINT"
+    state.update(hint.state_patch)
+    corrected = decide(state, {**event, "verdict": "correct"}, {}, plan)
+    assert corrected.move == "FEEDBACK_CORRECT"
+    assert corrected.args["evidence"]["record"] is False
+    state.update(corrected.state_patch)
+    followup = decide(state, {"type": "beat_done"}, {}, plan)
+    assert followup.ask["item_id"] == "c2"
+    assert followup.state_patch["item"]["hint_level"] == 0
+    assert followup.state_patch["item"]["first_verdict"] is None
+    assert corrected.state_patch.get("queued"), "transfer must also work when unrelated checks remain"
 
 
 def test_hint_staircase_show_answer_and_variant_queue(plan: dict[str, object]) -> None:
@@ -532,3 +551,44 @@ def test_total_for_stage_event_ask_product(plan: dict[str, object]) -> None:
                 event = {"type": event_type, "item_id": "c1", "verdict": "correct", "kind": "continue", "action": "resume"}
                 result = decide(_state(stage=stage, active_ask=active_ask), event, {}, plan)
                 assert isinstance(result, Decision)
+
+
+def test_selected_board_line_reexplains_with_fresh_approach_and_awaits_next_step(plan: dict[str, object]) -> None:
+    state = _state(
+        stage="teaching",
+        kp_cursor=1,
+        approaches_used=["intuition"],
+        active_ask={"kind": "item", "item_id": "c1", "purpose": "check", "nudged": False},
+    )
+    barge_in = {
+        "type": "student_utterance",
+        "intent": "question",
+        "text": "等一下，这一步为什么？",
+        "selected_target": {"target": "b3.2", "block_id": "b3", "line": 2, "text": "第二步：作过顶点的平行辅助线"},
+    }
+    reexplain = decide(state, barge_in, {}, plan)
+    assert reexplain.move == "REEXPLAIN"
+    assert reexplain.args["target"] == "b3.2"
+    assert reexplain.args["student_question"] == "等一下，这一步为什么？"
+    assert reexplain.args["approach"]["kind"] != "intuition"
+    assert reexplain.ask == {"kind": "open", "purpose": "next_step", "target": "b3.2"}
+    assert reexplain.state_patch["queued"][0]["move"] == "RESUME"
+    assert reexplain.state_patch["queued"][0]["ask"]["item_id"] == "c1"
+
+    state.update(deepcopy(reexplain.state_patch))
+    reply = decide(
+        state,
+        {"type": "ask_reply", "purpose": "next_step", "value": "因为两直线平行，所以同位角相等。"},
+        {},
+        plan,
+    )
+    assert reply.move == "EXPLAIN"
+    assert reply.args["student_next_step"] == "因为两直线平行，所以同位角相等。"
+    assert reply.args["target"] == "b3.2"
+    assert "evidence" not in reply.args
+    assert reply.state_patch["active_ask"] is None
+
+    state.update(deepcopy(reply.state_patch))
+    resumed = decide(state, {"type": "beat_done"}, {}, plan)
+    assert resumed.move == "RESUME"
+    assert resumed.ask["item_id"] == "c1"

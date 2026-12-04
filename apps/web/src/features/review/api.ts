@@ -6,6 +6,23 @@ export interface MasterySnapshot {
   status: string;
 }
 
+export interface SourceCitation {
+  material_id?: string;
+  title?: string;
+  filename?: string;
+  page_no?: number | null;
+  excerpt?: string;
+}
+
+export interface OriginalMistake {
+  verdict: string;
+  answer?: unknown;
+  detail?: { answer?: unknown; value?: unknown; gap?: string };
+  original_stem?: string | null;
+  original_item_ref?: string | null;
+  created_at?: string | null;
+}
+
 export type ReviewCard = {
   id: string;
   kp_id: string | null;
@@ -15,6 +32,9 @@ export type ReviewCard = {
   back?: string;
   due_at: string;
   state?: string;
+  source_citations?: SourceCitation[];
+  is_variant?: boolean;
+  original_mistake?: OriginalMistake | null;
   item?: {
     type: string;
     stem: string;
@@ -24,11 +44,7 @@ export type ReviewCard = {
 
 export type MistakeCard = ReviewCard & {
   kp_name: string | null;
-  original_mistake: null | {
-    verdict: string;
-    detail: { answer?: unknown; gap?: string };
-    created_at: string;
-  };
+  original_mistake: OriginalMistake | null;
 };
 
 export interface RateCardResult {

@@ -1,5 +1,5 @@
 import { CSA1_FLAG_LAST, OrderedGenerationQueue, parseCsa1Frame } from "./protocol";
-import { AudioVisemeAnalyzer, SILENT_LIPSYNC_FRAME } from "./viseme-analyzer";
+import { VoiceLipSyncAnalyser } from "../features/voice/voice-lip-sync-analyser";
 import type {
   AudioLipSyncFrame,
   DecodedSpeechChunk,
@@ -151,7 +151,7 @@ export class SpeechOutput {
   private playbackToken = 0;
   private levelFrame = 0;
   private levelSamples: Float32Array<ArrayBuffer> | null = null;
-  private readonly visemeAnalyzer = new AudioVisemeAnalyzer();
+  private readonly visemeAnalyzer = new VoiceLipSyncAnalyser();
   private activeAudioStartSec = 0;
   private volume = 1;
   private muted = false;
@@ -646,7 +646,12 @@ export class SpeechOutput {
         : 0;
 
       if (this.callbacks.onAudioTelemetry) {
-        const frame = this.visemeAnalyzer.sampleFromAnalyser(this.analyser, sampleRate, audioTimeMs);
+        const frame = this.visemeAnalyzer.sampleFromAnalyser(
+          this.analyser,
+          sampleRate,
+          audioTimeMs,
+          { playing: true, gen: this.generation },
+        );
         this.callbacks.onAudioTelemetry(frame);
         this.callbacks.onLevel?.(Math.min(1, frame.rms * 4));
       } else {
@@ -663,8 +668,8 @@ export class SpeechOutput {
   private stopLevelMeter() {
     if (this.levelFrame) cancelAnimationFrame(this.levelFrame);
     this.levelFrame = 0;
-    this.visemeAnalyzer.reset();
+    const silent = this.visemeAnalyzer.reset(this.generation);
     this.callbacks.onLevel?.(0);
-    this.callbacks.onAudioTelemetry?.({ ...SILENT_LIPSYNC_FRAME });
+    this.callbacks.onAudioTelemetry?.(silent);
   }
 }

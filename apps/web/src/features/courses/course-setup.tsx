@@ -37,6 +37,7 @@ import {
   toast,
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
+import { RuntimeDataNotice } from "../settings/runtime-data-notice";
 import { applyAudienceTheme } from "../../styles/tutor-themes";
 import {
   courseCalendarIcsUrl,
@@ -416,6 +417,7 @@ export default function CourseSetupPage() {
               <p className="text-ui text-fg-secondary">{copy.step1Hint}</p>
             </div>
 
+            <RuntimeDataNotice roles={["analysis", "vision", "embedding"]} />
             <FileDropzone
               onFiles={(files) => {
                 const additions = files.map((file) => ({ file, ...inferMaterial(file.name) }));

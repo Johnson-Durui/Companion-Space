@@ -33,6 +33,7 @@ export type BoardLabels = {
   plotReset?: string;
   plotPlay?: string;
   plotPause?: string;
+  plotSaveParam?: string;
 };
 
 const defaults: Required<BoardLabels> = {
@@ -48,6 +49,7 @@ const defaults: Required<BoardLabels> = {
   plotReset: "恢复默认",
   plotPlay: "演示变化",
   plotPause: "暂停演示",
+  plotSaveParam: "保存{name}",
 };
 
 export type NormalizedMarkStyle = "underline" | "box" | "color";
@@ -211,6 +213,7 @@ export interface BoardBlockProps {
   compact?: boolean;
   onZoom?: (block: Block) => void;
   onSaveToNote?: (block: Block) => void;
+  onSavePlotParam?: (name: string, value: number) => void;
 }
 
 export function BoardBlock({
@@ -226,6 +229,7 @@ export function BoardBlock({
   compact = false,
   onZoom,
   onSaveToNote,
+  onSavePlotParam,
 }: BoardBlockProps) {
   const labels: Required<BoardLabels> = { ...defaults, ...provided };
   const [copied, setCopied] = useState(false);
@@ -428,6 +432,8 @@ export function BoardBlock({
           resetLabel={labels.plotReset}
           playLabel={labels.plotPlay}
           pauseLabel={labels.plotPause}
+          saveLabel={labels.plotSaveParam}
+          onSaveParam={onSavePlotParam}
           externalParams={block.paramValues}
           paramSeq={block.paramSeq}
           reducedMotion={reducedMotion}

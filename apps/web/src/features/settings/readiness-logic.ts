@@ -1,9 +1,10 @@
 export interface ReadinessState {
   canTeach: boolean;
   canAnalyze: boolean;
-  canCheck: boolean;
+  checkerSource: "assigned" | "analysis_fallback" | "missing";
   canSeeImages: boolean;
   canUseVoice: boolean;
+  /** Role assignments needed for the lesson entry point. */
   readyForLessons: boolean;
   missingCore: Array<"live" | "analysis">;
 }
@@ -14,7 +15,7 @@ export function deriveReadiness(
 ): ReadinessState {
   const canTeach = Boolean(roles?.live);
   const canAnalyze = Boolean(roles?.analysis);
-  const canCheck = Boolean(roles?.checker || roles?.analysis);
+  const checkerSource = roles?.checker ? "assigned" : canAnalyze ? "analysis_fallback" : "missing";
   const canSeeImages = Boolean(roles?.vision);
   const canUseVoice = Boolean(sttConfigured);
   const missingCore: Array<"live" | "analysis"> = [];
@@ -23,7 +24,7 @@ export function deriveReadiness(
   return {
     canTeach,
     canAnalyze,
-    canCheck,
+    checkerSource,
     canSeeImages,
     canUseVoice,
     readyForLessons: canTeach && canAnalyze,

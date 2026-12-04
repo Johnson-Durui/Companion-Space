@@ -20,6 +20,13 @@ from app.specialties.dictation import (
     list_dictation_sessions,
 )
 from app.specialties.error_print import build_printable_error_book
+from app.specialties.followups import (
+    complete_followup,
+    get_followup,
+    list_completed_followups,
+    list_due_followups,
+    schedule_followup,
+)
 from app.specialties.homework_check import (
     check_homework,
     evaluate_teach_back,
@@ -209,6 +216,8 @@ class OralExamStartRequest(BaseModel):
     track_id: str | None = Field(default=None, max_length=40)
     season: str | None = Field(default=None, max_length=40)
     custom_prompts: dict[str, str] | None = None
+    repeat_of_session_id: str | None = Field(default=None, max_length=128)
+    repeat_part_id: str | None = Field(default=None, max_length=40)
 
 
 class OralExamTurnRequest(BaseModel):
@@ -219,6 +228,23 @@ class OralExamTurnRequest(BaseModel):
     timed_out: bool = False
     pcm16_b64: str | None = None
     sample_rate_hz: int = Field(default=16000, ge=8000, le=48000)
+
+
+class OralTranscribeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pcm16_b64: str = Field(min_length=4, max_length=8_000_000)
+
+
+class FollowupScheduleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["rubric_grading", "oral_exam", "listening_drill"]
+    source_id: str = Field(min_length=1, max_length=128)
+    focus_key: str = Field(min_length=1, max_length=80)
+
+
+class FollowupCompleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attempt_id: str = Field(min_length=1, max_length=128)
 
 
 # ---- Listening Drill schemas ----
@@ -619,7 +645,27 @@ async def post_oral_exam_start(
         track_id=payload.track_id,
         season=payload.season,
         custom_prompts=payload.custom_prompts,
+        repeat_of_session_id=payload.repeat_of_session_id,
+        repeat_part_id=payload.repeat_part_id,
     )
+
+
+@router.post("/courses/{course_id}/specialties/oral-exam/transcribe", dependencies=[Depends(require_owner)])
+async def post_oral_exam_transcribe(
+    course_id: str,
+    payload: OralTranscribeRequest,
+    container: Container,
+) -> dict[str, str]:
+    pcm = _decode_optional_b64(payload.pcm16_b64, code="oral_audio_invalid")
+    if not pcm or len(pcm) % 2:
+        raise CodedValueError("oral_audio_invalid", "Expected 16 kHz PCM16 samples.")
+
+    def recognize() -> str:
+        with container.repository.connection() as conn:
+            require_course(conn, course_id)
+        return container.local_stt.recognize(pcm, 16000).strip()
+
+    return {"transcript_text": await asyncio.to_thread(recognize)}
 
 
 @router.post(
@@ -675,6 +721,38 @@ async def get_oral_exam_sessions(
     return {"sessions": sessions}
 
 
+@router.get("/specialty-followups/due", dependencies=[Depends(require_owner)])
+async def due_specialty_followups(container: Container) -> dict[str, Any]:
+    return {"tasks": await asyncio.to_thread(list_due_followups, container.repository)}
+
+
+@router.get("/courses/{course_id}/specialty-followups", dependencies=[Depends(require_owner)])
+async def completed_specialty_followups(course_id: str, container: Container) -> dict[str, Any]:
+    return {"tasks": await asyncio.to_thread(list_completed_followups, container.repository, course_id)}
+
+
+@router.post("/courses/{course_id}/specialty-followups", dependencies=[Depends(require_owner)])
+async def post_specialty_followup(
+    course_id: str, payload: FollowupScheduleRequest, container: Container,
+) -> dict[str, Any]:
+    return await asyncio.to_thread(
+        schedule_followup, container.repository, course_id,
+        payload.kind, payload.source_id, payload.focus_key,
+    )
+
+
+@router.get("/courses/{course_id}/specialty-followups/{task_id}", dependencies=[Depends(require_owner)])
+async def read_specialty_followup(course_id: str, task_id: str, container: Container) -> dict[str, Any]:
+    return await asyncio.to_thread(get_followup, container.repository, course_id, task_id)
+
+
+@router.patch("/courses/{course_id}/specialty-followups/{task_id}", dependencies=[Depends(require_owner)])
+async def patch_specialty_followup(
+    course_id: str, task_id: str, payload: FollowupCompleteRequest, container: Container,
+) -> dict[str, Any]:
+    return await asyncio.to_thread(complete_followup, container.repository, course_id, task_id, payload.attempt_id)
+
+
 # ==================== Listening Drill Routes ====================
 
 
@@ -713,9 +791,10 @@ async def get_listening_drills(
     course_id: str,
     container: Container,
     limit: int = Query(default=30, ge=1, le=100),
+    drill_id: str | None = Query(default=None, max_length=128),
 ) -> dict[str, Any]:
     drills = await asyncio.to_thread(
-        list_listening_drills, container.repository, course_id, limit=limit,
+        list_listening_drills, container.repository, course_id, limit=limit, drill_id=drill_id,
     )
     return {"drills": drills}
 

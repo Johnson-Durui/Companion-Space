@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import clsx from "clsx";
 import { LessonText } from "@companion-space/board";
 import t from "../../locales/zh-CN.json";
@@ -33,6 +33,8 @@ import {
   updateFollowOnScroll,
 } from "./board-follow";
 import type { AnsweredCard, BoardDivider, BoardPointTarget } from "./lesson-state";
+import { parseBoardTargetRef, type SelectedBoardLine } from "./board-target";
+import "./board-panel.css";
 
 const copy = t.classroom;
 
@@ -73,6 +75,7 @@ export interface BoardPanelProps {
   answeredCards: AnsweredCard[];
   activeBlockId?: string;
   activePoint?: BoardPointTarget;
+  selectedLine?: SelectedBoardLine | null;
   latestMarkSeq?: number;
   trayOpen?: boolean;
   ready: boolean;
@@ -82,7 +85,11 @@ export interface BoardPanelProps {
   showTools?: boolean;
   topBanner?: ReactNode;
   onLocate: (target: string) => void;
+  onSelectLine?: (target: string) => void;
+  onClearSelectedLine?: () => void;
+  onAskSelectedLine?: (selected: SelectedBoardLine) => void;
   onSaveToNote?: (block: Block) => void;
+  onSavePlotParam?: (target: string, name: string, value: number) => void;
 }
 
 function readObservedHeight(entry: ResizeObserverEntry | undefined, el: HTMLElement): number {
@@ -130,6 +137,7 @@ export function BoardPanel({
   answeredCards,
   activeBlockId,
   activePoint,
+  selectedLine = null,
   latestMarkSeq,
   trayOpen = false,
   ready,
@@ -139,7 +147,11 @@ export function BoardPanel({
   showTools = true,
   topBanner,
   onLocate,
+  onSelectLine,
+  onClearSelectedLine,
+  onAskSelectedLine,
   onSaveToNote,
+  onSavePlotParam,
 }: BoardPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -366,6 +378,45 @@ export function BoardPanel({
     return () => window.cancelAnimationFrame(raf);
   }, [activePoint, activeSlide.id, reducedMotion]);
 
+  // Synchronize explicit student-selected whiteboard line highlight (`data-selected-line="true"`)
+  useEffect(() => {
+    const stack = slideStackRef.current;
+    if (!stack) return;
+    for (const prev of stack.querySelectorAll<HTMLElement>("[data-selected-line]")) {
+      delete prev.dataset.selectedLine;
+    }
+    if (!selectedLine?.target) return;
+    const escapeCss =
+      typeof CSS !== "undefined" && typeof CSS.escape === "function"
+        ? CSS.escape
+        : (val: string) => val.replace(/["\\]/g, "\\$&");
+    const parsed = parseBoardTargetRef(selectedLine.target);
+    const selector =
+      parsed.line !== undefined
+        ? `[data-board-line="${escapeCss(`${parsed.blockId}.${parsed.line}`)}"]`
+        : `[data-block-id="${escapeCss(parsed.blockId)}"]`;
+    const match = stack.querySelector<HTMLElement>(selector);
+    if (match) {
+      match.dataset.selectedLine = "true";
+    }
+  }, [selectedLine, activeSlide.id]);
+
+  const handleStackClick = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      if (!ready || !isLatestLogicalPage || !onSelectLine) return;
+      const targetEl = event.target as HTMLElement | null;
+      if (!targetEl) return;
+      if (targetEl.closest("button, a, input, textarea, select, summary, [role='slider']")) {
+        return;
+      }
+      const lineRow = targetEl.closest<HTMLElement>("[data-board-line]");
+      if (lineRow?.dataset.boardLine) {
+        onSelectLine(lineRow.dataset.boardLine);
+      }
+    },
+    [isLatestLogicalPage, onSelectLine, ready],
+  );
+
   const goSlide = useCallback(
     (nextIndex: number) => {
       const clamped = Math.max(0, Math.min(latestSlideIndex, nextIndex));
@@ -373,25 +424,27 @@ export function BoardPanel({
       setPin({
         pinnedSlideIndex: nextPinned,
         pinnedAtPointSeq: activePoint?.seq ?? -1,
+        latestAtMutationSeq: nextPinned === null ? maxMutationSeq : undefined,
       });
       if (nextPinned === null) {
         setFollow(jumpToLatestFollow(totalDeckItems));
       }
     },
-    [activePoint?.seq, latestSlideIndex, totalDeckItems],
+    [activePoint?.seq, latestSlideIndex, maxMutationSeq, totalDeckItems],
   );
 
   const handleJumpLatest = useCallback(() => {
     setPin({
       pinnedSlideIndex: null,
       pinnedAtPointSeq: activePoint?.seq ?? -1,
+      latestAtMutationSeq: maxMutationSeq,
     });
     setFollow(jumpToLatestFollow(totalDeckItems));
     const container = scrollRef.current;
     if (container && typeof container.scrollTo === "function") {
       container.scrollTo({ top: container.scrollHeight, behavior: reducedMotion ? "instant" : "smooth" });
     }
-  }, [activePoint?.seq, reducedMotion, totalDeckItems]);
+  }, [activePoint?.seq, maxMutationSeq, reducedMotion, totalDeckItems]);
 
   // Keyboard slide navigation (ArrowLeft / ArrowRight / PageUp / PageDown) whenever deck has >= 2 slides
   useEffect(() => {
@@ -488,7 +541,7 @@ export function BoardPanel({
         aria-label={copy.board}
         className="cs-stage-board-scroll"
       >
-        <div className="mx-auto flex w-full max-w-[780px] flex-col gap-1.5">
+        <div className="mx-auto flex w-full min-w-0 max-w-[780px] flex-col gap-1.5">
           {/* Opening cover before first block; compact single-bar slide header once blocks arrive */}
           <header
             ref={headerRef}
@@ -580,8 +633,56 @@ export function BoardPanel({
             )}
           </header>
 
+          {/* Selected board line context pill (DeepTutor-style line grounding) */}
+          {selectedLine ? (
+            <div
+              data-testid="board-selected-line-bar"
+              data-selected-target={selectedLine.target}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/40 bg-accent-soft px-3 py-1.5 text-caption"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <Badge tone="accent">
+                  {selectedLine.line !== undefined
+                    ? copy.selectedLineLabel.replace("{line}", String(selectedLine.line))
+                    : copy.selectedBlockLabel}
+                </Badge>
+                {selectedLine.text ? (
+                  <span className="truncate font-medium text-fg-primary">{selectedLine.text}</span>
+                ) : null}
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {onAskSelectedLine ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    data-testid="ask-selected-line"
+                    onClick={() => onAskSelectedLine(selectedLine)}
+                  >
+                    {copy.askSelectedLine}
+                  </Button>
+                ) : null}
+                {onClearSelectedLine ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-testid="clear-selected-line"
+                    onClick={onClearSelectedLine}
+                  >
+                    {copy.clearSelectedLine}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
           {/* Active single-screen slide items */}
-          <div ref={slideStackRef} className="grid content-start gap-1">
+          <div
+            ref={slideStackRef}
+            onClick={handleStackClick}
+            className="cs-board-slide-stack grid min-w-0 grid-cols-1 content-start gap-1 [&_[data-board-line]]:cursor-pointer [&_[data-selected-line='true']]:rounded-sm [&_[data-selected-line='true']]:bg-accent-soft [&_[data-selected-line='true']]:ring-2 [&_[data-selected-line='true']]:ring-accent/60"
+          >
             {activeSlide.items.map((item) => {
               if (item.kind === "divider") {
                 return (
@@ -636,7 +737,7 @@ export function BoardPanel({
                   data-block-id={item.sourceBlock.id}
                   data-active-block={isActive || undefined}
                   className={clsx(
-                    "rounded-md px-2 py-0.5 transition-[background-color,border-color] duration-base ease-out",
+                    "min-w-0 max-w-full rounded-md px-2 py-0.5 transition-[background-color,border-color] duration-base ease-out",
                     isActive
                       ? "border-l-[3px] border-l-accent bg-board-focus"
                       : "border-l-[3px] border-l-transparent",
@@ -654,6 +755,9 @@ export function BoardPanel({
                     compact
                     onZoom={() => setZoomBlock(item.sourceBlock)}
                     onSaveToNote={onSaveToNote ? () => onSaveToNote(item.sourceBlock) : undefined}
+                    onSavePlotParam={ready && isLatestLogicalPage && onSavePlotParam
+                      ? (name, value) => onSavePlotParam(item.sourceBlock.id, name, value)
+                      : undefined}
                   />
                 </div>
               );

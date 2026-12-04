@@ -141,11 +141,13 @@ class TTSService:
         default_engine: str = "edge",
         engine_defaults: dict[str, VoiceSpec] | None = None,
         fallback_engines: tuple[str, ...] | list[str] = (),
+        final_fallback: Literal["browser", "text"] = "browser",
     ) -> None:
         self.engines = dict(engines)
         self.default_engine = default_engine
         self.engine_defaults = dict(engine_defaults or {})
         self.fallback_engines = tuple(fallback_engines)
+        self.final_fallback = final_fallback
 
     async def stream(
         self,
@@ -160,7 +162,7 @@ class TTSService:
         spoken_text = clean_speech(raw) or raw
         if voice.engine == "browser":
             yield SpeechChunk(
-                kind="fallback", engine="browser", reason="Browser speech was selected.",
+                kind="fallback", engine=self.final_fallback, reason="Browser speech was selected.",
             )
             return
         promoted = _promote_gemini_voice_if_needed(voice, self.engines)
@@ -221,7 +223,7 @@ class TTSService:
                 yield SpeechChunk(kind="fallback", engine=next_name, reason=last_reason)
         if not attempted:
             last_reason = f"Speech engine {promoted.engine!r} is unavailable."
-        yield SpeechChunk(kind="fallback", engine="browser", reason=last_reason)
+        yield SpeechChunk(kind="fallback", engine=self.final_fallback, reason=last_reason)
 
 
 class SpeechQueue:

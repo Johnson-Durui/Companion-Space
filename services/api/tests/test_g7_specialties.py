@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import base64
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
 from typing import Any
@@ -23,6 +23,7 @@ from app.llm.gateway import LLMGateway
 from app.main import create_app
 from app.providers.base import StreamChunk
 from app.services import provider_registry
+from app.specialties.followups import list_due_followups
 from app.teaching.lsp_parser import LspEvent
 from app.teaching.validators import validate_board
 from fakes.fake_llm import Script, ScriptedProvider
@@ -137,6 +138,8 @@ def test_g_i10_specialties_routes_enforce_owner_writes_and_parent_ro_reads(
             route_count += 1
             if method in _MUTATING_METHODS:
                 assert all_roles == {"owner"}, f"Mutating route {method} {route.path} must be owner-only"
+            elif "specialty-followups" in route.path:
+                assert all_roles == {"owner"}, f"{method} {route.path} contains private practice evidence"
             else:
                 assert "owner" in all_roles and "parent_ro" in all_roles
     assert route_count >= 22
@@ -657,6 +660,37 @@ def test_rubric_grading_max_rewrite_enforcement_and_second_submission_diff(
         assert diff["overall_delta"] > 0
         assert len(diff["dimension_deltas"]) == 4
         assert diff["text_diff"]["changed_ratio"] > 0
+        collection = f"/api/v2/courses/{adult_course}/specialty-followups"
+        focus = v1["scores"]["dimensions"][0]["id"]
+        schedule = {"kind": "rubric_grading", "source_id": v1["id"], "focus_key": focus}
+        first = client.post(collection, json=schedule, headers=_auth(owner_token))
+        assert first.status_code == 200
+        task = first.json()
+        assert task["due_on"] == (date.today() + timedelta(days=1)).isoformat()
+        assert task["second"] is None
+        assert client.get(collection, headers=_auth(owner_token)).json()["tasks"] == []
+        assert client.post(collection, json=schedule, headers=_auth(owner_token)).json()["id"] == task["id"]
+        assert client.get("/api/v2/specialty-followups/due", headers=_auth(owner_token)).json()["tasks"] == []
+        assert list_due_followups(container.repository, today=date.today() + timedelta(days=1))[0]["id"] == task["id"]
+        path = f"{collection}/{task['id']}"
+        unrelated = client.patch(path, json={"attempt_id": v1["id"]}, headers=_auth(owner_token))
+        assert unrelated.status_code == 400
+        assert client.get(
+            f"/api/v2/courses/{primary_course}/specialty-followups/{task['id']}", headers=_auth(owner_token),
+        ).status_code == 404
+        reviewed = client.patch(path, json={"attempt_id": v2["id"]}, headers=_auth(owner_token))
+        assert reviewed.status_code == 200
+        assert reviewed.json()["first"]["answer"] != reviewed.json()["second"]["answer"]
+        assert not list_due_followups(container.repository, today=date.today() + timedelta(days=1))
+        history = client.get(collection, headers=_auth(owner_token)).json()["tasks"]
+        assert [entry["id"] for entry in history] == [task["id"]]
+        assert history[0]["title"] == task["first"]["title"]
+        assert "first" not in history[0] and "second" not in history[0]
+        assert client.get(
+            f"/api/v2/courses/{primary_course}/specialty-followups", headers=_auth(owner_token),
+        ).json()["tasks"] == []
+        reopened = client.get(f"{collection}/{history[0]['id']}", headers=_auth(owner_token)).json()
+        assert reopened["second"]["answer"] == v2["submission_text"]
 
 
 # ==================== G7b: Oral Exam + G-I9 + G-I14 ====================
@@ -684,7 +718,7 @@ def test_oral_exam_multi_part_season_priority_estimate_and_zero_audio_persisted(
     app, client, _ = _build_test_app(
         tmp_path,
         monkeypatch,
-        scripts=[Script((StreamChunk(text=oral_score_json, finish_reason="stop"),))],
+        scripts=[Script((StreamChunk(text=oral_score_json, finish_reason="stop"),))] * 2,
     )
     with client:
         container, owner_token, _ = _setup_owner_and_provider(app)
@@ -717,7 +751,7 @@ def test_oral_exam_multi_part_season_priority_estimate_and_zero_audio_persisted(
         assert sess["parts"][1]["prep_s"] == 60
         assert sess["parts"][1]["talk_s"] == 120
         assert sess["parts"][1]["prompt_text"] == "Describe a memorable journey."
-        assert sess["pronunciation_note"] == "rough_estimate"
+        assert sess["pronunciation_note"] == "not_assessed"
         assert sess["audio_persisted"] is False
 
         # Submit turn 1 via text and turn 2 via in-memory PCM16 (G-I14: never written to disk!)
@@ -726,6 +760,18 @@ def test_oral_exam_multi_part_season_priority_estimate_and_zero_audio_persisted(
             "recognize",
             lambda pcm, sr: "Although mornings are chilly, the ride clears my head.",
         )
+        pcm = base64.b64encode(b"\x00\x01" * 4000).decode("ascii")
+        transcribed = client.post(
+            f"/api/v2/courses/{course_id}/specialties/oral-exam/transcribe",
+            json={"pcm16_b64": pcm},
+            headers=_auth(owner_token),
+        )
+        assert transcribed.status_code == 200
+        assert "mornings are chilly" in transcribed.json()["transcript_text"]
+        unconfirmed = client.get(
+            f"/api/v2/courses/{course_id}/specialties/oral-exam", headers=_auth(owner_token),
+        )
+        assert unconfirmed.json()["sessions"][0]["transcripts"] == []
         t1 = client.post(
             f"/api/v2/courses/{course_id}/specialties/oral-exam/{sid}/turn",
             json={"part_id": "p1", "transcript_text": "I enjoy cycling along the river every weekend.", "duration_s": 45},
@@ -756,12 +802,36 @@ def test_oral_exam_multi_part_season_priority_estimate_and_zero_audio_persisted(
         est = done["band_estimate"]
         assert est["is_estimate"] is True
         assert est["basis"]["rubric_id"] == "ielts-speaking"
-        assert est["pronunciation_note"] == "rough_estimate"
+        assert est["pronunciation_note"] == "not_assessed"
         assert est["audio_persisted"] is False
         assert est["overall"]["is_estimate"] is True
-        assert len(est["dimensions"]) == 4
-        assert any(d["is_rough_estimate"] and d["pronunciation_note"] == "rough_estimate" for d in est["dimensions"])
+        assert {d["id"] for d in est["dimensions"]} == {"fluency_coherence", "lexical_range", "grammar_variety"}
+        assert all(not d["is_rough_estimate"] for d in est["dimensions"])
         assert len(est["rewrite_demos"]) == 1
+
+        collection = f"/api/v2/courses/{course_id}/specialty-followups"
+        task = client.post(collection, json={"kind": "oral_exam", "source_id": sid, "focus_key": "p1"},
+                           headers=_auth(owner_token)).json()
+        repeated = client.post(
+            f"/api/v2/courses/{course_id}/specialties/oral-exam/start",
+            json={"repeat_of_session_id": sid, "repeat_part_id": "p1"}, headers=_auth(owner_token),
+        )
+        assert repeated.status_code == 201
+        retry_id = repeated.json()["id"]
+        assert [part["prompt_text"] for part in repeated.json()["parts"]] == [sess["parts"][0]["prompt_text"]]
+        assert client.post(
+            f"/api/v2/courses/{course_id}/specialties/oral-exam/{retry_id}/turn",
+            json={"part_id": "p1", "transcript_text": "I sometimes take a longer route.", "duration_s": 12},
+            headers=_auth(owner_token),
+        ).status_code == 200
+        assert client.post(
+            f"/api/v2/courses/{course_id}/specialties/oral-exam/{retry_id}/finish", headers=_auth(owner_token),
+        ).status_code == 200
+        progress = client.patch(
+            f"{collection}/{task['id']}", json={"attempt_id": retry_id}, headers=_auth(owner_token),
+        )
+        assert progress.status_code == 200
+        assert progress.json()["second"]["answer"] == "I sometimes take a longer route."
 
         # G-I14: zero audio files written to storage_root
         assert _list_audio_files(storage_root) == audio_before
@@ -809,6 +879,19 @@ def test_listening_drill_material_source_speeds_dictation_and_text_only_shadowin
         assert drill["speeds"] == [0.75, 1.0, 1.25]
         assert drill["shadowing_audio_persistence"] == "never"
         assert len(drill["sentences"]) == 2
+        original = client.patch(
+            f"/api/v2/courses/{course_id}/specialties/listening/{did}/progress",
+            json={"sentence_index": 0, "dictation_text": "The library opens."},
+            headers=_auth(owner_token),
+        )
+        assert original.status_code == 200
+        collection = f"/api/v2/courses/{course_id}/specialty-followups"
+        task = client.post(
+            collection, json={"kind": "listening_drill", "source_id": did, "focus_key": "0"},
+            headers=_auth(owner_token),
+        ).json()
+        path = f"{collection}/{task['id']}"
+        assert client.patch(path, json={"attempt_id": did}, headers=_auth(owner_token)).status_code == 400
 
         # Sentence dictation check + speed switch to 0.75x + text-only shadowing via in-memory PCM16
         monkeypatch.setattr(container.local_stt, "recognize", lambda pcm, sr: "The library opens at eight")
@@ -831,6 +914,10 @@ def test_listening_drill_material_source_speeds_dictation_and_text_only_shadowin
         assert updated["latest_shadowing"]["is_estimate"] is True
         assert updated["latest_shadowing"]["audio_persisted"] is False
         assert updated["completed_count"] == 1
+        compared = client.patch(path, json={"attempt_id": did}, headers=_auth(owner_token))
+        assert compared.status_code == 200
+        assert compared.json()["first"]["answer"] == "The library opens."
+        assert compared.json()["second"]["answer"] == "The library opens at eight."
         # G-I14: ZERO microphone audio files created on disk
         assert _list_audio_files(storage_root) == audio_before
 
@@ -1132,3 +1219,251 @@ def test_printable_error_book_includes_blank_space_and_valid_qr_svgs(
         assert item["qr_svg"].endswith("</svg>")
         assert len(item["qr_modules"]) >= 21
         assert body["answer_key"][0]["solution"] == "2x = 12 -> x = 6"
+
+
+# ==================== Seven-Track End-to-End Specialty Workflows ====================
+
+
+def test_cet4_dictation_missing_word_segment_replay_and_48h_new_audio_retest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.specialties.followups import schedule_followup
+
+    app, client, _ = _build_test_app(tmp_path, monkeypatch)
+    with client:
+        container, owner_token, _ = _setup_owner_and_provider(app)
+        course_id = _create_course(container, track_id="cet4", subject_id="listening")
+        now = datetime.now(timezone.utc).isoformat()
+        with container.repository.connection() as conn:
+            conn.executemany(
+                """INSERT INTO materials (id, space_id, title, kind, filename, storage_path, chunk_count, created_at, updated_at)
+                   VALUES (?, ?, ?, 'audio', ?, ?, 0, ?, ?)""",
+                [
+                    ("audio-1", course_id, "Notice A", "notice1.wav", "materials/notice1.wav", now, now),
+                    ("audio-2", course_id, "Notice B", "notice2.wav", "materials/notice2.wav", now, now),
+                ],
+            )
+
+        drill1 = client.post(
+            f"/api/v2/courses/{course_id}/specialties/listening",
+            json={
+                "title": "Campus Notice 1",
+                "audio_material_id": "audio-1",
+                "sentences": [
+                    {"text": "Please meet outside the student center at two.", "start_ms": 1200, "end_ms": 5400},
+                ],
+            },
+            headers=_auth(owner_token),
+        ).json()
+        did1 = drill1["id"]
+        assert drill1["sentences"][0]["start_ms"] == 1200
+        assert drill1["sentences"][0]["end_ms"] == 5400
+
+        # 1. Miss key word -> locate missing_tokens -> replay original segment at 0.75x -> correct
+        missed = client.patch(
+            f"/api/v2/courses/{course_id}/specialties/listening/{did1}/progress",
+            json={"sentence_index": 0, "dictation_text": "Please meet outside the center at two."},
+            headers=_auth(owner_token),
+        ).json()
+        assert "student" in missed["latest_dictation"]["missing_tokens"]
+        assert missed["latest_dictation"]["is_exact"] is False
+
+        # Schedule 48h followup before new-audio retest
+        task = schedule_followup(
+            container.repository, course_id, "listening_drill", did1, "0",
+            today=date(2026, 11, 20), delay_days=2,
+        )
+        assert task["due_on"] == "2026-11-22"
+        assert task["first"]["start_ms"] == 1200
+        assert task["first"]["audio_material_id"] == "audio-1"
+        assert not list_due_followups(container.repository, today=date(2026, 11, 21))
+        assert [t["id"] for t in list_due_followups(container.repository, today=date(2026, 11, 22))] == [task["id"]]
+
+        # Correct after segment replay on original audio
+        corrected = client.patch(
+            f"/api/v2/courses/{course_id}/specialties/listening/{did1}/progress",
+            json={"sentence_index": 0, "playback_speed": 0.75, "dictation_text": "Please meet outside the student center at two."},
+            headers=_auth(owner_token),
+        ).json()
+        assert corrected["latest_dictation"]["is_exact"] is True
+
+        # 48h later: retest with a DIFFERENT audio material (new audio!)
+        drill2 = client.post(
+            f"/api/v2/courses/{course_id}/specialties/listening",
+            json={
+                "title": "Campus Notice 2 (New Audio)",
+                "audio_material_id": "audio-2",
+                "sentences": [
+                    {"text": "Meet near the north library doors at three.", "start_ms": 0, "end_ms": 4200},
+                ],
+            },
+            headers=_auth(owner_token),
+        ).json()
+        did2 = drill2["id"]
+        client.patch(
+            f"/api/v2/courses/{course_id}/specialties/listening/{did2}/progress",
+            json={"sentence_index": 0, "dictation_text": "Meet near the north library doors at three."},
+            headers=_auth(owner_token),
+        )
+        completed = client.patch(
+            f"/api/v2/courses/{course_id}/specialty-followups/{task['id']}",
+            json={"attempt_id": did2},
+            headers=_auth(owner_token),
+        )
+        assert completed.status_code == 200
+        body = completed.json()
+        assert body["second"]["is_new_audio"] is True
+        assert body["second"]["audio_material_id"] == "audio-2"
+        assert body["second"]["audio_material_id"] != body["first"]["audio_material_id"]
+        assert body["second"]["score"] == pytest.approx(1.0)
+
+
+def test_cet6_translation_compare_one_concrete_diff_then_translate_new_sentence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    v1_json = json.dumps({
+        "dimensions": [
+            {"id": "semantic_precision", "score": 10.0, "band": "中高档", "evidence_quotes": ["The library gives books."], "feedback": "Missing purpose clause."},
+            {"id": "english_restructuring", "score": 10.0, "band": "中高档", "evidence_quotes": ["The library gives books."], "feedback": "Basic phrasing."},
+            {"id": "accuracy_register", "score": 9.0, "band": "中档", "evidence_quotes": ["gives books"], "feedback": "Use lends instead of gives."},
+        ],
+        "strengths": ["Basic subject-verb order"],
+        "priority_improvements": ["Replace gives with lends and state the purpose clause"],
+        "sentence_rewrites": [],
+        "full_rewrite": "The library lends books to support independent study.",
+    })
+    v2_json = json.dumps({
+        "dimensions": [
+            {"id": "semantic_precision", "score": 13.0, "band": "高档", "evidence_quotes": ["The library lends books to support independent study."], "feedback": "Full meaning preserved."},
+            {"id": "english_restructuring", "score": 13.0, "band": "高档", "evidence_quotes": ["The library lends books to support independent study."], "feedback": "Natural English syntax."},
+            {"id": "accuracy_register", "score": 14.0, "band": "高档", "evidence_quotes": ["lends books"], "feedback": "Accurate verb choice."},
+        ],
+        "strengths": ["Precise verb choice and complete clause"],
+        "priority_improvements": [],
+        "sentence_rewrites": [],
+        "full_rewrite": "The library lends books to support independent study.",
+    })
+    new_sentence_json = json.dumps({
+        "dimensions": [
+            {"id": "semantic_precision", "score": 14.0, "band": "高档", "evidence_quotes": ["The museum opens early to welcome visiting students."], "feedback": "Accurate transfer."},
+            {"id": "english_restructuring", "score": 13.0, "band": "高档", "evidence_quotes": ["The museum opens early to welcome visiting students."], "feedback": "Smooth."},
+            {"id": "accuracy_register", "score": 13.0, "band": "高档", "evidence_quotes": ["welcome visiting students"], "feedback": "Idiomatic."},
+        ],
+        "strengths": ["Transfers purpose structure to a new sentence"],
+        "priority_improvements": [],
+        "sentence_rewrites": [],
+        "full_rewrite": "The museum opens early to welcome visiting students.",
+    })
+    app, client, _ = _build_test_app(
+        tmp_path,
+        monkeypatch,
+        scripts=[
+            Script((StreamChunk(text=v1_json, finish_reason="stop"),)),
+            Script((StreamChunk(text=v2_json, finish_reason="stop"),)),
+            Script((StreamChunk(text=new_sentence_json, finish_reason="stop"),)),
+        ],
+    )
+    with client:
+        container, owner_token, _ = _setup_owner_and_provider(app)
+        course_id = _create_course(container, track_id="cet6", subject_id="translation")
+        v1 = client.post(
+            f"/api/v2/courses/{course_id}/specialties/rubric-grade",
+            json={"mode": "translation", "prompt_text": "图书馆借出图书以支持自主学习。", "submission_text": "The library gives books."},
+            headers=_auth(owner_token),
+        ).json()
+        v2 = client.post(
+            f"/api/v2/courses/{course_id}/specialties/rubric-grade",
+            json={
+                "mode": "translation",
+                "prompt_text": "图书馆借出图书以支持自主学习。",
+                "submission_text": "The library lends books to support independent study.",
+                "revision_of_id": v1["id"],
+            },
+            headers=_auth(owner_token),
+        ).json()
+        assert v2["revision_diff"]["improved"] is True
+        assert v2["revision_diff"]["overall_delta"] > 0
+        assert v2["revision_diff"]["text_diff"]["changed_ratio"] > 0
+        # Transfer to a genuinely new sentence
+        new_sent = client.post(
+            f"/api/v2/courses/{course_id}/specialties/rubric-grade",
+            json={
+                "mode": "translation",
+                "prompt_text": "博物馆提前开放以迎接来访学生。",
+                "submission_text": "The museum opens early to welcome visiting students.",
+            },
+            headers=_auth(owner_token),
+        )
+        assert new_sent.status_code == 201
+        assert new_sent.json()["revision_diff"] is None
+
+
+def test_lawmaster_variant_case_separately_scores_reasoning_correctness_and_completeness(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    variant_grade_json = json.dumps({
+        "dimensions": [
+            {"id": "norm_accuracy", "score": 13.5, "band": "高档", "evidence_quotes": ["Apply the 2026 revised rule allowing 10 days."], "feedback": "Correct active rule version."},
+            {"id": "key_points_coverage", "score": 9.0, "band": "中档", "evidence_quotes": ["Apply the 2026 revised rule allowing 10 days."], "feedback": "Missing explicit conclusion step."},
+            {"id": "subsumption_reasoning", "score": 13.0, "band": "高档", "evidence_quotes": ["The request was filed after the effective date."], "feedback": "Sound fact-to-rule mapping."},
+            {"id": "terminology_structure", "score": 11.0, "band": "中档", "evidence_quotes": ["Apply the 2026 revised rule allowing 10 days."], "feedback": "Clear structure."},
+        ],
+        "strengths": ["Sound rule selection and subsumption"],
+        "priority_improvements": ["Complete the final conclusion step"],
+        "sentence_rewrites": [],
+        "full_rewrite": "Full four-step analysis.",
+    })
+    app, client, _ = _build_test_app(
+        tmp_path, monkeypatch, scripts=[Script((StreamChunk(text=variant_grade_json, finish_reason="stop"),))],
+    )
+    with client:
+        container, owner_token, _ = _setup_owner_and_provider(app)
+        course_id = _create_course(container, track_id="lawmaster", subject_id="civil-law")
+
+        # Partial completeness (3/4 steps filled) vs full completeness (4/4 steps filled) on variant case
+        partial_tpl = client.post(
+            f"/api/v2/courses/{course_id}/specialties/case-template",
+            json={
+                "title": "Variant Rule Case",
+                "case_text": "Request filed after the 2026 effective date with no prior overdue record.",
+                "step_inputs": {
+                    "facts": "The request was filed after the effective date.",
+                    "norms": "Apply the 2026 revised rule allowing 10 days.",
+                    "subsumption": "Because the date is after revision, the 10-day rule governs.",
+                },
+            },
+            headers=_auth(owner_token),
+        ).json()
+        assert (partial_tpl["completed_steps"], partial_tpl["step_count"]) == (3, 4)
+
+        graded = client.post(
+            f"/api/v2/courses/{course_id}/specialties/rubric-grade",
+            json={
+                "mode": "subjective",
+                "prompt_text": "Variant case: analyze applicable rule version and loan period.",
+                "submission_text": "The request was filed after the effective date. Apply the 2026 revised rule allowing 10 days.",
+            },
+            headers=_auth(owner_token),
+        ).json()
+        dims = {d["id"]: d["score"] for d in graded["scores"]["dimensions"]}
+        # Reasoning correctness (norm_accuracy & subsumption_reasoning) scored separately from completeness (key_points_coverage)!
+        assert dims["norm_accuracy"] == pytest.approx(13.5)
+        assert dims["subsumption_reasoning"] == pytest.approx(13.0)
+        assert dims["key_points_coverage"] == pytest.approx(9.0)
+        assert dims["norm_accuracy"] != dims["key_points_coverage"]
+
+        complete_tpl = client.post(
+            f"/api/v2/courses/{course_id}/specialties/case-template",
+            json={
+                "title": "Variant Rule Case",
+                "case_text": "Request filed after the 2026 effective date with no prior overdue record.",
+                "step_inputs": {
+                    "facts": "Filed after effective date.",
+                    "norms": "2026 revised 10-day rule.",
+                    "subsumption": "Facts fall within revised rule.",
+                    "conclusion": "Borrowing period is 10 days.",
+                },
+            },
+            headers=_auth(owner_token),
+        ).json()
+        assert (complete_tpl["completed_steps"], complete_tpl["step_count"]) == (4, 4)

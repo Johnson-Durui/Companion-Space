@@ -6,11 +6,11 @@ from app.providers.antigravity_acp import AntigravityACPProvider
 from app.providers.base import LLMProvider, ProviderAdapter
 from app.providers.codex_app_server import CodexAppServerProvider
 from app.providers.elevenlabs_provider import ElevenLabsProviderAdapter
-from app.providers.errors import ProviderConfigurationError
+from app.providers.errors import OfflineProviderError, ProviderConfigurationError
 from app.providers.gemini_provider import GeminiLLMProvider
 from app.providers.local_neural_tts import LOCAL_NEURAL_TTS_DEFAULT_BASE_URL, LocalNeuralTTSProvider
 from app.providers.openai_compatible import OpenAICompatibleProvider
-from app.providers.url_policy import is_local_endpoint
+from app.providers.url_policy import is_local_endpoint, is_loopback_endpoint
 
 OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1"
 OLLAMA_DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
@@ -19,10 +19,34 @@ GEMINI_DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com"
 ELEVENLABS_DEFAULT_BASE_URL = "https://api.elevenlabs.io/v1"
 
 
+OFFLINE_PROVIDER_ROOTS = {
+    "openai-compatible": None,
+    "ollama": OLLAMA_DEFAULT_BASE_URL,
+    "lm-studio": LM_STUDIO_DEFAULT_BASE_URL,
+    "local-neural": LOCAL_NEURAL_TTS_DEFAULT_BASE_URL,
+}
+
+
+def provider_runs_locally(provider: str, base_url: str | None) -> bool:
+    return provider in OFFLINE_PROVIDER_ROOTS and is_loopback_endpoint(
+        base_url or OFFLINE_PROVIDER_ROOTS.get(provider)
+    )
+
+
+def validate_offline_provider(provider: str, base_url: str | None) -> None:
+    if not provider_runs_locally(provider, base_url):
+        raise OfflineProviderError(
+            provider=provider,
+            public_detail="Offline mode requires a local model server at a numeric loopback address.",
+        )
+
+
 def build_provider_adapter(
-    connection: ProviderConnection, *, api_key: str | None,
+    connection: ProviderConnection, *, api_key: str | None, offline: bool = False,
 ) -> ProviderAdapter:
     provider = connection.provider
+    if offline:
+        validate_offline_provider(provider, connection.base_url)
     if provider == "antigravity-acp":
         return AntigravityACPProvider()
     if provider == "codex-app-server":
@@ -39,7 +63,7 @@ def build_provider_adapter(
             raise _missing_key(provider)
         return OpenAICompatibleProvider(
             api_key=api_key, base_url=connection.base_url or roots[provider],
-            provider_name=provider, timeout=45,
+            provider_name=provider, timeout=45, trust_env=not offline,
         )
     if provider in {"anthropic", "gemini", "elevenlabs"} and not api_key:
         raise _missing_key(provider)

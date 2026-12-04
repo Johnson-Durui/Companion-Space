@@ -6,6 +6,7 @@ import { Camera, Image as ImageIcon } from "lucide-react";
 import { BoardBlock, LessonText } from "@companion-space/board";
 import { Loading, Problem } from "../../app/ui";
 import t from "../../locales/zh-CN.json";
+import { RuntimeDataNotice } from "../settings/runtime-data-notice";
 import {
   AlertTriangle,
   Badge,
@@ -384,6 +385,7 @@ export default function SolvePage() {
 
               <div className="grid gap-2.5">
                 <span className="text-ui font-medium text-fg-primary">{copy.imageLabel}</span>
+                <RuntimeDataNotice roles={["vision", "checker"]} />
                 {imageFile ? (
                   <div className="grid gap-2.5 rounded-md border border-line-default bg-surface-sunken p-3 text-ui">
                     {imagePreviewUrl ? (

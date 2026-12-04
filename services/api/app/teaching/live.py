@@ -6,11 +6,13 @@ import logging
 import struct
 from contextlib import suppress
 from dataclasses import replace
+from functools import lru_cache
 from time import monotonic
 from typing import TYPE_CHECKING
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from app.core.config import APP_ROOT
 from app.core.errors import CodedValueError
 from app.providers.errors import ProviderError, provider_error_code
 from app.supervision.focus import (
@@ -57,11 +59,69 @@ _AVATAR_ACTIONS = frozenset({
 })
 
 
+@lru_cache(maxsize=1)
+def _i18n_messages() -> dict[str, str]:
+    path = APP_ROOT / "services/api/app/i18n/zh-CN.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _instant_ack_for_verdict(verdict: str) -> tuple[str, str, dict[str, str]] | None:
+    msgs = _i18n_messages()
+    if verdict == "correct":
+        text = msgs.get("instant_ack_correct", "").strip()
+        cue = normalize_cue_data({"gesture": "praise", "look": "student", "emotion": "cheerful"}) or {}
+        return (text, "cheerful", cue) if text else None
+    if verdict == "partial":
+        text = msgs.get("instant_ack_partial", "").strip()
+        cue = normalize_cue_data({"gesture": "encourage", "look": "student", "emotion": "warm"}) or {}
+        return (text, "warm", cue) if text else None
+    if verdict in {"incorrect", "dont_know"}:
+        text = msgs.get("instant_ack_retry", "").strip()
+        cue = normalize_cue_data({"gesture": "comfort", "look": "student", "emotion": "warm"}) or {}
+        return (text, "warm", cue) if text else None
+    return None
+
+
+def _normalize_selected_target(raw: object) -> dict[str, object] | None:
+    if not isinstance(raw, dict):
+        return None
+    target = raw.get("target")
+    block_id = raw.get("block_id")
+    line = raw.get("line")
+    if isinstance(target, str) and 0 < len(target.strip()) <= 128:
+        clean_target = target.strip()
+        head, sep, tail = clean_target.partition(".")
+        resolved_block = block_id.strip() if isinstance(block_id, str) and 0 < len(block_id.strip()) <= 64 else head
+        resolved_line = (
+            line if type(line) is int and line >= 1
+            else (int(tail) if sep and tail.isascii() and tail.isdecimal() and int(tail) >= 1 else None)
+        )
+    elif isinstance(block_id, str) and 0 < len(block_id.strip()) <= 64:
+        resolved_block = block_id.strip()
+        resolved_line = line if type(line) is int and line >= 1 else None
+        clean_target = f"{resolved_block}.{resolved_line}" if resolved_line is not None else resolved_block
+    else:
+        return None
+    if not resolved_block:
+        return None
+    result: dict[str, object] = {"target": clean_target, "block_id": resolved_block}
+    if resolved_line is not None:
+        result["line"] = resolved_line
+    text = raw.get("text")
+    if isinstance(text, str) and text.strip():
+        result["text"] = text.strip()[:500]
+    return result
+
+
 def _with_avatar_action(payload: dict, data: dict) -> dict:
+    enriched = dict(payload)
     action = data.get("recent_avatar_action")
     if isinstance(action, str) and action in _AVATAR_ACTIONS:
-        return {**payload, "recent_avatar_action": action}
-    return payload
+        enriched["recent_avatar_action"] = action
+    selected = _normalize_selected_target(data.get("selected_target"))
+    if selected is not None:
+        enriched["selected_target"] = selected
+    return enriched
 
 
 def _validate_focus_state(data: dict) -> dict:
@@ -242,6 +302,7 @@ class LiveLesson:
         self.pcm: bytearray | None = None
         self.interruptions = 0
         self.recording_interrupted = False
+        self.selected_target: dict[str, object] | None = None
         self.time_limit_ms = 0
         self.prepared: asyncio.Task[PreparedBeat | None] | None = None
 
@@ -470,6 +531,7 @@ class LiveLesson:
             )
 
     async def _step(self, event: dict, *, preserve_silence_timer: bool = False) -> None:
+        turn_started_at = monotonic()
         prepared = None
         if self.prepared is not None:
             task, self.prepared = self.prepared, None
@@ -584,7 +646,9 @@ class LiveLesson:
 
             preview_payload: dict = {"seg": seg, "text": text, "emotion": seg_emotion, "cue": dict(seg_cue)}
 
-            sayings[seg] = row or {"gen": preview_gen, "seq": 0, "data": preview_payload}
+            preview_payload["turn_to_text_ms"] = round((monotonic() - turn_started_at) * 1000)
+            sayings[seg] = dict(row or {"gen": preview_gen, "seq": 0, "data": preview_payload})
+            sayings[seg]["speech_queued_at"] = monotonic()
             if send_preview:
                 await self._send("say.preview", preview_payload, gen=preview_gen)
             seg_voice = voice
@@ -603,15 +667,51 @@ class LiveLesson:
 
         async def preview_visual(event: LspEvent) -> None:
             await self._send("board.preview", {"type": event.type, "event": event.data}, gen=preview_gen)
+            if event.type == "point":
+                await observe_stream_event(event)
+
+        sent_instant_ack = False
+
+        async def emit_instant_ack(text: str, emotion: str, cue: dict[str, str]) -> None:
+            nonlocal sent_instant_ack, latest_emotion, pending_cue
+            if not self.audio or sent_instant_ack or not text or 0 in sayings:
+                return
+            sent_instant_ack = True
+            latest_emotion = emotion
+            pending_cue = dict(cue) if cue else None
+            await prefetch(0, text, send_preview=True)
 
         async def preview_judge(verdict: str) -> None:
             await self._send("judge.preview", {"verdict": verdict}, gen=preview_gen)
+            ack = _instant_ack_for_verdict(verdict)
+            if ack is not None:
+                await emit_instant_ack(*ack)
 
         realizer = self.runtime.realizer
         has_observer_hook = isinstance(realizer, Realizer)
         if has_observer_hook and self.audio:
             realizer.set_stream_observer(observe_stream_event)
         try:
+            if self.audio and self.lesson["status"] == "active":
+                ev_type = event.get("type")
+                active_ask = self.lesson["state"].get("active_ask")
+                valid_open_reply = (
+                    ev_type == "ask_reply"
+                    and isinstance(active_ask, dict)
+                    and active_ask.get("kind") != "item"
+                    and active_ask.get("purpose") == event.get("purpose")
+                    and str(event.get("value", "")).strip()
+                )
+                valid_student_text = (
+                    ev_type == "student_utterance"
+                    and str(event.get("text", "")).strip()
+                )
+                if valid_open_reply or valid_student_text:
+                    ack_text = _i18n_messages().get("instant_ack_reply", "").strip()
+                    ack_cue = normalize_cue_data({"gesture": "nod", "look": "student", "emotion": "warm"}) or {}
+                    if ack_text:
+                        await emit_instant_ack(ack_text, "warm", ack_cue)
+
             rows = await self.runtime.step(
                 event, elapsed_ms=elapsed, split_speech=split_speech, on_say=prefetch if self.audio else None,
                 on_visual=preview_visual if self.audio else None,
@@ -644,12 +744,11 @@ class LiveLesson:
             ):
                 self.prepared = asyncio.create_task(self.runtime.prepare_next())
             if self.audio and self.lesson["status"] != "paused":
-                if queue is None:
-                    for row in sanitized_rows:
-                        if row["type"] == "say":
-                            await prefetch(
-                                row["data"]["seg"], row["data"]["text"], row=row, send_preview=False,
-                            )
+                for row in sanitized_rows:
+                    if row["type"] == "say" and row["data"]["seg"] not in sayings:
+                        await prefetch(
+                            row["data"]["seg"], row["data"]["text"], row=row, send_preview=False,
+                        )
                 if queue is not None and voice is not None:
                     sayings.update({row["data"]["seg"]: row for row in sanitized_rows if row["type"] == "say"})
                     await queue.close()
@@ -667,10 +766,12 @@ class LiveLesson:
         except ProviderError as exc:
             await self._send("error", {"code": provider_error_code(exc), "recoverable": True})
         except InvalidAnswer:
+            logger.warning("Lesson %s rejected invalid answer for event %s", self.id, event.get("type"))
             await self._send("error", {"code": "invalid_answer", "recoverable": True})
         except CodedValueError as exc:
             await self._send("error", {"code": exc.code, "recoverable": True})
         except ValueError:
+            logger.warning("Lesson %s action failed for event %s", self.id, event.get("type"), exc_info=True)
             await self._send("error", {"code": "lesson_action_failed", "recoverable": True})
         finally:
             if has_observer_hook:
@@ -703,6 +804,8 @@ class LiveLesson:
                 "sample_rate": sample_rates.get(seg, 24000),
                 "last": last,
             }
+            if payload and (queued_at := row.pop("speech_queued_at", None)) is not None:
+                data["queue_to_audio_ms"] = round((monotonic() - queued_at) * 1000)
             if format_ == "browser":
                 data["browser_voice"] = {
                     "lang": "zh-CN", "rate": voice.rate, "pitch": max(0.1, 1 + voice.pitch / 100),
@@ -763,6 +866,8 @@ class LiveLesson:
                     await audio_event(seg, last=True)
 
     async def _interrupt(self, data: dict) -> None:
+        if (selected := _normalize_selected_target(data.get("selected_target"))) is not None:
+            self.selected_target = selected
         if self.prepared is not None:
             self.prepared.cancel()
             await asyncio.gather(self.prepared, return_exceptions=True)
@@ -807,11 +912,18 @@ class LiveLesson:
             return
         self.interruptions = 0
         await self._send("voice.transcript", {"text": result.text})
+        selected, self.selected_target = self.selected_target, None
         ask = self.lesson["state"].get("active_ask") or {}
         if ask.get("kind") in {"open", "summary"}:
-            await self._step({"type": "ask_reply", "purpose": ask["purpose"], "value": result.text})
+            payload: dict[str, object] = {"type": "ask_reply", "purpose": ask["purpose"], "value": result.text}
+            if selected is not None:
+                payload["selected_target"] = selected
+            await self._step(payload)
         else:
-            await self._step({"type": "student_utterance", "text": result.text, "via": "voice", "prefill": True})
+            payload = {"type": "student_utterance", "text": result.text, "via": "voice", "prefill": True}
+            if selected is not None:
+                payload["selected_target"] = selected
+            await self._step(payload)
 
     async def run(self) -> None:
         await self._reload()
@@ -892,10 +1004,22 @@ class LiveLesson:
                         if self.next_event == "silence" and self.deadline is not None:
                             await self._waiting_for_student()
                         continue
+                    if kind == "student.plot_parameter":
+                        if work is not None:
+                            await self._send("error", {"code": "lesson_busy", "recoverable": True})
+                            continue
+                        saved = await self.runtime.save_plot_parameter(data)
+                        if saved:
+                            await self._reload()
+                            for row in saved:
+                                await self.socket.send_json({"v": 1, **row})
+                        continue
                     if kind == "microphone.start":
                         self.pcm = bytearray()
                         self.deadline = None
                         self.recording_interrupted = data.get("interrupted") is True
+                        if (selected := _normalize_selected_target(data.get("selected_target"))) is not None:
+                            self.selected_target = selected
                         continue
                     if kind == "microphone.interrupted":
                         self.recording_interrupted = True
@@ -939,10 +1063,15 @@ class LiveLesson:
                         work = None
                         await self._interrupt(data)
                     else:
+                        self.deadline = None
                         if event == {"type": "control", "action": "resume"}:
                             self.audio = data.get("audio") is True
                         elif event == {"type": "control", "action": "pause"}:
                             self.pcm = None
+                        elif event is not None and event.get("type") in {"student_utterance", "ask_reply", "quick_action"}:
+                            if "selected_target" not in event and self.selected_target is not None:
+                                event = {**event, "selected_target": self.selected_target}
+                            self.selected_target = None
                         work = asyncio.create_task(self._step(event))
                 except ValueError:
                     await self._send("error", {"code": "lesson_action_failed", "recoverable": True})

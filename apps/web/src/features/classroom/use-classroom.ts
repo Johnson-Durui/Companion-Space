@@ -10,6 +10,9 @@ import { tutorVideoCoordinator } from "@companion-space/avatar-engine/video-coor
 import { SpeechOutput, parseCsa1Frame, type BrowserVoice, type SpeechFormat } from "../../audio";
 import { ApiError, bootstrapSession, classroomErrorMessage } from "../../app/api";
 import t from "../../locales/zh-CN.json";
+import { toast } from "../../ui";
+import { createSilentLipSyncFrame } from "../voice";
+import type { SelectedTargetWirePayload } from "./board-target";
 import { fetchLesson, fetchLessonEvents, openLessonSocket } from "./lesson-api";
 import { reconnectDelayMs, SPEAKING_TURN_GRACE_MS, TAB_AWAY_PAUSE_MS } from "./lesson-phase";
 import {
@@ -47,7 +50,7 @@ type Connection = {
   reconnect: (options?: { takeover?: boolean }) => Promise<void>;
   send: Command;
   sendFocusState: (payload: FocusStateWireInput) => boolean;
-  interrupt: () => boolean;
+  interrupt: (selectedTarget?: SelectedTargetWirePayload) => boolean;
   pause: (fromTabAway?: boolean) => void;
   upload: (frame: ArrayBuffer) => void;
   setVolume: (v: number) => void;
@@ -143,6 +146,9 @@ export function useClassroom(
   const [echoProtected, setEchoProtected] = useState(false);
   const [recap, setRecap] = useState<Record<string, unknown>>();
   const [latency, setLatency] = useState<number>();
+  const [audioTiming, setAudioTiming] = useState<{
+    turnToText?: number; queueToAudio?: number; browserStart?: number; gap?: number;
+  }>({});
   const [tabPaused, setTabPaused] = useState(false);
   const [textHold, setTextHoldState] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -192,6 +198,8 @@ export function useClassroom(
     let active = false;
     let audio = readRememberedAudio(id);
     let firstSound = 0;
+    const segmentTimes = new Map<string, { turnToText?: number; queueToAudio?: number; firstFrame?: number }>();
+    let previousEnd: { gen: number; seg: number; at: number } | undefined;
     let currentCaption: LessonEvent | undefined;
     let previewGen: number | undefined;
     let previewTail = Promise.resolve();
@@ -201,6 +209,7 @@ export function useClassroom(
     let speakingHoldTimer = 0;
     let speakingHoldNow = false;
     let beatActiveGen: number | null = null;
+    let lastInterruptedGen = -1;
     let resolveTextWait: (() => void) | null = null;
     let pendingBoardFocus: { gen: number; explicit: boolean } | null = null;
     let pendingCueEmotion: ClassroomState["avatar"]["emotion"] | null = null;
@@ -296,7 +305,7 @@ export function useClassroom(
           return;
         case "mark":
         case "board_param":
-          pendingBoardFocus = { gen: event.gen, explicit: true };
+          if (event.data.source !== "student") pendingBoardFocus = { gen: event.gen, explicit: true };
           setClassroom((state) => advanceClassroom(state, event));
           return;
         case "point":
@@ -446,10 +455,32 @@ export function useClassroom(
 
     const output = new SpeechOutput({
       onLevel: (level) => onSpeechLevelRef.current?.(level),
-      onAudioTelemetry: (frame) => onAudioTelemetryRef.current?.(frame),
+      onAudioTelemetry: (frame) => {
+        const activeGen = beatActiveGen ?? previewGen;
+        if (activeGen !== undefined && activeGen <= lastInterruptedGen) {
+          return;
+        }
+        const enriched: AudioLipSyncFrame = {
+          ...frame,
+          playing: frame.playing ?? (audioSpeakingNow && frame.voiced),
+          gen: frame.gen ?? activeGen ?? undefined,
+        };
+        onAudioTelemetryRef.current?.(enriched);
+      },
       onWordTimings: (timings, startAtMs) => onWordTimingsRef.current?.(timings, startAtMs),
       onSpeechChunk: (chunk) => onSpeechChunkRef.current?.(chunk),
       onSegmentStart: (gen, seg) => {
+        const now = performance.now();
+        const key = `${gen}:${seg}`;
+        const sample = segmentTimes.get(key);
+        const metrics = {
+          turnToText: sample?.turnToText, queueToAudio: sample?.queueToAudio,
+          browserStart: sample?.firstFrame === undefined ? undefined : Math.round(now - sample.firstFrame),
+          gap: previousEnd?.gen === gen && previousEnd.seg + 1 === seg ? Math.round(now - previousEnd.at) : undefined,
+        };
+        segmentTimes.delete(key);
+        setAudioTiming(metrics);
+        window.dispatchEvent(new CustomEvent("companion:lesson-audio-timing", { detail: metrics }));
         clearSpeakingHold();
         setAudioBuffering(false);
         updateAudioSpeaking(true);
@@ -462,9 +493,11 @@ export function useClassroom(
           applyClassroomEvent(currentCaption);
         }
       },
-      onSegmentEnd: (gen) => {
+      onSegmentEnd: (gen, seg) => {
+        previousEnd = { gen, seg, at: performance.now() };
         updateAudioSpeaking(false);
         onSpeechLevelRef.current?.(0);
+        onAudioTelemetryRef.current?.(createSilentLipSyncFrame(gen));
         armSpeakingHold(gen);
       },
     });
@@ -512,6 +545,10 @@ export function useClassroom(
     }
 
     function stop(gen?: number) {
+      previousEnd = undefined;
+      for (const key of segmentTimes.keys()) {
+        if (gen === undefined || key.startsWith(`${gen}:`)) segmentTimes.delete(key);
+      }
       if (gen !== undefined) {
         cancelled.add(gen);
         timeline?.cancel(gen);
@@ -537,14 +574,26 @@ export function useClassroom(
       updateAudioSpeaking(false);
       setAudioBuffering(false);
       onSpeechLevelRef.current?.(0);
+      onAudioTelemetryRef.current?.(createSilentLipSyncFrame(gen ?? Math.max(0, lastInterruptedGen)));
     }
 
-    function interrupt() {
-      const gen = timeline?.playingGen ?? previewGen;
-      if (gen === undefined || !timeline) return false;
+    function interrupt(selectedTarget?: SelectedTargetWirePayload) {
+      const gen = timeline?.playingGen ?? previewGen ?? beatActiveGen ?? undefined;
+      if (gen === undefined || !timeline) {
+        // Double-interruption idempotency: still halt any lingering audio/preview cleanly
+        stop();
+        return false;
+      }
+      const alreadyCancelled = cancelled.has(gen) || gen <= lastInterruptedGen;
+      lastInterruptedGen = Math.max(lastInterruptedGen, gen);
       const heard_seq = timeline.heardSeq;
       stop(gen);
-      return send("student.interrupt", { gen, heard_seq });
+      if (alreadyCancelled) return false;
+      const payload: Record<string, unknown> = { gen, heard_seq };
+      if (selectedTarget) {
+        payload.selected_target = selectedTarget;
+      }
+      return send("student.interrupt", payload);
     }
 
     function pause(fromTabAway = false) {
@@ -595,9 +644,10 @@ export function useClassroom(
       previewGen = undefined;
       previewTail = Promise.resolve();
       cancelled.clear();
+      lastInterruptedGen = -1;
       output.stop();
       output.resetGeneration(lesson.gen);
-      const restored = restoreClassroom(events, after);
+      const restored = restoreClassroom(events, after, true);
       setClassroom({
         ...restored,
         paused: lesson.status === "paused",
@@ -731,9 +781,11 @@ export function useClassroom(
       if (packet.data instanceof ArrayBuffer) {
         try {
           const frame = parseCsa1Frame(packet.data);
-          if (cancelled.has(frame.gen)) return;
+          if (cancelled.has(frame.gen) || frame.gen <= lastInterruptedGen) return;
           const meta = formats.get(`${frame.gen}:${frame.seg}`);
           if (meta?.format === "mp3" || meta?.format === "pcm_s16le") {
+              const sample = segmentTimes.get(`${frame.gen}:${frame.seg}`);
+              if (sample && sample.firstFrame === undefined) sample.firstFrame = performance.now();
             output.pushFrame(packet.data, {
               format: meta.format,
               sampleRate: meta.rate,
@@ -747,6 +799,16 @@ export function useClassroom(
       }
       const event: LessonEvent = JSON.parse(packet.data);
       if (event.lesson_id !== id) return;
+      if (
+        event.gen <= lastInterruptedGen &&
+        (event.type === "say.preview" ||
+          event.type === "board.preview" ||
+          event.type === "cue.preview" ||
+          event.type === "audio" ||
+          event.type === "judge.preview")
+      ) {
+        return;
+      }
       switch (event.type) {
         case "judge.preview": {
           if (cancelled.has(event.gen)) return;
@@ -809,14 +871,18 @@ export function useClassroom(
         case "say.preview": {
           if (!audio || cancelled.has(event.gen)) return;
           beatActiveGen = event.gen;
+          const previewSeg = Number(event.data.seg);
+          const firstSeg = Number.isFinite(previewSeg) ? Math.min(1, Math.max(0, previewSeg)) : 1;
           if (previewGen !== event.gen) {
             if (previewGen !== undefined) previewControllers.get(previewGen)?.abort();
             previewGen = event.gen;
-            output.setGeneration(event.gen);
+            output.setGeneration(event.gen, firstSeg);
           }
           const controller = previewControllers.get(event.gen) ?? new AbortController();
           previewControllers.set(event.gen, controller);
           const key = `${event.gen}:${Number(event.data.seg)}`;
+          const turnToText = event.data.turn_to_text_ms;
+          if (typeof turnToText === "number") segmentTimes.set(key, { turnToText });
           const playback = previewTail.catch(() => undefined).then(() => playSay(event, controller.signal));
           previewTail = playback;
           previews.set(key, playback);
@@ -828,6 +894,10 @@ export function useClassroom(
           const format = event.data.format as Format;
           const key = `${event.gen}:${seg}`;
           const prev = formats.get(key);
+          if (typeof event.data.queue_to_audio_ms === "number") {
+            segmentTimes.set(key, { ...segmentTimes.get(key), queueToAudio: event.data.queue_to_audio_ms });
+          }
+          if (event.data.last && (format === "text" || format === "browser")) segmentTimes.delete(key);
           const parsedTimings = parseWordTimings(event.data.word_timings);
           const wordTimings = parsedTimings ?? prev?.wordTimings;
           formats.set(key, {
@@ -918,6 +988,10 @@ export function useClassroom(
       if (event.seq > seq) {
         events.push(event);
         seq = event.seq;
+        if (event.type === "board_param" && event.data.source === "student") {
+          setClassroom((state) => advanceClassroom(state, event));
+          toast.success(copy.boardPlotParamSaved);
+        }
       }
       if (active) timeline?.append(event);
     }
@@ -999,7 +1073,9 @@ export function useClassroom(
         if (type === "lesson.control" && data?.action === "end") {
           setEnding(true);
         }
-        if (type !== "student.activity" && type !== "focus.state") firstSound = performance.now();
+        if (type !== "student.activity" && type !== "focus.state" && type !== "student.plot_parameter") {
+          firstSound = performance.now();
+        }
         return send(type, data);
       },
       // G-I5 & G-I6: Strictly allowlisted 3-key focus.state emitter; never triggers student.activity.
@@ -1143,6 +1219,7 @@ export function useClassroom(
     echoProtected,
     recap,
     latency,
+    audioTiming,
     tabPaused,
     textHold,
     ending,
@@ -1154,7 +1231,8 @@ export function useClassroom(
     send: (type: string, data?: Record<string, unknown>) => connection.current?.send(type, data) ?? false,
     sendFocusState: (payload: FocusStateWireInput) => connection.current?.sendFocusState(payload) ?? false,
     pause: () => connection.current?.pause(false),
-    interrupt: () => connection.current?.interrupt() ?? false,
+    interrupt: (selectedTarget?: SelectedTargetWirePayload) =>
+      connection.current?.interrupt(selectedTarget) ?? false,
     upload: (frame: ArrayBuffer) => connection.current?.upload(frame),
     setVolume: (v: number) => connection.current?.setVolume(v),
     setMuted: (m: boolean) => connection.current?.setMuted(m),

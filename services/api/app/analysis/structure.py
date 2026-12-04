@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from uuid import NAMESPACE_URL, uuid5
 
-from app.analysis.documents import DocumentBookmark, ParsedPage
+from app.analysis.documents import PAGE_MARKER, DocumentBookmark, ParsedPage
 from app.llm.gateway import LLMGateway
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
@@ -52,22 +53,94 @@ def build_sections(
         ]
     if entries[0][2] > pages[0].page_no:
         entries.insert(0, (1, f"Pages {pages[0].page_no}-{entries[0][2] - 1}", pages[0].page_no))
-    return _materialize_sections(material_id, entries, pages[-1].page_no)
+    sections = _materialize_sections(material_id, entries, pages[-1].page_no)
+    if bookmarks:
+        return sections
+    # Earlier text on a shared page belongs to its original section and remains citable there.
+    ends = {section.id: section.page_end for section in sections}
+    for section, page_parts in section_pages(pages, sections):
+        ends[section.id] = max(ends[section.id], page_parts[-1].page_no)
+    for section in reversed(sections):
+        if section.parent_id:
+            ends[section.parent_id] = max(ends[section.parent_id], ends[section.id])
+    return tuple(replace(section, page_end=ends[section.id]) for section in sections)
+
+
+def _heading_spans(markdown: str) -> list[tuple[int, int, str]]:
+    entries = [
+        (match.start(), len(match.group(1)), match.group(2).strip())
+        for match in HEADING.finditer(markdown)
+    ]
+    entries.extend(
+        (match.start(), 1 if match.group(2).startswith("=") else 2, match.group(1).strip())
+        for match in SETEXT_HEADING.finditer(markdown)
+    )
+    return sorted(entries)
 
 
 def heading_entries(pages: tuple[ParsedPage, ...]) -> list[tuple[int, str, int]]:
-    entries: list[tuple[int, str, int]] = []
-    for page in pages:
-        page_entries = [
-            (match.start(), len(match.group(1)), match.group(2).strip())
-            for match in HEADING.finditer(page.markdown)
-        ]
-        page_entries.extend(
-            (match.start(), 1 if match.group(2).startswith("=") else 2, match.group(1).strip())
-            for match in SETEXT_HEADING.finditer(page.markdown)
+    return [
+        (level, title, page.page_no)
+        for page in pages
+        for _, level, title in _heading_spans(page.markdown)
+    ]
+
+
+def _heading_offsets(markdown: str, sections: list[MaterialSection]) -> list[int]:
+    headings = iter(_heading_spans(markdown))
+    offsets = []
+    for section in sections:
+        match = next(
+            (start for start, level, title in headings if (level, title) == (section.level, section.title)),
+            None,
         )
-        entries.extend((level, title, page.page_no) for _, level, title in sorted(page_entries))
-    return entries
+        if match is None:
+            # Inferred and legacy section boundaries may only identify the page.
+            return [0] * len(sections)
+        offsets.append(match)
+    return offsets
+
+
+def has_section_body(markdown: str) -> bool:
+    markdown = PAGE_MARKER.sub("", markdown)
+    return bool(HEADING.sub("", SETEXT_HEADING.sub("", markdown)).strip())
+
+
+def section_pages(
+    pages: tuple[ParsedPage, ...],
+    sections: tuple[MaterialSection, ...],
+    *,
+    use_markdown_headings: bool = True,
+) -> Iterator[tuple[MaterialSection, list[ParsedPage]]]:
+    """Assign readable text to sections once and retain its original page number."""
+    if not sections:
+        return
+    ordered = sorted(sections, key=lambda section: (section.page_start, section.ord))
+    upcoming = iter(ordered)
+    next_section = next(upcoming, None)
+    active = ordered[0]
+    grouped: dict[str, list[ParsedPage]] = {}
+    for page in pages:
+        while next_section is not None and next_section.page_start < page.page_no:
+            active = next_section
+            next_section = next(upcoming, None)
+        starts = []
+        while next_section is not None and next_section.page_start == page.page_no:
+            starts.append(next_section)
+            next_section = next(upcoming, None)
+        offsets = _heading_offsets(page.markdown, starts) if starts and use_markdown_headings else [0] * len(starts)
+        start = 0
+        for end, section in zip(offsets, starts, strict=True):
+            if start < end and has_section_body(page.markdown[start:end]):
+                grouped.setdefault(active.id, []).append(replace(page, markdown=page.markdown[start:end]))
+                start = end
+            # A heading by itself stays with the next section's text on the same page.
+            active = section
+        if page.markdown[start:].strip():
+            grouped.setdefault(active.id, []).append(replace(page, markdown=page.markdown[start:]))
+    for section in sections:
+        if section.id in grouped:
+            yield section, grouped[section.id]
 
 
 def _parse_inferred_headings(raw: str, valid_pages: set[int]) -> list[tuple[int, str, int]]:

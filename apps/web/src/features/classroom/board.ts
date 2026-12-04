@@ -65,6 +65,7 @@ export interface ViewportMeasurement {
 export interface SlidePinState {
   pinnedSlideIndex: number | null;
   pinnedAtPointSeq: number;
+  latestAtMutationSeq?: number;
 }
 
 const DEFAULT_STAGE_CHROME_PX = 136; // 48px topbar + 76px dock + 12px main bottom padding
@@ -491,6 +492,9 @@ export function resolveActiveSlideIndex(input: {
   if (slides.length <= 1) return 0;
 
   const pointSeq = activePoint?.seq ?? -1;
+  if (pin.latestAtMutationSeq !== undefined && maxMutationSeq <= pin.latestAtMutationSeq && pointSeq <= pin.pinnedAtPointSeq) {
+    return latestSlideIndex;
+  }
 
   // 1. Respect student's manual slide pin unless a newer teacher point/mark arrived after pinning
   if (pin.pinnedSlideIndex !== null && pointSeq <= pin.pinnedAtPointSeq) {

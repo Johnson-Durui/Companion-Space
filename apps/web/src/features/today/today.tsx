@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate } from "react-router";
 import clsx from "clsx";
 import type { TutorVideoBoxHandle } from "@companion-space/avatar-engine/video-box";
+import { LessonText } from "@companion-space/board";
 import {
   charactersKey,
   fetchCharacters,
@@ -23,7 +24,6 @@ import {
   Compass,
   FileUp,
   Flame,
-  GraduationCap,
   Layers,
   MasteryBar,
   Play,
@@ -49,14 +49,18 @@ import {
 } from "../analysis/api";
 import { TeacherPreview } from "../characters/teacher-preview";
 import { normalizeWordTimingStartMs, resolveCharacterStill } from "../characters/video-config";
+import { fetchLesson } from "../classroom/lesson-api";
 import { courseKeys, listCourseDashboard, listCourses } from "../courses/api";
 import { resolveCoursePrimaryAction } from "../courses/journey-helpers";
 import type { Course, CourseDashboard } from "../courses/types";
 import { getLearnerProfile, learnerKeys } from "../learner/api";
 import { resolveLearnerNickname } from "../learner/nickname";
+import { listDueSpecialtyFollowups, specialtyFollowupLink, specialtyKeys } from "../specialties/api";
 import { buildPlanWhySentence, masteryLabel, masteryLevel, weightLabel } from "../plan/why-sentence";
 import { fetchLearnerWeekSummary, progressKeys } from "../progress/api";
 import { fetchSample, sampleKey } from "../replay/sample-api";
+import { getReview, reviewKey, type ReviewCard } from "../review/api";
+import { ReviewCardContext, ReviewVariantBadge } from "../review/card-context";
 import { ConnectWizardDialog } from "../settings/connect-wizard";
 import { useReadiness } from "../settings/use-readiness";
 import { tutorGreeting, tutorLine } from "../tutors/use-active-tutor";
@@ -148,6 +152,62 @@ function WhyBarsRow({ entry }: { entry: NonNullable<CourseDashboard["today_lesso
   );
 }
 
+function TodayDueReviewPreview({
+  courseId,
+  courseName,
+  cards,
+  showStartLink = false,
+}: {
+  courseId: string;
+  courseName?: string;
+  cards: ReviewCard[];
+  showStartLink?: boolean;
+}) {
+  if (cards.length === 0) return null;
+  return (
+    <div
+      data-testid="today-due-review-preview"
+      className="grid min-w-0 gap-2.5 rounded-lg border border-line-subtle bg-surface-page/80 p-3.5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-caption font-semibold text-fg-secondary">
+          <span>{copy.dueReviewPreviewTitle}</span>
+          {courseName ? <Badge tone="neutral">{courseName}</Badge> : null}
+        </div>
+        {showStartLink ? (
+          <Link
+            className="text-caption font-semibold text-accent-strong hover:underline"
+            to={`/courses/${courseId}/review/session`}
+            data-testid="today-preview-start-review"
+          >
+            {copy.startReviewNow}
+          </Link>
+        ) : null}
+      </div>
+      <ul className="grid min-w-0 gap-2">
+        {cards.map((card) => (
+          <li
+            key={card.id}
+            data-testid="today-due-review-item"
+            className="grid min-w-0 gap-2 rounded-md border border-line-subtle bg-surface-card p-3"
+          >
+            {card.kp_name || card.is_variant ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {card.kp_name ? <Badge tone="neutral">{card.kp_name}</Badge> : null}
+                <ReviewVariantBadge isVariant={card.is_variant} />
+              </div>
+            ) : null}
+            <div className="line-clamp-2 break-words text-ui font-medium text-fg-primary [&_p]:m-0">
+              <LessonText source={card.item?.stem || card.front} />
+            </div>
+            <ReviewCardContext card={card} compact />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function TodayPage() {
   const navigate = useNavigate();
   const queries = useQueryClient();
@@ -158,6 +218,7 @@ export default function TodayPage() {
     queryKey: courseKeys.dashboard,
     queryFn: () => listCourseDashboard() as Promise<ExtendedCourseDashboard[]>,
   });
+  const followups = useQuery({ queryKey: specialtyKeys.dueFollowups, queryFn: listDueSpecialtyFollowups });
   const characters = useQuery({ queryKey: charactersKey, queryFn: fetchCharacters });
   const profile = useQuery({ queryKey: learnerKeys.profile, queryFn: getLearnerProfile });
   const weekSummary = useQuery({ queryKey: progressKeys.weekSummary, queryFn: fetchLearnerWeekSummary });
@@ -183,8 +244,31 @@ export default function TodayPage() {
     summary: summaryByCourse.get(course.id),
   }));
   const plannedCourses = sortByExamDate(combined.filter((entry) => entry.summary?.has_plan));
-  const primaryEntry = plannedCourses[0] ?? null;
+  const primaryEntry = plannedCourses.find((entry) => entry.summary?.today_lesson?.status === "active")
+    ?? plannedCourses[0] ?? null;
   const primaryCourseId = primaryEntry?.course.id ?? courses.data?.[0]?.id ?? "";
+  const dueReviewEntry =
+    (primaryEntry && (primaryEntry.summary?.due_review_count ?? 0) > 0 ? primaryEntry : null)
+    ?? combined.find((entry) => (entry.summary?.due_review_count ?? 0) > 0)
+    ?? null;
+  const dueReviewCourseId = dueReviewEntry?.course.id ?? "";
+  const dueReviewQuery = useQuery({
+    queryKey: reviewKey(dueReviewCourseId, null),
+    queryFn: () => getReview(dueReviewCourseId, null),
+    enabled: Boolean(dueReviewCourseId),
+    retry: false,
+  });
+  const dueReviewPreviewCards = Array.isArray(dueReviewQuery.data?.cards)
+    ? dueReviewQuery.data.cards.slice(0, 3)
+    : [];
+  const primaryLesson = primaryEntry?.summary?.today_lesson;
+  const resumeId = primaryLesson?.status === "active" ? primaryLesson.lesson_id : null;
+  const resumeLesson = useQuery({
+    queryKey: ["today", "resume-lesson", resumeId],
+    queryFn: () => fetchLesson(resumeId!),
+    enabled: Boolean(resumeId),
+    retry: false,
+  });
 
   const sprintQuery = useQuery({
     queryKey: sprintKeys.one(primaryCourseId),
@@ -351,9 +435,101 @@ export default function TodayPage() {
 
   const showLegacyTrackPrompt = Boolean(profile.data && !profile.data.track_id);
   const quickImportCourseId = primaryEntry?.course.id ?? firstCourse?.id ?? "";
+  const isResuming = Boolean(resumeId);
+  const dueTask = !isResuming ? followups.data?.tasks[0] : undefined;
+  const nextCourse = primaryEntry?.course ?? firstCourse;
+  const nextSummary = primarySummary ?? firstSummary;
+  const upcoming = nextSummary?.today_lesson ?? nextSummary?.today_practice;
+  const nextAction = nextSummary ? resolveCoursePrimaryAction(nextSummary) : null;
+  const dueReviewCount = nextSummary?.due_review_count ?? 0;
+  const reviewNext = !dueTask && !upcoming && dueReviewCount > 0 && nextCourse;
+  const nextTitle = dueTask?.first.title ?? upcoming?.title ?? nextAction?.statusText ?? copy.nextNewCourse;
+  const resumeProgress = resumeLesson.data?.progress;
+  const resumePoint = resumeProgress ? resumeLesson.data?.outline?.[resumeProgress.current_index - 1] : undefined;
+  const nextReason = isResuming
+    ? resumePoint && resumeProgress
+      ? copy.nextResumePoint.replace("{point}", resumePoint.text || resumePoint.kp_name)
+          .replace("{index}", String(resumeProgress.current_index)).replace("{total}", String(resumeProgress.total))
+      : copy.nextResumeWhy
+    : dueTask ? t.specialties.practiceAgain.due
+      : reviewNext ? copy.nextReviewWhy : primaryWhy ? buildPlanWhySentence(primaryWhy) : copy.nextDefaultWhy;
+  const nextMinutes = dueTask ? 5 : upcoming?.est_minutes
+    ?? (reviewNext ? Math.max(1, Math.ceil(dueReviewCount * 0.8)) : null);
+  const nextLink = dueTask ? specialtyFollowupLink(dueTask)
+    : reviewNext ? `/courses/${nextCourse.id}/review` : nextAction?.to ?? "/courses?new=1";
+  const nextLabel = dueTask ? t.specialties.practiceAgain.open
+    : reviewNext ? t.courseHub.goReview : nextAction?.ctaLabel ?? copy.nextNewCourse;
+  const showPreviewInPrimary =
+    dueReviewPreviewCards.length > 0 && Boolean(reviewNext || !primaryEntry);
+  const showPreviewInBento =
+    dueReviewPreviewCards.length > 0 && !showPreviewInPrimary && Boolean(primaryEntry);
 
   return (
     <div className="grid min-w-0 gap-4 py-4 sm:gap-6 sm:py-8" data-testid="today-page" data-sprint-mode={sprintActive ? "true" : "false"}>
+      <Card
+        padding="lg"
+        data-testid="today-primary-card"
+        data-stage={nextAction?.stage}
+        className="cs-featured-card grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto]"
+      >
+        <div className="grid min-w-0 gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-caption font-semibold text-fg-secondary">
+            <span>{copy.nextTitle}</span>
+            {dueTask ? <Badge tone="neutral">{courses.data.find((course) => course.id === dueTask.course_id)?.name}</Badge>
+              : nextCourse ? <Badge tone="neutral">{nextCourse.name}</Badge> : null}
+          </div>
+          <h1 className="break-words text-title font-semibold text-fg-primary sm:text-headline">
+            {reviewNext ? copy.nextReviews : nextTitle}
+          </h1>
+          <p className="break-words text-ui text-fg-secondary">{nextReason}</p>
+          {nextMinutes ? (
+            <span className="inline-flex items-center gap-1.5 text-caption text-fg-secondary">
+              <Clock size={14} aria-hidden="true" />
+              {copy.estMinutes.replace("{min}", String(nextMinutes))}
+            </span>
+          ) : null}
+        </div>
+        {!isResuming && !dueTask && !reviewNext && nextAction?.requiresAi && !readiness.readyForLessons ? (
+          <Button variant="primary" size="lg" onClick={() => setConnectOpen(true)}>{copy.connectFirst}</Button>
+        ) : (
+          <Link className="button primary min-h-12" to={nextLink}>
+            <Play size={16} aria-hidden="true" />
+            {nextLabel}
+          </Link>
+        )}
+        {showPreviewInPrimary && dueReviewCourseId ? (
+          <div className="sm:col-span-2">
+            <TodayDueReviewPreview
+              courseId={dueReviewCourseId}
+              courseName={dueReviewCourseId !== nextCourse?.id ? dueReviewEntry?.course.name : undefined}
+              cards={dueReviewPreviewCards}
+              showStartLink
+            />
+          </div>
+        ) : null}
+        {primaryWhy && !dueTask && !reviewNext ? (
+          <details className="sm:col-span-2">
+            <summary className="cursor-pointer py-1 text-caption text-fg-secondary">{t.richUi.whyHeader}</summary>
+            <WhyBarsRow entry={primaryWhy} />
+          </details>
+        ) : null}
+        {followups.isError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-caption text-danger-text sm:col-span-2">
+            {t.specialties.practiceAgain.dueLoadError}
+            <Button size="sm" variant="secondary" onClick={() => void followups.refetch()}>{t.common.retry}</Button>
+          </div>
+        ) : null}
+        {(followups.data?.tasks.length ?? 0) > (dueTask ? 1 : 0) ? (
+          <details className="text-caption text-fg-secondary sm:col-span-2">
+            <summary className="cursor-pointer py-1">{copy.nextOtherPractice}</summary>
+            <ul className="grid gap-1">
+              {followups.data?.tasks.filter((task) => task.id !== dueTask?.id).map((task) => (
+                <li key={task.id}><Link className="button quiet" to={specialtyFollowupLink(task)}>{task.first.title}</Link></li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </Card>
       {/* Seasonal / Fresh-Start Non-Collectible Banner (G4b) */}
       {freshStart.data ? (
         <FestivalBanner
@@ -457,9 +633,9 @@ export default function TodayPage() {
                   ) : null}
                 </div>
 
-                <h1 className="text-title sm:text-display font-semibold tracking-tight text-fg-primary">
+                <h2 className="text-title sm:text-display font-semibold tracking-tight text-fg-primary">
                   {greetingHeading}
-                </h1>
+                </h2>
                 <p className="text-ui sm:text-body text-fg-secondary">{summaryLine}</p>
 
                 {/* Quick actions: Read Aloud + Import Questions */}
@@ -808,101 +984,9 @@ export default function TodayPage() {
       {/* Active Learning Mode */}
       {primaryEntry && primarySummary && primaryAction ? (
         <>
-          <Card
-            padding="lg"
-            data-testid="today-primary-card"
-            data-stage={primaryAction.stage}
-            className="cs-featured-card cs-enter-2 grid gap-5"
-          >
-            {primaryAction.stage === "learning" && primarySummary.today_lesson ? (
-              <>
-                <div className="grid min-w-0 items-center gap-4 sm:grid-cols-[1fr_auto] sm:gap-8">
-                  <div className="grid min-w-0 gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2 text-caption font-medium text-fg-secondary">
-                      <span className="inline-flex items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-0.5 font-semibold text-accent-strong">
-                        <GraduationCap size={13} aria-hidden="true" />
-                        <span>{copy.todayLesson}</span>
-                      </span>
-                      <Badge tone="neutral">{primaryEntry.course.name}</Badge>
-                    </div>
-                    <h2 className="break-words text-title sm:text-headline font-semibold text-fg-primary">
-                      {primarySummary.today_lesson.title}
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-3 text-ui text-fg-secondary">
-                      <span className="inline-flex items-center gap-1.5 tabular-nums">
-                        <Clock size={14} className="text-fg-tertiary" aria-hidden="true" />
-                        <span>
-                          {copy.estMinutes.replace("{min}", String(primarySummary.today_lesson.est_minutes))}
-                        </span>
-                      </span>
-                      {primarySummary.lesson_index && primarySummary.lesson_total ? (
-                        <span className="inline-flex items-center gap-2 tabular-nums">
-                          <span aria-hidden="true" className="text-line-default">·</span>
-                          <span>
-                            {copy.lessonOrder
-                              .replace("{index}", String(primarySummary.lesson_index))
-                              .replace("{total}", String(primarySummary.lesson_total))}
-                          </span>
-                          <span aria-hidden="true" className="hidden sm:inline-flex items-center gap-1">
-                            {Array.from(
-                              { length: Math.min(8, primarySummary.lesson_total) },
-                              (_, stepIdx) => (
-                                <span
-                                  key={stepIdx}
-                                  className={clsx(
-                                    "h-1.5 rounded-full",
-                                    stepIdx + 1 < (primarySummary.lesson_index ?? 1)
-                                      ? "w-3 bg-accent/65"
-                                      : stepIdx + 1 === primarySummary.lesson_index
-                                        ? "w-5 bg-accent"
-                                        : "w-2 bg-line-default",
-                                  )}
-                                />
-                              ),
-                            )}
-                          </span>
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!readiness.readyForLessons ? (
-                      <Button variant="primary" size="lg" className="w-full sm:w-auto" onClick={() => setConnectOpen(true)}>
-                        {copy.connectFirst}
-                      </Button>
-                    ) : (
-                      <Link className="button primary w-full sm:w-auto min-h-12 px-6 text-body shadow-1" to={primaryAction.to}>
-                        <Play size={16} aria-hidden="true" />
-                        <span>{primaryAction.ctaLabel}</span>
-                      </Link>
-                    )}
-                  </div>
-                </div>
-                {primaryWhy ? <WhyBarsRow entry={primaryWhy} /> : null}
-              </>
-            ) : primaryAction.stage === "learning" && primarySummary.today_practice ? (
-              <div className="grid items-center gap-4 sm:grid-cols-[1fr_auto] sm:gap-8">
-                <div className="grid gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-caption font-medium text-fg-tertiary">
-                    <span className="inline-flex items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-0.5 font-semibold text-accent-strong">
-                      <Target size={13} aria-hidden="true" />
-                      <span>{copy.todayPractice}</span>
-                    </span>
-                    <Badge tone="neutral">{primaryEntry.course.name}</Badge>
-                  </div>
-                  <h2 className="text-title font-semibold text-fg-primary">
-                    {primaryAction.statusText}
-                  </h2>
-                  <p className="text-ui text-fg-secondary">
-                    {copy.estMinutes.replace("{min}", String(primarySummary.today_practice.est_minutes))}
-                  </p>
-                </div>
-                <Link className="button primary" to={primaryAction.to}>
-                  <Play size={16} aria-hidden="true" />
-                  <span>{primaryAction.ctaLabel}</span>
-                </Link>
-              </div>
-            ) : primaryAction.stage === "all_done" || primaryAction.stage === "exam_passed" ? (
+          {primaryAction.stage === "today_done" || primaryAction.stage === "all_done" || primaryAction.stage === "exam_passed" ? (
+          <Card padding="lg" data-testid="today-course-details" className="cs-featured-card grid gap-4">
+            {primaryAction.stage === "all_done" || primaryAction.stage === "exam_passed" ? (
               <div className="grid gap-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="ok">{primaryEntry.course.name}</Badge>
@@ -957,46 +1041,89 @@ export default function TodayPage() {
               </div>
             )}
           </Card>
+          ) : null}
 
           {/* Secondary Bento Row: Due Reviews + Track / School-Exam Countdown */}
           <section className="cs-enter-3 grid min-w-0 gap-5 md:grid-cols-[1fr_1.45fr]">
-            <Card padding="lg" className="cs-bento-card grid content-between gap-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="grid gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-info-soft text-info">
-                      <RotateCcw size={16} aria-hidden="true" />
-                    </span>
-                    <span className="text-caption font-semibold text-fg-secondary">{copy.dueReviews}</span>
-                    <Badge tone="info">{t.richUi.reviewMemoryTag}</Badge>
-                  </div>
-                  {primarySummary.due_review_count > 0 ? (
-                    <h3 className="text-headline font-semibold tabular-nums text-fg-primary">
-                      {copy.cardsCount.replace("{count}", String(primarySummary.due_review_count))}{" "}
-                      <span className="text-ui font-normal text-fg-secondary">
-                        · {copy.estMinutes.replace("{min}", String(Math.max(1, Math.ceil(primarySummary.due_review_count * 0.8))))}
-                      </span>
-                    </h3>
-                  ) : (
-                    <p className="text-ui text-fg-secondary">{copy.reviewEmpty}</p>
-                  )}
-                </div>
+            {(() => {
+              const dueCardCourseId =
+                primarySummary.due_review_count > 0
+                  ? primaryEntry.course.id
+                  : dueReviewCourseId || primaryEntry.course.id;
+              const dueCardCount =
+                primarySummary.due_review_count > 0
+                  ? primarySummary.due_review_count
+                  : (dueReviewEntry?.summary?.due_review_count ?? 0);
+              return (
+                <Card
+                  padding="lg"
+                  data-testid="today-due-reviews-card"
+                  className="cs-bento-card grid min-w-0 content-between gap-4"
+                >
+                  <div className="grid min-w-0 gap-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="grid gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-info-soft text-info">
+                            <RotateCcw size={16} aria-hidden="true" />
+                          </span>
+                          <span className="text-caption font-semibold text-fg-secondary">{copy.dueReviews}</span>
+                          <Badge tone="info">{t.richUi.reviewMemoryTag}</Badge>
+                        </div>
+                        {dueCardCount > 0 ? (
+                          <h3 className="text-headline font-semibold tabular-nums text-fg-primary">
+                            {copy.cardsCount.replace("{count}", String(dueCardCount))}{" "}
+                            <span className="text-ui font-normal text-fg-secondary">
+                              · {copy.estMinutes.replace("{min}", String(Math.max(1, Math.ceil(dueCardCount * 0.8))))}
+                            </span>
+                          </h3>
+                        ) : (
+                          <p className="text-ui text-fg-secondary">{copy.reviewEmpty}</p>
+                        )}
+                      </div>
 
-                <div aria-hidden="true" className="relative hidden sm:block h-14 w-12 shrink-0">
-                  <span className="absolute top-1 left-2 h-11 w-9 rotate-6 rounded-sm border border-line-default bg-surface-sunken" />
-                  <span className="absolute top-0.5 left-1 h-11 w-9 -rotate-3 rounded-sm border border-accent/30 bg-accent-soft/60" />
-                  <span className="absolute top-2 left-0 grid h-11 w-9 place-items-center rounded-sm border border-line-default bg-surface-card shadow-1 text-accent-strong">
-                    <Sparkles size={13} />
-                  </span>
-                </div>
-              </div>
-              <div>
-                <Link className="button quiet w-full sm:w-auto min-h-11" to={`/courses/${primaryEntry.course.id}/review`}>
-                  <Play size={14} aria-hidden="true" />
-                  <span>{copy.startReview}</span>
-                </Link>
-              </div>
-            </Card>
+                      <div aria-hidden="true" className="relative hidden sm:block h-14 w-12 shrink-0">
+                        <span className="absolute top-1 left-2 h-11 w-9 rotate-6 rounded-sm border border-line-default bg-surface-sunken" />
+                        <span className="absolute top-0.5 left-1 h-11 w-9 -rotate-3 rounded-sm border border-accent/30 bg-accent-soft/60" />
+                        <span className="absolute top-2 left-0 grid h-11 w-9 place-items-center rounded-sm border border-line-default bg-surface-card shadow-1 text-accent-strong">
+                          <Sparkles size={13} />
+                        </span>
+                      </div>
+                    </div>
+
+                    {showPreviewInBento && dueReviewCourseId ? (
+                      <TodayDueReviewPreview
+                        courseId={dueReviewCourseId}
+                        courseName={
+                          dueReviewCourseId !== primaryEntry.course.id ? dueReviewEntry?.course.name : undefined
+                        }
+                        cards={dueReviewPreviewCards}
+                      />
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {dueCardCount > 0 ? (
+                      <Link
+                        className="button primary w-full sm:w-auto min-h-11"
+                        to={`/courses/${dueCardCourseId}/review/session`}
+                        data-testid="today-bento-start-review"
+                      >
+                        <Play size={14} aria-hidden="true" />
+                        <span>{copy.startReviewNow}</span>
+                      </Link>
+                    ) : null}
+                    <Link
+                      className="button quiet w-full sm:w-auto min-h-11"
+                      to={`/courses/${dueCardCourseId}/review`}
+                    >
+                      <Play size={14} aria-hidden="true" />
+                      <span>{copy.startReview}</span>
+                    </Link>
+                  </div>
+                </Card>
+              );
+            })()}
 
             <Card padding="lg" className="cs-bento-card grid content-between gap-4" data-testid="today-countdown-card">
               {effectiveTargetDate && !primaryJourney?.exam_passed ? (

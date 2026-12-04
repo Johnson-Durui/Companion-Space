@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
+from xml.sax.saxutils import unescape
 
 _NAME = r"say|board_param|board|mark|point|cue|pause|ask"
 _TAG_START = re.compile(rf"</?(?:{_NAME})(?=[\s/>])")
@@ -440,7 +441,7 @@ class LspParser:
                 data["id"] = block_id
                 data.setdefault("type", "text")
             if op != "clear":
-                data["content"] = content.strip()
+                data["content"] = unescape(content.strip(), {"&quot;": '"', "&apos;": "'"})
         if "target" in attrs:
             data["target"] = self._resolve_target(attrs["target"])
         yield LspEvent(name, data)

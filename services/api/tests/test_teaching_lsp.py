@@ -39,6 +39,13 @@ def test_unstructured_reply_falls_back_to_speech_but_ask_is_never_exposed():
     assert parse(['<ask>', 'answer', '</ask>'])[0] == []
 
 
+def test_board_decodes_xml_entities_once_after_reading_the_entire_block():
+    source = '<board type="steps">a &lt; b\nc &gt; d\n&amp;lt;\n&lt;ask&gt;</board>'
+    event, = parse(list(source))[0]
+    assert event.type == 'board'
+    assert event.data['content'].splitlines() == ['a < b', 'c > d', '&lt;', '<ask>']
+
+
 def test_quoted_title_can_contain_a_complete_tag_at_a_chunk_boundary():
     beginning = '<board title="x <say>'
     end = ' y">content</board>'

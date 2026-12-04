@@ -60,6 +60,7 @@ def _closure(point_id: str, points: dict[str, PlanningPoint], selected: set[str]
 def build_plan(
     points: list[PlanningPoint], *, today: date, exam_date: date | None,
     weekly_days: list[int], session_minutes: int, has_practice: set[str], has_mock: bool,
+    single_lesson: bool = False,
 ) -> dict:
     eligible = {point.id: point for point in points if not point.assumed and point.status != "mastered" and point.probability < 0.85}
     adjusted = {key: point.weight * (1.5 if point.highlighted else 1) for key, point in eligible.items()}
@@ -69,6 +70,44 @@ def build_plan(
     normalized = {key: weight / total_weight for key, weight in adjusted.items()}
     eligible = {key: replace(point, weight=normalized[key]) for key, point in eligible.items()}
     dates = _study_dates(today, exam_date, set(weekly_days)) if exam_date and exam_date > today else []
+    if single_lesson and eligible:
+        selected = set(eligible.keys())
+        pending = {key: set(eligible[key].prerequisites) & selected for key in selected}
+        ordered: list[str] = []
+        while pending:
+            ready = [key for key, prerequisites in pending.items() if not prerequisites]
+            if not ready:
+                raise ValueError("Knowledge point prerequisites contain a cycle.")
+            key = min(ready, key=lambda item: (eligible[item].order, item))
+            ordered.append(key)
+            pending.pop(key)
+            for prerequisites in pending.values():
+                prerequisites.discard(key)
+        names = [eligible[key].name for key in ordered]
+        slot_date = dates[0] if dates else today
+        item = {
+            "kind": "lesson",
+            "kp_ids": ordered,
+            "title": " · ".join(names),
+            "est_minutes": session_minutes,
+            "why": [
+                {
+                    "kp_id": key,
+                    "weight": round(eligible[key].weight, 4),
+                    "mastery": round(eligible[key].probability, 4),
+                }
+                for key in ordered
+            ],
+            "scheduled_date": slot_date.isoformat(),
+        }
+        return {
+            "items": [item],
+            "deferred": [],
+            "deferred_weight": 0.0,
+            "over_capacity": False,
+            "capacity_minutes": session_minutes,
+            "single_lesson": True,
+        }
     if exam_date is not None and 0 <= (exam_date - today).days <= 3:
         focus_kps = [
             key

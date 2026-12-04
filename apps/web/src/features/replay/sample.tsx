@@ -7,7 +7,9 @@ import {
   charactersKey,
   fetchCharacters,
   fetchSettings,
+  fetchVoiceSettings,
   settingsKey,
+  voiceSettingsKey,
   type Character,
 } from "../../app/api";
 import { Loading, Problem } from "../../app/ui";
@@ -15,19 +17,33 @@ import { ArrowLeft, Badge, Button, ChoiceCardGroup, RefreshCw } from "../../ui";
 import { normalizeWordTimingStartMs } from "../characters/video-config";
 import { restoreClassroom } from "../classroom/lesson-state";
 import { captionDelay } from "../classroom/timeline";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { prepareTutorSpeech, useTutorSpeech, type SpeakResult } from "../voice/use-tutor-speech";
 import t from "../../locales/zh-CN.json";
 import { ReplayStage } from "./replay-stage";
 import { fetchSample, sampleKey, type Sample } from "./sample-api";
 
 const copy = t.sample;
 
+type SpeechLookahead = {
+  requests: Map<number, ReturnType<typeof prepareTutorSpeech>>;
+  position: number;
+  pending: boolean;
+  localNeural: boolean;
+};
+
+function readyLocalSpeech(result: SpeakResult) {
+  return result.kind === "audio" && Boolean(result.audio_b64)
+    && result.engine === "local_neural" && !result.degraded_from;
+}
+
 function SampleRecording({
   sample,
   teacher,
+  preferCustom,
 }: {
   sample: Sample;
   teacher?: Character | null;
+  preferCustom: boolean;
 }) {
   const events = useMemo(() => [...sample.events].sort((a, b) => a.seq - b.seq), [sample.events]);
   const [position, setPosition] = useState(0);
@@ -36,9 +52,14 @@ function SampleRecording({
   const [choice, setChoice] = useState<string>();
   const [voiceDegraded, setVoiceDegraded] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [selectedCustom, setCustomVoice] = useState<boolean>();
+  const customVoice = selectedCustom ?? preferCustom;
+  const recordingAvailable = Boolean(teacher && teacher.id === sample.narration?.character_id);
+  const useRecording = recordingAvailable && !customVoice;
   const videoRef = useRef<TutorVideoBoxHandle>(null);
   const speech = useTutorSpeech();
   const { speak, stop } = speech;
+  const lookahead = useRef<SpeechLookahead | null>(null);
 
   const row = events[position - 1];
   const finished = position >= events.length;
@@ -47,6 +68,20 @@ function SampleRecording({
   const options = question ? sample.branches[String(row.seq)] : undefined;
   const advancing = playing && !finished && !question;
   const feedback = choice ? options?.[choice] : undefined;
+
+  useEffect(() => {
+    const queue: SpeechLookahead = {
+      requests: new Map(),
+      position: 0,
+      pending: false,
+      localNeural: false,
+    };
+    lookahead.current = queue;
+    return () => {
+      lookahead.current = null;
+      for (const request of queue.requests.values()) request.cancel();
+    };
+  }, [playing, question, finished, teacher, speed, sample, useRecording]);
 
   // Synthesize sample say lines via unified useTutorSpeech (WebAudio + 60fps viseme telemetry);
   // never silently invoke robotic Windows SAPI on failure — degrade cleanly to timed caption dwell with a visible notice.
@@ -69,6 +104,39 @@ function SampleRecording({
 
     let cancelled = false;
     let fallbackTimer = 0;
+    const queue = lookahead.current;
+    if (!queue) return;
+    queue.position = position;
+    const prepared = queue.requests.get(row.seq);
+    queue.requests.delete(row.seq);
+
+    const fillLookahead = () => {
+      // Keep at most three future lines, including the only synthesis request in flight.
+      const limit = queue.localNeural ? 3 : 1;
+      if (lookahead.current !== queue || queue.pending || queue.requests.size >= limit) return;
+      for (const next of events.slice(queue.position)) {
+        if (next.type === "ask") return;
+        if (next.type !== "say" || queue.requests.has(next.seq)) continue;
+        const nextText = String(next.data.text ?? "").trim();
+        if (!nextText) continue;
+        const request = prepareTutorSpeech({
+          characterId: teacher.id,
+          text: nextText,
+          recordedSampleSeq: useRecording ? next.seq : undefined,
+        });
+        queue.requests.set(next.seq, request);
+        queue.pending = true;
+        void request.result.then((result) => {
+          queue.pending = false;
+          queue.localNeural = queue.localNeural && readyLocalSpeech(result);
+          if (queue.localNeural) fillLookahead();
+        }, () => {
+          queue.pending = false;
+          queue.localNeural = false;
+        });
+        return;
+      }
+    };
 
     const advanceNext = () => {
       if (cancelled) return;
@@ -79,33 +147,41 @@ function SampleRecording({
 
     const runTimedCaptionDwell = () => {
       if (cancelled) return;
+      queue.localNeural = false;
       setVoiceDegraded(true);
-      setSpeaking(true);
+      setSpeaking(false);
       fallbackTimer = window.setTimeout(advanceNext, dwell);
     };
-
-    fallbackTimer = window.setTimeout(advanceNext, Math.max(dwell + 4000, 12_000));
 
     void speak(
       {
         characterId: teacher.id,
         text: text.slice(0, 240),
         playbackRate: speed,
+        recordedSampleSeq: useRecording ? row.seq : undefined,
       },
       {
-        onStart: () => {
+        onStart: (result) => {
           if (!cancelled) {
+            window.clearTimeout(fallbackTimer);
             setVoiceDegraded(false);
             setSpeaking(true);
+            queue.localNeural = !useRecording && readyLocalSpeech(result);
+            fillLookahead();
           }
         },
         onEnd: advanceNext,
+        onError: () => {
+          window.clearTimeout(fallbackTimer);
+          runTimedCaptionDwell();
+        },
         onLevel: (level) => videoRef.current?.pushSpeechLevel(level),
         onAudioTelemetry: (frame) => videoRef.current?.pushAudioTelemetry?.(frame),
         onSpeechChunk: (chunk) => videoRef.current?.pushSpeechChunk(chunk),
         onWordTimings: (timings, startAtMs) =>
           videoRef.current?.pushWordTimings?.(timings, normalizeWordTimingStartMs(startAtMs)),
       },
+      prepared,
     ).then((played) => {
       if (cancelled || played) return;
       window.clearTimeout(fallbackTimer);
@@ -118,7 +194,7 @@ function SampleRecording({
       stop();
       setSpeaking(false);
     };
-  }, [advancing, row, speak, speed, stop, teacher]);
+  }, [advancing, events, position, row, speak, speed, stop, teacher, useRecording]);
 
   function continueLesson() {
     const answerBeat =
@@ -248,6 +324,15 @@ function SampleRecording({
           <Badge tone="neutral" data-testid="sample-prerecorded-badge">
             {t.classroom.sampleBadge}
           </Badge>
+          {recordingAvailable ? (
+            <select aria-label={copy.audioTrack} value={customVoice ? "custom" : "recorded"}
+              className="min-h-9 rounded-md border border-line-subtle bg-surface-card px-2 text-caption"
+              onChange={(event) => setCustomVoice(event.target.value === "custom")}>
+              <option value="recorded">{copy.originalVoice}</option>
+              <option value="custom">{copy.currentVoice}</option>
+            </select>
+          ) : null}
+          {speech.loading && playing ? <span role="status" className="text-caption">{copy.preparingVoice}</span> : null}
           {voiceDegraded || speech.unavailable ? (
             <Link
               to="/settings/tutor"
@@ -296,7 +381,11 @@ export default function SampleLesson() {
     roster.data?.[0] ??
     null;
 
-  if (sample.isPending) {
+  const matchesRecording = Boolean(teacher && teacher.id === sample.data?.narration?.character_id);
+  const voices = useQuery({
+    queryKey: voiceSettingsKey, queryFn: fetchVoiceSettings, enabled: matchesRecording, staleTime: 60_000,
+  });
+  if (sample.isPending || roster.isPending || settings.isPending || (matchesRecording && voices.isPending)) {
     return (
       <main id="main" className="mx-auto flex h-[100dvh] max-h-[100dvh] max-w-[640px] flex-col justify-center overflow-hidden p-8">
         <h1 className="sr-only">{t.app.titles.sample}</h1>
@@ -320,5 +409,6 @@ export default function SampleLesson() {
       </main>
     );
   }
-  return <SampleRecording sample={sample.data} teacher={teacher} />;
+  const preferCustom = Boolean(voices.data?.default || (teacher && voices.data?.characters?.[teacher.id]));
+  return <SampleRecording sample={sample.data} teacher={teacher} preferCustom={preferCustom} />;
 }

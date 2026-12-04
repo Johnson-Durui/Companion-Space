@@ -301,6 +301,8 @@ class TutorCatalog:
                 self.repository.settings.storage_root,
             )
             if discovered is not None:
+                if discovered.anchor_url:
+                    video_raw["anchor_image"] = discovered.anchor_url
                 video_raw["loop_pack"] = {
                     "crossfade_ms": discovered.crossfade_ms,
                     "canvas": discovered.canvas.model_dump() if discovered.canvas else None,
@@ -612,17 +614,18 @@ class TutorCatalog:
                 (restored.name, restored.model_dump_json(), datetime.now(timezone.utc).isoformat(), identifier),
             )
 
-        voice_settings = get_setting(self.repository, "voice_settings", {})
-        if isinstance(voice_settings, dict):
-            char_overrides = voice_settings.get("characters")
-            if isinstance(char_overrides, dict) and identifier in char_overrides:
-                updated_overrides = {k: v for k, v in char_overrides.items() if k != identifier}
-                put_setting(
-                    self.repository,
-                    "voice_settings",
-                    {**voice_settings, "characters": updated_overrides},
-                )
+        self._remove_voice_overrides(identifier)
         return restored
+
+    def _remove_voice_overrides(self, identifier: str) -> None:
+        for key in ("voice_settings", "offline_voice_settings"):
+            voice_settings = get_setting(self.repository, key, {})
+            if not isinstance(voice_settings, dict):
+                continue
+            overrides = voice_settings.get("characters")
+            if isinstance(overrides, dict) and identifier in overrides:
+                updated = {name: value for name, value in overrides.items() if name != identifier}
+                put_setting(self.repository, key, {**voice_settings, "characters": updated})
 
     def delete_character(self, identifier: str) -> bool:
         with self.repository.connection() as conn:
@@ -636,6 +639,7 @@ class TutorCatalog:
                 raise CodedValueError("tutor_builtin_delete_forbidden", "Built-in teachers cannot be deleted.")
             conn.execute("DELETE FROM character_packs WHERE id = ?", (identifier,))
 
+        self._remove_voice_overrides(identifier)
         asset_root = CharacterPathMixin._contained_child(self.repository.settings.characters_root, identifier)
         shutil.rmtree(_windows_io_path(asset_root), ignore_errors=True)
         shutil.rmtree(asset_root, ignore_errors=True)

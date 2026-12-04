@@ -7,17 +7,30 @@ import unicodedata
 import uuid
 from collections import defaultdict
 from copy import deepcopy
+from functools import lru_cache
 
 import numpy as np
+from app.analysis.explicit_exam import parse_explicit_exam
+from app.core.config import APP_ROOT
 from app.llm.gateway import LLMGateway
 from app.llm.prompts import data_block
 from app.llm.tagged import Node, parse_blocks
+from app.llm.tagged_grammar import (
+    COURSE_BRIEF_GRAMMAR,
+    SOURCE_SUPPORT_GRAMMAR,
+    LocalTaggedVariant,
+    diagnostic_generate_grammar,
+    exam_segment_grammar,
+    kp_reduce_grammar,
+    source_selection_grammar,
+)
 from app.rag.embeddings import extract_terms
 
 _KP_KINDS = {"concept", "theorem", "formula", "method", "skill", "fact"}
 _IMPORTANCE = {"core": 3, "important": 2, "peripheral": 1}
 _ITEM_TYPES = {"choice", "multi", "numeric", "blank", "short", "proof", "essay", "steps", "explain"}
 _NAMESPACE = uuid.NAMESPACE_URL
+_GROUNDED_KP_FIELDS = {"name", "kind", "importance", "difficulty", "source"}
 
 
 def normalize_name(value: str) -> str:
@@ -68,30 +81,59 @@ def _optional_positive_number(value: str, field: str) -> float | None:
     return number
 
 
-def _parse_kps(raw: str, *, material_id: str, unit_id: str, pages: list[dict]) -> dict:
+@lru_cache(maxsize=1)
+def _excerpt_labels() -> dict[str, str]:
+    locale = APP_ROOT / "services/api/app/i18n/zh-CN.json"
+    return json.loads(locale.read_text(encoding="utf-8"))
+
+
+def _parse_kps(
+    raw: str, *, material_id: str, unit_id: str, pages: list[dict],
+    excerpts: dict[str, tuple[int, str]] | None = None,
+) -> dict:
     valid_pages = {int(page["page_no"]) for page in pages}
     points = []
-    for order, node in enumerate(_root_nodes(raw, "kp")):
+    used_excerpts: set[str] = set()
+    for node in _root_nodes(raw, "kp"):
         name = _text(node, "name")
         kind = _text(node, "kind")
         importance = _text(node, "importance")
         difficulty = int(_text(node, "difficulty"))
         if kind not in _KP_KINDS or importance not in _IMPORTANCE or difficulty not in {1, 2, 3}:
             raise ValueError("Knowledge point enum value is invalid.")
-        page_numbers = _parse_page_numbers(_text(node, "pages"), valid_pages)
+        if excerpts is None:
+            page_numbers = _parse_page_numbers(_text(node, "pages"), valid_pages)
+            summary = _text(node, "summary")
+        else:
+            source_key = _text(node, "source")
+            if (
+                source_key not in excerpts
+                or {child.tag for child in node.children} != _GROUNDED_KP_FIELDS
+            ):
+                raise ValueError("Every knowledge point must select a supplied source passage.")
+            if source_key in used_excerpts:
+                continue
+            page, quote = excerpts[source_key]
+            labels = _excerpt_labels()
+            if not normalize_name(name) or name not in quote:
+                name = labels["analysis_source_title"].format(page=page, source_key=source_key)
+            used_excerpts.add(source_key)
+            summary = labels["analysis_source_excerpt"].format(quote=quote)
+            page_numbers = [page]
         if not page_numbers:
             raise ValueError("A knowledge point must cite an input page.")
         must_know = [child.text.strip() for child in node.many("must_know") if child.text.strip()]
         pitfalls = [child.text.strip() for child in node.many("pitfall") if child.text.strip()]
         question_types = [child.text.strip() for child in node.many("question_type") if child.text.strip()]
         prerequisites = [child.text.strip() for child in node.many("prerequisite") if child.text.strip()]
+        order = len(points)
         points.append({
             "id": f"candidate-{order}",
             "unit_id": unit_id,
             "name": name,
             "norm_name": normalize_name(name),
             "kind": kind,
-            "summary": _text(node, "summary"),
+            "summary": summary,
             "must_know": must_know,
             "formula": _text(node, "formula", required=False) or None,
             "pitfalls": pitfalls,
@@ -109,6 +151,19 @@ def _parse_kps(raw: str, *, material_id: str, unit_id: str, pages: list[dict]) -
     if not 1 <= len(points) <= 20:
         raise ValueError("Expected between 1 and 20 knowledge points.")
     return {"knowledge_points": points}
+
+
+def _source_excerpts(pages: list[dict]) -> dict[str, tuple[int, str]]:
+    excerpts = {}
+    for page in pages:
+        paragraphs = [part.strip() for part in re.split(r"\r?\n[^\S\r\n]*\r?\n", page["markdown"])]
+        readable = [part for part in paragraphs if part]
+        body = [part for part in readable if any(
+            not line.lstrip().startswith(("#", "<!--")) for line in part.splitlines() if line.strip()
+        )]
+        for paragraph in body or readable:
+            excerpts[f"s{len(excerpts) + 1}"] = (page["page_no"], paragraph)
+    return excerpts
 
 
 async def extract_knowledge_points(
@@ -130,6 +185,21 @@ async def extract_knowledge_points(
         "course_context": _json_block("course", {"id": course_id, "material": material, "section": section}),
         "page_content": _json_block("pages", page_payload),
     }
+    excerpts = _source_excerpts(page_payload)
+    local_variant = LocalTaggedVariant(
+        prompt_name="analysis/kp_extract_grounded",
+        variables={
+            **variables,
+            "page_content": _json_block("passages", [
+                {"source_key": key, "page_no": page, "quote": text}
+                for key, (page, text) in excerpts.items()
+            ]),
+        },
+        grammar=source_selection_grammar(len(excerpts)),
+        parse=lambda raw: _parse_kps(
+            raw, material_id=material_id, unit_id=unit_id, pages=page_payload, excerpts=excerpts,
+        ),
+    ) if excerpts else None
     return await gateway.complete_tagged(
         "analysis",
         "analysis/kp_extract",
@@ -139,6 +209,7 @@ async def extract_knowledge_points(
         ),
         cache=True,
         max_tokens=6144,
+        local_variant=local_variant,
     )
 
 
@@ -369,13 +440,23 @@ async def reduce_knowledge_points(
 
     async def reconcile(batch: list[str]) -> None:
         unit_ids = {keyed[key]["unit_id"] for key in batch}
+        variables = {
+            "course_context": _json_block("course", {"id": course_id, "units": [u for u in units if u["id"] in unit_ids]}),
+            "knowledge_candidates": _json_block("candidates", [keyed[key] for key in batch]),
+        }
+        batch_set = set(batch)
+
+        def parse_batch(raw: str) -> dict:
+            return _parse_reduce(raw, batch_set)
+
+        grammar = kp_reduce_grammar(batch)
         result = await gateway.complete_tagged(
             "analysis", "analysis/kp_reduce",
-            {
-                "course_context": _json_block("course", {"id": course_id, "units": [u for u in units if u["id"] in unit_ids]}),
-                "knowledge_candidates": _json_block("candidates", [keyed[key] for key in batch]),
-            },
-            parse=lambda raw: _parse_reduce(raw, set(batch)), cache=True, max_tokens=6144,
+            variables,
+            parse=parse_batch, cache=True, max_tokens=6144,
+            local_variant=LocalTaggedVariant(
+                "analysis/kp_reduce", variables, grammar, parse_batch, max_tokens=4096,
+            ) if grammar else None,
         )
         for group in result["groups"]:
             for key in group[1:]:
@@ -520,18 +601,27 @@ async def _segment_exam_part(
     context = {"id": course_id, "material": material}
     if part is not None:
         context["part"] = part
+    variables = {
+        "course_context": _json_block("course", context),
+        "page_content": _json_block("pages", pages),
+    }
+
+    def parse_part(raw: str) -> dict:
+        return _parse_exam(
+            raw, course_id=course_id, material=material, pages=pages, partial=part is not None,
+        )
+
+    grammar = exam_segment_grammar([int(p["page_no"]) for p in pages], partial=part is not None)
     return await gateway.complete_tagged(
         "analysis",
         "analysis/exam_segment",
-        {
-            "course_context": _json_block("course", context),
-            "page_content": _json_block("pages", pages),
-        },
-        parse=lambda raw: _parse_exam(
-            raw, course_id=course_id, material=material, pages=pages, partial=part is not None,
-        ),
+        variables,
+        parse=parse_part,
         cache=True,
         max_tokens=8192,
+        local_variant=LocalTaggedVariant(
+            "analysis/exam_segment", variables, grammar, parse_part, max_tokens=6144,
+        ) if grammar else None,
     )
 
 
@@ -567,6 +657,45 @@ def _exam_references(raw: str, pages: set[int], questions: set[str]) -> list[dic
             raise ValueError("Answer reference must cite an explicit answer or solution.")
         refs.append({"no": no, "answer": answer, "solution": solution, "pages": cited})
     return refs
+
+
+def source_exam_packet(
+    gateway: LLMGateway, *, course_id: str, material: dict, pages: list[dict],
+) -> dict | None:
+    if not getattr(getattr(gateway, "registry", None), "offline", False):
+        return None
+    parsed = parse_explicit_exam(pages)
+    if parsed is None:
+        return None
+    title, questions = parsed
+    material_id = str(material["id"])
+    year = material.get("year")
+    name = material.get("exam_name") or title or material.get("title") or "Exam"
+    paper = {
+        "id": _stable_id("paper", course_id, material_id, name, ""),
+        "material_id": material_id,
+        "name": name,
+        "year": int(year) if year is not None else None,
+        "full_score": None,
+        "reserved_for_mock": False,
+    }
+    items = []
+    for order, question in enumerate(questions):
+        page_numbers = question.pop("pages")
+        items.append({
+            **question,
+            "id": _stable_id("item", course_id, material_id, question["no"], normalize_name(question["stem"])),
+            "material_id": material_id,
+            "paper_id": paper["id"],
+            "parent_item_id": None,
+            "score": None,
+            "difficulty": 2,
+            "answer_status": "unverified",
+            "page_refs": [{"material_id": material_id, "page_no": page_no} for page_no in page_numbers],
+            "kp_ids": [],
+            "ord": order,
+        })
+    return {"paper": paper, "items": items}
 
 
 async def segment_exam(
@@ -631,6 +760,25 @@ async def segment_exam(
     return {"paper": paper, "items": list(items.values())}
 
 
+def _item_map_grammar(item_keys: list[str], kp_keys: list[str]) -> str | None:
+    order = " ".join(f"map-{key} ws" for key in item_keys)
+    longest_kp = max(kp_keys, key=len)
+    worst_characters = len("</think>   ") + sum(
+        len(f"<map>   <item>{key}</item>   </map>   ") + 3 * len(f"<kp>{longest_kp}</kp>   ")
+        for key in item_keys
+    )
+    if worst_characters > 4096:
+        return None
+    rules = [f'root ::= "</think>" ws {order}', r'ws ::= [ \t\r\n]{0,3}']
+    rules.extend(
+        f'map-{key} ::= "<map>" ws "<item>{key}</item>" ws (point ws){{0,3}} "</map>"'
+        for key in item_keys
+    )
+    points = " | ".join(json.dumps(key) for key in kp_keys)
+    rules.append(f'point ::= "<kp>" ({points}) "</kp>"')
+    return "\n".join(rules)
+
+
 def _parse_item_maps(raw: str, item_keys: set[str], kp_keys: set[str]) -> dict[str, list[str]]:
     result = {key: [] for key in item_keys}
     for node in _root_nodes(raw, "map"):
@@ -675,19 +823,29 @@ async def map_exam_items(
             "key": f"i{index}", "stem": item["stem"], "type": item["type"],
             "candidate_keys": ranked[:8],
         })
+    variables = {
+        "course_context": _json_block("course", {"id": course_id}),
+        "exam_items": _json_block("items", item_payload),
+        "knowledge_candidates": _json_block("knowledge_points", kp_payload),
+    }
+    item_keys = [item["key"] for item in item_payload]
+    kp_keys = [point["key"] for point in kp_payload]
+    item_key_set, kp_key_set = set(item_keys), set(kp_keys)
+
+    def parse(raw: str) -> dict[str, list[str]]:
+        return _parse_item_maps(raw, item_key_set, kp_key_set)
+
+    grammar = _item_map_grammar(item_keys, kp_keys)
     mapping = await gateway.complete_tagged(
         "analysis",
         "analysis/item_map",
-        {
-            "course_context": _json_block("course", {"id": course_id}),
-            "exam_items": _json_block("items", item_payload),
-            "knowledge_candidates": _json_block("knowledge_points", kp_payload),
-        },
-        parse=lambda raw: _parse_item_maps(
-            raw, {item["key"] for item in item_payload}, {point["key"] for point in kp_payload},
-        ),
+        variables,
+        parse=parse,
         cache=True,
         max_tokens=4096,
+        local_variant=LocalTaggedVariant(
+            prompt_name="analysis/item_map", variables=variables, grammar=grammar, parse=parse, max_tokens=2048,
+        ) if grammar else None,
     )
     kp_ids = {point["key"]: knowledge_points[index]["id"] for index, point in enumerate(kp_payload)}
     mapped = deepcopy(items)
@@ -741,20 +899,28 @@ async def generate_diagnostic_items(
     targets = knowledge_points[:30]
     if not targets:
         return {"items": []}
+    kp_ids = {point["id"] for point in targets}
+    variables = {
+        "course_context": _json_block("course", {"id": course_id}),
+        "knowledge_candidates": _json_block("knowledge_points", targets),
+        "existing_items": _json_block("existing_items", existing_items),
+        "generation_count": str(count_per_kp),
+    }
+
+    def parse(raw: str) -> dict:
+        return _parse_generated_items(raw, course_id=course_id, kp_ids=kp_ids)
+
+    grammar = diagnostic_generate_grammar(kp_ids, max_items=min(len(targets) * count_per_kp, 6))
     return await gateway.complete_tagged(
         "analysis",
         "analysis/diagnostic_generate",
-        {
-            "course_context": _json_block("course", {"id": course_id}),
-            "knowledge_candidates": _json_block("knowledge_points", targets),
-            "existing_items": _json_block("existing_items", existing_items),
-            "generation_count": str(count_per_kp),
-        },
-        parse=lambda raw: _parse_generated_items(
-            raw, course_id=course_id, kp_ids={point["id"] for point in targets},
-        ),
+        variables,
+        parse=parse,
         cache=True,
         max_tokens=8192,
+        local_variant=LocalTaggedVariant(
+            "analysis/diagnostic_generate", variables, grammar, parse, max_tokens=2048,
+        ) if grammar else None,
     )
 
 
@@ -784,17 +950,21 @@ async def generate_course_brief(
     exam_items: list[dict],
     estimated_hours: float,
 ) -> dict:
+    variables = {
+        "course_context": _json_block("course", {"id": course_id, "name": course_name}),
+        "knowledge_candidates": _json_block("knowledge_points", knowledge_points),
+        "exam_items": _json_block("exam_items", exam_items),
+    }
     generated = await gateway.complete_tagged(
         "analysis",
         "analysis/course_brief",
-        {
-            "course_context": _json_block("course", {"id": course_id, "name": course_name}),
-            "knowledge_candidates": _json_block("knowledge_points", knowledge_points),
-            "exam_items": _json_block("exam_items", exam_items),
-        },
+        variables,
         parse=_parse_brief,
         cache=True,
         max_tokens=2048,
+        local_variant=LocalTaggedVariant(
+            "analysis/course_brief", variables, COURSE_BRIEF_GRAMMAR, _parse_brief, max_tokens=1024,
+        ),
     )
     return {
         "page_count": page_count,
@@ -816,11 +986,14 @@ async def check_summary_support(gateway: LLMGateway, point: dict, pages: list[di
             raise ValueError("Expected a source support verdict.")
         return nodes[0].text.strip() == "supported"
 
+    variables = {
+        "knowledge_candidates": _json_block("point", {key: point[key] for key in ("name", "summary")}),
+        "page_content": _json_block("source_pages", pages),
+    }
     return await gateway.complete_tagged(
-        "analysis", "analysis/kp_faithful",
-        {
-            "knowledge_candidates": _json_block("point", {key: point[key] for key in ("name", "summary")}),
-            "page_content": _json_block("source_pages", pages),
-        },
+        "analysis", "analysis/kp_faithful", variables,
         parse=parse, cache=True, max_tokens=1024,
+        local_variant=LocalTaggedVariant(
+            prompt_name="analysis/kp_faithful", variables=variables, grammar=SOURCE_SUPPORT_GRAMMAR, parse=parse,
+        ),
     )

@@ -112,3 +112,20 @@ def test_model_rubric_requires_all_required_hits_and_student_evidence(registered
     with pytest.raises(ValueError, match="verified solution"):
         asyncio.run(understand(gateway, reply, active_ask={"purpose": "probe"}))
     assert len(provider.calls) == 4
+
+
+def test_probe_evidence_accepts_punctuation_and_quote_normalization(registered_gateway):
+    item = _verified("choice", options={"A": "Fan", "B": "Robot"}, answer="B", solution="It senses and thinks.")
+    student_reply = "因为扫地机器人会看障碍物，会想路线，还会自己移动。"
+    quoted_with_ascii_comma = (
+        "<intent>answer</intent><reason>sound</reason>"
+        "<evidence>“会看障碍物,会想路线”</evidence>"
+    )
+    gateway, _provider = registered_gateway(
+        Script((StreamChunk(text=quoted_with_ascii_comma, finish_reason="stop"),)),
+    )
+    result = asyncio.run(
+        understand(gateway, student_reply, item=item, active_ask={"kind": "open", "purpose": "probe"}),
+    )
+    assert result["intent"] == "answer"
+    assert result["reason"] == "sound"

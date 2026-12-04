@@ -43,6 +43,10 @@ class ProviderConfigurationError(ProviderError):
     pass
 
 
+class OfflineProviderError(ProviderConfigurationError):
+    public_code = "offline_provider_forbidden"
+
+
 class MissingRoleError(ProviderConfigurationError):
     public_code = "model_role_missing"
 

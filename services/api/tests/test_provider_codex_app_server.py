@@ -7,12 +7,15 @@ from contextlib import aclosing
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
+from app.main import create_app
 from app.models.domain import ProviderCapability
 from app.providers.base import LLMRequest, Message
 from app.providers.codex_app_server import (
     CodexAppServerProvider,
     CodexLoginRequiredError,
+    _get_client,
     aclose_all_codex_clients,
     resolve_codex_executable,
 )
@@ -79,6 +82,8 @@ for raw in sys.stdin:
             continue
         counter += 1
         emit({"jsonrpc": "2.0", "id": req_id, "result": {"thread": {"id": f"thr-{counter}"}}})
+    elif method == "thread/unsubscribe":
+        emit({"jsonrpc": "2.0", "id": req_id, "result": {"status": "unsubscribed"}})
     elif method == "turn/start":
         tid = params.get("threadId")
         turn_id = f"turn-{tid}"
@@ -153,6 +158,27 @@ def _write_harness(tmp_path: Path) -> Path:
     return script
 
 
+def test_app_shutdown_reaps_only_its_serving_loop_provider(tmp_path: Path, isolated_settings) -> None:
+    command = (sys.executable, "-u", str(_write_harness(tmp_path)))
+
+    async def start_pooled_provider():
+        provider = _get_client(command, tmp_path)
+        await provider.ensure_started()
+        assert provider.process is not None
+        return provider.process
+
+    with TestClient(create_app(settings=isolated_settings)) as outer:
+        assert outer.portal is not None
+        outer_process = outer.portal.call(start_pooled_provider)
+        with TestClient(create_app(settings=isolated_settings)) as inner:
+            assert inner.portal is not None
+            inner_process = inner.portal.call(start_pooled_provider)
+            assert inner_process.pid != outer_process.pid
+        assert inner_process.returncode is not None
+        assert outer_process.returncode is None
+    assert outer_process.returncode is not None
+
+
 def test_codex_streaming_vision_discovery_and_interrupt(tmp_path: Path, monkeypatch) -> None:
     harness = _write_harness(tmp_path)
     log_path = tmp_path / "codex.log"
@@ -212,6 +238,9 @@ def test_codex_streaming_vision_discovery_and_interrupt(tmp_path: Path, monkeypa
         blk for r in turn_starts for blk in r["params"]["input"] if blk.get("type") == "image"
     ]
     assert image_blocks == [{"type": "image", "url": "data:image/png;base64,iVBORw0KGgo="}]
+    started = [record["params"]["threadId"] for record in turn_starts]
+    released = [record["params"]["threadId"] for record in records if record.get("method") == "thread/unsubscribe"]
+    assert released == started
 
 
 def test_codex_cancel_interrupts_and_declines_approvals(tmp_path: Path, monkeypatch) -> None:
@@ -261,6 +290,9 @@ def test_codex_cancel_interrupts_and_declines_approvals(tmp_path: Path, monkeypa
     records = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
     assert any(r.get("approval_reply", {}).get("result", {}).get("decision") == "decline" for r in records)
     assert any(r.get("method") == "turn/interrupt" for r in records)
+    methods = [r.get("method") for r in records]
+    assert methods.count("thread/unsubscribe") == methods.count("thread/start")
+    assert methods.index("turn/interrupt") < max(i for i, value in enumerate(methods) if value == "thread/unsubscribe")
 
 
 def test_codex_auth_error_binary_lookup_and_registry(isolated_settings, tmp_path: Path, monkeypatch) -> None:

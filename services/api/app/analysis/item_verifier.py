@@ -9,6 +9,22 @@ from app.llm.gateway import LLMGateway
 from app.llm.errors import LLMOutputError
 from app.llm.prompts import data_block
 from app.llm.tagged import Node, parse_blocks
+from app.llm.tagged_grammar import (
+    ITEM_EQUIV_GRAMMAR,
+    LLAMA_CPP_NON_REASONING,
+    LocalTaggedVariant,
+    choice_mapping_grammar,
+    rubric_cover_grammar,
+)
+
+
+_VERIFICATION_STAGES = {
+    "analysis/item_solve": "blind solving",
+    "analysis/item_choice_map": "choice mapping",
+    "analysis/item_equiv": "answer equivalence",
+    "analysis/rubric_cover": "rubric coverage",
+    "analysis/rubric_rewrite": "rubric preparation",
+}
 
 
 def _json_block(name: str, value: object) -> str:
@@ -58,6 +74,9 @@ def _parse_equivalence(raw: str) -> bool:
 
 
 def _parse_choice(raw: str, valid_keys: set[str], *, multiple: bool) -> str | None:
+    # Some models omit the tags on the explicit no-match response.
+    if raw.strip() == "INVALID":
+        return None
     value = _text(_one(raw, "mapping"), "choice")
     if value == "INVALID":
         return None
@@ -193,7 +212,7 @@ class ItemVerifier:
             },
             parse=_parse_solve,
             cache=True,
-            max_tokens=2048,
+            max_tokens=1024,
         )
 
     async def _choice_key(self, answer: str, options: dict[str, str], *, multiple: bool) -> str | None:
@@ -203,16 +222,23 @@ class ItemVerifier:
             matched = _match_option_value(answer, options)
             if matched is not None:
                 return matched
+        variables = {
+            "candidate_answer": data_block("answer", answer),
+            "item_options": _json_block("options", options),
+        }
+        option_keys = set(options)
+
+        def parse(raw: str) -> str | None:
+            return _parse_choice(raw, option_keys, multiple=multiple)
+
+        grammar = choice_mapping_grammar(option_keys, multiple=multiple)
         return await self.gateway.complete_tagged(
-            "checker",
-            "analysis/item_choice_map",
-            {
-                "candidate_answer": data_block("answer", answer),
-                "item_options": _json_block("options", options),
-            },
-            parse=lambda raw: _parse_choice(raw, set(options), multiple=multiple),
-            cache=True,
-            max_tokens=512,
+            "checker", "analysis/item_choice_map", variables,
+            parse=parse, cache=True, max_tokens=512,
+            local_variant=LocalTaggedVariant(
+                prompt_name="analysis/item_choice_map_local", variables=variables, grammar=grammar, parse=parse,
+                protocol=LLAMA_CPP_NON_REASONING,
+            ) if grammar else None,
         )
 
     async def _equivalent(self, left: str, right: str) -> bool:
@@ -221,16 +247,25 @@ class ItemVerifier:
         left_number, right_number = numeric_value(left), numeric_value(right)
         if left_number is not None and right_number is not None:
             return left_number == right_number
+        variables = {
+            "candidate_answer": data_block("candidate", left),
+            "reference_answer": data_block("reference", right),
+        }
         return await self.gateway.complete_tagged(
             "checker",
             "analysis/item_equiv",
-            {
-                "candidate_answer": data_block("candidate", left),
-                "reference_answer": data_block("reference", right),
-            },
+            variables,
             parse=_parse_equivalence,
             cache=True,
             max_tokens=512,
+            local_variant=LocalTaggedVariant(
+                prompt_name="analysis/item_equiv",
+                variables=variables,
+                grammar=ITEM_EQUIV_GRAMMAR,
+                parse=_parse_equivalence,
+                protocol=LLAMA_CPP_NON_REASONING,
+                max_tokens=128,
+            ),
         )
 
     async def _normalized_solve(self, item: dict, attempt: int) -> dict:
@@ -314,16 +349,34 @@ class ItemVerifier:
         )
 
     async def _rubric_covered(self, answer: str, rubric: list, required: set[str]) -> bool:
+        variables = {
+            "candidate_answer": data_block("answer", answer),
+            "item_rubric": _json_block("rubric", rubric),
+        }
+        all_ids = [
+            str(point.get("id") if isinstance(point, dict) else point)
+            for point in rubric
+        ]
+        grammar = rubric_cover_grammar(all_ids)
+
+        def parse(raw: str) -> bool:
+            return _parse_rubric(raw, required)
+
         return await self.gateway.complete_tagged(
             "checker",
             "analysis/rubric_cover",
-            {
-                "candidate_answer": data_block("answer", answer),
-                "item_rubric": _json_block("rubric", rubric),
-            },
-            parse=lambda raw: _parse_rubric(raw, required),
+            variables,
+            parse=parse,
             cache=True,
             max_tokens=1024,
+            local_variant=LocalTaggedVariant(
+                prompt_name="analysis/rubric_cover",
+                variables=variables,
+                grammar=grammar,
+                parse=parse,
+                protocol=LLAMA_CPP_NON_REASONING,
+                max_tokens=256,
+            ) if grammar else None,
         )
 
     async def verify(self, item: dict) -> dict:
@@ -336,11 +389,15 @@ class ItemVerifier:
         """
         try:
             return await self._verify(item)
-        except LLMOutputError:
+        except LLMOutputError as error:
+            reason = "Independent verification could not produce a valid structured result."
+            stage = _VERIFICATION_STAGES.get(error.prompt_name or "")
+            if stage:
+                reason += f" Failed stage: {stage}."
             return {
                 "status": "unverified",
                 "solved_answer": None,
-                "reason": "Independent verification could not produce a valid structured result.",
+                "reason": reason,
                 "warnings": ["provider_output_invalid"],
             }
 

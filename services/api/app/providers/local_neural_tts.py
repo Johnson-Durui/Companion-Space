@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import AsyncIterator
 
 import httpx
@@ -22,6 +23,13 @@ LOCAL_NEURAL_TTS_MODEL = "qwen3-tts-0.6b-customvoice"
 LOCAL_NEURAL_TTS_DEFAULT_BASE_URL = "http://127.0.0.1:8001"
 _MAX_TEXT_CHARS = 240
 _BREAK_CHARS = frozenset("\u3002\uff01\uff1f!?\uff1b;\uff0c,\u3001.:\uff1a\n")
+_STRONG_PUNCT = frozenset("\u3002\uff01\uff1f!?\uff1b;\n.")
+_STRONG_SPLIT_RE = re.compile(
+    r".*?(?:[\u3002\uff01\uff1f!?\uff1b;\n]+|\.(?=\s|[\u3400-\u9fff]|$))|.+$",
+    re.DOTALL,
+)
+_SOFT_SPLIT_RE = re.compile(r".*?(?:[\uff0c\u3001\uff1a]|,(?=\s))|.+$", re.DOTALL)
+_WORD_CHAR_RE = re.compile(r"[\u3400-\u9fffA-Za-z0-9]")
 _ALLOWED_EMOTIONS = frozenset(
     {"neutral", "warm", "cheerful", "curious", "focused", "playful", "concerned"}
 )
@@ -171,6 +179,7 @@ class LocalNeuralTTSProvider(ProviderAdapter):
             timeout=5.0,
             transport=self._transport,
             follow_redirects=False,
+            trust_env=False,
         ) as client:
             response = await client.delete(f"v1/audio/speech/{inference_id}")
             if response.status_code not in {204, 404}:
@@ -182,6 +191,7 @@ class LocalNeuralTTSProvider(ProviderAdapter):
             timeout=self._timeout,
             transport=self._transport,
             follow_redirects=False,
+            trust_env=False,
         )
 
     def _raise_for_status(self, response: httpx.Response) -> None:
@@ -232,3 +242,59 @@ def _split_text(text: str) -> list[str]:
         segments.append(remaining[:boundary].strip())
         remaining = remaining[boundary:].strip()
     return segments
+
+
+def split_local_neural_clauses(
+    text: str,
+    *,
+    first_clause_limit: int = 26,
+    clause_limit: int = 56,
+    min_split_chars: int = 40,
+) -> list[str]:
+    """Split long utterances into a short opening clause + bounded clauses for low-TTFA streaming."""
+    stripped = text.strip()
+    if not stripped:
+        return []
+    if len(stripped) <= min_split_chars:
+        return [stripped]
+
+    sentences = [m.group().strip() for m in _STRONG_SPLIT_RE.finditer(stripped) if m.group().strip()]
+    if not sentences:
+        return [stripped]
+
+    pieces: list[str] = []
+    for sentence in sentences:
+        limit = first_clause_limit if not pieces else clause_limit
+        if len(sentence) <= limit:
+            pieces.append(sentence)
+            continue
+        sub_parts = [m.group().strip() for m in _SOFT_SPLIT_RE.finditer(sentence) if m.group().strip()]
+        if len(sub_parts) <= 1:
+            pieces.append(sentence)
+            continue
+        buf = ""
+        for part in sub_parts:
+            candidate = f"{buf}{part}" if buf else part
+            target = first_clause_limit if not pieces else clause_limit
+            if buf and len(candidate) > target:
+                pieces.append(buf)
+                buf = part
+            else:
+                buf = candidate
+                if len(buf) >= target:
+                    pieces.append(buf)
+                    buf = ""
+        if buf:
+            pieces.append(buf)
+
+    clauses: list[str] = []
+    for piece in pieces:
+        if clauses and len(_WORD_CHAR_RE.findall(piece)) < 4 and len(clauses[-1]) + len(piece) <= _MAX_TEXT_CHARS:
+            clauses[-1] = f"{clauses[-1]}{piece}"
+        else:
+            clauses.append(piece)
+
+    if len(clauses) > 1 and len(_WORD_CHAR_RE.findall(clauses[0])) < 4:
+        clauses[1] = f"{clauses[0]}{clauses[1]}"
+        clauses.pop(0)
+    return clauses or [stripped]

@@ -22,7 +22,9 @@ import {
   specialtyKeys,
   updateListeningProgress,
   type ListeningDrill,
+  type SpecialtyFollowup,
 } from "./api";
+import { FollowupSaveError, ScheduleFollowupButton, useCompleteFollowup } from "./followup-card";
 
 const copy = t.specialties.listeningDrill;
 
@@ -30,48 +32,74 @@ export interface ListeningDrillPanelProps {
   courseId: string;
   trackId?: string | null;
   configuredSpeeds?: number[] | null;
+  followup?: SpecialtyFollowup;
 }
 
 export function ListeningDrillPanel({
   courseId,
   trackId,
   configuredSpeeds,
+  followup,
 }: ListeningDrillPanelProps) {
   const queries = useQueryClient();
+  const complete = useCompleteFollowup(followup);
+  const completed = Boolean(followup?.second);
   const speech = useTutorSpeech();
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const stopAtRef = useRef<number | null>(null);
+  const stopTimer = useRef<number | undefined>(undefined);
+
+  function scheduleClipEnd() {
+    window.clearTimeout(stopTimer.current);
+    const audio = audioRef.current;
+    const end = stopAtRef.current;
+    if (!audio || audio.paused || end === null) return;
+    const remaining = end - audio.currentTime;
+    if (remaining <= 0) {
+      stopAtRef.current = null;
+      audio.pause();
+    } else {
+      stopTimer.current = window.setTimeout(scheduleClipEnd, Math.max(10, remaining * 1000 / audio.playbackRate));
+    }
+  }
+
+  useEffect(() => () => window.clearTimeout(stopTimer.current), []);
 
   const [title, setTitle] = useState("");
   const [transcriptText, setTranscriptText] = useState("");
   const [selectedMaterialId, setSelectedMaterialId] = useState("");
   const [activeDrill, setActiveDrill] = useState<ListeningDrill | null>(null);
-  const [sentenceIdx, setSentenceIdx] = useState(0);
+  const [sentenceIdx, setSentenceIdx] = useState(() => Number(followup?.focus_key ?? 0));
   const [speed, setSpeed] = useState<number>(1.0);
   const [dictationDraft, setDictationDraft] = useState("");
   const [shadowingDraft, setShadowingDraft] = useState("");
   const [localAudio, setLocalAudio] = useState<{ url: string; name: string } | null>(null);
+  const [playError, setPlayError] = useState(false);
 
   const materialsQuery = useQuery({
     queryKey: courseKeys.materials(courseId),
     queryFn: () => listMaterials(courseId),
-    enabled: Boolean(courseId),
+    enabled: Boolean(courseId) && !followup,
   });
 
   const drillsQuery = useQuery({
-    queryKey: specialtyKeys.listening(courseId),
-    queryFn: () => listListeningDrills(courseId),
+    queryKey: [...specialtyKeys.listening(courseId), followup?.source_id ?? null],
+    queryFn: () => listListeningDrills(courseId, followup?.source_id),
     enabled: Boolean(courseId),
   });
 
   const drill = activeDrill ?? drillsQuery.data?.drills[0] ?? null;
   const speeds = drill?.speeds ?? configuredSpeeds ?? [0.75, 1.0];
   const activeSentence = drill?.sentences[sentenceIdx] ?? null;
+  const packAudioUrl = drill?.progress.source_audio_url ?? "";
+  const audioUrl = localAudio?.url ??
+    (/^\/api\/v2\/representative-lessons\/[a-z0-9-]+\/listening\.wav$/.test(packAudioUrl) ? packAudioUrl : null);
 
   useEffect(() => {
     if (audioRef.current) {
       audioRef.current.playbackRate = speed;
     }
-  }, [speed, localAudio]);
+  }, [speed, audioUrl]);
 
   useEffect(() => {
     const activeUrl = localAudio?.url;
@@ -112,9 +140,10 @@ export function ListeningDrillPanel({
       if (!drill) throw new Error("listening_drill_not_found");
       return updateListeningProgress(courseId, drill.id, payload);
     },
-    onSuccess: (updated) => {
+    onSuccess: (updated, submitted) => {
       setActiveDrill(updated);
       void queries.invalidateQueries({ queryKey: specialtyKeys.listening(courseId) });
+      if (followup && submitted.dictation_text && updated.latest_dictation) complete.mutate(updated.id);
     },
   });
 
@@ -123,19 +152,39 @@ export function ListeningDrillPanel({
     if (audioRef.current) {
       audioRef.current.playbackRate = nextSpeed;
     }
-    if (drill) {
+    if (drill && !completed) {
       progressMutation.mutate({ playback_speed: nextSpeed });
     }
   }
 
-  function playSentence(text: string) {
-    void speech.speak({ text });
+  async function playSentence() {
+    if (!activeSentence) return;
+    const audio = audioRef.current;
+    setPlayError(false);
+    if (audio && activeSentence.start_ms != null && activeSentence.end_ms != null) {
+      speech.stop();
+      try {
+        audio.currentTime = activeSentence.start_ms / 1000;
+        stopAtRef.current = activeSentence.end_ms / 1000;
+        await audio.play();
+      } catch {
+        setPlayError(true);
+      }
+      return;
+    }
+    if (audio) {
+      try {
+        stopAtRef.current = null;
+        await audio.play();
+      } catch {
+        setPlayError(true);
+      }
+      return;
+    }
+    await speech.speak({ text: activeSentence.text });
   }
 
-  const latestDictation =
-    drill?.latest_dictation ??
-    drill?.progress.dictation_results?.[String(sentenceIdx)] ??
-    null;
+  const latestDictation = drill?.progress.dictation_results?.[String(sentenceIdx)] ?? null;
   const latestShadowing =
     drill?.latest_shadowing ??
     drill?.progress.shadowing_results?.[String(sentenceIdx)] ??
@@ -157,7 +206,7 @@ export function ListeningDrillPanel({
           </Badge>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        {!followup ? <div className="grid gap-3 md:grid-cols-2">
           <Field label={copy.title}>
             <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
           </Field>
@@ -177,17 +226,17 @@ export function ListeningDrillPanel({
               </select>
             </Field>
           ) : null}
-        </div>
+        </div> : null}
 
-        <Field label={copy.subtitle}>
+        {!followup ? <Field label={copy.subtitle}>
           <Textarea
             rows={3}
             value={transcriptText}
             onChange={(event) => setTranscriptText(event.target.value)}
           />
-        </Field>
+        </Field> : null}
 
-        <div>
+        {!followup ? <div>
           <Button
             variant="primary"
             pending={createMutation.isPending}
@@ -197,7 +246,13 @@ export function ListeningDrillPanel({
             <Play size={14} aria-hidden="true" />
             <span>{t.specialties.common.submit}</span>
           </Button>
-        </div>
+        </div> : null}
+        {drillsQuery.isError || createMutation.isError || progressMutation.isError ? (
+          <p role="alert" className="text-caption text-danger-text">{t.specialties.common.error}</p>
+        ) : null}
+        {complete.isError && drill ? (
+          <FollowupSaveError retry={() => complete.mutate(drill.id)} />
+        ) : null}
 
         {drill && activeSentence ? (
           <div className="grid gap-4 border-t border-line-subtle pt-4">
@@ -208,7 +263,10 @@ export function ListeningDrillPanel({
                     key={sent.index}
                     size="sm"
                     variant={sent.index === sentenceIdx ? "primary" : "secondary"}
+                    disabled={Boolean(followup) || progressMutation.isPending}
                     onClick={() => {
+                      audioRef.current?.pause();
+                      speech.stop();
                       setSentenceIdx(sent.index);
                       setDictationDraft("");
                       setShadowingDraft("");
@@ -231,8 +289,9 @@ export function ListeningDrillPanel({
                     {spd === 0.75 ? copy.speed075 : spd === 1.0 ? copy.speed100 : `${spd}×`}
                   </Button>
                 ))}
-                <Button size="sm" variant="ghost" onClick={() => playSentence(activeSentence.text)}>
+                <Button size="sm" variant="ghost" onClick={() => void playSentence()}>
                   <Volume2 size={14} aria-hidden="true" />
+                  {audioUrl ? copy.playOriginal : copy.playReading}
                 </Button>
               </div>
             </div>
@@ -255,11 +314,16 @@ export function ListeningDrillPanel({
               </label>
             </div>
 
-            {localAudio ? (
+            {audioUrl ? (
               <audio
                 ref={audioRef}
                 controls
-                src={localAudio.url}
+                src={audioUrl}
+                onPlaying={scheduleClipEnd}
+                onRateChange={scheduleClipEnd}
+                onSeeked={scheduleClipEnd}
+                onTimeUpdate={scheduleClipEnd}
+                onPause={() => window.clearTimeout(stopTimer.current)}
                 onLoadedMetadata={() => {
                   if (audioRef.current) {
                     audioRef.current.playbackRate = speed;
@@ -267,19 +331,21 @@ export function ListeningDrillPanel({
                 }}
               />
             ) : null}
+            {playError ? <p role="alert" className="text-caption text-danger-text">{copy.originalError}</p> : null}
 
-            <div className="grid gap-3 md:grid-cols-2">
+            {!completed ? <div className="grid gap-3 md:grid-cols-2">
               <div className="grid content-start gap-2 rounded-md border border-line-subtle bg-surface-page p-3.5">
                 <Textarea
                   rows={3}
                   value={dictationDraft}
                   onChange={(event) => setDictationDraft(event.target.value)}
                   placeholder={copy.dictationPlaceholder}
+                  aria-label={copy.dictationPlaceholder}
                 />
                 <Button
                   size="sm"
                   variant="primary"
-                  pending={progressMutation.isPending}
+                  pending={progressMutation.isPending || complete.isPending}
                   disabled={!dictationDraft.trim()}
                   onClick={() =>
                     progressMutation.mutate({
@@ -291,7 +357,7 @@ export function ListeningDrillPanel({
                 >
                   <span>{copy.checkSentenceBtn}</span>
                 </Button>
-                {latestDictation ? (
+                {latestDictation && !followup ? (
                   <div className="flex flex-wrap items-center gap-2 text-caption">
                     <Badge tone={latestDictation.is_exact ? "ok" : "warn"}>
                       {Math.round(latestDictation.accuracy * 100)}%
@@ -303,9 +369,18 @@ export function ListeningDrillPanel({
                     ) : null}
                   </div>
                 ) : null}
+                {!followup && latestDictation && !latestDictation.is_exact ? (
+                  <ScheduleFollowupButton
+                    key={`${drill.id}:${sentenceIdx}`}
+                    courseId={courseId}
+                    kind="listening_drill"
+                    sourceId={drill.id}
+                    focusKey={String(sentenceIdx)}
+                  />
+                ) : null}
               </div>
 
-              <div className="grid content-start gap-2 rounded-md border border-line-subtle bg-surface-page p-3.5">
+              {!followup ? <div className="grid content-start gap-2 rounded-md border border-line-subtle bg-surface-page p-3.5">
                 <Field label={copy.shadowingLabel}>
                   <Textarea
                     rows={3}
@@ -341,8 +416,8 @@ export function ListeningDrillPanel({
                     </Badge>
                   </div>
                 ) : null}
-              </div>
-            </div>
+              </div> : null}
+            </div> : null}
           </div>
         ) : null}
       </Card>

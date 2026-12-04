@@ -8,6 +8,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CbtExamPanel } from "../cbt-exam";
 import { ErrorBookPrintPanel } from "../error-book-print-panel";
+import { FollowupCard, ScheduleFollowupButton } from "../followup-card";
 import { HomeworkCheckPanel } from "../homework-check-panel";
 import { ListeningDrillPanel } from "../listening-drill-panel";
 import { OralExamPanel } from "../oral-exam-panel";
@@ -78,6 +79,57 @@ afterEach(() => {
 });
 
 describe("G7a/G7b/G7c Specialty Workspace (specialties)", () => {
+  it("replays a completed listening followup without writing another attempt or changing drill progress", async () => {
+    const audio = "/api/v2/representative-lessons/cet4/listening.wav";
+    const send = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      String(input).includes("/specialties/listening?") ? jsonResponse({ drills: [{
+        id: "drill", title: "Listening", speeds: [0.75, 1],
+        sentences: [{ index: 0, text: "A sentence.", start_ms: 200, end_ms: 1200 }],
+        progress: { source_audio_url: audio },
+      }] }) : jsonResponse([]),
+    );
+    const first = { title: "Listening", prompt: "", answer: "A" };
+    renderWithProviders(<ListeningDrillPanel courseId="course" followup={{
+      id: "task", course_id: "course", kind: "listening_drill", source_id: "drill", focus_key: "0",
+      due_on: "2026-11-29", first, second: { ...first, answer: "A sentence." },
+    }} />);
+    await flushUi();
+    expect(container.querySelector("audio")?.getAttribute("src")).toBe(audio);
+    expect(container.querySelector("textarea")).toBeNull();
+    await act(async () => { container.querySelector<HTMLButtonElement>('[data-speed="0.75"]')?.click(); });
+    await flushUi();
+    expect(container.querySelector("audio")?.playbackRate).toBe(0.75);
+    expect(send.mock.calls.some(([, options]) => options?.method === "PATCH")).toBe(false);
+  });
+
+  it("schedules one rubric focus and exposes its resumable comparison link", async () => {
+    const task = {
+      id: "followup-1", course_id: "course-1", source_id: "review-1", focus_key: "structure",
+      kind: "rubric_grading" as const, due_on: "2026-11-29",
+      first: { title: "Structure", prompt: "A writing task", answer: "First draft.", feedback: "Add a conclusion." },
+      second: null,
+    };
+    const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(task));
+    renderWithProviders(
+      <ScheduleFollowupButton courseId="course-1" kind="rubric_grading" sourceId="review-1" focusKey="structure" />,
+    );
+    await act(async () => {
+      container.querySelector("button")?.click();
+    });
+    await flushUi();
+    expect(send).toHaveBeenCalledWith("/api/v2/courses/course-1/specialty-followups", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ kind: "rubric_grading", source_id: "review-1", focus_key: "structure" }),
+    }));
+    expect(container.querySelector("a")?.pathname).toBe("/courses/course-1/specialties");
+    expect(container.querySelector("a")?.search).toBe("?followup=followup-1");
+
+    renderWithProviders(<FollowupCard task={{
+      ...task, second: { ...task.first, answer: "Revised conclusion." },
+    }} />);
+    expect(container.textContent).toContain("First draft.");
+    expect(container.textContent).toContain("Revised conclusion.");
+  });
+
   it("renders mandatory G-I9 data-estimate='true' badges on rubric grading and oral exam estimates", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
@@ -174,7 +226,7 @@ describe("G7a/G7b/G7c Specialty Workspace (specialties)", () => {
                   rubric_title: "Speaking Rubric",
                   scale: { min: 0, max: 9, step: 0.5, unit: "band" },
                   turn_count: 1,
-                  method: "transcript_rubric_estimate",
+                  method: "transcript_dimensions_only",
                 },
                 overall: { low: 6.0, mid: 6.5, high: 7.0, unit: "band", is_estimate: true },
                 dimensions: [
@@ -198,10 +250,10 @@ describe("G7a/G7b/G7c Specialty Workspace (specialties)", () => {
                   },
                 ],
                 summary_advice: "Keep expanding examples.",
-                pronunciation_note: "rough_estimate",
+                pronunciation_note: "not_assessed",
                 audio_persisted: false,
               },
-              pronunciation_note: "rough_estimate",
+              pronunciation_note: "not_assessed",
               audio_persisted: false,
               created_at: "2026-11-27T00:00:00Z",
               updated_at: "2026-11-27T00:00:00Z",
@@ -220,7 +272,7 @@ describe("G7a/G7b/G7c Specialty Workspace (specialties)", () => {
     renderWithProviders(<OralExamPanel courseId="c1" />);
     await flushUi();
     expect(container.querySelectorAll('[data-estimate="true"]').length).toBeGreaterThanOrEqual(3);
-    expect(container.querySelector('[data-pronunciation-note="rough_estimate"]')).not.toBeNull();
+    expect(container.querySelector('[data-pronunciation-note="not_assessed"]')).not.toBeNull();
     expect(container.querySelector('[data-audio-persisted="false"]')).not.toBeNull();
   });
 
@@ -287,6 +339,46 @@ describe("G7a/G7b/G7c Specialty Workspace (specialties)", () => {
     expect(unclearEl).not.toBeNull();
     expect(unclearEl?.getAttribute("data-counted-wrong")).toBe("false");
     expect(container.querySelector('[data-audio-persisted="false"]')).not.toBeNull();
+  });
+
+  it("reopens earlier recitations with their own transcript and token decisions", async () => {
+    const latest = {
+      id: "second", course_id: "c1", title: "Rereading", source_text: "early spring",
+      transcript_text: "early spring", stars: 5, matched_count: 2, wrong_count: 0,
+      missing_count: 0, unclear_count: 0, created_at: "2026-11-27T08:30:02Z",
+      alignment: [
+        { index: 0, expected: "early", status: "matched" },
+        { index: 1, expected: "spring", status: "matched" },
+      ],
+    };
+    const earlier = {
+      ...latest, id: "first", title: "First reading", transcript_text: "ear", stars: 2,
+      matched_count: 0, unclear_count: 1, missing_count: 1, created_at: "2026-11-27T08:28:00Z",
+      alignment: [
+        { index: 0, expected: "early", status: "unclear" },
+        { index: 1, expected: "spring", status: "missing" },
+      ],
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      jsonResponse(String(input).endsWith("/recitation") ? { results: [latest, earlier] } : { ready: true }),
+    );
+    renderWithProviders(<RecitationPanel courseId="c1" />);
+    await flushUi();
+    const select = container.querySelector<HTMLSelectElement>("select");
+    expect(select?.value).toBe(latest.id);
+    const choose = (id: string) => act(() => {
+      select!.value = id;
+      select!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    choose(earlier.id);
+    expect(container.querySelector('[data-testid="recitation-transcript"]')?.textContent).toBe("ear");
+    expect(container.querySelectorAll('[data-token-status="missing"]')).toHaveLength(1);
+    act(() => container.querySelector<HTMLButtonElement>('[data-token-status="unclear"]')!.click());
+    choose(latest.id);
+    expect(container.querySelector('[data-testid="recitation-transcript"]')?.textContent).toBe("early spring");
+    expect(container.querySelectorAll('[data-token-status="matched"]')).toHaveLength(2);
+    choose(earlier.id);
+    expect(container.querySelector('[data-token-status="unclear"]')).not.toBeNull();
   });
 
   it("enforces homework check no-spoiler UI and honest uncertain badge", async () => {

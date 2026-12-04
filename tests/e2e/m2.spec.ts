@@ -13,6 +13,25 @@ const exam = Buffer.from(
   "utf8",
 );
 
+test("a representative lesson imports source material into a new editable course", async ({ page }) => {
+  await page.goto("/courses");
+  await page.getByRole("button", { name: t.courses.representativeOpen }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: t.courses.representativeSelect }).click();
+  await expect(page.getByRole("option")).toHaveCount(7);
+  await page.getByRole("option", { name: /校园活动精听/ }).click();
+  await dialog.getByRole("button", { name: t.courses.representativeCreate }).click();
+  await expect(page).toHaveURL(/\/courses\/[^/]+\/setup\?step=materials/);
+  await expect(page.getByTestId("material-item")).toHaveCount(2);
+  await expect(page.getByTestId("material-item").filter({ hasText: /校园活动精听讲义/ })).toBeVisible();
+  const courseId = new URL(page.url()).pathname.split("/")[2];
+  const response = await page.request.get(`/api/v2/courses/${courseId}/specialties/listening`);
+  expect(response.ok()).toBeTruthy();
+  const { drills } = await response.json();
+  const audio = await page.request.get(drills[0].progress.source_audio_url, { headers: { Range: "bytes=0-43" } });
+  expect(audio.status()).toEqual(206);
+});
+
 test("materials become a resumable course map with provenance and exams", async ({ page, browser, baseURL }) => {
   mkdirSync(screenshots, { recursive: true });
   const errors: string[] = [];

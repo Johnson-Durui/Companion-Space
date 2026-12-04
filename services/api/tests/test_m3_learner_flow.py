@@ -146,6 +146,23 @@ def test_placement_selection_propagation_and_planner_are_deterministic():
     assert first == second
     assert [kp for item in first["items"] for kp in item["kp_ids"]] == ["pre", "target"]
 
+    four = [
+        PlanningPoint("m1", "Module 1", "concept", 1, 1, (), 0.1, 0.2),
+        PlanningPoint("m2", "Module 2", "concept", 1, 2, ("m1",), 0.2, 0.2),
+        PlanningPoint("m3", "Module 3", "method", 1, 3, ("m2",), 0.3, 0.2),
+        PlanningPoint("m4", "Module 4", "skill", 1, 4, ("m3",), 0.4, 0.2),
+    ]
+    single = build_plan(
+        four, today=date(2027, 1, 1), exam_date=None, weekly_days=[1, 3, 5],
+        session_minutes=40, has_practice={"m1", "m2", "m3", "m4"}, has_mock=False,
+        single_lesson=True,
+    )
+    assert single["single_lesson"] is True
+    assert len(single["items"]) == 1
+    assert single["items"][0]["est_minutes"] == 40
+    assert single["items"][0]["kp_ids"] == ["m1", "m2", "m3", "m4"]
+    assert single["deferred"] == []
+
 
 def test_plan_ready_callback_receives_the_persisted_plan_id():
     calls = []

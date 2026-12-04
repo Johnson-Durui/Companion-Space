@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from app.teaching.timers import focus_thresholds
+from app.teaching.understanding import canonical_item_difficulty
 
 State = Mapping[str, Any]
 Event = Mapping[str, Any]
@@ -92,6 +93,9 @@ def decide(state: State, event: Event, learner: Mapping[str, Any], plan: LessonP
     if action == "hint":
         action = "confused"
     if action == "confused":
+        selected_target = _selected_target_id(event)
+        if selected_target:
+            return _reexplain_step(current, learner, plan, patch, selected_target, event)
         if current.get("stage") == "practice" and active_item:
             return _hint(current, active_item, patch)
         return _confused(current, learner, plan, patch)
@@ -105,8 +109,8 @@ def decide(state: State, event: Event, learner: Mapping[str, Any], plan: LessonP
         _queue_resume(patch, current)
         return _pending_move("REPEAT", current, {}, patch)
     if action.startswith("locate:"):
-        result = _reexplain(current, learner, plan, patch)
-        return Decision(result.move, {**result.args, "target": action.partition(":")[2]}, result.ask, result.state_patch)
+        target = action.partition(":")[2]
+        return _reexplain_step(current, learner, plan, patch, target, event)
     if action == "skip":
         return _skip(current, learner, plan, patch)
     if action == "continue" and isinstance(active_ask, Mapping) and active_ask.get("purpose") in {"break", "focus_break"}:
@@ -123,6 +127,10 @@ def decide(state: State, event: Event, learner: Mapping[str, Any], plan: LessonP
 
     if event_type == "student_utterance":
         intent = str(event.get("intent") or event.get("understanding", {}).get("intent", "unclear"))
+        selected_target = _selected_target_id(event)
+        if selected_target and intent in {"question", "confusion"}:
+            patch.update({"offtopic_streak": 0, "unclear_streak": 0})
+            return _reexplain_step(current, learner, plan, patch, selected_target, event)
         if intent == "question":
             _queue_resume(patch, current)
             patch.update({"offtopic_streak": 0, "unclear_streak": 0})
@@ -213,6 +221,7 @@ def _ask_reply(
                 "keypoint": current.get("kp_cursor", 0),
                 "approach": approach,
                 "prediction": event.get("value"),
+                "prediction_prompt": active.get("spoken_prompt", []),
             },
             patch,
         )
@@ -290,6 +299,19 @@ def _ask_reply(
             return resumed
         return Decision(None, {"continue": True}, None, patch)
 
+    if purpose == "next_step":
+        # Ungraded step-completion prompt after line-anchored REEXPLAIN: strictly ZERO mastery evidence.
+        approach = _next_approach(current, learner, plan)
+        args: dict[str, Any] = {
+            "keypoint": max(0, int(current.get("kp_cursor", 0)) - 1),
+            "approach": approach,
+            "student_next_step": event.get("value"),
+            "next_step_prompt": active.get("spoken_prompt", []),
+        }
+        if isinstance(active.get("target"), str) and active["target"]:
+            args["target"] = active["target"]
+        return _move("EXPLAIN", args=args, patch=patch)
+
     if purpose in {"micro_recap", "focus_check"}:
         # Ungraded focus/recap reply: strictly ZERO evidence emitted (G-I5).
         resumed = _pop_queued(current, patch)
@@ -354,6 +376,14 @@ def _answer(current: dict[str, Any], event: Event, learner: Mapping[str, Any], p
                 patch.update({"item": item, "probed_seg": True})
                 return _move("PROBE", args={"evidence": {**evidence, "record": False}}, ask={"kind": "open", "purpose": "probe"}, patch=patch)
             patch.update({"seg_clean_streak": int(current.get("seg_clean_streak", 0)) + 1, "confusion_streak": 0, "failed_items": 0})
+        elif not first and not current.get("wrap_pending"):
+            variant = _variant_for(active["item_id"], current, plan)
+            if variant:
+                ask = _item_ask(variant, "check")
+                patch["queued"] = [
+                    {"move": "CHECK", "args": {"item_id": variant}, "ask": ask, "state_patch": _ask_patch(ask)},
+                    *current.get("queued", []),
+                ]
         _queue_wrap_if_pending(current, patch)
         return _move("FEEDBACK_CORRECT", args={"evidence": evidence}, patch=patch)
 
@@ -430,11 +460,56 @@ def _confused(current: dict[str, Any], learner: Mapping[str, Any], plan: LessonP
     return _reexplain(current, learner, plan, patch)
 
 
+def _selected_target_id(event: Mapping[str, Any]) -> str | None:
+    raw = event.get("selected_target")
+    if isinstance(raw, Mapping):
+        target = raw.get("target")
+        if isinstance(target, str) and target.strip():
+            return target.strip()
+        block_id = raw.get("block_id")
+        line = raw.get("line")
+        if isinstance(block_id, str) and block_id.strip():
+            return f"{block_id.strip()}.{line}" if type(line) is int and line >= 1 else block_id.strip()
+    elif isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return None
+
+
 def _reexplain(current: dict[str, Any], learner: Mapping[str, Any], plan: LessonPlan, patch: dict[str, Any]) -> Decision:
     approach = _next_approach(current, learner, plan)
     if approach.get("kind") in current.get("approaches_used", []):
         patch["approaches_used"] = []
     return _pending_move("REEXPLAIN", current, {"approach": approach}, patch)
+
+
+def _reexplain_step(
+    current: dict[str, Any],
+    learner: Mapping[str, Any],
+    plan: LessonPlan,
+    patch: dict[str, Any],
+    target: str,
+    event: Mapping[str, Any],
+) -> Decision:
+    active = current.get("active_ask")
+    if isinstance(active, Mapping) and active.get("purpose") != "next_step":
+        _queue_resume(patch, current)
+    approach = _next_approach(current, learner, plan)
+    used = list(current.get("approaches_used", []))
+    if approach.get("kind") in used:
+        used = []
+    if approach.get("kind"):
+        used = [*used, approach["kind"]]
+    patch["approaches_used"] = used
+    patch["approach_stat_recorded"] = False
+    args: dict[str, Any] = {"approach": approach, "target": target}
+    question = event.get("text")
+    if isinstance(question, str) and question.strip():
+        args["student_question"] = question.strip()
+    raw_selected = event.get("selected_target")
+    if isinstance(raw_selected, Mapping) and isinstance(raw_selected.get("text"), str) and raw_selected["text"].strip():
+        args["selected_text"] = raw_selected["text"].strip()
+    ask: dict[str, Any] = {"kind": "open", "purpose": "next_step", "target": target}
+    return _move("REEXPLAIN", args=args, ask=ask, patch=patch)
 
 
 def _hint(current: dict[str, Any], active_item: Mapping[str, Any], patch: dict[str, Any]) -> Decision:
@@ -566,7 +641,7 @@ def _select_check(
         if objective_only and item.get("type") not in {"choice", "multi", "numeric", "short"}:
             continue
         if set(item.get("keypoints", [])) <= taught:
-            candidates.append((int(item.get("difficulty", 1)), str(item_id)))
+            candidates.append((canonical_item_difficulty(item.get("difficulty")), str(item_id)))
     if not candidates:
         return None
     if prefer_keypoint is not None:

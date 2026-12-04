@@ -26,6 +26,8 @@ STT_SETTING_KEY = "stt_engine"
 
 
 def get_stt_engine(repository: SQLiteRepository) -> SttEngine:
+    if repository.settings.offline_mode:
+        return ENGINE
     return get_setting(repository, STT_SETTING_KEY, "openai_compat")
 
 

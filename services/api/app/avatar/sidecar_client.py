@@ -61,6 +61,7 @@ async def probe_sidecar(
             timeout=timeout,
             transport=transport,
             follow_redirects=False,
+            trust_env=False,
         ) as client:
             response = await client.get("v1/avatar/capabilities")
         latency_ms = round((monotonic() - started) * 1000)
@@ -123,6 +124,7 @@ class SidecarSessionRegistry:
             timeout=10.0,
             transport=http_transport,
             follow_redirects=False,
+            trust_env=False,
         ) as client:
             response = await client.post("v1/avatar/sessions", json=payload)
         if not 200 <= response.status_code < 300:
@@ -164,6 +166,7 @@ class SidecarSessionRegistry:
                 timeout=5.0,
                 transport=http_transport,
                 follow_redirects=False,
+                trust_env=False,
             ) as client:
                 response = await client.delete(f"v1/avatar/sessions/{session.remote_id}")
                 if 200 <= response.status_code < 300:

@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { addNoteBlock, notesKeys } from "../notes/api";
 import { Badge, Button, Card, CheckCircle2, Field, Layers, TextInput, Textarea } from "../../ui";
 import t from "../../locales/zh-CN.json";
 import { buildCaseTemplate, type CaseTemplateResult } from "./api";
@@ -23,6 +25,15 @@ export function CaseTemplatePanel({
   const [caseText, setCaseText] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [result, setResult] = useState<CaseTemplateResult | null>(null);
+  const [previous, setPrevious] = useState<CaseTemplateResult | null>(null);
+  const queries = useQueryClient();
+  const save = useMutation({
+    mutationFn: (body: { title: string; content: string }) =>
+      addNoteBlock(courseId, "quick", {
+        ...body, block_type: "text", default_title: t.notes.defaultQuickTitle,
+      }),
+    onSuccess: () => queries.invalidateQueries({ queryKey: notesKeys.list(courseId) }),
+  });
 
   const buildMutation = useMutation({
     mutationFn: () =>
@@ -33,9 +44,28 @@ export function CaseTemplatePanel({
         track_id: trackId ?? undefined,
       }),
     onSuccess: (res) => {
+      const prompt = (r: CaseTemplateResult) => r.blocks.find((b) => b.id === "case_prompt")?.content;
+      if (!result || result.title !== res.title || prompt(result) !== prompt(res)) {
+        setPrevious(null);
+      } else if (res.steps.some((step, i) => step.draft !== result.steps[i]?.draft)) {
+        setPrevious(result);
+      }
       setResult(res);
+      save.reset();
     },
   });
+  const priorSteps = new Map(previous?.steps.map((s) => [s.id, s.draft]));
+  const noteContent = result && [
+    result.blocks.find((b) => b.id === "case_prompt")?.content,
+    ...result.steps.map((s) => {
+      const prior = priorSteps.get(s.id);
+      return [
+        s.label,
+        prior !== undefined && prior !== s.draft && `${copy.before} ${prior || copy.blank}`,
+        s.draft || copy.blank,
+      ].filter(Boolean).join("\n");
+    }),
+  ].filter(Boolean).join("\n\n");
 
   return (
     <div className="grid gap-4" data-testid="case-template-panel">
@@ -93,6 +123,7 @@ export function CaseTemplatePanel({
           <Button
             variant="primary"
             pending={buildMutation.isPending}
+            disabled={save.isPending}
             onClick={() => buildMutation.mutate()}
           >
             <span>{copy.checkBtn}</span>
@@ -128,9 +159,25 @@ export function CaseTemplatePanel({
                     </Badge>
                   </div>
                   <p className="text-caption text-fg-secondary">{step.draft || step.hint || "—"}</p>
+                  {priorSteps.has(step.id) && priorSteps.get(step.id) !== step.draft && (
+                    <p className="text-caption text-fg-secondary">{copy.before} {priorSteps.get(step.id) || copy.blank}</p>
+                  )}
                 </div>
               ))}
             </div>
+            {noteContent && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant="secondary"
+                  pending={save.isPending}
+                  disabled={buildMutation.isPending || save.isSuccess || noteContent.length > 8000 || result.completed_steps === 0}
+                  onClick={() => save.mutate({ title: result.title.slice(0, 120), content: noteContent })}
+                >{save.isSuccess ? copy.saved : copy.save}</Button>
+                {save.isSuccess && <Link className="text-ui text-accent-strong" to={`/courses/${courseId}/notes`}>{copy.openNotes}</Link>}
+                {save.isError && <span role="alert">{t.specialties.common.error}</span>}
+                {noteContent.length > 8000 && <span role="status">{copy.noteLimit}</span>}
+              </div>
+            )}
           </div>
         ) : null}
       </Card>

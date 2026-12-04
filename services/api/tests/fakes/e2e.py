@@ -1,6 +1,7 @@
 """The browser harness injects this gateway. Model traffic stays in process."""
 
 import asyncio
+from datetime import date, timedelta
 import io
 import json
 from pathlib import Path
@@ -13,7 +14,67 @@ from app.llm.gateway import LLMGateway
 from app.repositories.mixins.common import utcnow
 from app.providers.errors import MissingRoleError
 from app.services.provider_registry import RoleTestResult
+from app.specialties.followups import schedule_followup
+from app.specialties.listening_drill import create_listening_drill, update_listening_progress
+from app.specialties.oral_exam import start_oral_exam, submit_oral_turn
 from app.voice.tts.edge import EdgeUnavailableError
+
+
+def seed_specialty_followups(container, suffix: int) -> dict[str, str]:
+    repository = container.repository
+    now = utcnow().isoformat()
+    speaking = f"browser-speaking-course-{suffix}"
+    composition = f"browser-composition-course-{suffix}"
+    listening = f"browser-listening-course-{suffix}"
+    review_id = f"browser-essay-review-{suffix}"
+    with repository.connection() as conn:
+        conn.executemany(
+            """INSERT INTO study_spaces (id, name, topic, goal, track_id, subject_id, created_at, updated_at)
+               VALUES (?, ?, '', '', ?, ?, ?, ?)""",
+            [
+                (speaking, "Speaking practice", "ielts", "speaking", now, now),
+                (composition, "Translation practice", "cet6", "translation", now, now),
+                (listening, "Listening practice", "cet4", "listening", now, now),
+            ],
+        )
+        conn.execute(
+            """INSERT INTO essay_reviews
+                 (id, space_id, track_id, subject_id, mode, prompt_text, submission_text, scores_json, created_at)
+               VALUES (?, ?, 'cet6', 'translation', 'translation', ?, ?, ?, ?)""",
+            (review_id, composition, "Translate the passage about a shared garden.", "The garden is useful.",
+             json.dumps({
+                 "basis": {"rubric_path": "rubrics/translation.json"},
+                 "dimensions": [{
+                     "id": "accuracy", "name": "Translation accuracy", "score": 2,
+                     "evidence_quotes": ["The garden is useful."], "feedback": "Retain the concrete source detail.",
+                 }],
+             }), now),
+        )
+
+    quiz = start_oral_exam(
+        repository, speaking, season="2026-S3",
+        custom_prompts={"p1": "Describe a repair workshop you visited."},
+    )
+    submit_oral_turn(repository, speaking, quiz["id"], part_id="p1", transcript_text="I visited a workshop.")
+    with repository.connection() as conn:
+        conn.execute("UPDATE oral_exam_sessions SET status='completed' WHERE id=?", (quiz["id"],))
+
+    recording = container.settings.repo_root / "content" / "sample-course" / "representative" / "cet4" / "listening.json"
+    drill = create_listening_drill(
+        repository, listening, title="Listening source", source_audio_url="/api/v2/representative-lessons/cet4/listening.wav",
+        sentences=json.loads(recording.read_text(encoding="utf-8"))["sentences"],
+    )
+    update_listening_progress(repository, listening, drill["id"], sentence_index=1,
+                              dictation_text="Please meet at the east gate.")
+    yesterday = date.today() - timedelta(days=1)
+    tasks = {
+        "translation": schedule_followup(repository, composition, "rubric_grading", review_id, "accuracy", today=yesterday),
+        "speaking": schedule_followup(repository, speaking, "oral_exam", quiz["id"], "p1", today=yesterday),
+        "listening": schedule_followup(repository, listening, "listening_drill", drill["id"], "1", today=yesterday),
+    }
+    return {
+        kind: f"/courses/{task['course_id']}/specialties?followup={task['id']}" for kind, task in tasks.items()
+    }
 
 
 def seed_classroom(container, scenario: str, character_id: str = "tutor-chutang"):

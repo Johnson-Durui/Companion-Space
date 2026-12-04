@@ -107,11 +107,13 @@ export const restartPlacement = (courseId: string) => request<Placement>(
   `/api/v2/courses/${courseId}/placement/restart`, { method: "POST", body: "{}" },
 );
 export const getPlan = (courseId: string) => request<StudyPlan>(`/api/v2/courses/${courseId}/plan`);
-export const createPlan = (courseId: string) => request<StudyPlan>(
-  `/api/v2/courses/${courseId}/plan`, { method: "POST", body: JSON.stringify({ reason: "manual" }) },
+export const createPlan = (courseId: string, options?: { singleLesson?: boolean }) => request<StudyPlan>(
+  `/api/v2/courses/${courseId}/plan`,
+  { method: "POST", body: JSON.stringify({ reason: "manual", single_lesson: Boolean(options?.singleLesson) }) },
 );
-export const replan = (courseId: string) => request<StudyPlan>(
-  `/api/v2/courses/${courseId}/plan/replan`, { method: "POST", body: JSON.stringify({ reason: "manual" }) },
+export const replan = (courseId: string, options?: { singleLesson?: boolean }) => request<StudyPlan>(
+  `/api/v2/courses/${courseId}/plan/replan`,
+  { method: "POST", body: JSON.stringify({ reason: "manual", single_lesson: Boolean(options?.singleLesson) }) },
 );
 export const adjustPlanItem = (itemId: string, body: { direction?: "first" | "earlier" | "later"; pinned?: boolean }) => request<StudyPlan>(
   `/api/v2/plan-items/${itemId}`, { method: "PATCH", body: JSON.stringify(body) },

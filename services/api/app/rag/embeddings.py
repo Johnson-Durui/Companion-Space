@@ -73,7 +73,7 @@ class BGEM3EmbeddingProvider(EmbeddingProvider):
 
 
 def build_embedding_provider(settings: Settings) -> EmbeddingProvider:
-    if settings.embedding_provider == "local_hybrid":
+    if settings.offline_mode or settings.embedding_provider == "local_hybrid":
         return LocalHybridEmbeddingProvider()
     if settings.embedding_provider == "bge_m3":
         if find_spec("FlagEmbedding") is None and settings.allow_ml_fallback:

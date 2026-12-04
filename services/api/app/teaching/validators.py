@@ -110,7 +110,7 @@ def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
             return False
         try:
             numeric = float(raw_value)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return False
         if not math.isfinite(numeric):
             return False

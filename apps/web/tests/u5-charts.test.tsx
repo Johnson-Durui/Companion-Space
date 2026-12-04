@@ -4,6 +4,8 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { charactersKey, settingsKey } from "../src/app/api";
 import {
   MasteryBar,
   MasteryGrid,
@@ -19,6 +21,8 @@ import {
 import { PlanDiffList, summarizePlanDiff } from "../src/features/plan/plan-diff";
 import { formatNextReviewDue, ReviewCardRunner } from "../src/features/review/review-card-runner";
 import * as reviewApi from "../src/features/review/api";
+import Review from "../src/features/review/review";
+import t from "../src/locales/zh-CN.json";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -155,6 +159,46 @@ describe("U5 Plan diff & Review I14 feedback", () => {
     expect(formatNextReviewDue("2026-11-22T12:00:00Z", now)).toContain("今天");
     expect(formatNextReviewDue("2026-11-23T10:00:00Z", now)).toContain("明天");
     expect(formatNextReviewDue("2026-11-26T10:00:00Z", now)).toContain("4 天后");
+  });
+
+  it("displays recorded classroom and review answers in the mistake book", () => {
+    const options = [{ key: "A", text: "一条边" }, { key: "B", text: "两条边" }];
+    const cases = [
+      { id: "classroom", type: "choice", options, detail: { value: "B" }, text: "B. 两条边" },
+      { id: "legacy", type: "choice", options: { A: "一条边" }, detail: { answer: "A" }, text: "A. 一条边" },
+      { id: "multi", type: "multi", options, detail: { value: ["B", "A"] }, text: "B. 两条边；A. 一条边" },
+      { id: "text", type: "short", detail: { value: "忽略了平行条件" }, text: "忽略了平行条件" },
+      { id: "zero", type: "numeric", detail: { value: 0 }, text: "0" },
+      { id: "unknown", type: "choice", options, detail: {}, text: t.review.unknown },
+      { id: "skipped", type: "choice", options, verdict: "dont_know", detail: { value: "B" }, text: t.review.unknown },
+      { id: "revealed", type: "choice", options, verdict: "revealed", detail: { value: "A" }, text: t.review.unknown },
+    ];
+    const cards: reviewApi.MistakeCard[] = cases.map(({ id, type, options, detail, verdict }) => ({
+      id, kind: "item", kp_id: null, kp_name: null, front: id, due_at: "2026-11-30T15:00:00Z",
+      item: { type, stem: id, options },
+      original_mistake: { verdict: verdict ?? "incorrect", detail, created_at: "2026-11-28T15:00:00Z" },
+    }));
+
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(settingsKey, { default_character_id: null });
+    client.setQueryData(charactersKey, []);
+    client.setQueryData(reviewApi.reviewKey("course", null), { cards: [] });
+    client.setQueryData(reviewApi.mistakesKey("course", "", "", false), { cards });
+    renderNode(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/courses/course/review"]}>
+          <Routes>
+            <Route path="/courses/:courseId/review" element={<Review embedded />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const articles = Array.from(container.querySelectorAll('[data-testid="mistake-item"]'));
+    expect(articles).toHaveLength(cases.length);
+    for (const [index, { text }] of cases.entries()) {
+      expect(articles[index]?.textContent).toContain(`${t.review.original}：${text}`);
+    }
   });
 
   it("I14: ReviewCardRunner pauses in feedback state until explicit Next click", async () => {

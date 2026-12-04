@@ -4,6 +4,7 @@ import asyncio
 import inspect
 import json
 import logging
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import aclosing
 from typing import Any
@@ -26,8 +27,28 @@ from app.teaching.speech_text import clean_speech
 from app.teaching.validators import answer_leaks, build_forbidden, validate_board
 
 _BUDGET = {"slow": 90, "normal": 140, "fast": 200}
+_SPEECH_WORD = re.compile(r"[A-Za-z0-9]+(?:['’.-][A-Za-z0-9]+)*[.,!?;:]?")
+
+
+def _next_speech_clause(text: str, remaining: int) -> tuple[str, str]:
+    """Respect the beat budget and avoid splitting a word that fits a fresh clause."""
+    width = 45
+    end = min(width, remaining, len(text))
+    if end < len(text):
+        for word in _SPEECH_WORD.finditer(text):
+            if word.start() >= end:
+                break
+            if end < word.end():
+                if word.start() or len(word.group()) <= width:
+                    end = word.start()
+                break
+    return text[:end].rstrip(), text[end:].lstrip()
+
+
 _PRIVATE = {"HINT", "FEEDBACK_CORRECT", "FEEDBACK_PARTIAL", "SHOW_SOLUTION", "PROBE"}
-_PROTECTED = {"HINT", "FEEDBACK_PARTIAL", "PROBE", "NUDGE", "RESUME", "CLARIFY"}
+# PROBE fires only after the learner already selected the correct objective choice,
+# so blocking the already-chosen option text causes false-positive retries and full-beat buffering.
+_PROTECTED = {"HINT", "FEEDBACK_PARTIAL", "NUDGE", "RESUME", "CLARIFY"}
 _ITEM_INTRO = {"CHECK", "PRACTICE_ITEM", "VERIFY_SKIP"}
 _TEACH_MOVES = {"EXPLAIN", "EXAMPLE", "REEXPLAIN", "REPEAT", "SHOW_SOLUTION", "BACKFILL", "ANSWER_QUESTION"}
 _ASKING_MOVES = {"PREDICT", "PROBE", "HINT", "FEEDBACK_PARTIAL", "STUDENT_SUMMARY", "CLARIFY", "NUDGE", "CALL_NAME", "MICRO_RECAP"}
@@ -98,11 +119,23 @@ _INSTRUCTIONS = {
     "EXAMPLE": "Walk through the supplied verified example step by step without adding another example.",
     "REEXPLAIN": "Switch cleanly to the selected new approach and break the keypoint into smaller, clearer steps.",
     "REPEAT": "Walk through the current explanation again more slowly, pointing back to existing board lines.",
-    "HINT": "Help the learner spot a next step. Never reveal the answer, solution, or confirming option.",
-    "FEEDBACK_CORRECT": "Name which exact step of the learner's reasoning was right using the verified item.",
+    "HINT": (
+        "Use the graded current_submission to target a single next step. Base feedback on the submitted "
+        "value and the given gap. Do not assume why the learner chose it. Never reveal the answer, "
+        "solution, or confirming option, and do not quote or spotlight a single stem phrase that uniquely "
+        "matches the correct option; point only to the question's criterion or what to compare across options."
+    ),
+    "FEEDBACK_CORRECT": (
+        "Refer to the learner's actual answer and the verified item. Credit reasoning only when the learner "
+        "expressed it. If they corrected an answer after a hint, identify what changed and the condition "
+        "that makes the correction work. Leave any upcoming independent check for the director."
+    ),
     "FEEDBACK_PARTIAL": "Affirm the part that was right, then invite the learner to fill one specific gap.",
     "SHOW_SOLUTION": "Walk through the supplied verified solution in order without changing numbers or conclusions.",
-    "PROBE": "Invite the learner's reasoning naturally without revealing the expected reasoning.",
+    "PROBE": (
+        "Ask a concrete question about the reasoning behind the submitted choice, tied to one "
+        "condition or step in the verified item. Do not reveal the expected reasoning or answer."
+    ),
     "BACKFILL": "Review the supplied prerequisite outline clearly. Do not create questions or solutions.",
     "ANSWER_QUESTION": (
         "Answer the learner's question using the supplied excerpts and question_sources. "
@@ -129,9 +162,15 @@ _INSTRUCTIONS = {
     "BREAK": "Empathize with the effort and acknowledge the break options warmly.",
     "WRAP": (
         "Sum up only what happened, note what still needs practice from the lesson record, "
+        "do not infer first-attempt accuracy or mastery from the final item status, "
         "and close with a brief encouraging preview hook for the next lesson if supplied."
     ),
-    **dict.fromkeys(_ITEM_INTRO, "Say one natural transition sentence only. Do not say the question or options."),
+    **dict.fromkeys(
+        _ITEM_INTRO,
+        "Say one brief transition into the next activity. If mentioning an activity, use the next_question "
+        "data as the sole reference. Leave names, dates, locations, and other case details to the question "
+        "itself. The application reads the actual question. Do not repeat the question, options, or answers.",
+    ),
 }
 _DEBRIEF_INSTRUCTIONS = {
     "SHOW_SOLUTION": "Explain the supplied verified solution in order.",
@@ -450,6 +489,11 @@ class Realizer:
         data = data_block("lesson", json.dumps(context, ensure_ascii=False))
         if item and move in _PRIVATE:
             data += "\n" + data_block("item_private", json.dumps(item, ensure_ascii=False))
+        if item and move in _ITEM_INTRO and not is_debrief:
+            data += "\n" + data_block("next_question", json.dumps({
+                "stem": item.get("stem_spoken") or item["stem"],
+                "type": item["type"],
+            }, ensure_ascii=False))
 
         persona_block = (
             data_block("tutor_persona", json.dumps(persona_payload, ensure_ascii=False)) + "\n"
@@ -484,6 +528,27 @@ class Realizer:
                     "When directly relevant to this step, weave one brief, organic callback to the learner's "
                     "memory_facts or recent_mistakes without reciting raw profile fields."
                 )
+            move_data = context.get("move_data") if isinstance(context.get("move_data"), Mapping) else {}
+            if move == "REEXPLAIN" and isinstance(context.get("selected_step"), Mapping):
+                instruction_parts.append(
+                    "Anchor your explanation strictly on selected_step (the exact board line the learner pointed to). "
+                    "Explain why that step holds using the newly selected approach (different from earlier), address "
+                    "student_question directly if supplied, and invite the learner to supply the next step without "
+                    "revealing answers or later derivation steps."
+                )
+            elif move == "EXPLAIN" and isinstance(move_data.get("student_next_step"), str) and move_data["student_next_step"].strip():
+                instruction_parts.append(
+                    "Evaluate the learner's student_next_step against selected_step and the supplied sources. "
+                    "Respond directly to what the learner actually wrote, confirming valid reasoning or gently "
+                    "correcting any specific gap without revealing protected answers or inventing new exercises."
+                )
+            if context.get("student_plot_state") and move in {
+                "EXPLAIN", "PREDICT", "REEXPLAIN", "CHECK", "FEEDBACK_CORRECT", "FEEDBACK_PARTIAL", "PROBE",
+            }:
+                instruction_parts.append(
+                    "Ground any graph discussion or follow-up question in the learner's actual current parameter "
+                    "values from student_plot_state, highlighting any adjusted_params explicitly."
+                )
             recent_action = learner_payload.get("recent_avatar_action") or context.get("recent_avatar_action")
             if isinstance(recent_action, str) and recent_action in _AVATAR_BRIDGE:
                 instruction_parts.append(_AVATAR_BRIDGE[recent_action])
@@ -493,7 +558,9 @@ class Realizer:
         choreo = "" if is_debrief else "\n" + _choreography_guide(move, ask_after=bool(decision.ask))
 
         system = render_prompt(self.prompt_dir, "live/system", {})
-        protected = item is not None and move in _PROTECTED
+        protected = item is not None and not is_debrief and (
+            move in _PROTECTED or (move in {"REEXPLAIN", "EXPLAIN"} and bool(context.get("protect_parked_item")))
+        )
         recent_action_str = (
             str(context.get("recent_avatar_action"))
             if isinstance(context.get("recent_avatar_action"), str)
@@ -588,34 +655,35 @@ class Realizer:
 
             for event in events:
                 if event.type == "say":
-                    text = clean_speech(event.data["text"])[:45].rstrip()
-                    if not text:
+                    text = clean_speech(event.data["text"])
+                    if budget_exhausted or not text:
                         continue
-                    if spoken + len(text) > budget:
-                        spoken = budget
-                        budget_exhausted = True
-                        continue
-                    if auto_cue and not has_gesture_since_last_say:
-                        spec = (
-                            _opening_cue_spec(move, saw_board=saw_board_in_beat, recent_action=recent_action)
-                            if say_count == 0
-                            else _followup_cue_spec(
-                                move,
-                                say_index=say_count,
-                                ask_after=ask_after,
-                                has_board=bool(blocks),
-                                last_gesture=last_gesture,
-                            )
-                        )
-                        synthesized = normalize_cue_data(spec)
-                        if synthesized is not None:
-                            last_gesture = synthesized.get("gesture")
-                            yield LspEvent("cue", synthesized)
-                    spoken += len(text)
-                    say_count += 1
-                    has_gesture_since_last_say = False
                     emotion = normalize_emotion(event.data.get("emotion"), default="neutral")
-                    yield LspEvent("say", {"text": text, "emotion": emotion if emotion in _EMOTIONS else "neutral"})
+                    while text:
+                        phrase, text = _next_speech_clause(text, budget - spoken)
+                        if not phrase:
+                            budget_exhausted = True
+                            break
+                        if auto_cue and not has_gesture_since_last_say:
+                            spec = (
+                                _opening_cue_spec(move, saw_board=saw_board_in_beat, recent_action=recent_action)
+                                if say_count == 0
+                                else _followup_cue_spec(
+                                    move,
+                                    say_index=say_count,
+                                    ask_after=ask_after,
+                                    has_board=bool(blocks),
+                                    last_gesture=last_gesture,
+                                )
+                            )
+                            synthesized = normalize_cue_data(spec)
+                            if synthesized is not None:
+                                last_gesture = synthesized.get("gesture")
+                                yield LspEvent("cue", synthesized)
+                        spoken += len(phrase)
+                        say_count += 1
+                        has_gesture_since_last_say = False
+                        yield LspEvent("say", {"text": phrase, "emotion": emotion if emotion in _EMOTIONS else "neutral"})
                 elif event.type == "cue":
                     if event.data.get("_invalid"):
                         invalid_ops += 1

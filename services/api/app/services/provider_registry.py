@@ -16,6 +16,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.llm.presets import Role, RoleAssignment, get_preset
+from app.llm.tagged_grammar import LOCAL_TAGGED_OUTPUT_PARAM
 from app.models.domain import ModelAssignment, ProviderCapability, ProviderConnection
 from app.providers.base import LLMProvider, LLMRequest, Message, ProviderAdapter
 from app.providers.errors import (
@@ -29,6 +30,8 @@ from app.providers.factory import (
     ELEVENLABS_DEFAULT_BASE_URL,
     GEMINI_DEFAULT_BASE_URL,
     build_provider_adapter,
+    provider_runs_locally,
+    validate_offline_provider,
 )
 from app.providers.url_policy import is_local_endpoint, validate as validate_url
 from app.services.repository import SQLiteRepository
@@ -93,20 +96,20 @@ class RoleTestResult(BaseModel):
     message: str | None = None
 
 
-def _read_roles(conn: sqlite3.Connection) -> dict[Role, RoleAssignment]:
-    row = conn.execute("SELECT value_json FROM app_settings WHERE key = 'model_roles'").fetchone()
+def _read_roles(conn: sqlite3.Connection, key: str) -> dict[Role, RoleAssignment]:
+    row = conn.execute("SELECT value_json FROM app_settings WHERE key = ?", (key,)).fetchone()
     return _ROLE_MAP.validate_json(row[0]) if row else {}
 
 
-def _write_roles(conn: sqlite3.Connection, roles: dict[Role, RoleAssignment]) -> None:
+def _write_roles(conn: sqlite3.Connection, key: str, roles: dict[Role, RoleAssignment]) -> None:
     conn.execute(
         """
         INSERT INTO app_settings (key, value_json, updated_at)
-        VALUES ('model_roles', ?, ?)
+        VALUES (?, ?, ?)
         ON CONFLICT(key) DO UPDATE
         SET value_json = excluded.value_json, updated_at = excluded.updated_at
         """,
-        (_ROLE_MAP.dump_json(roles).decode(), datetime.now(timezone.utc).isoformat()),
+        (key, _ROLE_MAP.dump_json(roles).decode(), datetime.now(timezone.utc).isoformat()),
     )
 
 
@@ -142,9 +145,11 @@ def _probe_timeout_s(params: dict[str, object], *, default: float = 12.0) -> flo
 
 
 class ProviderRegistryService:
-    def __init__(self, repository: SQLiteRepository, vault: VaultService) -> None:
+    def __init__(self, repository: SQLiteRepository, vault: VaultService, *, offline: bool = False) -> None:
         self.repository = repository
         self.vault = vault
+        self.offline = offline
+        self._role_key = "offline_model_roles" if offline else "model_roles"
         self._write_lock = threading.RLock()
 
     async def aclose(self) -> None:
@@ -154,7 +159,13 @@ class ProviderRegistryService:
         """Adapters do not retain clients between requests."""
 
     def list_connections(self) -> list[dict]:
-        return [connection.model_dump() for connection in self.repository.list_provider_connections()]
+        connections = self.repository.list_provider_connections()
+        if self.offline:
+            connections = [
+                connection for connection in connections
+                if provider_runs_locally(connection.provider, connection.base_url)
+            ]
+        return [connection.model_dump() for connection in connections]
 
     def get_connection(self, connection_id: str) -> dict | None:
         connection = self.repository.get_provider_connection(connection_id)
@@ -183,6 +194,8 @@ class ProviderRegistryService:
         if not label or not label.strip():
             raise CodedValueError("provider_label_required", "Enter a name for the connection.")
         base_url = _base_url(base_url, provider)
+        if self.offline:
+            validate_offline_provider(provider, base_url)
         api_key = api_key.strip()
         if _requires_key(provider, base_url) and not api_key:
             raise CodedValueError("provider_api_key_required", "Enter an API key for this connection.")
@@ -204,13 +217,13 @@ class ProviderRegistryService:
                 if preset is not None:
                     with self.repository.connection() as conn:
                         conn.execute("BEGIN IMMEDIATE")
-                        roles = _read_roles(conn)
+                        roles = _read_roles(conn, self._role_key)
                         for role, model in preset.models.items():
                             if model and role not in roles:
                                 roles[role] = RoleAssignment(
                                     connection_id=connection.id, model=model, params=preset.params.get(role, {}),
                                 )
-                        _write_roles(conn, roles)
+                        _write_roles(conn, self._role_key, roles)
             except Exception:
                 if saved:
                     self.repository.delete_provider_connection(connection.id)
@@ -236,6 +249,8 @@ class ProviderRegistryService:
                 fields["label"] = label.strip()
             if not isinstance(base_url, _Unset):
                 fields["base_url"] = _base_url(base_url, existing.provider)
+            if self.offline:
+                validate_offline_provider(existing.provider, fields.get("base_url", existing.base_url))
             old_secret = None
             if "base_url" in fields and api_key is None and _requires_key(existing.provider, fields["base_url"]):
                 if not self.vault.get_provider_secret(connection_id):
@@ -269,11 +284,14 @@ class ProviderRegistryService:
             try:
                 with self.repository.connection() as conn:
                     conn.execute("BEGIN IMMEDIATE")
-                    roles = _read_roles(conn)
-                    _write_roles(conn, {
-                        role: assignment for role, assignment in roles.items()
-                        if assignment.connection_id != connection_id
-                    })
+                    for key in ("model_roles", "offline_model_roles"):
+                        roles = _read_roles(conn, key)
+                        remaining = {
+                            role: assignment for role, assignment in roles.items()
+                            if assignment.connection_id != connection_id
+                        }
+                        if remaining != roles:
+                            _write_roles(conn, key, remaining)
                     conn.execute("DELETE FROM provider_connections WHERE id = ?", (connection_id,))
             except Exception:
                 if secret is not None:
@@ -283,16 +301,18 @@ class ProviderRegistryService:
 
     def get_roles(self) -> dict[Role, RoleAssignment]:
         with self.repository.connection() as conn:
-            return _read_roles(conn)
+            return _read_roles(conn, self._role_key)
 
     def set_roles(self, roles: dict[Role, RoleAssignment]) -> dict[Role, RoleAssignment]:
         roles = _ROLE_MAP.validate_python(roles)
         with self._write_lock:
             for role, assignment in roles.items():
                 connection = self._require_connection(assignment.connection_id)
+                if self.offline:
+                    validate_offline_provider(connection.provider, connection.base_url)
                 self._ensure_capability(connection, _ROLE_CAPABILITIES[role])
             with self.repository.connection() as conn:
-                _write_roles(conn, roles)
+                _write_roles(conn, self._role_key, roles)
         return roles
 
     def resolve_role(self, role: Role) -> ResolvedRole:
@@ -328,32 +348,57 @@ class ProviderRegistryService:
         if not selected:
             raise MissingRoleError(provider="connection", public_detail="Assign a model role before testing.")
 
-        async def probe(role: Role, assignment: RoleAssignment) -> RoleTestResult:
-            started = monotonic()
-            outer_timeout = max(20.0, _probe_timeout_s(assignment.params, default=12.0) + 8.0)
-            try:
-                async with asyncio.timeout(outer_timeout):
-                    adapter = await asyncio.to_thread(self._build_adapter, connection)
-                    message = await _probe_role(adapter, role, assignment)
-            except ProviderError as error:
-                return RoleTestResult(
-                    role=role, ok=False, latency_ms=round((monotonic() - started) * 1000),
-                    code=provider_error_code(error), message=error.public_detail,
-                )
-            except TimeoutError:
-                return RoleTestResult(
-                    role=role, ok=False, latency_ms=round((monotonic() - started) * 1000),
-                    code="provider_timeout", message="The connection test timed out.",
-                )
-            return RoleTestResult(
-                role=role,
-                ok=True,
-                latency_ms=round((monotonic() - started) * 1000),
-                code="stt_verified_silent" if message else "ok",
-                message=message,
-            )
+        return await asyncio.gather(*(self._test_role(connection, role, binding) for role, binding in selected))
 
-        return await asyncio.gather(*(probe(role, binding) for role, binding in selected))
+    async def test_runtime_models(self) -> list[RoleTestResult]:
+        results = []
+        roles: tuple[Role, ...] = ("live", "analysis", "checker", "vision", "embedding", "stt")
+        for role in roles:
+            if role == "stt" and self.offline:
+                continue
+            try:
+                selected = await asyncio.to_thread(self.resolve_role, role)
+            except ProviderError as error:
+                results.append(RoleTestResult(
+                    role=role, ok=False, latency_ms=0, code=provider_error_code(error),
+                    message=error.public_detail,
+                ))
+                continue
+            if selected.using_analysis_fallback:
+                results.append(RoleTestResult(
+                    role=role, ok=False, latency_ms=0, code="analysis_fallback",
+                    message="Choose a separate model for independent checking.",
+                ))
+                continue
+            results.append(await self._test_role(selected.connection, role, selected.assignment))
+        return results
+
+    async def _test_role(
+        self, connection: ProviderConnection, role: Role, assignment: RoleAssignment,
+    ) -> RoleTestResult:
+        started = monotonic()
+        outer_timeout = max(20.0, _probe_timeout_s(assignment.params, default=12.0) + 8.0)
+        try:
+            async with asyncio.timeout(outer_timeout):
+                adapter = await asyncio.to_thread(self._build_adapter, connection)
+                message = await _probe_role(adapter, role, assignment)
+        except ProviderError as error:
+            return RoleTestResult(
+                role=role, ok=False, latency_ms=round((monotonic() - started) * 1000),
+                code=provider_error_code(error), message=error.public_detail,
+            )
+        except TimeoutError:
+            return RoleTestResult(
+                role=role, ok=False, latency_ms=round((monotonic() - started) * 1000),
+                code="provider_timeout", message="The connection test timed out.",
+            )
+        return RoleTestResult(
+            role=role,
+            ok=True,
+            latency_ms=round((monotonic() - started) * 1000),
+            code="stt_verified_silent" if message else "ok",
+            message=message,
+        )
 
     async def preview_speech(
         self, connection_id: str, *, model: str, text: str, voice_id: str, speaking_rate: float,
@@ -406,8 +451,10 @@ class ProviderRegistryService:
         ), None)
 
     def _build_adapter(self, connection: ProviderConnection) -> ProviderAdapter:
+        if self.offline:
+            validate_offline_provider(connection.provider, connection.base_url)
         secret = None if connection.provider in _NO_KEY_PROVIDERS else self.vault.get_provider_secret(connection.id)
-        return build_provider_adapter(connection, api_key=secret)
+        return build_provider_adapter(connection, api_key=secret, offline=self.offline)
 
     def _require_connection(self, connection_id: str) -> ProviderConnection:
         connection = self.repository.get_provider_connection(connection_id)
@@ -491,6 +538,7 @@ async def _probe_role(adapter: ProviderAdapter, role: Role, assignment: RoleAssi
         controlled = {
             "max_tokens", "probe_max_tokens", "probe_timeout_s",
             "temperature", "timeout_s", "json_object", "stop",
+            LOCAL_TAGGED_OUTPUT_PARAM,
         }
         try:
             request = LLMRequest(

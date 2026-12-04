@@ -21,6 +21,17 @@ _RUBRIC = {"explain", "steps", "proof", "essay"}
 
 def canonical_item_type(kind: str) -> str:
     return {"short_answer": "short", "blank": "short", "proof": "steps", "essay": "explain"}.get(kind, kind)
+
+
+def canonical_item_difficulty(value: object) -> int:
+    if isinstance(value, str):
+        token = unicodedata.normalize("NFKC", value).strip().casefold()
+        value = {"1": 1, "2": 2, "3": 3, "easy": 1, "medium": 2, "hard": 3}.get(token)
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value in (1, 2, 3):
+        return int(value)
+    return 1
+
+
 _INTENTS = {
     "answer", "question", "confusion", "request_example", "request_hint", "request_answer",
     "request_repeat", "request_slower", "request_faster", "request_style", "request_break",
@@ -168,6 +179,21 @@ def _unclear(issue: str) -> dict:
     return {"intent": "unclear", "verdict": "na", "reason": "na", "value": None, "issue": issue}
 
 
+_EVIDENCE_STRIP = re.compile(r"[\s,，.。!！?？;；:：、\"'“”‘’「」『』()（）【】\[\]《》<>·—\-]+")
+
+
+def _evidence_matches_student(evidence: str, student_text: str) -> bool:
+    if not evidence:
+        return False
+    if evidence in student_text:
+        return True
+    cleaned_ev = _EVIDENCE_STRIP.sub("", unicodedata.normalize("NFKC", evidence)).casefold()
+    if len(cleaned_ev) < 2:
+        return False
+    cleaned_st = _EVIDENCE_STRIP.sub("", unicodedata.normalize("NFKC", student_text)).casefold()
+    return cleaned_ev in cleaned_st
+
+
 def _parse(
     raw: str, student_text: str, item: Mapping[str, Any] | None, points: list[dict], *, probe: bool,
 ) -> dict:
@@ -195,7 +221,7 @@ def _parse(
     evidence = fields.get("evidence", "")
     if probe:
         reason = fields.get("reason", "none")
-        if reason not in {"sound", "unsound", "none"} or (reason != "none" and (not evidence or evidence not in student_text)):
+        if reason not in {"sound", "unsound", "none"} or (reason != "none" and not _evidence_matches_student(evidence, student_text)):
             raise ValueError("A reason judgment must cite the student.")
         return {**result, "reason": reason, "evidence": evidence, "judged_by": "model"}
     if item is not None and item.get("type") in _OBJECTIVE:
@@ -206,7 +232,7 @@ def _parse(
     if not points:
         return result
 
-    if not evidence or evidence not in student_text:
+    if not _evidence_matches_student(evidence, student_text):
         raise ValueError("A rubric judgment must cite the student.")
     hits_text = fields.get("hits", "")
     if hits_text and not re.fullmatch(r"[0-9]{1,4}(?:\s*[,，]\s*[0-9]{1,4})*", hits_text):

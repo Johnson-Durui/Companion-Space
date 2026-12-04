@@ -14,6 +14,7 @@ export interface ClassroomBoardBlockProps {
   compact?: boolean;
   onZoom?: (block: Block) => void;
   onSaveToNote?: (block: Block) => void;
+  onSavePlotParam?: (name: string, value: number) => void;
 }
 
 export function BoardBlock({
@@ -28,6 +29,7 @@ export function BoardBlock({
   compact,
   onZoom,
   onSaveToNote,
+  onSavePlotParam,
 }: ClassroomBoardBlockProps) {
   return (
     <SharedBoardBlock
@@ -42,6 +44,7 @@ export function BoardBlock({
       compact={compact}
       onZoom={onZoom}
       onSaveToNote={onSaveToNote}
+      onSavePlotParam={onSavePlotParam}
       labels={{
         locate: t.classroom.locate,
         renderError: t.classroom.boardRenderError,
@@ -55,6 +58,7 @@ export function BoardBlock({
         plotReset: t.classroom.boardPlotReset,
         plotPlay: t.classroom.boardPlotPlay,
         plotPause: t.classroom.boardPlotPause,
+        plotSaveParam: t.classroom.boardPlotSaveParam,
       }}
     />
   );

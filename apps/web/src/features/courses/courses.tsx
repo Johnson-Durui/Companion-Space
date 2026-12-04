@@ -20,6 +20,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Select,
   Settings,
   Sparkles,
   TextInput,
@@ -29,14 +30,18 @@ import {
   toast,
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
+import { listTracks, trackKeys } from "../analysis/api";
 import { resolveCharacterStill } from "../characters/video-config";
+import { newDraftId } from "../onboarding/first-course-draft";
 import { tutorLine } from "../tutors/use-active-tutor";
 import {
   courseKeys,
   createCourse,
+  createRepresentativeCourse,
   deleteCourse,
   listCourseDashboard,
   listCourses,
+  listRepresentativeLessons,
   updateCourse,
 } from "./api";
 import { resolveCoursePrimaryAction } from "./journey-helpers";
@@ -55,6 +60,14 @@ export default function Courses() {
   const [createOpen, setCreateOpen] = useState(searchParams.get("new") === "1");
   const [newName, setNewName] = useState("");
   const [newGoal, setNewGoal] = useState("");
+  const [representativeDraft, setRepresentativeDraft] = useState<string | null>(null);
+  const [representativeTrack, setRepresentativeTrack] = useState("");
+  const representativeLessons = useQuery({
+    queryKey: ["representative-lessons"],
+    queryFn: listRepresentativeLessons,
+    enabled: representativeDraft !== null,
+  });
+  const tracks = useQuery({ queryKey: trackKeys.all, queryFn: listTracks, enabled: representativeDraft !== null });
 
   const [renameTarget, setRenameTarget] = useState<Course | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -76,6 +89,22 @@ export default function Courses() {
       navigate(`/courses/${course.id}/setup`);
     },
   });
+
+  const createRepresentative = useMutation({
+    mutationFn: ({ trackId, draftId }: { trackId: string; draftId: string }) =>
+      createRepresentativeCourse(trackId, draftId),
+    onSuccess: (course) => {
+      setRepresentativeDraft(null);
+      void queryClient.invalidateQueries({ queryKey: courseKeys.all });
+      navigate(`/courses/${course.id}/setup?step=materials`);
+    },
+  });
+
+  const representativeOptions = representativeLessons.data?.map((lesson) => ({
+    value: lesson.track_id,
+    label: [tracks.data?.find((track) => track.id === lesson.track_id)?.name, lesson.title].filter(Boolean).join(" · "),
+  })) ?? [];
+  const selectedRepresentativeTrack = representativeTrack || representativeOptions[0]?.value || "";
 
   const rename = useMutation({
     mutationFn: ({ id, name, goal }: { id: string; name: string; goal?: string }) =>
@@ -160,14 +189,28 @@ export default function Courses() {
             <h1 className="text-headline font-semibold text-fg-primary">{t.courses.heading}</h1>
             <p className="text-ui text-fg-secondary">{t.courses.lead}</p>
           </div>
-          <Button
-            variant="primary"
-            leftIcon={<Plus size={16} aria-hidden="true" />}
-            onClick={openCreateDialog}
-            className="min-h-11 w-full sm:w-auto"
-          >
-            {t.courses.new}
-          </Button>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Button
+              variant="secondary"
+              leftIcon={<BookOpen size={16} aria-hidden="true" />}
+              onClick={() => {
+                createRepresentative.reset();
+                setRepresentativeTrack("");
+                setRepresentativeDraft(newDraftId());
+              }}
+              className="min-h-11"
+            >
+              {t.courses.representativeOpen}
+            </Button>
+            <Button
+              variant="primary"
+              leftIcon={<Plus size={16} aria-hidden="true" />}
+              onClick={openCreateDialog}
+              className="min-h-11"
+            >
+              {t.courses.new}
+            </Button>
+          </div>
         </div>
       </section>
 
@@ -384,6 +427,51 @@ export default function Courses() {
           })}
         </ul>
       ) : null}
+
+      <Dialog
+        open={representativeDraft !== null}
+        onOpenChange={(open) => {
+          if (!open && !createRepresentative.isPending) setRepresentativeDraft(null);
+        }}
+        title={t.courses.representativeOpen}
+        size="md"
+      >
+        <div className="grid gap-4">
+          <p className="text-ui text-fg-secondary">{t.courses.representativeHint}</p>
+          {representativeLessons.isPending ? <Loading /> : null}
+          {representativeLessons.isError ? (
+            <Problem error={representativeLessons.error} onRetry={() => void representativeLessons.refetch()} />
+          ) : null}
+          {representativeLessons.isSuccess && !representativeOptions.length ? (
+            <p role="status" className="text-ui text-fg-secondary">{t.courses.representativeMissing}</p>
+          ) : null}
+          {representativeOptions.length ? (
+            <Field label={t.courses.representativeSelect}>
+              <Select
+                options={representativeOptions}
+                value={selectedRepresentativeTrack}
+                onValueChange={setRepresentativeTrack}
+                disabled={createRepresentative.isPending}
+              />
+            </Field>
+          ) : null}
+          {createRepresentative.isError ? <Problem error={createRepresentative.error} /> : null}
+          <div className="flex justify-end">
+            <Button
+              variant="primary"
+              disabled={!selectedRepresentativeTrack}
+              pending={createRepresentative.isPending}
+              onClick={() => {
+                if (representativeDraft && selectedRepresentativeTrack) {
+                  createRepresentative.mutate({ trackId: selectedRepresentativeTrack, draftId: representativeDraft });
+                }
+              }}
+            >
+              {t.courses.representativeCreate}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       {/* New Course Dialog */}
       <Dialog open={createOpen} onOpenChange={closeCreateDialog} title={t.courses.new} size="md">

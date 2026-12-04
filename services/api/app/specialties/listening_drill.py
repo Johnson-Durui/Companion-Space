@@ -91,6 +91,7 @@ def create_listening_drill(
     sentences: list[str | dict[str, Any]] | None = None,
     audio_material_id: str | None = None,
     track_id: str | None = None,
+    source_audio_url: str | None = None,
 ) -> dict[str, Any]:
     """Create a listening drill bound to imported course audio material (source='material')."""
     _, pack, resolved_track_id, _ = resolve_course_track(
@@ -162,6 +163,8 @@ def create_listening_drill(
             "dictation_results": {},
             "shadowing_results": {},
         }
+        if source_audio_url:
+            progress["source_audio_url"] = source_audio_url
 
         conn.execute(
             """INSERT INTO listening_drills (
@@ -305,12 +308,14 @@ def list_listening_drills(
     space_id: str,
     *,
     limit: int = 30,
+    drill_id: str | None = None,
 ) -> list[dict[str, Any]]:
     with repository.connection() as conn:
         require_course(conn, space_id)
         rows = conn.execute(
             """SELECT * FROM listening_drills
-               WHERE space_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?""",
-            (space_id, max(1, min(limit, 100))),
+               WHERE space_id = ? AND (? IS NULL OR id = ?)
+               ORDER BY updated_at DESC, id DESC LIMIT ?""",
+            (space_id, drill_id, drill_id, max(1, min(limit, 100))),
         ).fetchall()
     return [_hydrate_drill(row) for row in rows]

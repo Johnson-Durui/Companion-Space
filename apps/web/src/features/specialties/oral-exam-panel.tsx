@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
 import {
   AlertTriangle,
   Badge,
@@ -22,8 +23,11 @@ import {
   startOralExam,
   submitOralExamTurn,
   type OralExamSession,
+  type SpecialtyFollowup,
 } from "./api";
+import { FollowupSaveError, ScheduleFollowupButton, useCompleteFollowup } from "./followup-card";
 import { formatCountdownSeconds, type TrackOralPartConfig } from "./specialties-helpers";
+import { useOralRecording } from "./use-oral-recording";
 
 const copy = t.specialties.oralExam;
 
@@ -31,14 +35,17 @@ export interface OralExamPanelProps {
   courseId: string;
   trackId?: string | null;
   configuredParts?: TrackOralPartConfig[] | null;
+  followup?: SpecialtyFollowup;
 }
 
 export function OralExamPanel({
   courseId,
   trackId,
   configuredParts,
+  followup,
 }: OralExamPanelProps) {
   const queries = useQueryClient();
+  const complete = useCompleteFollowup(followup);
   const [season, setSeason] = useState("");
   const [customPrompt, setCustomPrompt] = useState("");
   const [activeSession, setActiveSession] = useState<OralExamSession | null>(null);
@@ -47,19 +54,33 @@ export function OralExamPanel({
   const [remainingSec, setRemainingSec] = useState(0);
   const [autoStoppedNotice, setAutoStoppedNotice] = useState(false);
   const [transcriptDraft, setTranscriptDraft] = useState("");
+  const [confirmTranscript, setConfirmTranscript] = useState(false);
+  const phaseStartedAt = useRef(0);
+  const phaseEndsAt = useRef(0);
   const elapsedTalkRef = useRef(0);
+  const recording = useOralRecording(courseId, (text) => {
+    setTranscriptDraft(text);
+    setConfirmTranscript(true);
+  });
+  const recordingBusy = recording.state !== "idle";
 
   const sessionsQuery = useQuery({
     queryKey: specialtyKeys.oralExams(courseId),
     queryFn: () => listOralExamSessions(courseId),
-    enabled: Boolean(courseId),
+    enabled: Boolean(courseId) && !followup,
   });
 
-  const session = activeSession ?? sessionsQuery.data?.sessions[0] ?? null;
+  const session = activeSession ?? (followup ? null : sessionsQuery.data?.sessions[0]) ?? null;
   const currentPart = session?.parts[partIdx] ?? null;
 
   const startMutation = useMutation({
     mutationFn: () => {
+      if (followup) {
+        return startOralExam(courseId, {
+          repeat_of_session_id: followup.source_id,
+          repeat_part_id: followup.focus_key,
+        });
+      }
       const firstPartId = configuredParts?.[0]?.id ?? "p1";
       return startOralExam(courseId, {
         track_id: trackId ?? undefined,
@@ -68,13 +89,16 @@ export function OralExamPanel({
       });
     },
     onSuccess: (created) => {
+      recording.cancel();
       setActiveSession(created);
       setPartIdx(0);
       setPhase("idle");
       setRemainingSec(0);
       setAutoStoppedNotice(false);
       setTranscriptDraft("");
+      setConfirmTranscript(false);
       void queries.invalidateQueries({ queryKey: specialtyKeys.oralExams(courseId) });
+      if (followup && created.status === "completed") complete.mutate(created.id);
     },
   });
 
@@ -91,6 +115,8 @@ export function OralExamPanel({
     onSuccess: (updated) => {
       setActiveSession(updated);
       setTranscriptDraft("");
+      setConfirmTranscript(false);
+      setAutoStoppedNotice(false);
       void queries.invalidateQueries({ queryKey: specialtyKeys.oralExams(courseId) });
     },
   });
@@ -104,61 +130,62 @@ export function OralExamPanel({
       setActiveSession(finished);
       setPhase("idle");
       void queries.invalidateQueries({ queryKey: specialtyKeys.oralExams(courseId) });
+      if (followup) complete.mutate(finished.id);
     },
   });
 
   useEffect(() => {
     if (phase === "idle" || !currentPart) return;
-    const delayMs = remainingSec <= 0 ? 0 : 1000;
-    const timer = window.setTimeout(() => {
-      if (remainingSec <= 1) {
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((phaseEndsAt.current - performance.now()) / 1000));
+      setRemainingSec(remaining);
+      if (remaining === 0) {
         if (phase === "prep") {
+          phaseStartedAt.current = performance.now();
+          phaseEndsAt.current = phaseStartedAt.current + currentPart.talk_s * 1000;
           setPhase("talk");
           setRemainingSec(currentPart.talk_s);
           elapsedTalkRef.current = 0;
+          recording.startTalk();
         } else {
-          // Auto-stop strictly on talk countdown expiry
           setPhase("idle");
-          setRemainingSec(0);
           setAutoStoppedNotice(true);
-          if (transcriptDraft.trim() && session && session.status === "active") {
-            turnMutation.mutate({
-              partId: currentPart.id,
-              text: transcriptDraft.trim(),
-              durationSec: currentPart.talk_s,
-              timedOut: true,
-            });
-          }
+          elapsedTalkRef.current = currentPart.talk_s;
+          if (recording.state === "recording") void recording.transcribe();
         }
-        return;
       }
-      if (phase === "talk") {
-        elapsedTalkRef.current += 1;
-      }
-      setRemainingSec((prev) => Math.max(0, prev - 1));
-    }, delayMs);
-    return () => window.clearTimeout(timer);
+    }, 150);
+    return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, remainingSec, currentPart?.id]);
+  }, [phase, currentPart?.id, recording.state]);
 
-  function startPartTimer() {
-    if (!currentPart) return;
+  async function startPartTimer(useMicrophone: boolean) {
+    if (!currentPart || recordingBusy) return;
     setAutoStoppedNotice(false);
     elapsedTalkRef.current = 0;
-    if (currentPart.prep_s > 0) {
-      setPhase("prep");
-      setRemainingSec(currentPart.prep_s);
-    } else {
-      setPhase("talk");
-      setRemainingSec(currentPart.talk_s);
-    }
+    if (useMicrophone && !(await recording.start(currentPart.prep_s === 0, currentPart.talk_s))) return;
+    if (useMicrophone) setConfirmTranscript(false);
+    const nextPhase = currentPart.prep_s > 0 ? "prep" : "talk";
+    const seconds = nextPhase === "prep" ? currentPart.prep_s : currentPart.talk_s;
+    phaseStartedAt.current = performance.now();
+    phaseEndsAt.current = phaseStartedAt.current + seconds * 1000;
+    setPhase(nextPhase);
+    setRemainingSec(seconds);
   }
 
   function stopPartTimer() {
+    if (phase === "talk") {
+      elapsedTalkRef.current = Math.round((performance.now() - phaseStartedAt.current) / 1000);
+      if (recording.state === "recording") void recording.transcribe();
+    } else {
+      recording.cancel();
+    }
     setPhase("idle");
   }
 
-  const estimate = session?.band_estimate ?? null;
+  const estimate = session?.band_estimate;
+  const usesTextDimensions = estimate?.basis.method === "transcript_dimensions_only";
+  const partAnswered = session?.transcripts.some((turn) => turn.part_id === currentPart?.id);
 
   return (
     <div className="grid gap-4" data-testid="oral-exam-panel">
@@ -180,14 +207,21 @@ export function OralExamPanel({
         </div>
 
         <p
-          data-pronunciation-note="rough_estimate"
+          data-pronunciation-note="not_assessed"
           className="flex items-start gap-2 rounded-md border border-warn bg-warn-soft/40 px-3 py-2 text-caption text-warn-text"
         >
           <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>{copy.pronunciationRoughNote}</span>
         </p>
 
-        <div className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
+        {followup ? (
+          !session ? (
+            <Button variant="primary" pending={startMutation.isPending} onClick={() => startMutation.mutate()}>
+              <Play size={14} aria-hidden="true" />
+              {copy.startRepeat}
+            </Button>
+          ) : null
+        ) : <div className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
           <Field label={copy.seasonPromptLabel}>
             <TextInput
               value={season}
@@ -196,7 +230,7 @@ export function OralExamPanel({
               aria-label={copy.seasonPromptLabel}
             />
           </Field>
-          <Field label={copy.seasonPromptLabel}>
+          <Field label={copy.customPromptLabel}>
             <TextInput
               value={customPrompt}
               onChange={(event) => setCustomPrompt(event.target.value)}
@@ -205,12 +239,13 @@ export function OralExamPanel({
           <Button
             variant="primary"
             pending={startMutation.isPending}
+            disabled={recordingBusy || phase !== "idle"}
             onClick={() => startMutation.mutate()}
           >
             <Play size={14} aria-hidden="true" />
             <span>{copy.startPartBtn}</span>
           </Button>
-        </div>
+        </div>}
 
         {startMutation.isError ? (
           <p role="alert" className="text-ui text-danger-text">
@@ -218,7 +253,11 @@ export function OralExamPanel({
           </p>
         ) : null}
 
-        {session && currentPart ? (
+        {complete.isError && session ? (
+          <FollowupSaveError retry={() => complete.mutate(session.id)} />
+        ) : null}
+
+        {session?.status === "active" && currentPart ? (
           <div className="grid gap-4 rounded-lg border border-line-default bg-surface-page p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -227,9 +266,12 @@ export function OralExamPanel({
                     key={part.id}
                     size="sm"
                     variant={idx === partIdx ? "primary" : "secondary"}
+                    disabled={recordingBusy || phase !== "idle" || turnMutation.isPending}
                     onClick={() => {
-                      setPhase("idle");
+                      recording.cancel();
                       setAutoStoppedNotice(false);
+                      setConfirmTranscript(false);
+                      setTranscriptDraft("");
                       setPartIdx(idx);
                     }}
                   >
@@ -248,10 +290,18 @@ export function OralExamPanel({
                   )}
                 </Badge>
                 {phase === "idle" ? (
-                  <Button size="sm" variant="primary" onClick={startPartTimer}>
-                    <Play size={13} aria-hidden="true" />
-                    <span>{copy.startPartBtn}</span>
-                  </Button>
+                  <>
+                    <Button
+                      size="sm" variant="primary" pending={recording.state === "starting"}
+                      disabled={recordingBusy || !currentPart.prompt_text} onClick={() => void startPartTimer(true)}
+                    >
+                      <Mic size={13} aria-hidden="true" />
+                      {copy.recordBtn}
+                    </Button>
+                    <Button size="sm" variant="secondary" disabled={recordingBusy} onClick={() => void startPartTimer(false)}>
+                      {copy.startPartBtn}
+                    </Button>
+                  </>
                 ) : (
                   <Button size="sm" variant="danger" onClick={stopPartTimer}>
                     <Square size={13} aria-hidden="true" />
@@ -274,6 +324,14 @@ export function OralExamPanel({
                   {currentPart.source_label ? <span>· {currentPart.source_label}</span> : null}
                 </div>
                 <p>{currentPart.prompt_text}</p>
+                {partAnswered && currentPart.follow_ups.length > 0 ? (
+                  <div className="mt-2">
+                    <p className="text-caption font-semibold">{copy.followups}</p>
+                    <ul className="list-disc pl-5">
+                      {currentPart.follow_ups.map((question, index) => <li key={index}>{question}</li>)}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -285,18 +343,37 @@ export function OralExamPanel({
                 aria-label={copy.transcriptLabel}
               />
             </Field>
+            <p role="status" className="text-caption text-fg-secondary">
+              {recording.state === "recording" ? copy.recording
+                : recording.state === "transcribing" ? copy.transcribing
+                  : confirmTranscript ? copy.transcribed : null}
+            </p>
+            {recording.error ? (
+              <div role="alert" className="flex flex-wrap items-center gap-2 text-caption text-danger-text">
+                {recording.error === "microphone" ? copy.micError
+                  : recording.error === "empty" ? copy.recordEmpty : copy.transcribeError}
+                {recording.error === "transcribe" ? (
+                  <>
+                    <Button size="sm" variant="secondary" onClick={() => void recording.transcribe()}>
+                      {copy.retryTranscript}
+                    </Button>
+                    <Link className="button quiet" to="/settings/voice">{copy.asrSettings}</Link>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
                 pending={turnMutation.isPending}
-                disabled={!transcriptDraft.trim() || session.status !== "active"}
+                disabled={!transcriptDraft.trim() || recordingBusy || phase !== "idle"}
                 onClick={() =>
                   turnMutation.mutate({
                     partId: currentPart.id,
                     text: transcriptDraft.trim(),
-                    durationSec: elapsedTalkRef.current || currentPart.talk_s,
-                    timedOut: false,
+                    durationSec: elapsedTalkRef.current,
+                    timedOut: autoStoppedNotice,
                   })
                 }
               >
@@ -304,32 +381,35 @@ export function OralExamPanel({
               </Button>
               <Button
                 variant="primary"
-                pending={finishMutation.isPending}
-                disabled={session.transcripts.length === 0 || session.status !== "active"}
+                pending={finishMutation.isPending || complete.isPending}
+                disabled={session.transcripts.length === 0 || phase !== "idle" || recordingBusy || turnMutation.isPending}
                 onClick={() => finishMutation.mutate()}
               >
                 <span>{copy.evaluateBtn}</span>
               </Button>
             </div>
+            {turnMutation.isError || finishMutation.isError ? (
+              <p role="alert" className="text-ui text-danger-text">{t.specialties.common.error}</p>
+            ) : null}
           </div>
         ) : null}
 
         {estimate ? (
           <div className="grid gap-4 border-t border-line-subtle pt-4" data-testid="oral-exam-estimate">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/30 bg-accent-soft/40 p-4">
-              <div className="flex flex-wrap items-center gap-2">
+              {usesTextDimensions ? <div className="flex flex-wrap items-center gap-2">
                 <strong className="text-headline font-semibold text-fg-primary">
                   {estimate.overall.low} – {estimate.overall.high} {estimate.overall.unit}
                 </strong>
                 <Badge tone="warn" data-estimate="true">
                   {t.specialties.estimateBadge}
                 </Badge>
-              </div>
+              </div> : null}
               <Badge tone="neutral">{estimate.basis.rubric_title}</Badge>
             </div>
 
             <div className="grid gap-2.5 sm:grid-cols-2">
-              {estimate.dimensions.map((dim) => (
+              {estimate.dimensions.filter((dim) => !dim.id.includes("pronunciation")).map((dim) => (
                 <div
                   key={dim.id}
                   className="grid gap-2 rounded-md border border-line-subtle bg-surface-page p-3.5"
@@ -382,6 +462,14 @@ export function OralExamPanel({
                 ))}
               </div>
             ) : null}
+            {!followup && session ? session.parts
+              .filter((part) => part.prompt_text && session.transcripts.some((turn) => turn.part_id === part.id))
+              .map((part) => (
+                <div key={`${session.id}:${part.id}`} className="grid gap-1">
+                  <span className="text-caption text-fg-secondary">{part.name}</span>
+                  <ScheduleFollowupButton courseId={courseId} kind="oral_exam" sourceId={session.id} focusKey={part.id} />
+                </div>
+              )) : null}
           </div>
         ) : null}
       </Card>

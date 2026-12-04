@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { LessonText } from "@companion-space/board";
 import { Problem } from "../../app/ui";
 import {
   ArrowRight,
@@ -19,6 +20,7 @@ import {
   type MasterySnapshot,
   type ReviewCard,
 } from "./api";
+import { ReviewCardContext, ReviewVariantBadge } from "./card-context";
 
 const copy = t.review;
 const viz = t.loopViz;
@@ -48,7 +50,7 @@ export function formatNextReviewDue(dueAt: string, now = new Date()): string {
   return viz.reviewNextDueDays.replace("{days}", String(days));
 }
 
-function cardOptions(card: ReviewCard) {
+export function cardOptions(card: ReviewCard) {
   const raw = card.item?.options;
   if (!raw) return [];
   return Array.isArray(raw) ? raw : Object.entries(raw).map(([key, text]) => ({ key, text }));
@@ -142,15 +144,19 @@ export function ReviewCardRunner({
 
   return (
     <div className="grid gap-4" data-testid="review-card-runner" data-state={outcome ? "feedback" : "answering"}>
-      {card.kp_name ? (
-        <div>
-          <Badge tone="neutral">{card.kp_name}</Badge>
+      {card.kp_name || card.is_variant ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {card.kp_name ? <Badge tone="neutral">{card.kp_name}</Badge> : null}
+          <ReviewVariantBadge isVariant={card.is_variant} />
         </div>
       ) : null}
 
       {card.kind === "flashcard" ? (
         <div className="grid gap-4">
-          <h2 className="text-title font-semibold text-fg-primary">{card.front}</h2>
+          <div role="heading" aria-level={2} className="text-title font-semibold text-fg-primary [&_p]:m-0">
+            <LessonText source={card.front} />
+          </div>
+          <ReviewCardContext card={card} />
           {!outcome ? (
             revealed ? (
               <div className="grid gap-4 rounded-md bg-surface-sunken/70 p-4">
@@ -182,9 +188,10 @@ export function ReviewCardRunner({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="grid gap-4">
-          <h2 className="text-title font-semibold text-fg-primary">
-            {card.item?.stem || card.front}
-          </h2>
+          <div role="heading" aria-level={2} className="text-title font-semibold text-fg-primary [&_p]:m-0">
+            <LessonText source={card.item?.stem || card.front} />
+          </div>
+          <ReviewCardContext card={card} />
           {opts.length > 0 ? (
             <ChoiceCardGroup
               options={opts}

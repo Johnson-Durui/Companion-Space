@@ -73,6 +73,7 @@ class PlanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     today: date = Field(default_factory=date.today)
     reason: Literal["setup", "diagnostic", "schedule_changed", "manual"] = "manual"
+    single_lesson: bool = False
 
 
 class SkipQuizRequest(BaseModel):
@@ -446,6 +447,7 @@ async def create_plan(course_id: str, payload: PlanRequest, container: Container
         planning_points, today=payload.today, exam_date=target_date,
         weekly_days=settings.weekly_days, session_minutes=settings.session_minutes,
         has_practice=practice, has_mock=has_mock,
+        single_lesson=payload.single_lesson,
     )
     result["params"] = {
         "today": payload.today.isoformat(),
@@ -454,12 +456,13 @@ async def create_plan(course_id: str, payload: PlanRequest, container: Container
         "effective_target_name": target_name,
         "is_school_exam_target": is_school_target,
         "final_review_only": bool(result.get("final_review_only", False)),
+        "single_lesson": bool(result.get("single_lesson", False)),
         "hints_mapping": mapping_status, "highlighted_kp_ids": sorted(highlighted),
         "deferred_weight": result.get("deferred_weight"),
         "over_capacity": result.get("over_capacity"),
         "capacity_minutes": result.get("capacity_minutes"),
     }
-    if payload.reason != "setup" and not result.get("final_review_only"):
+    if payload.reason != "setup" and not result.get("final_review_only") and not result.get("single_lesson"):
         result = stabilize_plan(result, container.repository.current_plan(course_id))
     ready: list[str] = []
     saved = persist_plan(

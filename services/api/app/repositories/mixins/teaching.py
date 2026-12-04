@@ -49,7 +49,7 @@ class TeachingMixin:
             item = conn.execute(
                 """SELECT plan_items.id FROM plan_items JOIN study_plans ON study_plans.id = plan_items.plan_id
                    WHERE plan_items.space_id = ? AND study_plans.status = 'on_demand'
-                     AND kind = 'lesson' AND kp_ids_json = ? AND plan_items.status != 'abandoned'
+                     AND kind = 'lesson' AND kp_ids_json = ? AND plan_items.status NOT IN ('done', 'abandoned', 'skipped')
                    ORDER BY plan_items.ord DESC LIMIT 1""",
                 (space_id, ids),
             ).fetchone()
@@ -278,10 +278,12 @@ class TeachingMixin:
             now = utcnow().isoformat()
             conn.executemany(
                 """INSERT INTO review_cards(id, space_id, kp_id, kind, front, back, item_ref, due_at,
-                                             state, source_lesson_id, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)""",
+                                             state, source_lesson_id, source_ref_json, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)""",
                 [(str(uuid4()), space_id, card["kp_id"], card["kind"], card["front"], card["back"],
-                  card.get("item_ref"), card.get("due_at", now), lesson_id, now, now) for card in cards],
+                  card.get("item_ref"), card.get("due_at", now), lesson_id,
+                  _encode(card.get("source_ref") if isinstance(card.get("source_ref"), dict) else {}),
+                  now, now) for card in cards],
             )
             conn.execute(
                 """UPDATE lessons SET state_json = ?, board_json = ?, status = ?,

@@ -5,7 +5,7 @@ from copy import deepcopy
 
 import pytest
 
-from app.analysis.item_verifier import ItemVerifier
+from app.analysis.item_verifier import ItemVerifier, _parse_choice
 from app.llm.errors import LLMOutputError
 from app.analysis.documents import ParsedPage
 from app.analysis.model_analysis import (
@@ -361,6 +361,33 @@ def test_choice_solution_must_map_to_exactly_one_option():
         "type": "choice", "stem": "Pick.", "answer": "A", "options": {"A": "one", "B": "two"},
     }))
     assert result["status"] == "unverified"
+
+
+def test_bare_no_match_sentinel_rejects_without_accepting_a_bare_choice_key():
+    assert _parse_choice("  INVALID\n", {"A", "B"}, multiple=False) is None
+    with pytest.raises(ValueError):
+        _parse_choice("A", {"A", "B"}, multiple=False)
+
+
+def test_choice_mapping_format_failure_keeps_only_a_known_stage():
+    class MappingFailureGateway(QueuedGateway):
+        async def complete_tagged(self, role, prompt_name, variables, **options):
+            if prompt_name == "analysis/item_choice_map":
+                raise LLMOutputError(
+                    public_detail="The answer contained a private source passage.",
+                    prompt_name=prompt_name,
+                )
+            return await super().complete_tagged(role, prompt_name, variables, **options)
+
+    gateway = MappingFailureGateway(_solve("a matching paraphrase"))
+    result = asyncio.run(ItemVerifier(gateway).verify({
+        "type": "choice", "stem": "Apply the rule.", "answer": "A",
+        "options": {"A": "the corresponding answer", "B": "an unrelated answer"},
+    }))
+    assert result["status"] == "unverified" and result["solved_answer"] is None
+    assert result["warnings"] == ["provider_output_invalid"]
+    assert "choice mapping" in result["reason"]
+    assert "private source passage" not in str(result)
 
 
 def test_verifier_keeps_provider_format_failure_unverified_and_visible():

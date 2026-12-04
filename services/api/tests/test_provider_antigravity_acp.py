@@ -167,7 +167,12 @@ for raw in sys.stdin:
                 },
             },
         })
-        if has_image:
+        if mode == "quota_notice":
+            chunks = ["\n\u26a0 Indi", "vidual quota reached. Please upgrade your subscription to ",
+                      "increase your limits. Resets in 3h24m47s.\n"]
+        elif mode == "quoted_quota_notice":
+            chunks = ["\n\u26a0 Individual quota reached.", " This is what the quota notice starts with."]
+        elif has_image:
             chunks = ["red"]
         else:
             chunks = ["<th", "ink>hidden</thi", "nk>Hello ", "world"]
@@ -354,6 +359,13 @@ def test_acp_error_mapping_and_binary_resolution(tmp_path: Path, monkeypatch) ->
 
     with pytest.raises(ProviderRateLimitError):
         asyncio.run(run_with_mode("rate_limit"))
+
+    with pytest.raises(ProviderRateLimitError) as quota:
+        asyncio.run(run_with_mode("quota_notice"))
+    assert provider_error_code(quota.value) == "provider_rate_limited"
+    assert "".join(chunk.text for chunk in asyncio.run(run_with_mode("quoted_quota_notice"))) == (
+        "\n\u26a0 Individual quota reached. This is what the quota notice starts with."
+    )
 
     missing_exe = tmp_path / "does-not-exist-agy.exe"
     monkeypatch.setenv("AGY_CLI_PATH", str(missing_exe))

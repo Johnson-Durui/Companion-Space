@@ -1,0 +1,62 @@
+{
+  "k12-primary": {
+    "title": "放学后的小书角",
+    "subject_id": "chinese",
+    "textbook": "放学后的小书角.md",
+    "exercise": "小书角课后练习.md"
+  },
+  "k12-junior": {
+    "title": "平行线中的转角",
+    "subject_id": "math",
+    "textbook": "平行线中的转角.md",
+    "exercise": "转角证明练习.md"
+  },
+  "k12-senior": {
+    "title": "抛物线的对称轴与零点",
+    "subject_id": "math",
+    "textbook": "抛物线的对称轴与零点.md",
+    "exercise": "抛物线参数练习.md"
+  },
+  "cet4": {
+    "title": "校园活动精听",
+    "subject_id": "listening",
+    "textbook": "校园活动精听讲义.md",
+    "exercise": "校园活动听力练习.md",
+    "listening": "listening.json"
+  },
+  "cet6": {
+    "title": "公共空间段落翻译",
+    "subject_id": "translation",
+    "textbook": "公共空间翻译讲义.md",
+    "exercise": "公共空间翻译练习.md"
+  },
+  "ielts": {
+    "title": "社区活动口语",
+    "subject_id": "speaking",
+    "textbook": "社区活动口语讲义.md",
+    "exercise": "社区活动口语练习.md",
+    "oral_prompts": [
+      {
+        "part": "p1",
+        "prompt_text": "Do you often take part in activities near your home?",
+        "follow_ups": ["What makes an activity easy for you to join?"]
+      },
+      {
+        "part": "p2",
+        "prompt_text": "Describe a community activity you have joined or would like to join. Say where it takes place, who is involved, what people do, and why the activity matters to you.",
+        "follow_ups": ["Would you invite someone else to take part?"]
+      },
+      {
+        "part": "p3",
+        "prompt_text": "How can local organisers make community activities accessible to people with different schedules?",
+        "follow_ups": ["What trade-offs might organisers have to make?"]
+      }
+    ]
+  },
+  "lawmaster": {
+    "title": "馆藏借阅规则与案例",
+    "subject_id": "civil-law",
+    "textbook": "馆藏借阅规则版本.md",
+    "exercise": "馆藏借阅案例练习.md"
+  }
+}

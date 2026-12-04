@@ -63,6 +63,8 @@ export function PlotBlock({
   resetLabel = "恢复默认",
   playLabel = "演示变化",
   pauseLabel = "暂停演示",
+  saveLabel,
+  onSaveParam,
   externalParams,
   paramSeq,
   reducedMotion = false,
@@ -74,6 +76,8 @@ export function PlotBlock({
   resetLabel?: string;
   playLabel?: string;
   pauseLabel?: string;
+  saveLabel?: string;
+  onSaveParam?: (name: string, value: number) => void;
   externalParams?: Record<string, number>;
   paramSeq?: number;
   reducedMotion?: boolean;
@@ -357,7 +361,7 @@ export function PlotBlock({
             {params.map((param) => {
               const current = paramValues[param.name] ?? param.default;
               return (
-                <label key={param.name} className={styles.plotParamRow}>
+                <div key={param.name} className={styles.plotParamRow}>
                   <span className={styles.plotParamHeader}>
                     <span className={styles.plotParamLabel}>{param.label}</span>
                     <code
@@ -378,7 +382,18 @@ export function PlotBlock({
                     value={current}
                     onChange={(event) => handleSliderChange(param, event.target.value)}
                   />
-                </label>
+                  {onSaveParam && saveLabel ? (
+                    <button
+                      type="button"
+                      className={styles.plotResetBtn}
+                      disabled={playing || current === (externalParams?.[param.name] ?? param.default)}
+                      aria-label={saveLabel.replace("{name}", param.label)}
+                      onClick={() => onSaveParam(param.name, current)}
+                    >
+                      {saveLabel.replace("{name}", param.label)}
+                    </button>
+                  ) : null}
+                </div>
               );
             })}
           </div>

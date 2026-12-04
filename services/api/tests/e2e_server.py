@@ -16,6 +16,7 @@ from fakes.e2e import (
     build_media_fixture_tutorpack_bytes,
     seed_classroom,
     seed_empty_course,
+    seed_specialty_followups,
     seed_stress_course,
     seed_u5_loop_course,
     seed_unprepared_lesson,
@@ -58,6 +59,11 @@ if __name__ == "__main__":
                 "character_id": character.id,
                 "lesson_id": f"browser-{scenario}-lesson",
             }
+
+        @application.post("/__test__/seed-specialty-followups", include_in_schema=False)
+        def _seed_specialty_followups() -> dict[str, str]:
+            fixture_seq["n"] += 1
+            return seed_specialty_followups(container, fixture_seq["n"])
 
         for scenario in (
             "board",

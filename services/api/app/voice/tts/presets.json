@@ -277,6 +277,19 @@
       "sample_rate_hz": 24000,
       "default_voice_id": "female-shaonv",
       "system_voices": ["female-shaonv", "male-qn-qingse", "female-yujie", "presenter_male"]
+    },
+    {
+      "id": "minimax-speech-26-hd",
+      "label": "MiniMax · Speech-2.6-HD（高情感低显存推荐）",
+      "engine": "openai_compat",
+      "provider": "openai-compatible",
+      "base_url": "https://api.minimaxi.com/v1",
+      "model": "speech-2.6-hd",
+      "supports_zero_shot_reference": false,
+      "qualify_model_voice": false,
+      "sample_rate_hz": 24000,
+      "default_voice_id": "male-qn-qingse",
+      "system_voices": ["male-qn-qingse", "female-shaonv", "female-yujie", "presenter_male"]
     }
   ]
 }

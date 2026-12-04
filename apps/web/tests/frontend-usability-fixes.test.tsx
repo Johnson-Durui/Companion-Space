@@ -6,7 +6,10 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, voiceStatusKey as apiVoiceStatusKey, type Character } from "../src/app/api";
 import { RecapView } from "../src/features/classroom/recap-view";
+import { ConnectWizard } from "../src/features/settings/connect-wizard";
+import { ModelSettings } from "../src/features/settings/models";
 import { useReadiness, voiceStatusKey as readinessVoiceStatusKey } from "../src/features/settings/use-readiness";
+import { runtimeStatusKey } from "../src/features/settings/use-runtime-status";
 import { TutorVoiceSection } from "../src/features/settings/voice-settings";
 import TutorDetailPage from "../src/features/tutors/tutor-detail";
 import t from "../src/locales/zh-CN.json";
@@ -96,6 +99,76 @@ afterEach(() => {
 });
 
 describe("Frontend usability bug fixes", () => {
+  it("keeps failed wizard tests distinct from saved roles and analysis fallback", async () => {
+    vi.spyOn(api, "GET").mockImplementation((path: string) => {
+      const model = { connection_id: "c1", model: "shared", params: {} };
+      const data = path === "/api/v2/providers/presets"
+        ? [{ id: "local", label: "Local test", adapter: "codex-app-server", free_tier_note: "",
+            requires_api_key: false, models: { live: "shared", analysis: "shared" }, key_guide: [] }]
+        : path === "/api/v2/settings/model-roles" ? { live: model, analysis: model } : { stt_configured: false };
+      return Promise.resolve({ data, response: { ok: true, status: 200 } }) as never;
+    });
+    const post = vi.spyOn(api, "POST")
+      .mockResolvedValueOnce({ data: { id: "c1" }, response: { ok: true, status: 201 } } as never)
+      .mockResolvedValueOnce({ data: [
+        { role: "live", ok: true },
+        { role: "analysis", ok: false, code: "provider_unavailable" },
+      ], response: { ok: true, status: 200 } } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const complete = vi.fn();
+    const host = mount(<QueryClientProvider client={client}><ConnectWizard onComplete={complete} /></QueryClientProvider>);
+    const click = async (selector: () => HTMLElement | null | undefined) => {
+      await vi.waitFor(() => expect(selector()).toBeTruthy());
+      await act(async () => selector()!.click());
+    };
+    const button = (label: string) => Array.from(host.querySelectorAll("button"))
+      .find((item) => item.textContent === label);
+    await click(() => host.querySelector<HTMLElement>('[data-testid="preset-card-local"]'));
+    await click(() => button(t.connectWizard.saveAndTest));
+    await click(() => button(t.onboarding.continue));
+
+    expect(host.textContent).toContain(t.connectWizard.readyTitle);
+    expect(host.textContent).toContain(`${t.connectWizard.caps.live} · ${t.runtimeMode.tested}`);
+    expect(host.textContent).toContain(`${t.connectWizard.caps.analysis} · ${t.runtimeMode.failed}`);
+    expect(host.textContent).toContain(`${t.connectWizard.caps.checker} · ${t.runtimeMode.analysis_fallback}`);
+    expect(post).toHaveBeenCalledTimes(2);
+    await click(() => button(t.connectWizard.done));
+    expect(complete).toHaveBeenCalledOnce();
+  });
+
+  it("discards connection test badges after cached runtime roles are refreshed", async () => {
+    vi.spyOn(api, "GET").mockImplementation((path: string) => {
+      const data = path === "/api/v2/providers/presets" || path === "/api/v2/providers/connections" ? [] : {};
+      return Promise.resolve({ data, response: { ok: true, status: 200 } }) as never;
+    });
+    let checkerState = "configured";
+    const fetchMock = vi.fn((path: string) => Promise.resolve(Response.json(path.endsWith("/test")
+      ? [{ role: "checker", ok: checkerState === "configured", latency_ms: 10,
+          code: checkerState === "configured" ? "ok" : "analysis_fallback" }]
+      : { mode: "offline", capabilities: { checker: { state: checkerState, model: "local" } } })));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const host = mount(<QueryClientProvider client={client}><MemoryRouter><ModelSettings /></MemoryRouter></QueryClientProvider>);
+    const card = () => host.querySelector('[data-testid="ai-readiness-card"]');
+    await vi.waitFor(() => expect(card()?.textContent).toContain(t.runtimeMode.configured));
+    const testButton = Array.from(card()!.querySelectorAll("button")).find((button) => button.textContent === t.runtimeMode.test);
+    await act(async () => testButton!.click());
+    await vi.waitFor(() => expect(card()?.textContent).toContain(t.runtimeMode.tested));
+
+    checkerState = "analysis_fallback";
+    await act(async () => { await client.invalidateQueries({ queryKey: runtimeStatusKey }); });
+    await vi.waitFor(() => expect(card()?.textContent).toContain(t.runtimeMode.analysis_fallback));
+    expect(card()?.textContent).not.toContain(t.runtimeMode.tested);
+    expect(card()?.textContent).not.toContain(t.runtimeMode.failed);
+    expect(fetchMock.mock.calls.filter(([path]) => path.endsWith("/test"))).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([path]) => path === "/api/v2/settings/runtime")).toHaveLength(2);
+
+    await act(async () => testButton!.click());
+    await vi.waitFor(() => expect(fetchMock.mock.calls.filter(([path]) => path.endsWith("/test"))).toHaveLength(2));
+    expect(card()?.textContent).toContain(t.runtimeMode.analysis_fallback);
+    expect(card()?.textContent).not.toContain(t.runtimeMode.failed);
+  });
+
   it("VoiceSettings sends default: null when saving a per-character override if no global default is set", async () => {
     vi.spyOn(api, "GET").mockImplementation((path: string) => {
       if (path === "/api/v2/voice/settings") {

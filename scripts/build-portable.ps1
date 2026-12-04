@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [ValidateSet('default', 'cn')][string]$Mirror = 'default',
     [string]$OutputDirectory,
@@ -19,7 +19,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $OutputDirectory = if ($OutputDirectory) { $OutputDirectory } else { Join-Path $root 'outputs' }
 $output = [System.IO.Path]::GetFullPath($OutputDirectory)
 $work = Join-Path $output '.portable-work'
-$cache = Join-Path $work 'cache'
+$cache = Join-Path $output '.portable-cache'
 $stage = Join-Path $work "Companion-Space-$version-windows-x64"
 $runtime = Join-Path $stage 'runtime'
 $artifactName = "Companion-Space-$version-windows-x64"
@@ -76,7 +76,10 @@ foreach ($pwaAsset in @('manifest.webmanifest', 'sw.js', 'icons\icon-192.png', '
 }
 
 $archivePath = Join-Path $cache $pythonArchive
-Invoke-WebRequest -Uri $pythonUrl -OutFile $archivePath -UseBasicParsing
+if (-not (Test-Path -LiteralPath $archivePath -PathType Leaf) -or
+    (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash -ne $pythonSha256) {
+    Invoke-WebRequest -Uri $pythonUrl -OutFile $archivePath -UseBasicParsing
+}
 $actualHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($actualHash -ne $pythonSha256) {
     throw "Embedded Python checksum mismatch: expected $pythonSha256, got $actualHash."
@@ -91,6 +94,7 @@ if (-not $pth) { throw 'Embedded Python path configuration was not found.' }
     'Lib'
     'Lib\site-packages'
     '..\services\api'
+    '..'
     'import site'
 ) | Set-Content -LiteralPath $pth.FullName -Encoding ascii
 
@@ -98,7 +102,9 @@ $sitePackages = Join-Path $runtime 'Lib\site-packages'
 New-Item -ItemType Directory -Path $sitePackages -Force | Out-Null
 $pipArgs = @(
     '-m', 'pip', 'install', '--disable-pip-version-check', '--no-compile', '--only-binary=:all:',
-    '--target', $sitePackages, '-r', (Join-Path $root 'services\api\requirements.txt')
+    '--target', $sitePackages,
+    '-r', (Join-Path $root 'services\api\requirements.txt'),
+    '-r', (Join-Path $root 'services\api\requirements-local-stt.txt')
 )
 if ($Mirror -eq 'cn') { $pipArgs += @('--index-url', 'https://pypi.tuna.tsinghua.edu.cn/simple') }
 Invoke-Checked { & $hostPython @pipArgs } 'Portable dependency installation failed'
@@ -109,11 +115,25 @@ Invoke-Checked {
 } 'Application source copy failed'
 Copy-Tree 'services\api\requirements.txt'
 Copy-Tree 'services\api\requirements-local-stt.txt'
+Copy-Tree 'scripts\course_backup.py'
+Copy-Tree 'COURSE-DATA.ps1'
+Copy-Tree '课程备份与恢复.bat'
+Copy-Tree 'START-LOCAL-TTS.ps1'
+Copy-Tree 'services\tts\app.py'
+Copy-Tree 'services\tts\requirements.txt'
 Copy-Tree 'apps\web\dist'
 Copy-Tree 'libs\prompts'
 Copy-Tree 'libs\schemas'
 Copy-Tree 'assets\avatars'
 if ($ExcludeVideoClips) {
+    $avatarRoot = Join-Path $stage 'assets\avatars'
+    # Derived mouth atlases and stills inherit the source video's distribution terms.
+    foreach ($row in Get-Content -LiteralPath (Join-Path $avatarRoot 'LICENSES.md') -Encoding UTF8) {
+        if ($row -match '^\| `(packs/[a-zA-Z0-9_-]+/(?:stills/[a-zA-Z0-9_-]+|mouth_atlas)\.webp)` .*allow_redistribution: false') {
+            $asset = Join-Path $avatarRoot $Matches[1]
+            if (Test-Path -LiteralPath $asset -PathType Leaf) { Remove-Item -LiteralPath $asset }
+        }
+    }
     Get-ChildItem -LiteralPath (Join-Path $stage 'assets\avatars\packs') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
         $clipsDir = Join-Path $_.FullName 'clips'
         if (Test-Path -LiteralPath $clipsDir) { Remove-Item -LiteralPath $clipsDir -Recurse -Force }
@@ -125,6 +145,18 @@ Copy-Tree 'assets\fonts\LICENSES'
 Copy-Tree 'assets\THIRD_PARTY_NOTICES.md'
 Copy-Tree 'content\characters'
 Copy-Tree 'content\sample-course'
+if ($ExcludeVideoClips) {
+    $narrationDir = Join-Path $stage 'content\sample-course\probability-basics\narration'
+    if (Test-Path -LiteralPath $narrationDir -PathType Container) {
+        $stagedNarration = (Resolve-Path -LiteralPath $narrationDir).Path
+        if (-not $stagedNarration.StartsWith("$stage\", [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Sample narration is outside the portable stage: $stagedNarration"
+        }
+        Remove-Item -LiteralPath $stagedNarration -Recurse -Force
+    }
+}
+Copy-Tree 'content\tracks'
+Copy-Tree 'content\analysis'
 Copy-Tree 'content\speech'
 Copy-Tree 'LICENSE'
 Copy-Tree 'NOTICE'
@@ -149,14 +181,14 @@ Copy-Tree 'docs\images\mobile-classroom-showcase.png'
 New-Item -ItemType Directory -Path (Join-Path $stage 'data') -Force | Out-Null
 
 $clipModeNote = if ($ExcludeVideoClips) {
-    'MiniMax H3 video clips and voice references are excluded from this build (`-ExcludeVideoClips`). Built-in tutors run in static mode with OpenAI Images 2.6 portraits and expression stills; optional local clip packs can be extracted into `data/avatar_packs/<tutor-id>/`.'
+    'This build excludes MiniMax H3 clips, derived stills and mouth atlases, voice references, and sample lesson narration derived from those voices (`-ExcludeVideoClips`). Built-in tutors use their static portraits and any distributable expression stills. Optional local clip packs can be extracted into `data/avatar_packs/<tutor-id>/`.'
 } else {
-    'Includes local MiniMax H3-Base video loop clips and voice references (subject to the MiniMax H3 Community License including regional restrictions; see `assets/THIRD_PARTY_NOTICES.md` and `assets/avatars/LICENSES.md`).'
+    'Includes MiniMax H3-Base clips, derived stills and mouth atlases, voice references, and sample lesson narration derived from those voices for local use. See the MiniMax H3 Community License, including the regional restrictions, in `assets/THIRD_PARTY_NOTICES.md` and `assets/avatars/LICENSES.md`.'
 }
 @"
 # Portable asset eligibility
 
-All six built-in anime tutor anchor portraits and expression stills are AI-generated with OpenAI Images 2.6 and distributed under Apache-2.0.
+Per-file permissions for tutor artwork and derived stills are recorded in assets/avatars/LICENSES.md.
 $clipModeNote
 
 Retired 3D VRM models (`assets-archive/retired-vrm/`) and retired legacy
@@ -171,11 +203,21 @@ param(
     [string]$LanHost = '',
     [string]$TlsCert = '',
     [string]$TlsKey = '',
-    [switch]$NoBrowser
+    [switch]$NoBrowser,
+    [ValidateSet('Online', 'Offline')][string]$Mode,
+    [switch]$NoLocalTts
 )
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+if ($Mode) {
+    $env:COMPANION_OFFLINE = if ($Mode -eq 'Offline') { '1' } else { '0' }
+}
+if ($env:COMPANION_OFFLINE -match '^(?i:1|true|yes|on)$') {
+    $env:HF_HUB_OFFLINE = '1'
+    $env:TRANSFORMERS_OFFLINE = '1'
+    $env:OLLAMA_NO_CLOUD = '1'
+}
 $python = Join-Path $PSScriptRoot 'runtime\python.exe'
 $data = if ($env:COMPANION_DATA_DIR) { $env:COMPANION_DATA_DIR } else { Join-Path $PSScriptRoot 'data' }
 $lanMode = $Mobile.IsPresent -or ($env:COMPANION_LAN_ACCESS -match '^(?i:1|true|yes|on)$')
@@ -204,7 +246,11 @@ import sys
 
 with socket.socket() as listener:
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-    listener.bind((sys.argv[1], int(sys.argv[2])))
+    try:
+        listener.bind((sys.argv[1], int(sys.argv[2])))
+        listener.listen(1)
+    except OSError:
+        raise SystemExit(1) from None
 "@
 & $python -c $portCheck $bindHost $Port
 if ($LASTEXITCODE -ne 0) {
@@ -255,7 +301,7 @@ if (-not $NoBrowser) {
         param($address, $py, $script)
         & $py -c $script $address
         if ($LASTEXITCODE -eq 0) {
-            Start-Process "$address/welcome"
+            Start-Process $address
         }
     }
 }
@@ -266,10 +312,47 @@ if ($useTls) {
 if ($lanMode) {
     Write-Host "[Companion Space] Mobile LAN mode enabled on ${bindHost}:${Port} (connect phone on the same Wi-Fi; allow TCP ${Port} in firewall)."
 }
+$ttsProcess = $null
 try {
+    $ttsUrl = $env:COMPANION_LOCAL_NEURAL_TTS_URL
+    if (-not $NoLocalTts -and $env:COMPANION_BUILTIN_NEURAL_TTS -notmatch '^(?i:0|false|no|off)$' -and
+        (-not $ttsUrl -or $ttsUrl.TrimEnd('/') -eq 'http://127.0.0.1:8001')) {
+        $ttsPython = if ($env:COMPANION_TTS_PYTHON) {
+            $env:COMPANION_TTS_PYTHON
+        } else {
+            'F:\Gemini\envs\local-tts-venv\Scripts\python.exe'
+        }
+        & $python -c $portCheck '127.0.0.1' 8001
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host '[Companion Space] Port 8001 already has a listener. Checking the existing local voice in settings.'
+        } elseif ((Test-Path -LiteralPath $ttsPython -PathType Leaf) -and
+                  (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue)) {
+            $launcher = Join-Path $PSScriptRoot 'START-LOCAL-TTS.ps1'
+            $ttsArguments = @(
+                '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $launcher),
+                '-PythonExe', ('"{0}"' -f $ttsPython), '-CachedOnly'
+            )
+            try {
+                $ttsProcess = Start-Process -FilePath 'powershell.exe' -ArgumentList $ttsArguments -WindowStyle Hidden -PassThru
+                Write-Host '[Companion Space] Local neural voice starting. Check readiness in Tutor settings.'
+            } catch {
+                Write-Warning '[Companion Space] Local neural voice could not start. Check Tutor settings.'
+            }
+        }
+    }
     & $python @uvicornArgs
     exit $LASTEXITCODE
 } finally {
+    if ($ttsProcess -and -not $ttsProcess.HasExited) {
+        $owned = @($ttsProcess.Id)
+        $started = $ttsProcess.StartTime
+        for ($index = 0; $index -lt $owned.Count; $index++) {
+            $children = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($owned[$index])" -ErrorAction SilentlyContinue |
+                Where-Object { $_.CreationDate -ge $started }
+            $owned += @($children | ForEach-Object { [int]$_.ProcessId })
+        }
+        Stop-Process -Id $owned -ErrorAction SilentlyContinue
+    }
     if ($browserJob) {
         Stop-Job -Job $browserJob -ErrorAction SilentlyContinue
         Remove-Job -Job $browserJob -ErrorAction SilentlyContinue
@@ -284,16 +367,19 @@ $portableStart | Set-Content -LiteralPath (Join-Path $stage 'start.ps1') -Encodi
     'set "PS_ARGS="'
     ':parse_args'
     'if "%~1"=="" goto run_ps'
-    'if /i "%~1"=="--mobile" set "PS_ARGS=%PS_ARGS% -Mobile" & goto next_arg'
-    'if /i "%~1"=="--lan" set "PS_ARGS=%PS_ARGS% -Lan" & goto next_arg'
-    'if /i "%~1"=="--port" set "PS_ARGS=%PS_ARGS% -Port" & goto next_arg'
-    'if /i "%~1"=="--no-browser" set "PS_ARGS=%PS_ARGS% -NoBrowser" & goto next_arg'
-    'if /i "%~1"=="--lan-host" set "PS_ARGS=%PS_ARGS% -LanHost" & goto next_arg'
-    'if /i "%~1"=="--tls-cert" set "PS_ARGS=%PS_ARGS% -TlsCert" & goto next_arg'
-    'if /i "%~1"=="--tls-key" set "PS_ARGS=%PS_ARGS% -TlsKey" & goto next_arg'
+    'if /i "%~1"=="--online" (set "PS_ARGS=%PS_ARGS% -Mode Online" & goto next_arg)'
+    'if /i "%~1"=="--offline" (set "PS_ARGS=%PS_ARGS% -Mode Offline" & goto next_arg)'
+    'if /i "%~1"=="--no-local-tts" (set "PS_ARGS=%PS_ARGS% -NoLocalTts" & goto next_arg)'
+    'if /i "%~1"=="--mobile" (set "PS_ARGS=%PS_ARGS% -Mobile" & goto next_arg)'
+    'if /i "%~1"=="--lan" (set "PS_ARGS=%PS_ARGS% -Lan" & goto next_arg)'
+    'if /i "%~1"=="--port" (set "PS_ARGS=%PS_ARGS% -Port" & goto next_arg)'
+    'if /i "%~1"=="--no-browser" (set "PS_ARGS=%PS_ARGS% -NoBrowser" & goto next_arg)'
+    'if /i "%~1"=="--lan-host" (set "PS_ARGS=%PS_ARGS% -LanHost" & goto next_arg)'
+    'if /i "%~1"=="--tls-cert" (set "PS_ARGS=%PS_ARGS% -TlsCert" & goto next_arg)'
+    'if /i "%~1"=="--tls-key" (set "PS_ARGS=%PS_ARGS% -TlsKey" & goto next_arg)'
     'set "PS_ARGS=%PS_ARGS% %1"'
     ':next_arg'
-    'shift'
+    'shift /1'
     'goto parse_args'
     ':run_ps'
     'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0start.ps1"%PS_ARGS%'

@@ -30,7 +30,6 @@ VoiceEngine = Literal[
     "gpt_sovits",
     "browser",
 ]
-_VOICE_SETTINGS_KEY = "voice_settings"
 
 
 class VoiceSetting(BaseModel):
@@ -67,6 +66,7 @@ class VoiceStatus(BaseModel):
 
 
 class SttSettings(BaseModel):
+    mode: Literal["online", "offline"] = "online"
     engine: SttEngine
     local_runtime_available: bool
     local_model_available: bool
@@ -91,7 +91,7 @@ class VoicePreviewRequest(BaseModel):
 
 
 class VoicePreviewResult(BaseModel):
-    kind: Literal["audio", "browser"]
+    kind: Literal["audio", "browser", "unavailable"]
     text: str
     engine: str
     format: Literal["pcm_s16le", "mp3"] | None = None
@@ -124,15 +124,18 @@ class VoiceEngineProbe(BaseModel):
     ready: bool
     active_default: bool = False
     detail: str = ""
+    model: str | None = None
+    device: str | None = None
 
 
 class VoiceEnginesStatus(BaseModel):
+    mode: Literal["online", "offline"] = "online"
     active_engine: str
     engines: list[VoiceEngineProbe]
 
 
 def load_voice_settings(container: ServiceContainer) -> VoiceSettings:
-    value = get_setting(container.repository, _VOICE_SETTINGS_KEY, None)
+    value = get_setting(container.repository, container.settings.voice_settings_key, None)
     return VoiceSettings.model_validate(value) if value is not None else VoiceSettings()
 
 
@@ -161,6 +164,13 @@ def get_voice_settings(container: Container) -> VoiceSettings:
 
 @router.put("/settings", response_model=VoiceSettings)
 async def update_voice_settings(payload: VoiceSettings, container: Container) -> VoiceSettings:
+    if container.settings.offline_mode:
+        requested = [voice for voice in [payload.default, *payload.characters.values()] if voice is not None]
+        if any(voice.engine not in {"local_neural", "local_sherpa_tts"} for voice in requested):
+            raise HTTPException(
+                409,
+                detail={"code": "offline_tts_only", "message": "Choose an installed local speech engine."},
+            )
     known = {character.id for character in container.tutors.list_characters()}
     unknown = payload.characters.keys() - known
     if unknown:
@@ -172,7 +182,7 @@ async def update_voice_settings(payload: VoiceSettings, container: Container) ->
         await asyncio.to_thread(
             put_setting,
             container.repository,
-            _VOICE_SETTINGS_KEY,
+            container.settings.voice_settings_key,
             payload.model_dump(mode="json"),
         )
     return payload
@@ -181,6 +191,7 @@ async def update_voice_settings(payload: VoiceSettings, container: Container) ->
 @router.get("/stt", response_model=SttSettings)
 def get_stt_settings(container: Container) -> SttSettings:
     return SttSettings(
+        mode="offline" if container.settings.offline_mode else "online",
         engine=get_stt_engine(container.repository),
         local_runtime_available=container.local_stt.runtime_available(),
         local_model_available=container.local_stt.model_available(),
@@ -189,14 +200,20 @@ def get_stt_settings(container: Container) -> SttSettings:
 
 @router.put("/stt", response_model=SttSettings)
 async def update_stt_settings(payload: SttSettingUpdate, container: Container) -> SttSettings:
+    if container.settings.offline_mode and (payload.engine != ENGINE or payload.download_model):
+        raise HTTPException(
+            409,
+            detail={"code": "offline_stt_only", "message": "Offline mode uses preinstalled local recognition."},
+        )
     if payload.engine == ENGINE and not container.local_stt.model_available():
         if not payload.download_model:
             raise HTTPException(409, detail={"code": "model_download_required", "message": "Review the license and download the model first."})
         await asyncio.to_thread(container.local_stt.install)
     if payload.engine == ENGINE and not container.local_stt.runtime_available():
         raise HTTPException(409, detail={"code": "local_stt_required", "message": "Install the optional local STT runtime."})
-    async with container.settings_lock:
-        await asyncio.to_thread(put_setting, container.repository, STT_SETTING_KEY, payload.engine)
+    if not container.settings.offline_mode:
+        async with container.settings_lock:
+            await asyncio.to_thread(put_setting, container.repository, STT_SETTING_KEY, payload.engine)
     return await asyncio.to_thread(get_stt_settings, container)
 
 
@@ -215,8 +232,8 @@ def get_voice_status(container: Container) -> VoiceStatus:
 
 
 @router.get("/engines", response_model=VoiceEnginesStatus)
-async def get_voice_engines(container: Container) -> VoiceEnginesStatus:
-    probed = await probe_voice_engines(container)
+async def get_voice_engines(container: Container, refresh: bool = False) -> VoiceEnginesStatus:
+    probed = await probe_voice_engines(container, force=refresh)
     return VoiceEnginesStatus.model_validate(probed)
 
 
@@ -240,12 +257,14 @@ async def synthesize_tutor_speech(
     spoken_text = text or _voice_copy(container.settings.repo_root)["preview_sample"].format(name=character.name)
     configured = await asyncio.to_thread(load_voice_settings, container)
     override = configured.characters.get(character.id)
-    if voice_id is None and override is not None and override.engine == "browser":
+    offline = container.settings.offline_mode
+    unavailable_code = "offline_tts_unavailable" if offline else "tts_unavailable"
+    if not offline and voice_id is None and override is not None and override.engine == "browser":
         return VoiceSpeakResult(
             kind="unavailable", text=spoken_text, engine="browser", reason_code="browser_engine",
         )
     service, voice = await resolve_tts(container, character.id)
-    if voice_id:
+    if voice_id and not offline:
         target_engine = "edge" if voice.engine == "browser" else voice.engine
         lowered_vid = voice_id.strip().lower()
         if lowered_vid.startswith(("zh-", "en-", "anime-")):
@@ -269,7 +288,7 @@ async def synthesize_tutor_speech(
             pitch=voice.pitch,
             options=voice.options,
         )
-    if voice.engine == "browser":
+    if not offline and voice.engine == "browser":
         return VoiceSpeakResult(
             kind="unavailable", text=spoken_text, engine="browser", reason_code="browser_engine",
         )
@@ -296,7 +315,7 @@ async def synthesize_tutor_speech(
                             text=spoken_text,
                             engine="browser",
                             warning=warning,
-                            reason_code="tts_unavailable",
+                            reason_code=unavailable_code,
                             degraded_from=degraded_from,
                         )
                     continue
@@ -313,7 +332,7 @@ async def synthesize_tutor_speech(
                         kind="unavailable",
                         text=spoken_text,
                         engine=engine,
-                        reason_code="tts_too_large",
+                        reason_code=unavailable_code if offline else "tts_too_large",
                         degraded_from=degraded_from,
                     )
     except Exception:
@@ -321,7 +340,7 @@ async def synthesize_tutor_speech(
             kind="unavailable",
             text=spoken_text,
             engine=engine,
-            reason_code="tts_unavailable",
+            reason_code=unavailable_code,
             degraded_from=degraded_from or requested_engine,
         )
     if not audio or audio_format is None:
@@ -330,7 +349,7 @@ async def synthesize_tutor_speech(
             text=spoken_text,
             engine=engine,
             warning=warning,
-            reason_code="tts_empty",
+            reason_code=unavailable_code if offline else "tts_empty",
             degraded_from=degraded_from,
         )
     return VoiceSpeakResult(
@@ -348,13 +367,27 @@ async def synthesize_tutor_speech(
 
 
 @router.post("/speak", response_model=VoiceSpeakResult)
-async def speak_text(payload: VoiceSpeakRequest, container: Container) -> VoiceSpeakResult:
-    return await synthesize_tutor_speech(
+async def speak_text(payload: VoiceSpeakRequest, request: Request, container: Container) -> VoiceSpeakResult:
+    async def disconnected() -> None:
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
+
+    synthesis = asyncio.create_task(synthesize_tutor_speech(
         container,
         character_id=payload.character_id,
         text=payload.text,
         voice_id=payload.voice_id,
-    )
+    ))
+    disconnect = asyncio.create_task(disconnected())
+    try:
+        await asyncio.wait({synthesis, disconnect}, return_when=asyncio.FIRST_COMPLETED)
+        if synthesis.done():
+            return synthesis.result()
+        raise HTTPException(499, detail={"code": "speech_cancelled", "message": "Speech playback was cancelled."})
+    finally:
+        disconnect.cancel()
+        synthesis.cancel()
+        await asyncio.gather(disconnect, synthesis, return_exceptions=True)
 
 
 @router.post("/preview", response_model=VoicePreviewResult)
@@ -366,9 +399,9 @@ async def preview_voice(payload: VoicePreviewRequest, container: Container) -> V
     )
     if result.kind == "unavailable":
         return VoicePreviewResult(
-            kind="browser",
+            kind="unavailable" if container.settings.offline_mode else "browser",
             text=result.text,
-            engine="browser",
+            engine=result.engine,
             warning=result.warning,
         )
     return VoicePreviewResult(

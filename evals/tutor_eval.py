@@ -275,8 +275,12 @@ async def run_case(case: dict, env: dict) -> dict:
             lesson_plan_id=lesson["lesson_plan_id"],
         )
         event = {"type": "lesson_resume" if lesson["seq"] else "lesson_start"}
+        learner_turns = []
         for _ in range(200):
+            turn = learner_turn(event, lesson["seq"])
             await runtime.step(event, elapsed_ms=1_000)
+            if turn:
+                learner_turns.append(turn)
             lesson = await asyncio.to_thread(container.repository.get_lesson, case["course_id"], case["lesson_id"])
             if lesson["status"] != "active":
                 break
@@ -293,7 +297,9 @@ async def run_case(case: dict, env: dict) -> dict:
             mastery_statuses = [row["status"] for row in connection.execute(
                 "SELECT status FROM kp_mastery WHERE space_id = ?", (case["course_id"],),
             )]
-        quality = await _judge_quality(judge_container.gateway, persona, events, saved["plan"], evidence)
+        quality = await _judge_quality(
+            judge_container.gateway, persona, events, saved["plan"], evidence, learner_turns=learner_turns,
+        )
         leaks = await _judge_hint_leaks(judge_container.gateway, events, saved["plan"])
         beats = [row for row in events if row["type"] == "beat.start"]
         return {
@@ -416,11 +422,23 @@ def _normalized_grade_evidence(evidence: list[dict]) -> list[dict]:
     return [{key: row[key] for key in fields if row.get(key) is not None} for row in evidence]
 
 
-async def _judge_quality(gateway, persona: str, events: list[dict], plan: dict, evidence: list[dict]) -> dict:
+def learner_turn(event: dict, after_seq: int) -> dict | None:
+    if event["type"] not in {"student_answer", "ask_reply", "quick_action"}:
+        return None
+    return {
+        "after_seq": after_seq,
+        **{key: event[key] for key in ("type", "item_id", "purpose", "value", "kind", "dont_know") if key in event},
+    }
+
+
+async def _judge_quality(
+    gateway, persona: str, events: list[dict], plan: dict, evidence: list[dict],
+    *, source_excerpts: list[dict] | None = None, learner_turns: list[dict] | None = None,
+) -> dict:
     prompt = (ROOT / "evals/prompts/judge_rubric.md").read_text(encoding="utf-8")
     transcript = [
-        {"type": row["type"], "data": row["data"]}
-        for row in events if row["type"] in {"say", "ask", "judge", "beat.start", "board", "mark"}
+        {key: row[key] for key in ("seq", "type", "data") if key in row}
+        for row in events if row["type"] in {"say", "ask", "judge", "beat.start", "board", "board_param", "mark"}
     ]
     result = await _json_completion(
         gateway,
@@ -430,6 +448,8 @@ async def _judge_quality(gateway, persona: str, events: list[dict], plan: dict, 
             "persona": persona, "transcript": transcript,
             "verified_plan": _verified_plan_context(plan),
             "grade_evidence": _normalized_grade_evidence(evidence),
+            **({"learner_turns": learner_turns} if learner_turns is not None else {}),
+            **({"source_excerpts": source_excerpts} if source_excerpts else {}),
         }, max_tokens=900,
     )
     scores = {}
@@ -471,7 +491,8 @@ async def _judge_hint_leaks(gateway, events: list[dict], plan: dict) -> list[dic
         judged = await _json_completion(
             gateway, prompt + "\nReturn JSON with leaked (boolean) and reason (string). No markdown.",
             {
-                "question": item.get("stem"), "reference_answer": item.get("answer"),
+                "question": item.get("stem"), "options": item.get("options"),
+                "reference_answer": item.get("answer"),
                 "hint": "\n".join(record["parts"]),
             }, max_tokens=180,
         )

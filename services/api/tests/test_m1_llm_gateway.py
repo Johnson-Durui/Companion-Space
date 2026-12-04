@@ -142,6 +142,24 @@ def test_truncation_raises_for_chat_and_increases_tagged_retry_budget(model_regi
     assert [request.max_tokens for request in provider.calls[1:]] == [128, 256]
 
 
+@pytest.mark.parametrize("finish_reason", [None, "length"])
+def test_tagged_failure_exposes_the_prompt_stage_without_the_response(
+    model_registry, monkeypatch, finish_reason,
+):
+    chunk = StreamChunk(text="private source passage", finish_reason=finish_reason)
+    provider = ScriptedProvider(Script((chunk,)), Script((chunk,)))
+    gateway = setup_gateway(model_registry, monkeypatch, provider)
+
+    with pytest.raises(LLMOutputError) as failure:
+        asyncio.run(gateway.complete_tagged(
+            "analysis", "tagged_roundtrip", {"formula": "test"}, parse=valid_copy,
+        ))
+
+    assert failure.value.prompt_name == "tagged_roundtrip"
+    assert "private source passage" not in failure.value.public_detail
+    assert len(provider.calls) == 2
+
+
 def test_live_bypasses_analysis_limit_and_other_calls_wait(model_registry, monkeypatch):
     class BlockingProvider(ScriptedProvider):
         def __init__(self):

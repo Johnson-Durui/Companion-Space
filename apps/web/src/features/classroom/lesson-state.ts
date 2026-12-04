@@ -159,6 +159,9 @@ export function advanceClassroom(state: ClassroomState, event: LessonEvent): Cla
     case "board_param": {
       const nextPages = applyBoardPagesEvent(state.boardPages, event);
       const nextBoard = nextPages[nextPages.length - 1]?.blocks ?? [];
+      if (event.type === "board_param" && data.source === "student") {
+        return { ...state, boardPages: nextPages, board: nextBoard };
+      }
       const parsedTarget = parseTarget(data.target);
       const targetId =
         typeof data.id === "string"
@@ -396,7 +399,7 @@ export function advanceClassroom(state: ClassroomState, event: LessonEvent): Cla
   }
 }
 
-export function restoreClassroom(events: readonly LessonEvent[], through: number) {
+export function restoreClassroom(events: readonly LessonEvent[], through: number, resumeLive = false) {
   const interruptions = new Map<number, Array<{ heard: number; cancelled: number }>>();
   for (const event of events) {
     if (event.type === "beat.cancelled" && typeof event.data.heard_seq === "number") {
@@ -406,6 +409,9 @@ export function restoreClassroom(events: readonly LessonEvent[], through: number
     }
   }
   return events.reduce((state, event) => {
+    if ((resumeLive || event.seq <= through) && event.type === "board_param" && event.data.source === "student") {
+      return advanceClassroom(state, event);
+    }
     if (event.seq > through) return state;
     if (
       event.type !== "state" &&

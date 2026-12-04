@@ -7,7 +7,114 @@ def _card(row) -> dict:
     result = dict(row)
     value = result.pop("fsrs_json")
     result["fsrs"] = json.loads(value) if value else None
+    raw_ref = result.get("source_ref_json")
+    try:
+        parsed_ref = json.loads(raw_ref) if isinstance(raw_ref, str) and raw_ref.strip() else {}
+    except ValueError:
+        parsed_ref = {}
+    result["source_ref"] = parsed_ref if isinstance(parsed_ref, dict) else {}
     return result
+
+
+def resolve_source_citations(conn, space_id: str, kp_id: str | None, source_ref: dict | None = None) -> list[dict]:
+    """Return textbook source citations from card metadata or dynamically from knowledge_points + materials."""
+    if isinstance(source_ref, dict):
+        stored = source_ref.get("sources")
+        if isinstance(stored, list) and stored:
+            return [entry for entry in stored if isinstance(entry, dict)]
+    if not kp_id:
+        return []
+    kp_row = conn.execute(
+        "SELECT source_refs_json FROM knowledge_points WHERE space_id = ? AND id = ?",
+        (space_id, kp_id),
+    ).fetchone()
+    if kp_row is None:
+        return []
+    try:
+        refs = json.loads(kp_row["source_refs_json"] or "[]")
+    except ValueError:
+        return []
+    citations: list[dict] = []
+    seen: set[tuple[str, int | None]] = set()
+    for ref in refs:
+        if not isinstance(ref, dict) or not ref.get("material_id"):
+            continue
+        mat_id = str(ref["material_id"])
+        page_no = ref.get("page_no")
+        key = (mat_id, int(page_no) if isinstance(page_no, int) else None)
+        if key in seen:
+            continue
+        seen.add(key)
+        mat = conn.execute(
+            "SELECT id, title, filename FROM materials WHERE space_id = ? AND id = ?",
+            (space_id, mat_id),
+        ).fetchone()
+        excerpt = ""
+        if isinstance(page_no, int):
+            chunk = conn.execute(
+                """SELECT content FROM chunks
+                   WHERE space_id = ? AND material_id = ? AND page_no = ?
+                   ORDER BY rowid LIMIT 1""",
+                (space_id, mat_id, page_no),
+            ).fetchone()
+            if chunk and chunk["content"]:
+                excerpt = " ".join(str(chunk["content"]).split())[:220]
+        citations.append({
+            "material_id": mat_id,
+            "title": mat["title"] if mat else "",
+            "filename": mat["filename"] if mat else "",
+            "page_no": page_no,
+            "excerpt": excerpt,
+        })
+        if len(citations) >= 3:
+            break
+    return citations
+
+
+def resolve_original_mistake(conn, space_id: str, card: dict) -> dict | None:
+    """Resolve the student's original missed attempt for a review/mistake card (including variant cards)."""
+    source_ref = card.get("source_ref") if isinstance(card.get("source_ref"), dict) else {}
+    orig_ref = source_ref.get("original_item_ref")
+    lookup_refs = [ref for ref in (orig_ref, card.get("item_ref")) if isinstance(ref, str) and ref]
+    evidence = None
+    for ref in lookup_refs:
+        evidence = conn.execute(
+            """SELECT verdict, detail_json, created_at FROM evidence
+               WHERE space_id = ? AND item_ref = ? AND verdict IN ('incorrect', 'dont_know', 'revealed')
+               ORDER BY created_at LIMIT 1""",
+            (space_id, ref),
+        ).fetchone()
+        if evidence is not None:
+            break
+    if evidence is not None:
+        detail = json.loads(evidence["detail_json"] or "{}")
+        if not isinstance(detail, dict):
+            detail = {}
+        answer = detail.get("value") if "value" in detail else detail.get("answer")
+        if answer is None and "original_answer" in source_ref:
+            answer = source_ref.get("original_answer")
+        result = {
+            "verdict": evidence["verdict"],
+            "answer": answer,
+            "detail": detail,
+            "created_at": evidence["created_at"],
+        }
+        if isinstance(source_ref.get("original_stem"), str) and source_ref["original_stem"]:
+            result["original_stem"] = source_ref["original_stem"]
+        if isinstance(orig_ref, str) and orig_ref:
+            result["original_item_ref"] = orig_ref
+        return result
+    if isinstance(source_ref.get("original_verdict"), str):
+        detail = source_ref.get("original_detail") if isinstance(source_ref.get("original_detail"), dict) else {}
+        return {
+            "verdict": source_ref["original_verdict"],
+            "answer": source_ref.get("original_answer"),
+            "detail": detail,
+            "original_stem": source_ref.get("original_stem"),
+            "original_item_ref": orig_ref,
+            "created_at": source_ref.get("original_created_at"),
+        }
+    return None
 
 
 class ReviewMixin:
@@ -53,7 +160,8 @@ class ReviewMixin:
         archived: bool = False,
     ) -> list[dict]:
         clauses = ["c.space_id = ?", "c.kind = 'item'", (
-            "EXISTS (SELECT 1 FROM evidence e WHERE e.space_id = c.space_id AND e.item_ref = c.item_ref "
+            "EXISTS (SELECT 1 FROM evidence e WHERE e.space_id = c.space_id "
+            "AND (e.item_ref = c.item_ref OR e.item_ref = json_extract(c.source_ref_json, '$.original_item_ref')) "
             "AND e.verdict IN ('incorrect', 'dont_know', 'revealed'))"
         )]
         params: list[object] = [space_id]
@@ -86,16 +194,14 @@ class ReviewMixin:
                     raw_item = json.loads(item_row["item_json"] or "{}")
                     raw_item["type"] = item_row["type"]
                     card["item"] = {key: raw_item.get(key) for key in ("type", "stem", "options")}
-                evidence = conn.execute(
-                    """SELECT verdict, detail_json, created_at FROM evidence
-                       WHERE space_id = ? AND item_ref = ? AND verdict IN ('incorrect', 'dont_know', 'revealed')
-                       ORDER BY created_at LIMIT 1""",
-                    (space_id, card["item_ref"]),
-                ).fetchone()
-                card["original_mistake"] = {
-                    "verdict": evidence["verdict"],
-                    "detail": json.loads(evidence["detail_json"] or "{}"),
-                    "created_at": evidence["created_at"],
-                } if evidence else None
+                card["original_mistake"] = resolve_original_mistake(conn, space_id, card)
+                card["source_citations"] = resolve_source_citations(
+                    conn, space_id, card.get("kp_id"), card.get("source_ref"),
+                )
+                orig_ref = (card.get("source_ref") or {}).get("original_item_ref")
+                card["is_variant"] = bool(
+                    (card.get("source_ref") or {}).get("is_variant")
+                    or (isinstance(orig_ref, str) and orig_ref and orig_ref != card.get("item_ref"))
+                )
                 result.append(card)
         return result

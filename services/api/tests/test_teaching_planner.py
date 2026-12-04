@@ -146,6 +146,13 @@ def _example(answer: str) -> dict:
     }
 
 
+def _supplemental_variant() -> dict:
+    return {
+        **_question("kp-course"), "slot": "s1:variant:1", "variant_of": "c1", "keypoints": [0],
+        "stem": "What is 13 plus 7?", "answer": "20", "solution": "13 plus 7 is 20.",
+    }
+
+
 def _valid_plan(space_id: str = "course") -> dict:
     kp_id = f"kp-{space_id}"
     return {
@@ -195,7 +202,16 @@ def test_prepare_supplements_then_verifies_persists_and_scopes(
     _seed(repository, "other")
     invalid = _valid_plan()
     invalid["segments"][0]["approaches"] = invalid["segments"][0]["approaches"][:1]
-    gateway = QueuedGateway(invalid, _valid_plan())
+    recovered = _valid_plan()
+    recovered["items"]["c3"]["difficulty"] = "medium"
+    recovered["segments"][0]["examples"][1] = {
+        "type": "single_choice",
+        "stem": "What is half of ten?",
+        "options": ["A. 5", "B. 6"],
+        "answer": "A.",
+        "solution": "5 follows from dividing 10 by 2.",
+    }
+    gateway = QueuedGateway(invalid, recovered)
     RecordingVerifier.seen = []
     RecordingVerifier.results = [{"status": "verified"} for _ in range(3)]
     monkeypatch.setattr("app.teaching.planner.ItemVerifier", RecordingVerifier)
@@ -204,26 +220,36 @@ def test_prepare_supplements_then_verifies_persists_and_scopes(
 
     plan_calls = [call for call in gateway.calls if call[1] == "analysis/lesson_plan"]
     assert len(plan_calls) == 2
+    for role, prompt, variables, options in plan_calls:
+        variant = options["local_variant"]
+        assert role == "analysis" and variant.prompt_name == prompt
+        assert variant.variables == variables
+        assert 'items ::=' in variant.grammar
+        assert variant.max_tokens == options["max_tokens"] == 8192
     assert not gateway.calls[0][2]["lesson_feedback"]
     assert plan_calls[1][2]["lesson_feedback"].startswith('<data name="validation">')
     supplied = gateway.calls[0][2]["existing_items"]
     assert "bank-base-course" in supplied and "bank-reserved-course" not in supplied
     assert "bank-base-other" not in supplied
     assert len(RecordingVerifier.seen) == 3
+    assert RecordingVerifier.seen[-1]["type"] == "choice"
+    assert RecordingVerifier.seen[-1]["answer"] == "A"
+    assert RecordingVerifier.seen[-1]["options"] == {"A": "5", "B": "6"}
     assert saved["plan"]["segments"][0]["sources"] == [{
         "material_id": "material-course", "page_start": 2, "page_end": 2,
     }]
     generated = saved["plan"]["items"]["c3"]
+    assert generated["difficulty"] == 2
     assert generated["verify"]["status"] == "verified"
     assert generated["forbidden"]["number"] == "8"
     assert generated["variant_of"] == "c1"
     assert saved["plan"]["items"]["c2"]["variant_of"] == "c1"
     with repository.connection() as conn:
         row = conn.execute(
-            "SELECT space_id, verify_status, reserved, variant_of FROM item_bank WHERE id = ?",
+            "SELECT space_id, verify_status, reserved, variant_of, difficulty FROM item_bank WHERE id = ?",
             (generated["bank_id"],),
         ).fetchone()
-    assert tuple(row) == ("course", "verified", 0, "bank-base-course")
+    assert tuple(row) == ("course", "verified", 0, "bank-base-course", 2)
 
 
 def test_prepare_fails_closed_after_generated_item_verification_rejected(
@@ -231,9 +257,18 @@ def test_prepare_fails_closed_after_generated_item_verification_rejected(
 ) -> None:
     repository = SQLiteRepository(isolated_settings)
     _seed(repository)
-    gateway = QueuedGateway(_valid_plan(), _valid_plan())
+    gateway = QueuedGateway(
+        _valid_plan(),
+        [_supplemental_variant()],
+        [_supplemental_variant()],
+        [_supplemental_variant()],
+        _valid_plan(),
+        [_supplemental_variant()],
+        [_supplemental_variant()],
+        [_supplemental_variant()],
+    )
     RecordingVerifier.seen = []
-    RecordingVerifier.results = [{"status": "unverified"}, {"status": "unverified"}]
+    RecordingVerifier.results = [{"status": "unverified"} for _ in range(8)]
     monkeypatch.setattr("app.teaching.planner.ItemVerifier", RecordingVerifier)
 
     with pytest.raises(LessonPlanError, match="after one supplement attempt"):
@@ -246,10 +281,39 @@ def test_prepare_fails_closed_after_generated_item_verification_rejected(
         ).fetchone()[0] == 0
 
 
+@pytest.mark.parametrize("field", ["checks", "practice", "backfills", "variant_of"])
+def test_prepare_retries_object_references_before_verifying_items(isolated_settings, monkeypatch, field):
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository)
+    invalid = _valid_plan()
+    segment = invalid["segments"][0]
+    reference = {"id": "c3"}
+    if field == "checks":
+        segment[field].append(reference)
+    elif field == "backfills":
+        segment[field].append({"kp_id": "kp-course", "check": reference})
+    elif field == "practice":
+        invalid[field].append(reference)
+    else:
+        invalid["items"]["c3"][field] = reference
+    gateway = QueuedGateway(invalid, _valid_plan())
+    RecordingVerifier.seen = []
+    RecordingVerifier.results = [{"status": "verified"} for _ in range(6)]
+    monkeypatch.setattr("app.teaching.planner.ItemVerifier", RecordingVerifier)
+
+    saved = asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
+
+    assert saved["status"] == "ready"
+    assert len(RecordingVerifier.seen) == 3
+    plan_calls = [call for call in gateway.calls if call[1] == "analysis/lesson_plan"]
+    assert len(plan_calls) == 2
+    assert field in plan_calls[1][2]["lesson_feedback"]
+
+
 def test_checker_format_error_uses_remaining_preparation_attempt(isolated_settings, monkeypatch):
     repository = SQLiteRepository(isolated_settings)
     _seed(repository)
-    gateway = QueuedGateway(_valid_plan(), _valid_plan())
+    gateway = QueuedGateway(_valid_plan(), [_supplemental_variant()], _valid_plan())
 
     async def verify(_self, _item):
         if len([call for call in gateway.calls if call[1] == "analysis/lesson_plan"]) == 1:
@@ -285,6 +349,61 @@ def test_prepare_allows_a_new_base_and_normalizes_variant_bank_reference(isolate
         assert conn.execute(
             "SELECT variant_of FROM item_bank WHERE id = ?", (items["c4"]["bank_id"],),
         ).fetchone()[0] is None
+
+
+def test_prepare_supplements_a_missing_verified_variant(isolated_settings, monkeypatch):
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository)
+    plan = _valid_plan()
+    plan["items"]["c2"] = {
+        **_question("kp-course"), "variant_of": None, "stem": "What is 3 plus 5?",
+    }
+    gateway = QueuedGateway(plan, [_supplemental_variant()])
+    RecordingVerifier.seen = []
+    RecordingVerifier.results = [{"status": "verified"} for _ in range(5)]
+    monkeypatch.setattr("app.teaching.planner.ItemVerifier", RecordingVerifier)
+
+    saved = asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
+
+    items = saved["plan"]["items"]
+    segment = saved["plan"]["segments"][0]
+    new_variant = items[segment["checks"][-1]]
+    assert new_variant["variant_of"] == "c1"
+    assert new_variant["verify"]["status"] == "verified"
+    assert any(call[0] == "checker" and "variant_stem" in call[2]["check_slot"] for call in gateway.calls)
+    with repository.connection() as conn:
+        linked = conn.execute("SELECT variant_of FROM item_bank WHERE id=?", (new_variant["bank_id"],)).fetchone()
+    assert linked[0] == items["c1"]["bank_id"]
+
+
+def test_prepare_fills_scope_left_empty_by_a_rejected_base(isolated_settings, monkeypatch):
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository)
+    def check(slot, points, stem, answer, base=None):
+        return {
+            **_question("kp-course"), "slot": slot, "keypoints": points, "stem": stem,
+            "answer": answer, "solution": f"The result is {answer}.", "variant_of": base,
+        }
+
+    gateway = QueuedGateway(
+        _valid_plan(),
+        {"requires_target": False, "uses_later": False},
+        [check("s1:0", [0], "Add 8 and 3.", "11"), check("s1:1", [1], "Add 9 and 4.", "13")],
+        [
+            check("s1:variant:1", [0], "Add 18 and 4.", "22", "check-s1-0"),
+            check("s1:variant:2", [0], "Add 21 and 2.", "23", "check-s1-0"),
+        ],
+    )
+    RecordingVerifier.seen = []
+    RecordingVerifier.results = [{"status": "verified"} for _ in range(7)]
+    monkeypatch.setattr("app.teaching.planner.ItemVerifier", RecordingVerifier)
+
+    saved = asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
+
+    checks = saved["plan"]["segments"][0]["checks"]
+    assert "c1" not in checks and "c2" not in checks and "c3" not in checks
+    assert "check-s1-0" in checks and "check-s1-1" in checks
+    assert all(saved["plan"]["items"][ref]["verify"]["status"] == "verified" for ref in checks)
 
 
 def test_prepare_generates_and_semantically_checks_only_the_missing_progressive_check(
@@ -359,12 +478,11 @@ def test_prepare_fails_closed_when_supplement_scope_is_unsafe(
         "solution": "Use both points.",
         "fallback_hints": {"1": "Recall the ideas.", "2": "Apply the definition."},
     }
-    sequence = [plan, [unsafe]]
-    if dependencies == [0]:
-        sequence.append(scope)
+    slot_attempt = [[unsafe], scope] if dependencies == [0] else [[unsafe]]
+    sequence = [plan, *slot_attempt, *slot_attempt, *slot_attempt]
     gateway = QueuedGateway(*sequence, *sequence)
     RecordingVerifier.seen = []
-    RecordingVerifier.results = [{"status": "verified"} for _ in range(6)]
+    RecordingVerifier.results = [{"status": "verified"} for _ in range(12)]
     monkeypatch.setattr("app.teaching.planner.ItemVerifier", RecordingVerifier)
 
     with pytest.raises(LessonPlanError, match="after one supplement attempt"):
@@ -606,3 +724,149 @@ def test_prepare_supplements_when_required_generated_item_is_ungradeable(
         item["keypoints"] == [1] and item["type"] == "choice" and item["answer"] == "B"
         for item in saved_plan["items"].values()
     )
+
+
+def test_prepare_preserves_approved_items_and_surgically_retries_only_failed_variant_with_feedback(
+    isolated_settings, monkeypatch,
+) -> None:
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository)
+    plan = _valid_plan()
+    # Remove both variants so planner needs 2 variant slots: s1:variant:1 and s1:variant:2
+    plan["segments"][0]["checks"] = ["c1", "c3"]
+    plan["items"].pop("c2")
+    plan["items"]["c3"]["variant_of"] = None
+
+    variant_1_good = {
+        **_question("kp-course"),
+        "slot": "s1:variant:1",
+        "variant_of": "c1",
+        "keypoints": [0],
+        "stem": "Compute 11 + 6 in a fresh case.",
+        "answer": "17",
+        "solution": "11 + 6 = 17.",
+    }
+    variant_2_bad_scope = {
+        **_question("kp-course"),
+        "slot": "s1:variant:2",
+        "variant_of": "c1",
+        "keypoints": [0],
+        "stem": "Near-duplicate weak variant stem.",
+        "answer": "9",
+        "solution": "Sum is 9.",
+    }
+    variant_2_fixed = {
+        **_question("kp-course"),
+        "slot": "s1:variant:2",
+        "variant_of": "c1",
+        "keypoints": [0],
+        "stem": "Compute 24 + 5 in a distinct context.",
+        "answer": "29",
+        "solution": "24 + 5 = 29.",
+    }
+    gateway = QueuedGateway(
+        plan,
+        # Initial scope checks for c1 and c3
+        {"requires_target": True, "uses_later": False},
+        {"requires_target": True, "uses_later": False},
+        # Pass 1 of variant batch: returns both s1:variant:1 (passes!) and s1:variant:2 (fails scope!)
+        [variant_1_good, variant_2_bad_scope],
+        {"requires_target": True, "uses_later": False},
+        {"requires_target": False, "uses_later": False},
+        # Pass 2 (surgical retry): ONLY s1:variant:2 requested and passes!
+        [variant_2_fixed],
+        {"requires_target": True, "uses_later": False},
+    )
+    RecordingVerifier.seen = []
+    # c3 + variant_1_good + variant_2_fixed + 2 worked examples = 5 verifies
+    RecordingVerifier.results = [{"status": "verified"} for _ in range(5)]
+    monkeypatch.setattr("app.teaching.planner.ItemVerifier", RecordingVerifier)
+
+    saved = asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
+
+    plan_calls = [call for call in gateway.calls if call[1] == "analysis/lesson_plan"]
+    check_calls = [call for call in gateway.calls if call[1] == "analysis/lesson_checks"]
+    assert len(plan_calls) == 1, "Must NOT discard the plan or rerun lesson_plan when a single variant fails"
+    assert len(check_calls) == 2
+    # Pass 2 only requested s1:variant:2 (s1:variant:1 was preserved!)
+    retry_slots = check_calls[1][2]["check_slots"]
+    assert "s1:variant:2" in retry_slots and "s1:variant:1" not in retry_slots
+    # Pass 2 received structured diagnostic feedback and already-approved variant_1_good in existing_items
+    retry_feedback = check_calls[1][2]["lesson_feedback"]
+    assert "scope_rejected" in retry_feedback
+    assert "Near-duplicate weak variant stem." in retry_feedback
+    assert "Compute 11 + 6 in a fresh case." in check_calls[1][2]["existing_items"]
+    stems = {item["stem"] for item in saved["plan"]["items"].values()}
+    assert "Compute 11 + 6 in a fresh case." in stems
+    assert "Compute 24 + 5 in a distinct context." in stems
+    assert "Near-duplicate weak variant stem." not in stems
+
+
+def test_prepare_preserves_verified_generated_items_across_outer_plan_retry(
+    isolated_settings, monkeypatch,
+) -> None:
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository)
+    first_plan = _valid_plan()
+    # Attempt 1 verifies c3, then fails on worked example #1 (unverified)
+    second_plan = _valid_plan()
+    gateway = QueuedGateway(first_plan, second_plan)
+
+    calls = {"count": 0}
+
+    async def verify(_self, item):
+        calls["count"] += 1
+        # Call 1 = c3 (verified!), Call 2 = example[0] (unverified -> triggers outer retry!)
+        if calls["count"] == 2:
+            return {"status": "unverified", "reason": "Example arithmetic invalid"}
+        return {"status": "verified"}
+
+    monkeypatch.setattr("app.teaching.planner.ItemVerifier.verify", verify)
+
+    # Intercept Attempt 2 to verify preserved c3 appears in existing_items and can be reused by bank_id
+    orig_complete = gateway.complete_tagged
+
+    async def inspecting_complete(role, prompt_name, variables, *, parse, **options):
+        if prompt_name == "analysis/lesson_plan" and len([c for c in gateway.calls if c[1] == "analysis/lesson_plan"]) == 1:
+            existing = json.loads(
+                variables["existing_items"].split(">", 1)[1].rsplit("<", 1)[0]
+            )
+            preserved = [it for it in existing if it.get("stem") == "Add the two values."]
+            assert len(preserved) == 1, "Previously verified c3 must be preserved in existing_items across retry"
+            second_plan["items"]["c3"] = {
+                "bank_id": preserved[0]["bank_id"],
+                "keypoints": [1],
+                "fallback_hints": {"1": "Combine both values.", "2": "Use addition."},
+            }
+        return await orig_complete(role, prompt_name, variables, parse=parse, **options)
+
+    gateway.complete_tagged = inspecting_complete
+    saved = asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
+    assert saved["status"] == "ready"
+    c3_bank_id = saved["plan"]["items"]["c3"]["bank_id"]
+    with repository.connection() as conn:
+        row = conn.execute(
+            "SELECT origin, verify_status FROM item_bank WHERE space_id = 'course' AND id = ?",
+            (c3_bank_id,),
+        ).fetchone()
+    assert tuple(row) == ("generated", "verified")
+
+
+def test_prepare_handles_unhashable_dict_fields_and_list_fallback_hints_cleanly(
+    isolated_settings, monkeypatch,
+) -> None:
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository)
+    malformed = _valid_plan()
+    malformed["objectives"] = [{"kp_id": {"nested": "kp-course"}, "text": "Bad"}]
+    malformed["items"]["c1"]["fallback_hints"] = ["hint1", "hint2"]
+    gateway = QueuedGateway(malformed, _valid_plan())
+    RecordingVerifier.seen = []
+    RecordingVerifier.results = [{"status": "verified"} for _ in range(4)]
+    monkeypatch.setattr("app.teaching.planner.ItemVerifier", RecordingVerifier)
+
+    saved = asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
+    assert saved["status"] == "ready"
+    plan_calls = [call for call in gateway.calls if call[1] == "analysis/lesson_plan"]
+    assert len(plan_calls) == 2
+    assert "kp_id" in plan_calls[1][2]["lesson_feedback"]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -35,6 +36,10 @@ class RequestModel(BaseModel):
 class CourseInput(RequestModel):
     name: str = Field(min_length=1, max_length=120)
     goal: str = Field(default="", max_length=2000)
+
+
+class CourseCreateInput(CourseInput):
+    draft_id: UUID | None = None
 
 
 class Course(BaseModel):

@@ -58,8 +58,8 @@ def _extract_model(archive: Path, staged: Path) -> None:
 
 
 class LocalSpeechRecognizer:
-    def __init__(self, cache_dir: Path) -> None:
-        self.model_dir = cache_dir / MODEL_ID
+    def __init__(self, cache_dir: Path, *, model_dir: str | None = None) -> None:
+        self.model_dir = Path(model_dir).expanduser() if model_dir else cache_dir / MODEL_ID
         self._lock = Lock()
         self._recognizer = None
 

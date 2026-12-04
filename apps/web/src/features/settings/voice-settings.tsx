@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import clsx from "clsx";
 import { browserApiFetch } from "@companion-space/api-client";
-import { api, bodyOf, charactersKey, fetchCharacters, voiceStatusKey } from "../../app/api";
+import { api, bodyOf, charactersKey, fetchCharacters, fetchVoiceSettings, voiceSettingsKey, voiceStatusKey } from "../../app/api";
 import { Loading, Problem } from "../../app/ui";
 import {
   ArrowRight,
@@ -42,8 +42,9 @@ import {
   STUDIO_VOICE_REFERENCES,
 } from "../tutors/voice-catalog";
 import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { RuntimeDataNotice } from "./runtime-data-notice";
+import { useRuntimeStatus } from "./use-runtime-status";
 
-const voiceSettingsKey = ["voice-settings"] as const;
 const voiceEnginesKey = ["voice-engines"] as const;
 const sttSettingsKey = ["stt-settings"] as const;
 
@@ -63,9 +64,12 @@ interface VoiceEngineProbe {
   ready: boolean;
   active_default: boolean;
   detail: string;
+  model?: string | null;
+  device?: string | null;
 }
 
 interface VoiceEnginesStatus {
+  mode: "online" | "offline";
   active_engine: string;
   engines: VoiceEngineProbe[];
 }
@@ -137,15 +141,11 @@ const CUSTOM_VOICE_SENTINEL = "__custom__";
 
 function engineLabel(engine: string): string {
   const map = t.voiceSettings.engines as Record<string, string>;
-  return map[engine] ?? engine;
-}
-
-async function fetchVoiceSettings() {
-  return bodyOf(await api.GET("/api/v2/voice/settings"));
+  return engine === "text" ? t.runtimeMode.textVoice : map[engine] ?? engine;
 }
 
 async function fetchVoiceEngines(): Promise<VoiceEnginesStatus> {
-  const response = await browserApiFetch("/api/v2/voice/engines");
+  const response = await browserApiFetch("/api/v2/voice/engines?refresh=true");
   if (!response.ok) {
     throw new Error(t.common.error);
   }
@@ -186,18 +186,32 @@ function presetChoicesForEngine(engine: EditableVoiceEngine): Array<{ value: str
   return [];
 }
 
-function EngineStatusStrip({ status }: { status: VoiceEnginesStatus | undefined }) {
-  if (!status?.engines?.length) return null;
-  const featured = status.engines.filter((item) =>
+function EngineStatusStrip({ status, retry, checking }: {
+  status: VoiceEnginesStatus | undefined;
+  retry: () => void;
+  checking: boolean;
+}) {
+  const runtime = t.runtimeMode;
+  const neural = status?.engines.find((entry) => entry.engine === "local_neural");
+  const loading = neural?.detail === "loading";
+  const detail = neural?.detail === "error" ? runtime.errorVoice
+    : neural?.detail === "offline_blocked" ? runtime.offlineBlockedVoice
+      : neural?.detail === "sidecar_stopped" ? runtime.missingVoice : null;
+  const featured = status?.engines.filter((item) =>
     ["local_sherpa_tts", "local_neural", "edge", "gemini_tts", "openai_compat"].includes(item.engine),
-  );
+  ) ?? [];
   return (
     <div className="grid gap-2 rounded-lg border border-line-subtle bg-surface-page p-3.5" data-testid="voice-engine-status">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-caption font-medium text-fg-secondary">{t.voiceSettings.engineStatusHeading}</span>
-        <Badge tone="accent">{engineLabel(status.active_engine)}</Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          {status ? <Badge tone="accent">{engineLabel(status.active_engine)}</Badge> : null}
+          <Button size="sm" variant="secondary" pending={checking} onClick={retry}>
+            {runtime.refresh}
+          </Button>
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" aria-live="polite">
         {featured.map((item) => (
           <div
             key={item.engine}
@@ -205,11 +219,19 @@ function EngineStatusStrip({ status }: { status: VoiceEnginesStatus | undefined 
           >
             <span className="font-medium text-fg-primary">{engineLabel(item.engine)}</span>
             <Badge tone={item.ready ? "ok" : "neutral"}>
-              {item.ready ? t.voiceSettings.engineReady : t.voiceSettings.engineUnavailable}
+              {item.ready ? t.voiceSettings.engineReady
+                : item.engine === "local_neural" && loading ? runtime.warmingVoice
+                  : t.voiceSettings.engineUnavailable}
             </Badge>
+            {item.model ? (
+              <span className="break-all text-fg-secondary">
+                {[item.model, item.device === "cuda" ? "CUDA" : item.device?.toUpperCase()].filter(Boolean).join(" · ")}
+              </span>
+            ) : null}
           </div>
         ))}
       </div>
+      {detail ? <p className="text-caption text-fg-secondary">{detail}</p> : null}
     </div>
   );
 }
@@ -328,9 +350,14 @@ function VoiceEditor({
     save.mutate();
   }
 
-  const featuredPresets = SHORT_DRAMA_TTS_PRESETS.filter((preset) =>
-    ["local-neural-qwen3", "geminiflow-native-tts", "local-gpt-sovits", "siliconflow-cosyvoice2"].includes(preset.id),
+  const offline = enginesStatus?.mode === "offline";
+  const featuredPresets = SHORT_DRAMA_TTS_PRESETS.filter((preset) => offline
+    ? preset.id === "local-neural-qwen3"
+    : ["local-neural-qwen3", "geminiflow-native-tts", "local-gpt-sovits", "siliconflow-cosyvoice2"].includes(preset.id),
   );
+  const engineOptions = offline
+    ? ENGINE_OPTIONS.filter((option) => option.value === "local_neural" || option.value === "local_sherpa_tts")
+    : ENGINE_OPTIONS;
   const sherpaReady = enginesStatus?.engines.some((e) => e.engine === "local_sherpa_tts" && e.ready);
 
   return (
@@ -411,7 +438,7 @@ function VoiceEditor({
           <Field label={t.voiceSettings.engine}>
             <Select
               aria-label={t.voiceSettings.engine}
-              options={ENGINE_OPTIONS}
+              options={engineOptions}
               value={draft.engine}
               onValueChange={handleEngineChange}
             />
@@ -610,6 +637,7 @@ export function TutorVoiceSection() {
     queryKey: voiceEnginesKey,
     queryFn: fetchVoiceEngines,
     retry: false,
+    refetchInterval: (query) => query.state.data?.engines.some((entry) => entry.detail === "loading") ? 2500 : false,
   });
 
   if (settings.isPending || characters.isPending) return <Loading />;
@@ -656,6 +684,15 @@ export function TutorVoiceSection() {
   } else {
     initial = character ? characterVoice(character) : { ...defaultVoice, options: {} };
   }
+  if (engines.data?.mode === "offline" && !["local_neural", "local_sherpa_tts"].includes(initial.engine)) {
+    initial = {
+      ...initial,
+      engine: "local_sherpa_tts",
+      voice_id: "auto",
+      model: "",
+      options: {},
+    };
+  }
   const editorKey = hasSavedOverride ? target : `${target}:${initial.engine}:${initial.voice_id}`;
 
   const scopeOptions = [
@@ -694,7 +731,8 @@ export function TutorVoiceSection() {
         <div className="grid gap-1 border-b border-line-subtle pb-3">
           <h3 className="text-body font-semibold text-fg-primary">{t.settings.tutorVoiceHeading}</h3>
         </div>
-        <EngineStatusStrip status={engines.data} />
+        <EngineStatusStrip status={engines.data} retry={() => void engines.refetch()} checking={engines.isFetching} />
+        {engines.isError ? <Problem error={engines.error} onRetry={() => void engines.refetch()} /> : null}
         <div className="max-w-sm">
           <Field label={t.settings.tutorVoiceScope}>
             <Select
@@ -722,6 +760,8 @@ export function TutorVoiceSection() {
 
 function RecognitionCards() {
   const copy = t.voiceSettings;
+  const runtime = useRuntimeStatus();
+  const offline = runtime.data?.mode === "offline";
   const queries = useQueryClient();
   const settings = useQuery({
     queryKey: sttSettingsKey,
@@ -752,7 +792,7 @@ function RecognitionCards() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div
+        {!offline ? <div
           className={clsx(
             "grid content-between gap-3 rounded-lg border p-4",
             !local ? "border-accent bg-accent-soft/35" : "border-line-subtle bg-surface-page",
@@ -779,7 +819,7 @@ function RecognitionCards() {
               </Button>
             </div>
           ) : null}
-        </div>
+        </div> : null}
 
         <div
           className={clsx(
@@ -807,7 +847,9 @@ function RecognitionCards() {
             </p>
           </div>
           <div>
-            {!local || !current.local_model_available ? (
+            {offline && !current.local_model_available ? (
+              <p className="text-caption text-fg-secondary">{t.runtimeMode.offlineSttMissing}</p>
+            ) : !offline && (!local || !current.local_model_available) ? (
               <Button
                 variant="secondary"
                 size="sm"
@@ -924,6 +966,7 @@ function MicrophoneTestCard() {
     <Card padding="lg" className="grid gap-4">
       <div className="grid gap-1 border-b border-line-subtle pb-3">
         <h3 className="text-body font-semibold text-fg-primary">{t.voiceSettings.microphone}</h3>
+        <RuntimeDataNotice roles={["stt"]} />
       </div>
 
       <div className="grid max-w-md gap-3">

@@ -18,6 +18,7 @@ from app.llm.presets import Role
 from app.llm.prompts import DATA_POLICY, data_block, render_prompt
 from app.llm.safety import apply_safety_layer
 from app.llm.tagged import strip_fence
+from app.llm.tagged_grammar import LLAMA_CPP_NON_REASONING, LLAMA_CPP_QWEN, LOCAL_TAGGED_OUTPUT_PARAM, LocalTaggedVariant
 from app.llm.usage import record_usage
 from app.providers.base import ContentPart, LLMProvider, LLMRequest, Message, StreamChunk
 from app.providers.errors import ProviderConfigurationError, ProviderProtocolError
@@ -30,7 +31,10 @@ _STRUCTURE_ERRORS = (ValueError, TypeError, KeyError, IndexError, LLMOutputError
 _IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 _MAX_IMAGE_BYTES = 8 * 1024 * 1024
 usage_observer: ContextVar[Callable[[int, int], None] | None] = ContextVar("usage_observer", default=None)
-_REQUEST_FIELDS = {"max_tokens", "temperature", "timeout_s", "json_object", "stop", "probe_max_tokens"}
+_REQUEST_FIELDS = {
+    "max_tokens", "temperature", "timeout_s", "json_object", "stop", "probe_max_tokens",
+    LOCAL_TAGGED_OUTPUT_PARAM,
+}
 
 
 class LLMGateway:
@@ -134,6 +138,7 @@ class LLMGateway:
         max_tokens: int = 4096,
         temperature: float | None = None,
         entrypoint: str | None = None,
+        local_variant: LocalTaggedVariant[T] | None = None,
     ) -> T:
         if retries < 0:
             raise ValueError("Retries must be nonnegative.")
@@ -141,7 +146,9 @@ class LLMGateway:
         try:
             prompt = await asyncio.to_thread(render_prompt, prompt_dir, prompt_name, variables)
         except (OSError, ValueError):
-            raise LLMOutputError(public_detail=f"Could not render the prompt {prompt_name!r}.") from None
+            raise LLMOutputError(
+                public_detail=f"Could not render the prompt {prompt_name!r}.", prompt_name=prompt_name,
+            ) from None
 
         resolved, request = await self._prepare(
             role,
@@ -151,6 +158,43 @@ class LLMGateway:
             temperature,
             entrypoint=entrypoint or prompt_name,
         )
+        if (
+            local_variant is not None
+            and self.registry.offline
+            and resolved.connection.provider in {"lm-studio", "openai-compatible"}
+            and (role, local_variant.protocol) in {
+                ("analysis", LLAMA_CPP_QWEN), ("checker", LLAMA_CPP_NON_REASONING),
+            }
+            and resolved.assignment.params.get(LOCAL_TAGGED_OUTPUT_PARAM) == local_variant.protocol
+        ):
+            try:
+                local_prompt = await asyncio.to_thread(
+                    render_prompt, prompt_dir, local_variant.prompt_name, local_variant.variables,
+                )
+            except (OSError, ValueError):
+                raise LLMOutputError(
+                    public_detail=f"Could not render the prompt {local_variant.prompt_name!r}.",
+                    prompt_name=prompt_name,
+                ) from None
+            options = {key: value for key, value in request.extra_body.items() if key != "response_format"}
+            options["grammar"] = local_variant.grammar
+            if local_variant.protocol == LLAMA_CPP_QWEN:
+                template_options = options.get("chat_template_kwargs")
+                options.update(
+                    reasoning_effort="none",
+                    reasoning_budget_tokens=0,
+                    chat_template_kwargs={
+                        **(template_options if isinstance(template_options, dict) else {}),
+                        "enable_thinking": False,
+                    },
+                )
+            request = request.model_copy(update={
+                "messages": [Message(role="user", content=local_prompt)],
+                "extra_body": options,
+                "json_object": False,
+                "max_tokens": min(request.max_tokens, local_variant.max_tokens),
+            })
+            parse = local_variant.parse
 
         def interpret(raw: str) -> T:
             result = parse(strip_fence(raw))
@@ -172,6 +216,7 @@ class LLMGateway:
                 raw = await self._complete(role, resolved, request)
             except LLMOutputError as error:
                 if attempt == retries:
+                    error.prompt_name = prompt_name
                     raise
                 if error.finish_reason == "length":
                     request = request.model_copy(update={"max_tokens": request.max_tokens * 2})
@@ -184,6 +229,7 @@ class LLMGateway:
                 if attempt == retries:
                     raise LLMOutputError(
                         public_detail=f"The model could not produce valid output for {prompt_name!r}.",
+                        prompt_name=prompt_name,
                     ) from None
                 request = _with_repair_prompt(request, error, visible_text=raw.text)
                 continue
@@ -293,6 +339,7 @@ class LLMGateway:
             )
             temperature = 0.2 if default_checker_temperature else params.get("temperature")
         safe_system = apply_safety_layer(system, role=role, entrypoint=entrypoint)
+        default_timeout = 180 if role == "analysis" and max_tokens >= 8192 else 60
         try:
             return resolved, LLMRequest(
                 model=resolved.assignment.model,
@@ -301,7 +348,7 @@ class LLMGateway:
                 max_tokens=max_tokens,
                 temperature=temperature,
                 stop=params.get("stop"),
-                timeout_s=params.get("timeout_s", 60),
+                timeout_s=params.get("timeout_s", default_timeout),
                 json_object=params.get("json_object", False),
                 extra_body={key: value for key, value in params.items() if key not in _REQUEST_FIELDS},
             )

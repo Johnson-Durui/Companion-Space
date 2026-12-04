@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import atexit
 import json
 import os
@@ -400,13 +401,15 @@ def _cleanup_all_processes() -> None:
 atexit.register(_cleanup_all_processes)
 
 
-async def aclose_all_codex_clients() -> None:
+async def aclose_all_codex_clients(*, current_loop_only: bool = False) -> None:
     loop = asyncio.get_running_loop()
     for key, client in list(_CLIENT_POOL.items()):
         if client.loop is loop and not loop.is_closed():
             await client._reset_process()
-        else:
+        elif not current_loop_only:
             client.terminate_sync()
+        else:
+            continue
         _CLIENT_POOL.pop(key, None)
 
 
@@ -499,6 +502,8 @@ class CodexAppServerProvider(LLMProvider):
                 "ephemeral": True,
                 "sandbox": "read-only",
                 "approvalPolicy": "never",
+                # Each model request owns its ephemeral thread until its final unsubscribe.
+                "config": {"thread_unload_delay_secs": 0},
             }
             if instructions:
                 thread_params["baseInstructions"] = instructions
@@ -597,7 +602,13 @@ class CodexAppServerProvider(LLMProvider):
                         )
                     except (asyncio.CancelledError, Exception):
                         pass
-                client.unregister_thread(thread_id)
+                try:
+                    if client.is_alive():
+                        await client.request("thread/unsubscribe", {"threadId": thread_id}, timeout=2.0)
+                except (TimeoutError, _RPCError, _ProcessExitedError) as exc:
+                    logging.getLogger(__name__).warning("Codex thread release failed (%s)", type(exc).__name__)
+                finally:
+                    client.unregister_thread(thread_id)
             if not completed and not client.is_alive():
                 try:
                     await asyncio.shield(client._reset_process())

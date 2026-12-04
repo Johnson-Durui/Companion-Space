@@ -26,6 +26,14 @@ except ImportError:  # pragma: no cover
 
 
 class Settings(BaseSettings):
+    offline_mode: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("COMPANION_OFFLINE", "offline_mode"),
+    )
+    sherpa_stt_dir: str = Field(
+        default="",
+        validation_alias=AliasChoices("COMPANION_SHERPA_STT_DIR", "sherpa_stt_dir"),
+    )
     app_env: str = "development"
     app_base_url: str = "http://127.0.0.1:8000"
     api_base_url: str = "http://127.0.0.1:8000"
@@ -130,6 +138,10 @@ class Settings(BaseSettings):
     @property
     def characters_root(self) -> Path:
         return self.storage_root / "characters"
+
+    @property
+    def voice_settings_key(self) -> str:
+        return "offline_voice_settings" if self.offline_mode else "voice_settings"
 
     @property
     def model_cache_dir(self) -> Path:

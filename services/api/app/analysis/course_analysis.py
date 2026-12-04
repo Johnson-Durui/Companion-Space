@@ -11,6 +11,7 @@ from app.analysis.course_data import (
     compute_content_hash,
     detect_question_metadata,
 )
+from app.analysis.documents import ParsedPage
 from app.analysis.exam_stats import exam_statistics
 from app.analysis.item_verifier import ItemVerifier
 from app.analysis.model_analysis import (
@@ -22,9 +23,11 @@ from app.analysis.model_analysis import (
     normalize_name,
     reduce_knowledge_points,
     segment_exam,
+    source_exam_packet,
 )
 from app.analysis.models import MaterialMetadata, map_source_kind_to_role
 from app.analysis.results import CourseResults
+from app.analysis.structure import MaterialSection, has_section_body, section_pages
 from app.llm.errors import LLMOutputError
 from app.providers.errors import MissingRoleError
 from app.services.jobs import Job, JobFailure, JobProgress, ReportProgress
@@ -61,9 +64,10 @@ def _windows(pages: list[dict], capacity: int = 6000):
             length += len(piece)
             offset = stop
             if length >= capacity or offset < len(text):
-                yield current
+                if any(has_section_body(piece["markdown"]) for piece in current):
+                    yield current
                 current, length = [], 0
-    if current:
+    if any(has_section_body(piece["markdown"]) for piece in current):
         yield current
 
 
@@ -148,6 +152,10 @@ async def segment_with_cache(
     pages: list[dict[str, Any]],
 ) -> tuple[dict[str, Any], bool]:
     """Segment an exam/exercise document using content-hash cache to avoid redundant LLM calls."""
+    context = _material_context(material)
+    sourced = source_exam_packet(gateway, course_id=course_id, material=context, pages=pages)
+    if sourced is not None:
+        return sourced, False
     content_hash = compute_content_hash(pages)
     cached = await asyncio.to_thread(data.get_cached_segments, content_hash)
     if cached is not None:
@@ -155,7 +163,7 @@ async def segment_with_cache(
     packet = await segment_exam(
         gateway,
         course_id=course_id,
-        material=_material_context(material),
+        material=context,
         pages=pages,
     )
     await asyncio.to_thread(data.put_cached_segments, content_hash, packet)
@@ -259,22 +267,23 @@ async def analyze_course(
         key = material["id"]
         sources = structures[key]
         by_id = {s["id"]: s for s in sources}
-        parent_ids = {s["parent_id"] for s in sources if s["parent_id"]}
         roots = [s for s in sources if s["parent_id"] is None]
         units.extend({"id": s["id"], "title": s["title"], "ord": i} for i, s in enumerate(roots, start=len(units)))
-        for section in sources:
-            if section["id"] in parent_ids:
-                continue
-            root = section
+        sections = tuple(MaterialSection(material_id=key, **section) for section in sources)
+        source_pages = tuple(ParsedPage(**page) for page in contents[key])
+        for section, page_parts in section_pages(
+            source_pages, sections, use_markdown_headings=not material.get("bookmarks"),
+        ):
+            root = by_id[section.id]
             while root["parent_id"] in by_id:
                 root = by_id[root["parent_id"]]
-            pages = [p for p in contents[key] if section["page_start"] <= p["page_no"] <= section["page_end"]]
+            pages = [{"page_no": page.page_no, "markdown": page.markdown} for page in page_parts]
             for offset, window in enumerate(_windows(pages)):
-                cache_key = f"{section['id']}:{offset}"
+                cache_key = f"{section.id}:{offset}"
                 if cache_key not in extracts:
                     response = await extract_knowledge_points(
                         gateway, course_id=space_id, material=_material_context(material),
-                        section={**section, "unit_id": root["id"]}, pages=window,
+                        section={**by_id[section.id], "unit_id": root["id"]}, pages=window,
                     )
                     extracts[cache_key] = response["knowledge_points"]
                     await checkpoint("extracts", extracts)

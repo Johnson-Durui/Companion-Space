@@ -47,7 +47,7 @@ class PreviewRequest(BaseModel):
 
 
 class PreviewResult(BaseModel):
-    kind: Literal["audio", "browser"]
+    kind: Literal["audio", "browser", "unavailable"]
     text: str
     audio_b64: str | None = None
     content_type: str | None = None
@@ -139,9 +139,9 @@ async def preview(payload: PreviewRequest, container: Container) -> PreviewResul
     )
     if spoken.kind == "unavailable":
         return PreviewResult(
-            kind="browser",
+            kind="unavailable" if container.settings.offline_mode else "browser",
             text=spoken.text,
-            warning=spoken.warning or copy["preview_browser"],
+            warning=spoken.warning or (None if container.settings.offline_mode else copy["preview_browser"]),
         )
     content_type = "audio/mpeg" if spoken.format == "mp3" else "audio/pcm"
     return PreviewResult(

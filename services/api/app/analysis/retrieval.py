@@ -64,9 +64,9 @@ def retrieve_for_kp(
             raise ResourceNotFoundError("Knowledge point not found")
 
         source_refs = _source_refs(point["source_refs_json"])
-        direct = _direct_chunks(conn, space_id, source_refs)
-        direct_ids = {row["id"] for row in direct}
         query = f"{point['name']} {point['summary']}".strip()
+        direct = _direct_chunks(conn, space_id, source_refs, name=point["name"], query=query)
+        direct_ids = {row["id"] for row in direct}
         candidates = _search_chunks(conn, space_id, query, max(k * 4, 16))
         if query_embedding is not None:
             dense_rows = conn.execute(
@@ -112,7 +112,7 @@ def _source_refs(raw: str | None) -> list[tuple[str, int]]:
     return list(dict.fromkeys(refs))
 
 
-def _direct_chunks(conn, space_id: str, refs: list[tuple[str, int]]):
+def _direct_chunks(conn, space_id: str, refs: list[tuple[str, int]], *, name: str, query: str):
     if not refs:
         return []
     clauses = " OR ".join("(material_id = ? AND page_no = ?)" for _ in refs)
@@ -123,10 +123,17 @@ def _direct_chunks(conn, space_id: str, refs: list[tuple[str, int]]):
         parameters,
     ).fetchall()
     order = {ref: index for index, ref in enumerate(refs)}
-    return sorted(
-        rows,
-        key=lambda row: (order.get((row["material_id"], row["page_no"]), len(order)), row["id"]),
-    )
+    exact_name = name.strip().casefold()
+    query_tokens = _query_tokens(query)
+
+    def rank(row):
+        position = order[(row["material_id"], row["page_no"])]
+        content = row["content"]
+        exact = bool(exact_name and exact_name in content.casefold())
+        hits, _ = _token_overlap(query_tokens, content)
+        return position, not exact, -hits, row["id"]
+
+    return sorted(rows, key=rank)
 
 
 def _search_chunks(conn, space_id: str, query: str, limit: int):

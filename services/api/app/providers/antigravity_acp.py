@@ -4,6 +4,7 @@ import asyncio
 import atexit
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +29,12 @@ from app.providers.errors import (
 from app.providers.thinking import ThinkingFilter
 
 DEFAULT_TIMEOUT_SECONDS = 90.0
+_QUOTA_NOTICE_PREFIX = "⚠ Individual quota reached."
+_QUOTA_NOTICE = re.compile(
+    re.escape(_QUOTA_NOTICE_PREFIX)
+    + r" Please upgrade your subscription to increase your limits\."
+    + r"(?: Resets in (?:[0-9]+[dhms]){1,4}\.)?"
+)
 DEFAULT_ANTIGRAVITY_MODELS: tuple[str, ...] = (
     "gemini-4-hydrogen-low",
     "gemini-4-hydrogen-medium",
@@ -435,13 +442,15 @@ def _cleanup_all_processes() -> None:
 atexit.register(_cleanup_all_processes)
 
 
-async def aclose_all_acp_clients() -> None:
+async def aclose_all_acp_clients(*, current_loop_only: bool = False) -> None:
     loop = asyncio.get_running_loop()
     for key, client in list(_CLIENT_POOL.items()):
         if client.loop is loop and not loop.is_closed():
             await client._reset_process()
-        else:
+        elif not current_loop_only:
             client.terminate_sync()
+        else:
+            continue
         _CLIENT_POOL.pop(key, None)
 
 
@@ -585,6 +594,25 @@ class AntigravityACPProvider(LLMProvider):
                 )
             )
             reasoning_filter = ThinkingFilter()
+            pending_notice: str | None = ""
+
+            def filter_quota_notice(chunk: StreamChunk, *, final: bool = False) -> StreamChunk | None:
+                nonlocal pending_notice
+                if pending_notice is None:
+                    return chunk
+                pending_notice += chunk.text
+                candidate = pending_notice.strip()
+                if final and _QUOTA_NOTICE.fullmatch(candidate):
+                    raise ProviderRateLimitError(
+                        provider=self.name,
+                        public_detail="Antigravity subscription rate limit reached. Please retry later.",
+                    )
+                if not final and len(pending_notice) <= 256 and (
+                    _QUOTA_NOTICE_PREFIX.startswith(candidate) or candidate.startswith(_QUOTA_NOTICE_PREFIX)
+                ):
+                    return chunk.model_copy(update={"text": ""}) if chunk.reasoning else None
+                visible, pending_notice = pending_notice, None
+                return chunk.model_copy(update={"text": visible})
 
             while True:
                 if get_task is None:
@@ -605,7 +633,9 @@ class AntigravityACPProvider(LLMProvider):
                         raise _ProcessExitedError(update.get("returncode"), str(update.get("stderr") or ""))
                     chunk = _translate_update(update, reasoning_filter)
                     if chunk is not None:
-                        yield chunk
+                        visible_chunk = filter_quota_notice(chunk)
+                        if visible_chunk is not None:
+                            yield visible_chunk
 
                 if prompt_task in done:
                     if get_task is not None:
@@ -622,20 +652,23 @@ class AntigravityACPProvider(LLMProvider):
                             continue
                         chunk = _translate_update(trailing, reasoning_filter)
                         if chunk is not None:
-                            yield chunk
+                            visible_chunk = filter_quota_notice(chunk)
+                            if visible_chunk is not None:
+                                yield visible_chunk
 
                     result = prompt_task.result()
                     completed = True
                     tail_visible, tail_hidden = reasoning_filter.finish()
                     finish_reason = _map_stop_reason(result.get("stopReason"))
                     usage = _extract_acp_usage(result.get("usage"))
-                    if tail_visible or tail_hidden or finish_reason or usage:
-                        yield StreamChunk(
-                            text=tail_visible,
-                            reasoning=tail_hidden,
-                            finish_reason=finish_reason,
-                            usage=usage,
-                        )
+                    final_chunk = filter_quota_notice(StreamChunk(
+                        text=tail_visible,
+                        reasoning=tail_hidden,
+                        finish_reason=finish_reason,
+                        usage=usage,
+                    ), final=True)
+                    if final_chunk is not None:
+                        yield final_chunk
                     break
         except asyncio.CancelledError:
             raise

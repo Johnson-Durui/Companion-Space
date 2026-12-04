@@ -5,9 +5,9 @@
 {{item_rubric}}
 {{candidate_answer}}
 
-- 选择题只提取选项标识，多项用逗号分隔。数值题只提取数值，短答保留原话。客观题的 verdict 填 na。没有明确值就填 unclear。
+- 有 reason_basis 时，当前问的是理由。能听懂的理由用 intent=answer，value 和 verdict 留空。理由无需重复选项标识或数值。只对照现有解法填写 sound、unsound 或 none。明确表示解释不出时，用 intent=answer、reason=none。不要生成新解法。
+- 没有 reason_basis 时，选择题只提取选项标识，多项用逗号分隔。数值题只提取数值，短答保留原话。客观题的 verdict 填 na。没有明确作答值就填 unclear。
 - 有给分点才判 rubric。仅当所有必需点都明确、准确地表达时判 correct。只命中一部分、表达不严谨或有疑问时判 partial，并说明已答对的内容和不足。明确答错判 incorrect，明确表示不会判 dont_know。hits 只列实际命中的给分点序号，按原序号填写。
-- 有 reason_basis 时只对照现有解法判断学生的理由，填 sound、unsound 或 none。不要生成新解法。
 - evidence 逐字摘录学生原话中的片段。没有依据就不要作出判分或理由判断。听不明白时意图填 unclear。
 
 只输出以下字段，没有的内容留空：

@@ -1,15 +1,20 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.api.deps import ServiceContainer, get_container, require_owner
 from app.llm.presets import ProviderPreset, Role, RoleAssignment, list_presets
-from app.providers.errors import ProviderConfigurationError, provider_error_code
+from app.providers.errors import ProviderConfigurationError, ProviderError, provider_error_code
+from app.providers.factory import OFFLINE_PROVIDER_ROOTS, provider_runs_locally
 from app.services.provider_registry import RoleTestResult
+from app.voice.sherpa import ENGINE
+from app.voice.stt import get_stt_engine
+from app.voice.tts.engines import probe_voice_engines
 
 router = APIRouter(dependencies=[Depends(require_owner)])
 Container = Annotated[ServiceContainer, Depends(get_container)]
@@ -45,8 +50,14 @@ class ModelList(BaseModel):
 
 
 @router.get("/providers/presets", response_model=list[ProviderPreset])
-def get_presets() -> list[ProviderPreset]:
-    return list_presets()
+def get_presets(container: Container) -> list[ProviderPreset]:
+    return [
+        preset for preset in list_presets()
+        if not container.settings.offline_mode
+        or (preset.adapter in OFFLINE_PROVIDER_ROOTS and (
+            preset.id == "custom" or provider_runs_locally(preset.adapter, preset.base_url)
+        ))
+    ]
 
 
 @router.get("/providers/connections", response_model=list[ConnectionView])
@@ -94,6 +105,73 @@ async def discover_models(connection_id: str, container: Container) -> ModelList
 @router.post("/providers/connections/{connection_id}/test", response_model=list[RoleTestResult])
 async def test_connection(connection_id: str, container: Container):
     return await container.gateway.test_connection(connection_id)
+
+
+class RuntimeCapability(BaseModel):
+    state: Literal["configured", "ready", "missing", "blocked", "analysis_fallback"]
+    label: str | None = None
+    model: str | None = None
+    local: bool | None = None
+    reason_code: str | None = None
+
+
+class RuntimeStatus(BaseModel):
+    mode: Literal["online", "offline"]
+    capabilities: dict[str, RuntimeCapability]
+
+
+def _model_capability(container: ServiceContainer, role: Role) -> RuntimeCapability:
+    try:
+        resolved = container.providers.resolve_role(role)
+    except ProviderError as exc:
+        code = provider_error_code(exc)
+        return RuntimeCapability(
+            state="missing" if code == "model_role_missing" else "blocked",
+            reason_code=code,
+        )
+    connection = resolved.connection
+    return RuntimeCapability(
+        state="analysis_fallback" if resolved.using_analysis_fallback else "configured",
+        label=connection.label,
+        model=resolved.assignment.model,
+        local=provider_runs_locally(connection.provider, connection.base_url),
+        reason_code="analysis_fallback" if resolved.using_analysis_fallback else None,
+    )
+
+
+@router.get("/settings/runtime", response_model=RuntimeStatus)
+async def get_runtime_status(container: Container, refresh: bool = False) -> RuntimeStatus:
+    roles: tuple[Role, ...] = ("live", "analysis", "checker", "vision", "embedding")
+    caps = {role: await asyncio.to_thread(_model_capability, container, role) for role in roles}
+    stt_engine = await asyncio.to_thread(get_stt_engine, container.repository)
+    if stt_engine == ENGINE:
+        stt_ready = container.local_stt.runtime_available() and container.local_stt.model_available()
+        caps["stt"] = RuntimeCapability(
+            state="ready" if stt_ready else "missing", label="SenseVoice", local=True,
+        )
+    else:
+        caps["stt"] = await asyncio.to_thread(_model_capability, container, "stt")
+
+    status = await probe_voice_engines(container, force=refresh)
+    engine = status["active_engine"]
+    active = next((probe for probe in status["engines"] if probe["engine"] == engine), None)
+    caps["tts"] = RuntimeCapability(
+        state=("configured" if engine == "edge" else "ready") if active and active["ready"] else "missing",
+        label=str(engine),
+        model=active.get("model") if active else None,
+        local=engine in {"local_neural", "local_sherpa_tts", "text"},
+    )
+    return RuntimeStatus(mode="offline" if container.settings.offline_mode else "online", capabilities=caps)
+
+
+@router.post("/settings/runtime/test", response_model=list[RoleTestResult])
+async def test_runtime_models(container: Container) -> list[RoleTestResult]:
+    results = await container.providers.test_runtime_models()
+    if await asyncio.to_thread(get_stt_engine, container.repository) == ENGINE:
+        ready = container.local_stt.runtime_available() and container.local_stt.model_available()
+        results = [result for result in results if result.role != "stt"]
+        results.append(RoleTestResult(role="stt", ok=ready, latency_ms=0, code="local_stt_installed" if ready else "model_role_missing"))
+    return results
 
 
 @router.get("/settings/model-roles", response_model=dict[Role, RoleAssignment])

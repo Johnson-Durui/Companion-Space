@@ -149,6 +149,16 @@ def test_b12_prepare_idempotent_status_and_point_plan_item(isolated_settings, mo
         assert pt2.json()["plan_item_id"] == pt_id
         assert container.repository.get_lesson_plan(course_id, pt_id) is None
 
+        # The same action from a completed recap starts a new attempt. Retries
+        # of the unfinished attempt above still return the original plan item.
+        with container.repository.connection() as db:
+            db.execute("UPDATE plan_items SET status='done' WHERE id=?", (pt_id,))
+        reteach = client.post(
+            f"/api/v2/courses/{course_id}/point-plan-items", headers=headers, json={"kp_id": kp_id},
+        )
+        assert reteach.status_code == 200
+        assert reteach.json()["plan_item_id"] != pt_id
+
         # Start preparing active plan item — idempotent, no percent field
         first = client.post(f"/api/v2/plan-items/{item_id}/prepare", headers=headers)
         assert first.status_code == 200

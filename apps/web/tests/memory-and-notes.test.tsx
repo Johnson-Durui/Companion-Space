@@ -170,25 +170,24 @@ describe("Phase 3 & Phase 4 UI workflows", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const host = mount(<NotesPage />, "/courses/course-1/notes", "/courses/:courseId/notes");
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40));
+    const waitForNoteElement = (testId: string) => vi.waitFor(async () => {
+      await act(async () => {});
+      expect(host.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
     });
 
-    expect(host.querySelector('[data-testid="note-block-blk-1"]')).not.toBeNull();
+    await waitForNoteElement("note-block-blk-1");
     const suggestBtn = host.querySelector<HTMLButtonElement>('[data-testid="note-suggest-btn"]');
     await act(async () => {
       suggestBtn!.click();
-      await new Promise((resolve) => setTimeout(resolve, 40));
     });
 
-    expect(host.querySelector('[data-testid="note-suggestions-panel"]')).not.toBeNull();
+    await waitForNoteElement("note-suggestions-panel");
     const acceptBtn = host.querySelector<HTMLButtonElement>('[data-testid="accept-suggestion-sug-1"]');
     await act(async () => {
       acceptBtn!.click();
-      await new Promise((resolve) => setTimeout(resolve, 40));
     });
 
-    expect(host.querySelector('[data-testid="note-block-blk-2"]')).not.toBeNull();
+    await waitForNoteElement("note-block-blk-2");
   });
 
   it("renders ReaderPage with KP exam badges, asks about a passage, and saves to notes", async () => {

@@ -9,6 +9,7 @@ export type Sample = {
   title: string;
   course: string;
   events: LessonEvent[];
+  narration?: { character_id: string };
   branches: Record<string, Record<string, string[]>>;
   recap: { summary?: string } | null;
 };

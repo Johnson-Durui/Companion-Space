@@ -82,6 +82,42 @@ def test_retrieve_for_kp_prioritizes_sources_and_keeps_course_scope(isolated_set
     assert all(hit.material_id == "material-a" for hit in hits)
 
 
+def test_direct_retrieval_prefers_the_matching_chunk_within_each_source_page(isolated_settings) -> None:
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository, space_id="course-a", suffix="a")
+    _seed(repository, space_id="course-b", suffix="b")
+    with repository.connection() as conn:
+        conn.execute(
+            "UPDATE knowledge_points SET source_refs_json = ? WHERE id = 'kp-a'",
+            (json.dumps([
+                {"material_id": "material-a", "page_no": 4},
+                {"material_id": "material-a", "page_no": 2},
+            ]),),
+        )
+        conn.executemany(
+            """INSERT INTO chunks
+               (id, space_id, material_id, title, locator, content, sparse_terms,
+                dense_vector, metadata_json, created_at, section_id, page_no)
+               SELECT ?, space_id, material_id, title, locator, ?, sparse_terms,
+                      dense_vector, metadata_json, created_at, section_id, page_no
+               FROM chunks WHERE id = 'direct-a'""",
+            [(f"fragment-{index}", f"Other section {index}.") for index in range(8)]
+            + [("zz-target", "条件概率需要明确已知事件。")],
+        )
+        conn.execute("UPDATE chunks SET content = '条件概率' WHERE id = 'direct-b'")
+
+    hits = retrieve_for_kp(repository, space_id="course-a", kp_id="kp-a", k=4)
+    assert [hit.id for hit in hits] == ["dense-a", "zz-target", "direct-a", "fragment-0"]
+    assert all(hit.source_ref and hit.material_id == "material-a" for hit in hits)
+
+    with repository.connection() as conn:
+        conn.execute(
+            "UPDATE knowledge_points SET name = 'absent query', summary = 'nonmatching label' WHERE id = 'kp-a'",
+        )
+    hits = retrieve_for_kp(repository, space_id="course-a", kp_id="kp-a", k=4)
+    assert [hit.id for hit in hits] == ["dense-a", "direct-a", "fragment-0", "fragment-1"]
+
+
 def test_retrieve_for_kp_can_add_dense_candidate(isolated_settings) -> None:
     repository = SQLiteRepository(isolated_settings)
     _seed(repository, space_id="course-a", suffix="a")

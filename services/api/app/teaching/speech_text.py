@@ -45,6 +45,8 @@ _NUMERIC_STAR = re.compile(r"(?<=\d)\s*\*\s*(?=\d)")
 _CJK_SLASH = re.compile(r"(?<=[\u3400-\u9fff])\s*/\s*(?=[\u3400-\u9fff])")
 _UNICODE_SYMBOLS = re.compile(r"[αβγδΔθλμπσωΩ×÷±≠≈≤≥∞∵∴→⇒∈∑∫℃°]")
 _STIFF_DASH = re.compile(r"(?:——+|—|--+|……+|\.{3,}|。{2,})")
+_QUESTION_BLANK = re.compile(r"(?<![A-Za-z0-9_])(?:空格[ \t]*)?(?:_{3,}|＿{3,})(?![A-Za-z0-9_])")
+_COMMA_ELLIPSIS = re.compile(r"([,，])\s*(?:\.{3,}|…+)")
 _STIFF_COLON = re.compile(r"(?<=[\u3400-\u9fff])\s*[：:]\s*(?=[\u3400-\u9fffA-Za-z0-9])")
 _STIFF_SEMICOLON = re.compile(r"(?<=[\u3400-\u9fff])\s*[；;]\s*(?=[\u3400-\u9fff])")
 _ASCII_COMMA_AFTER_HAN = re.compile(r"(?<=[\u3400-\u9fff]),\s*")
@@ -214,7 +216,7 @@ def _insert_breath_pauses(text: str) -> str:
     return _HAN_RUN.sub(_split_run, text)
 
 
-def clean_speech(text: str) -> str:
+def clean_speech(text: str, *, question: bool = False) -> str:
     terms = speech_terms()
     templates = _templates()
 
@@ -223,6 +225,9 @@ def clean_speech(text: str) -> str:
     text = _BARE_URL.sub("", text)
     text = _FORMULA.sub(lambda match: _read_formula(next(part for part in match.groups() if part is not None)), text)
     text = _TAG.sub("", text)
+    if question:
+        text = _QUESTION_BLANK.sub(" 空格 ", text)
+        text = _COMMA_ELLIPSIS.sub(r"\1", text)
     text = _normalize_lines(text)
     text = _COMMAND.sub(lambda match: str(terms.get(match[0], "")) if isinstance(terms.get(match[0]), str) else "", text)
 

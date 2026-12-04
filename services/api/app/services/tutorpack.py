@@ -71,6 +71,7 @@ class ClipMeta(BaseModel):
     duration_ms: int | None = Field(default=None, ge=0, le=60_000)
     active_start_ms: int | None = Field(default=None, ge=0, le=60_000)
     active_end_ms: int | None = Field(default=None, ge=0, le=60_000)
+    mouth_mode: Literal["closed_base", "native_open"] | None = None
 
 
 class PackMediaInfo(BaseModel):
@@ -151,6 +152,7 @@ class DiscoveredBuiltinPack:
     license_info: PackLicenseInput | None
     puppet_manifest_url: str | None = None
     lipsync_url: str | None = None
+    anchor_url: str | None = None
 
 
 def sanitize_anchor_image(data: bytes) -> bytes:
@@ -411,6 +413,17 @@ def _discover_pack_from_dir(pack_dir: Path, url_prefix: str) -> DiscoveredBuilti
     license_info = manifest.license if "license" in raw else None
     puppet_manifest_url = f"{url_prefix}/puppet.json" if (pack_dir / "puppet.json").is_file() else None
     lipsync_url = f"{url_prefix}/lipsync.json" if (pack_dir / "lipsync.json").is_file() else None
+    anchor_url: str | None = None
+    try:
+        anchor_rel = CharacterPathMixin._normalize_relative_posix_path(
+            manifest.anchor,
+            traversal_message="Invalid builtin anchor path.",
+        )
+        anchor_candidate = (pack_dir / anchor_rel).resolve()
+        if anchor_candidate.is_relative_to(pack_root) and anchor_candidate.is_file():
+            anchor_url = f"{url_prefix}/{anchor_rel}"
+    except ValueError:
+        anchor_url = None
     return DiscoveredBuiltinPack(
         crossfade_ms=manifest.crossfade_ms,
         canvas=manifest.canvas,
@@ -421,6 +434,7 @@ def _discover_pack_from_dir(pack_dir: Path, url_prefix: str) -> DiscoveredBuilti
         license_info=license_info,
         puppet_manifest_url=puppet_manifest_url,
         lipsync_url=lipsync_url,
+        anchor_url=anchor_url,
     )
 
 
@@ -460,6 +474,7 @@ def discover_builtin_pack(
         license_info=data_pack.license_info or repo_pack.license_info,
         puppet_manifest_url=data_pack.puppet_manifest_url or repo_pack.puppet_manifest_url,
         lipsync_url=data_pack.lipsync_url or repo_pack.lipsync_url,
+        anchor_url=data_pack.anchor_url or repo_pack.anchor_url,
     )
 
 

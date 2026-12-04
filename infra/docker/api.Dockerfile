@@ -32,6 +32,7 @@ COPY libs/prompts libs/prompts
 COPY libs/schemas libs/schemas
 COPY content/characters content/characters
 COPY content/sample-course content/sample-course
+COPY content/tracks content/tracks
 COPY content/speech content/speech
 COPY assets/avatars assets/avatars
 COPY assets/THIRD_PARTY_NOTICES.md assets/THIRD_PARTY_NOTICES.md

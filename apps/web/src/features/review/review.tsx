@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import { LessonText } from "@companion-space/board";
 import { Loading, Problem } from "../../app/ui";
 import {
   Badge,
@@ -28,6 +29,12 @@ import {
   reviewKey,
   type MistakeCard,
 } from "./api";
+import {
+  formatRecordedMistakeAnswer,
+  ReviewCardContext,
+  ReviewSourceCitations,
+  ReviewVariantBadge,
+} from "./card-context";
 import { ReviewCardRunner } from "./review-card-runner";
 
 const copy = t.review;
@@ -102,7 +109,9 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
     return <Navigate to={`/plan-items/${encodeURIComponent(plan)}/lesson`} replace />;
   }
 
-  const dueCount = queue.data?.cards.length ?? 0;
+  const dueCards = queue.data?.cards ?? [];
+  const dueCount = dueCards.length;
+  const duePreviewCards = dueCards.slice(0, 3);
 
   return (
     <div className="grid min-w-0 gap-5" data-testid="review-page">
@@ -137,24 +146,49 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
         ) : queue.isError ? (
           <Problem error={queue.error} onRetry={() => void queue.refetch()} />
         ) : dueCount > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              {tutor ? <TutorAvatar src={tutor.appearance.src} name={tutor.name} size="md" /> : null}
-              <div className="grid gap-0.5">
-                <h2 className="text-title font-semibold text-fg-primary">
-                  {viz.reviewDueCount.replace("{count}", String(dueCount))}
-                </h2>
-                <p className="text-ui text-fg-secondary">{copy.lead}</p>
+          <div className="grid min-w-0 gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                {tutor ? <TutorAvatar src={tutor.appearance.src} name={tutor.name} size="md" /> : null}
+                <div className="grid gap-0.5">
+                  <h2 className="text-title font-semibold text-fg-primary">
+                    {viz.reviewDueCount.replace("{count}", String(dueCount))}
+                  </h2>
+                  <p className="text-ui text-fg-secondary">{copy.lead}</p>
+                </div>
               </div>
+              <Link
+                className="button primary min-h-11 w-full justify-center sm:w-auto"
+                to={`/courses/${courseId}/review/session`}
+                data-testid="start-review-session"
+              >
+                <Play size={15} aria-hidden="true" />
+                <span>{viz.reviewStartSession}</span>
+              </Link>
             </div>
-            <Link
-              className="button primary min-h-11 w-full justify-center sm:w-auto"
-              to={`/courses/${courseId}/review/session`}
-              data-testid="start-review-session"
-            >
-              <Play size={15} aria-hidden="true" />
-              <span>{viz.reviewStartSession}</span>
-            </Link>
+
+            {duePreviewCards.length > 0 ? (
+              <ul data-testid="review-due-preview" className="grid min-w-0 gap-2.5">
+                {duePreviewCards.map((card) => (
+                  <li
+                    key={card.id}
+                    data-testid="review-due-preview-item"
+                    className="grid min-w-0 gap-2 rounded-md border border-line-subtle bg-surface-page p-3.5"
+                  >
+                    {card.kp_name || card.is_variant ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {card.kp_name ? <Badge tone="neutral">{card.kp_name}</Badge> : null}
+                        <ReviewVariantBadge isVariant={card.is_variant} />
+                      </div>
+                    ) : null}
+                    <div className="line-clamp-2 break-words text-ui font-medium text-fg-primary [&_p]:m-0">
+                      <LessonText source={card.item?.stem || card.front} />
+                    </div>
+                    <ReviewCardContext card={card} compact />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
         ) : (
           <EmptyState
@@ -259,22 +293,30 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
                         <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-fg-tertiary">
                           <div className="flex flex-wrap items-center gap-2">
                             {verdictLabel ? <Badge tone="retry">{verdictLabel}</Badge> : null}
+                            <ReviewVariantBadge isVariant={entry.is_variant} />
                             {created ? <time>{created}</time> : null}
                           </div>
                         </div>
-                        <p className="text-body font-medium text-fg-primary">
-                          {entry.item?.stem || entry.front}
-                        </p>
+                        <div className="text-body font-medium text-fg-primary [&_p]:m-0">
+                          <LessonText source={entry.item?.stem || entry.front} />
+                        </div>
                         <div className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-fg-secondary">
                           <span>
-                            {copy.original}：{String(entry.original_mistake?.detail.answer ?? copy.unknown)}
+                            {copy.original}：{formatRecordedMistakeAnswer(entry) ?? copy.unknown}
                           </span>
-                          {entry.original_mistake?.detail.gap ? (
+                          {entry.original_mistake?.detail?.gap ? (
                             <span>
                               {copy.reason}：{entry.original_mistake.detail.gap}
                             </span>
                           ) : null}
                         </div>
+                        {entry.is_variant && entry.original_mistake?.original_stem ? (
+                          <div className="break-words text-caption text-fg-tertiary [&_p]:inline [&_p]:m-0">
+                            <span>{copy.originalStem}：</span>
+                            <LessonText source={entry.original_mistake.original_stem} />
+                          </div>
+                        ) : null}
+                        <ReviewSourceCitations citations={entry.source_citations} compact />
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           {entry.item ? (
                             <Button

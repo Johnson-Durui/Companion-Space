@@ -251,7 +251,7 @@ export default function PlanPage() {
   });
 
   const rebuild = useMutation({
-    mutationFn: () => replan(courseId),
+    mutationFn: (options?: { singleLesson?: boolean }) => replan(courseId, options),
     onSuccess: (next) => {
       queries.setQueryData(learnerKeys.plan(courseId), next);
       void queries.invalidateQueries({ queryKey: courseKeys.all });
@@ -388,9 +388,20 @@ export default function PlanPage() {
             <Button
               variant="secondary"
               size="sm"
+              leftIcon={<Layers size={14} aria-hidden="true" />}
+              data-testid="single-lesson-plan-btn"
+              pending={rebuild.isPending}
+              onClick={() => rebuild.mutate({ singleLesson: true })}
+            >
+              {t.learner.singleLessonPlan}
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
               leftIcon={<RefreshCw size={14} aria-hidden="true" />}
               pending={rebuild.isPending}
-              onClick={() => rebuild.mutate()}
+              onClick={() => rebuild.mutate({ singleLesson: false })}
             >
               {t.learner.rebuildPlan}
             </Button>

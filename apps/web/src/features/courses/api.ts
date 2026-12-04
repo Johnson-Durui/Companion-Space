@@ -26,10 +26,17 @@ export const courseKeys = {
 };
 
 export const listCourses = () => request<Course[]>("/api/v2/courses");
+export type RepresentativeLesson = { track_id: string; subject_id: string; title: string };
+export const listRepresentativeLessons = () => request<RepresentativeLesson[]>("/api/v2/representative-lessons");
+export const createRepresentativeCourse = (trackId: string, draftId: string) =>
+  request<Course>(`/api/v2/representative-lessons/${encodeURIComponent(trackId)}/course`, {
+    method: "POST",
+    body: JSON.stringify({ draft_id: draftId }),
+  });
 export const listCourseDashboard = () => request<CourseDashboard[]>("/api/v2/courses/dashboard");
 export const getCourse = (id: string) => request<Course>(`/api/v2/courses/${id}`);
 export const getCourseJourney = (id: string) => request<CourseJourney>(`/api/v2/courses/${id}/journey`);
-export const createCourse = (body: { name: string; goal?: string }) => request<Course>("/api/v2/courses", { method: "POST", body: JSON.stringify(body) });
+export const createCourse = (body: { name: string; goal?: string; draft_id?: string }) => request<Course>("/api/v2/courses", { method: "POST", body: JSON.stringify(body) });
 export const updateCourse = (id: string, body: { name: string; goal?: string }) =>
   request<Course>(`/api/v2/courses/${id}`, { method: "PUT", body: JSON.stringify(body) });
 export const deleteCourse = (id: string) => request<void>(`/api/v2/courses/${id}`, { method: "DELETE" });

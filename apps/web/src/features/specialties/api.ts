@@ -355,7 +355,7 @@ export interface OralExamBandEstimate {
     why: string;
   }>;
   summary_advice: string;
-  pronunciation_note: "rough_estimate";
+  pronunciation_note: "rough_estimate" | "not_assessed";
   audio_persisted: false;
 }
 
@@ -369,7 +369,7 @@ export interface OralExamSession {
   parts: OralExamPartSession[];
   transcripts: OralExamTurnEntry[];
   band_estimate: OralExamBandEstimate | null;
-  pronunciation_note: "rough_estimate";
+  pronunciation_note: "rough_estimate" | "not_assessed";
   audio_persisted: false;
   created_at: string;
   updated_at: string;
@@ -422,6 +422,7 @@ export interface ListeningDrill {
   audio_persisted_from_mic: false;
   sentences: ListeningSentenceItem[];
   progress: {
+    source_audio_url?: string | null;
     completed_indices?: number[];
     dictation_results?: Record<string, ListeningDictationResult>;
     shadowing_results?: Record<string, ListeningShadowingResult>;
@@ -652,6 +653,9 @@ export interface PrintableErrorBookPayload {
 }
 
 export const specialtyKeys = {
+  dueFollowups: ["specialties", "followups", "due"] as const,
+  completedFollowups: (courseId: string) => ["specialties", courseId, "followups", "completed"] as const,
+  followup: (courseId: string, id: string) => ["specialties", courseId, "followups", id] as const,
   trackDetail: (trackId: string) => ["tracks", trackId] as const,
   courseExamItems: (courseId: string) => ["specialties", courseId, "exam-items"] as const,
   dictation: (courseId: string) => ["specialties", courseId, "dictation"] as const,
@@ -675,6 +679,70 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(publicMessage(body) ?? t.common.error, response.status);
   }
   return body as T;
+}
+
+export type SpecialtyFollowupKind = "rubric_grading" | "oral_exam" | "listening_drill";
+
+export interface SpecialtyFollowupEvidence {
+  title: string;
+  prompt: string;
+  answer: string;
+  evidence?: string | null;
+  feedback?: string | null;
+  score?: number | null;
+  mode?: "essay" | "writing" | "translation" | "subjective";
+  track_id?: string | null;
+  subject_id?: string | null;
+  rubric_path?: string | null;
+}
+
+export interface SpecialtyFollowup {
+  id: string;
+  course_id: string;
+  kind: SpecialtyFollowupKind;
+  source_id: string;
+  focus_key: string;
+  due_on: string;
+  first: SpecialtyFollowupEvidence;
+  second: SpecialtyFollowupEvidence | null;
+}
+
+function followupsPath(courseId: string, id?: string) {
+  return `/api/v2/courses/${encodeURIComponent(courseId)}/specialty-followups${id ? `/${encodeURIComponent(id)}` : ""}`;
+}
+
+export function listDueSpecialtyFollowups(): Promise<{ tasks: SpecialtyFollowup[] }> {
+  return request("/api/v2/specialty-followups/due");
+}
+
+type CompletedFollowup = Pick<SpecialtyFollowup, "id" | "course_id" | "kind" | "due_on"> & { title: string };
+
+export function listCompletedFollowups(courseId: string): Promise<{ tasks: CompletedFollowup[] }> {
+  return request(followupsPath(courseId));
+}
+
+export function fetchSpecialtyFollowup(courseId: string, id: string): Promise<SpecialtyFollowup> {
+  return request(followupsPath(courseId, id));
+}
+
+export function scheduleSpecialtyFollowup(
+  courseId: string, kind: SpecialtyFollowupKind, sourceId: string, focusKey: string,
+): Promise<SpecialtyFollowup> {
+  return request(followupsPath(courseId), {
+    method: "POST",
+    body: JSON.stringify({ kind, source_id: sourceId, focus_key: focusKey }),
+  });
+}
+
+export function finishSpecialtyFollowup(courseId: string, id: string, attemptId: string): Promise<SpecialtyFollowup> {
+  return request(followupsPath(courseId, id), {
+    method: "PATCH",
+    body: JSON.stringify({ attempt_id: attemptId }),
+  });
+}
+
+export function specialtyFollowupLink(task: Pick<SpecialtyFollowup, "id" | "course_id">) {
+  return `/courses/${encodeURIComponent(task.course_id)}/specialties?followup=${encodeURIComponent(task.id)}`;
 }
 
 export function fetchTrackDetail(trackId: string): Promise<TrackDetailPayload> {
@@ -879,12 +947,21 @@ export function startOralExam(
     track_id?: string | null;
     season?: string | null;
     custom_prompts?: Record<string, string>;
+    repeat_of_session_id?: string;
+    repeat_part_id?: string;
   },
 ): Promise<OralExamSession> {
   return request<OralExamSession>(
     `/api/v2/courses/${encodeURIComponent(courseId)}/specialties/oral-exam/start`,
     { method: "POST", body: JSON.stringify(payload) },
   );
+}
+
+export function transcribeOralExam(courseId: string, pcm16B64: string): Promise<{ transcript_text: string }> {
+  return request(`/api/v2/courses/${encodeURIComponent(courseId)}/specialties/oral-exam/transcribe`, {
+    method: "POST",
+    body: JSON.stringify({ pcm16_b64: pcm16B64 }),
+  });
 }
 
 export function submitOralExamTurn(
@@ -913,9 +990,10 @@ export function finishOralExam(courseId: string, sessionId: string): Promise<Ora
 }
 
 // ---- Listening Drill ----
-export function listListeningDrills(courseId: string): Promise<{ drills: ListeningDrill[] }> {
+export function listListeningDrills(courseId: string, drillId?: string): Promise<{ drills: ListeningDrill[] }> {
+  const selection = drillId ? `?drill_id=${encodeURIComponent(drillId)}` : "";
   return request<{ drills: ListeningDrill[] }>(
-    `/api/v2/courses/${encodeURIComponent(courseId)}/specialties/listening`,
+    `/api/v2/courses/${encodeURIComponent(courseId)}/specialties/listening${selection}`,
   );
 }
 

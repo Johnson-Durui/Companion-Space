@@ -1739,6 +1739,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/courses/{course_id}/specialties/oral-exam/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Oral Exam Transcribe */
+        post: operations["post_oral_exam_transcribe_api_v2_courses__course_id__specialties_oral_exam_transcribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/courses/{course_id}/specialties/oral-exam/{sid}/finish": {
         parameters: {
             query?: never;
@@ -1926,6 +1943,42 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialty-followups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Completed Specialty Followups */
+        get: operations["completed_specialty_followups_api_v2_courses__course_id__specialty_followups_get"];
+        put?: never;
+        /** Post Specialty Followup */
+        post: operations["post_specialty_followup_api_v2_courses__course_id__specialty_followups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/specialty-followups/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Specialty Followup */
+        get: operations["read_specialty_followup_api_v2_courses__course_id__specialty_followups__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Specialty Followup */
+        patch: operations["patch_specialty_followup_api_v2_courses__course_id__specialty_followups__task_id__patch"];
         trace?: never;
     };
     "/api/v2/courses/{course_id}/sprint": {
@@ -2596,6 +2649,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/representative-lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Representative Lessons */
+        get: operations["list_representative_lessons_api_v2_representative_lessons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/representative-lessons/{track_id}/course": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Representative Course */
+        post: operations["create_representative_course_api_v2_representative_lessons__track_id__course_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/representative-lessons/{track_id}/listening.wav": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Representative Listening Audio */
+        get: operations["representative_listening_audio_api_v2_representative_lessons__track_id__listening_wav_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/review/cards/{card_id}/answer": {
         parameters: {
             query?: never;
@@ -2939,6 +3043,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/settings/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Runtime Status */
+        get: operations["get_runtime_status_api_v2_settings_runtime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/settings/runtime/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Runtime Models */
+        post: operations["test_runtime_models_api_v2_settings_runtime_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/settings/security": {
         parameters: {
             query?: never;
@@ -2966,6 +3104,23 @@ export interface paths {
         get?: never;
         /** Set Password */
         put: operations["set_password_api_v2_settings_security_password_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/specialty-followups/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Due Specialty Followups */
+        get: operations["due_specialty_followups_api_v2_specialty_followups_due_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3817,6 +3972,8 @@ export interface components {
             active_start_ms?: number | null;
             /** Duration Ms */
             duration_ms?: number | null;
+            /** Mouth Mode */
+            mouth_mode?: ("closed_base" | "native_open") | null;
             /** Settle Ms */
             settle_ms?: number | null;
         };
@@ -3978,6 +4135,18 @@ export interface components {
             subject_id?: string | null;
             /** Track Id */
             track_id?: string | null;
+        };
+        /** CourseCreateInput */
+        CourseCreateInput: {
+            /** Draft Id */
+            draft_id?: string | null;
+            /**
+             * Goal
+             * @default
+             */
+            goal: string;
+            /** Name */
+            name: string;
         };
         /** CourseDashboard */
         CourseDashboard: {
@@ -4703,6 +4872,23 @@ export interface components {
             };
             /** Weight */
             weight: number;
+        };
+        /** FollowupCompleteRequest */
+        FollowupCompleteRequest: {
+            /** Attempt Id */
+            attempt_id: string;
+        };
+        /** FollowupScheduleRequest */
+        FollowupScheduleRequest: {
+            /** Focus Key */
+            focus_key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rubric_grading" | "oral_exam" | "listening_drill";
+            /** Source Id */
+            source_id: string;
         };
         /** GhostReplay */
         GhostReplay: {
@@ -6014,6 +6200,10 @@ export interface components {
             custom_prompts?: {
                 [key: string]: string;
             } | null;
+            /** Repeat Of Session Id */
+            repeat_of_session_id?: string | null;
+            /** Repeat Part Id */
+            repeat_part_id?: string | null;
             /** Season */
             season?: string | null;
             /** Track Id */
@@ -6045,6 +6235,11 @@ export interface components {
              * @default
              */
             transcript_text: string;
+        };
+        /** OralTranscribeRequest */
+        OralTranscribeRequest: {
+            /** Pcm16 B64 */
+            pcm16_b64: string;
         };
         /** OutlinePoint */
         OutlinePoint: {
@@ -6388,6 +6583,11 @@ export interface components {
              */
             reason: "setup" | "diagnostic" | "schedule_changed" | "manual";
             /**
+             * Single Lesson
+             * @default false
+             */
+            single_lesson: boolean;
+            /**
              * Today
              * Format: date
              */
@@ -6508,7 +6708,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "audio" | "browser";
+            kind: "audio" | "browser" | "unavailable";
             /** Text */
             text: string;
             /** Warning */
@@ -6955,6 +7155,23 @@ export interface components {
              */
             period_kind: "weekly" | "stage_4w";
         };
+        /** RepresentativeCourseRequest */
+        RepresentativeCourseRequest: {
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+        };
+        /** RepresentativeLessonSummary */
+        RepresentativeLessonSummary: {
+            /** Subject Id */
+            subject_id: string;
+            /** Title */
+            title: string;
+            /** Track Id */
+            track_id: string;
+        };
         /** RescheduleRequest */
         RescheduleRequest: {
             /** Exam Date */
@@ -7149,6 +7366,34 @@ export interface components {
             subject_id: string;
             /** Title */
             title: string;
+        };
+        /** RuntimeCapability */
+        RuntimeCapability: {
+            /** Label */
+            label?: string | null;
+            /** Local */
+            local?: boolean | null;
+            /** Model */
+            model?: string | null;
+            /** Reason Code */
+            reason_code?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "configured" | "ready" | "missing" | "blocked" | "analysis_fallback";
+        };
+        /** RuntimeStatus */
+        RuntimeStatus: {
+            /** Capabilities */
+            capabilities: {
+                [key: string]: components["schemas"]["RuntimeCapability"];
+            };
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "online" | "offline";
         };
         SafeRelJsonPath: string;
         /** SceneCatalogListResponse */
@@ -7902,6 +8147,12 @@ export interface components {
             local_model_available: boolean;
             /** Local Runtime Available */
             local_runtime_available: boolean;
+            /**
+             * Mode
+             * @default online
+             * @enum {string}
+             */
+            mode: "online" | "offline";
         };
         /** StudyRoomTaskInput */
         StudyRoomTaskInput: {
@@ -8466,11 +8717,15 @@ export interface components {
              * @default
              */
             detail: string;
+            /** Device */
+            device?: string | null;
             /**
              * Engine
              * @enum {string}
              */
             engine: "edge" | "openai_compat" | "gemini_tts" | "elevenlabs" | "local_neural" | "local_sherpa_tts" | "gpt_sovits" | "browser";
+            /** Model */
+            model?: string | null;
             /** Ready */
             ready: boolean;
         };
@@ -8480,6 +8735,12 @@ export interface components {
             active_engine: string;
             /** Engines */
             engines: components["schemas"]["VoiceEngineProbe"][];
+            /**
+             * Mode
+             * @default online
+             * @enum {string}
+             */
+            mode: "online" | "offline";
         };
         /** VoicePreviewRequest */
         VoicePreviewRequest: {
@@ -8500,7 +8761,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "audio" | "browser";
+            kind: "audio" | "browser" | "unavailable";
             /** Sample Rate Hz */
             sample_rate_hz?: number | null;
             /** Text */
@@ -9685,7 +9946,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CourseInput"];
+                "application/json": components["schemas"]["CourseCreateInput"];
             };
         };
         responses: {
@@ -12953,6 +13214,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                drill_id?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -13132,6 +13394,46 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_oral_exam_transcribe_api_v2_courses__course_id__specialties_oral_exam_transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OralTranscribeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
                     };
                 };
             };
@@ -13632,6 +13934,160 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SyllabusApplyWeightsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    completed_specialty_followups_api_v2_courses__course_id__specialty_followups_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_specialty_followup_api_v2_courses__course_id__specialty_followups_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowupScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_specialty_followup_api_v2_courses__course_id__specialty_followups__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_specialty_followup_api_v2_courses__course_id__specialty_followups__task_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowupCompleteRequest"];
             };
         };
         responses: {
@@ -15222,6 +15678,108 @@ export interface operations {
             };
         };
     };
+    list_representative_lessons_api_v2_representative_lessons_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepresentativeLessonSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_representative_course_api_v2_representative_lessons__track_id__course_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepresentativeCourseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Course"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    representative_listening_audio_api_v2_representative_lessons__track_id__listening_wav_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     answer_review_item_api_v2_review_cards__card_id__answer_post: {
         parameters: {
             query?: never;
@@ -16014,6 +16572,72 @@ export interface operations {
             };
         };
     };
+    get_runtime_status_api_v2_settings_runtime_get: {
+        parameters: {
+            query?: {
+                refresh?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_runtime_models_api_v2_settings_runtime_test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleTestResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     security_api_v2_settings_security_get: {
         parameters: {
             query?: never;
@@ -16069,6 +16693,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocalSessionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    due_specialty_followups_api_v2_specialty_followups_due_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -16526,7 +17184,9 @@ export interface operations {
     };
     get_voice_engines_api_v2_voice_engines_get: {
         parameters: {
-            query?: never;
+            query?: {
+                refresh?: boolean;
+            };
             header?: {
                 authorization?: string | null;
                 "X-Guest-Token"?: string | null;

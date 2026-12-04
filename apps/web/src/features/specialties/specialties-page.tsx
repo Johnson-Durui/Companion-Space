@@ -1,7 +1,8 @@
 import "./error-book-print.css";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
+import { Loading, Problem } from "../../app/ui";
 import {
   Badge,
   BookOpen,
@@ -20,11 +21,12 @@ import {
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
 import { getEnrollment, learnerKeys } from "../learner/api";
-import { fetchTrackDetail, specialtyKeys } from "./api";
+import { fetchSpecialtyFollowup, fetchTrackDetail, listCompletedFollowups, specialtyFollowupLink, specialtyKeys } from "./api";
 import { CaseTemplatePanel } from "./case-template-panel";
 import { CbtExamPanel } from "./cbt-exam";
 import { DictationPanel } from "./dictation-panel";
 import { ErrorBookPrintPanel } from "./error-book-print-panel";
+import { FollowupCard } from "./followup-card";
 import { HomeworkCheckPanel } from "./homework-check-panel";
 import { ListeningDrillPanel } from "./listening-drill-panel";
 import { OralExamPanel } from "./oral-exam-panel";
@@ -97,6 +99,8 @@ export function SpecialtiesPage({
 }: SpecialtiesPageProps) {
   const params = useParams();
   const courseId = courseIdProp ?? params.courseId ?? "";
+  const [searchParams] = useSearchParams();
+  const followupId = searchParams.get("followup") ?? "";
   const [showAllTools, setShowAllTools] = useState(false);
   const [selectedTab, setSelectedTab] = useState<SpecialtyTabId | undefined>(initialTab);
 
@@ -120,6 +124,17 @@ export function SpecialtiesPage({
 
   const trackSpec: CourseTrackSpec | null =
     initialTrack ?? trackQuery.data?.track ?? null;
+  const followupQuery = useQuery({
+    queryKey: specialtyKeys.followup(courseId, followupId),
+    queryFn: () => fetchSpecialtyFollowup(courseId, followupId),
+    enabled: Boolean(courseId && followupId),
+  });
+  const followup = followupQuery.data;
+  const history = useQuery({
+    queryKey: specialtyKeys.completedFollowups(courseId),
+    queryFn: () => listCompletedFollowups(courseId),
+    enabled: Boolean(courseId) && !followupId,
+  });
   const enabledModules = trackQuery.data?.enabled_modules ?? null;
 
   const trackDrivenTabs = useMemo(
@@ -143,7 +158,7 @@ export function SpecialtiesPage({
           />
         );
       case "recitation":
-        return <RecitationPanel courseId={courseId} trackId={trackSpec?.id} />;
+        return <RecitationPanel key={courseId} courseId={courseId} trackId={trackSpec?.id} />;
       case "homework_check":
         return <HomeworkCheckPanel courseId={courseId} />;
       case "rubric_grading":
@@ -152,6 +167,7 @@ export function SpecialtiesPage({
             courseId={courseId}
             trackId={trackSpec?.id}
             subjectId={resolvedSubjectId}
+            followup={followup?.kind === id ? followup : undefined}
           />
         );
       case "error_book_print":
@@ -162,6 +178,7 @@ export function SpecialtiesPage({
             courseId={courseId}
             trackId={trackSpec?.id}
             configuredParts={trackSpec?.modules?.oral_exam?.parts}
+            followup={followup?.kind === id ? followup : undefined}
           />
         );
       case "listening_drill":
@@ -170,6 +187,7 @@ export function SpecialtiesPage({
             courseId={courseId}
             trackId={trackSpec?.id}
             configuredSpeeds={trackSpec?.modules?.listening_drill?.speeds}
+            followup={followup?.kind === id ? followup : undefined}
           />
         );
       case "retake_advisor":
@@ -183,11 +201,30 @@ export function SpecialtiesPage({
       case "case_template":
         return (
           <CaseTemplatePanel
+            key={courseId}
             courseId={courseId}
             trackId={trackSpec?.id}
             configuredSteps={trackSpec?.modules?.case_template?.steps}
           />
         );
+    }
+  }
+
+  if (followupId) {
+    if (followupQuery.isPending) return <Loading />;
+    if (followupQuery.isError) {
+      return <Problem error={followupQuery.error} onRetry={() => void followupQuery.refetch()} />;
+    }
+    if (followup) {
+      return (
+        <div className="grid min-w-0 gap-4 py-4" key={followup.id}>
+          <Link className="button quiet justify-self-start" to={`/courses/${encodeURIComponent(courseId)}/specialties`}>
+            {t.specialties.heading}
+          </Link>
+          <FollowupCard task={followup} />
+          {!followup.second || followup.kind === "listening_drill" ? renderPanel(followup.kind) : null}
+        </div>
+      );
     }
   }
 
@@ -219,6 +256,27 @@ export function SpecialtiesPage({
         </div>
       </div>
 
+      {history.data?.tasks.length ? (
+        <details className="cs-print-hidden rounded-lg border border-line-subtle p-3">
+          <summary className="cursor-pointer text-ui font-semibold">{t.specialties.practiceAgain.history}</summary>
+          <ul className="mt-2 grid gap-1">
+            {history.data.tasks.map((task) => (
+              <li key={task.id}>
+                <Link className="button quiet" to={specialtyFollowupLink(task)}>
+                  <time dateTime={task.due_on}>{task.due_on}</time>
+                  <span>{TAB_LABELS[task.kind]} · {task.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {history.isError ? (
+        <div role="alert" className="flex items-center gap-2 text-ui text-danger-text">
+          {t.specialties.practiceAgain.historyError}
+          <Button size="sm" variant="secondary" onClick={() => void history.refetch()}>{t.common.retry}</Button>
+        </div>
+      ) : null}
       <Tabs
         value={activeTab}
         onValueChange={(next) => setSelectedTab(next as SpecialtyTabId)}
