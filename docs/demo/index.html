@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-tutor="chutang">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>伴学空间 · 一年级机器人启蒙课（40分钟在线体验）</title>
+  <meta name="description" content="Companion-Space 伴学空间 × 一年级机器人启蒙课 40 分钟交互式在线课堂，支持 4 位 Flow HD 虚拟伴学老师实时口型驱动、真实语音讲解、像素涂色、网格编程与随堂快问快答。" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="classroom-shell" id="classroomShell">
+    <!-- Top Single-Line Classroom Header -->
+    <header class="topbar" role="banner">
+      <div class="topbar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <rect x="2" y="2" width="24" height="24" rx="8" fill="var(--accent)" />
+            <circle cx="10.5" cy="12" r="2.2" fill="#FFFDF8" />
+            <circle cx="17.5" cy="12" r="2.2" fill="#FFFDF8" />
+            <path d="M9.5 17.5C11 19.3 17 19.3 18.5 17.5" stroke="#FFFDF8" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="brand-title">伴学空间</span>
+        <span class="brand-divider" aria-hidden="true">/</span>
+        <h1 class="lesson-heading">一年级机器人启蒙课</h1>
+      </div>
+
+      <div class="mode-segmented" role="tablist" aria-label="课堂体验模式">
+        <button type="button" role="tab" class="seg-btn is-active" id="modeFullBtn" data-mode="full" aria-selected="true">
+          40分钟完整课堂
+        </button>
+        <button type="button" role="tab" class="seg-btn" id="modeQuickBtn" data-mode="quick" aria-selected="false">
+          3分钟精华速览
+        </button>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="energy-meter" id="energyMeter" title="完成课堂任务为波波充满 10 格能量">
+          <span class="energy-label">波波能量</span>
+          <div class="energy-cells" id="energyCells" aria-hidden="true"></div>
+          <span class="energy-count" id="energyCount">1/10</span>
+        </div>
+
+        <button type="button" class="tool-btn" id="chantBtn" title="课堂控场口令：小小工程师！">
+          课堂口令
+        </button>
+        <button type="button" class="tool-btn" id="scriptDrawerBtn" aria-expanded="false" aria-controls="scriptDrawer">
+          逐字讲稿
+        </button>
+        <button type="button" class="tool-btn icon-only" id="muteBtn" aria-pressed="false" title="静音或恢复声音">
+          <span id="muteIcon" aria-hidden="true">🔊</span>
+          <span class="sr-only">切换声音</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split Classroom Stage -->
+    <main class="classroom-main" id="mainStage">
+      <!-- Left: Live Flow HD AI Tutor Stage -->
+      <aside class="tutor-column" aria-label="伴学老师舞台">
+        <div class="tutor-stage-frame" id="tutorStageFrame">
+          <img id="tutorPoster" class="tutor-poster" src="./assets/tutors/chutang/anchor.webp" alt="伴学老师初棠" />
+          <video id="tutorVideoA" class="tutor-video is-visible" playsinline muted loop preload="auto"></video>
+          <video id="tutorVideoB" class="tutor-video" playsinline muted loop preload="auto"></video>
+          <canvas id="tutorMouthCanvas" class="tutor-mouth-canvas" width="720" height="1280" aria-hidden="true"></canvas>
+
+          <div class="tutor-overlay-bar">
+            <div class="tutor-identity">
+              <strong id="tutorName">初棠</strong>
+              <span id="tutorRole">鼓励式伴学老师</span>
+            </div>
+            <div class="speech-wave" id="speechWave" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Integrated Flow HD Tutors Switcher -->
+        <div class="tutor-switcher" role="radiogroup" aria-label="切换伴学老师">
+          <button type="button" role="radio" class="tutor-opt is-active" data-tutor="chutang" aria-checked="true">初棠</button>
+          <button type="button" role="radio" class="tutor-opt" data-tutor="xuechuan" aria-checked="false">雪川</button>
+          <button type="button" role="radio" class="tutor-opt" data-tutor="lanyue" aria-checked="false">岚玥</button>
+          <button type="button" role="radio" class="tutor-opt" data-tutor="shenyan" aria-checked="false">沈砚</button>
+        </div>
+
+        <!-- Live Synchronized Voice Subtitle Panel -->
+        <section class="subtitle-panel" aria-live="polite" aria-label="当前语音字幕">
+          <div class="subtitle-head">
+            <span class="subtitle-speaker" id="subtitleSpeaker">初棠 · 伴学引导</span>
+            <button type="button" class="replay-clip-btn" id="replayVoiceBtn" title="重听当前语音">重听</button>
+          </div>
+          <p class="subtitle-text" id="subtitleText">小朋友你好呀！点击右侧「唤醒波波」，开启 40 分钟机器人科学探索！</p>
+        </section>
+      </aside>
+
+      <!-- Right: Interactive Blackboard & Activity Stage -->
+      <section class="lesson-column" aria-label="互动黑板与课堂任务">
+        <div class="lesson-header-strip">
+          <div class="lesson-title-group">
+            <h2 class="chapter-title" id="chapterTitle">开场 · 机器人的秘密</h2>
+            <p class="chapter-subtitle" id="chapterSubtitle">驱动大问题：造一个机器人，要学好哪些课？</p>
+          </div>
+          <div class="chapter-clock" id="chapterClock">00:00 – 02:00</div>
+        </div>
+
+        <div class="lesson-stage-viewport" id="lessonStage" tabindex="0">
+          <!-- Dynamically rendered interactive chapter content -->
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Timeline & Playback Control Bar -->
+    <footer class="control-dock" role="contentinfo">
+      <div class="dock-transport">
+        <button type="button" class="play-primary-btn" id="playPauseBtn" aria-label="开始或暂停自动演示">
+          <span id="playPauseIcon" aria-hidden="true">▶</span>
+          <span id="playPauseText">开始演示</span>
+        </button>
+
+        <div class="nav-pair">
+          <button type="button" class="dock-btn" id="prevChapterBtn" title="上一站（←）" aria-label="上一站">‹</button>
+          <button type="button" class="dock-btn" id="nextChapterBtn" title="下一站（→）" aria-label="下一站">›</button>
+        </div>
+
+        <label class="speed-control" for="speedSelect">
+          <span class="sr-only">播放倍速</span>
+          <select id="speedSelect" class="speed-select" aria-label="播放倍速">
+            <option value="0.85">0.85x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="dock-timeline">
+        <div class="timeline-meta">
+          <span id="timelineNow">00:00 / 40:00</span>
+          <span id="timelineModeHint">共 15 站 · 点击节点可直达任意课堂环节</span>
+        </div>
+        <div class="timeline-track-wrap">
+          <input type="range" id="timelineScrubber" class="timeline-scrubber" min="0" max="14" step="1" value="0" aria-label="课程章节进度条" />
+          <div class="chapter-dots" id="chapterDots" role="navigation" aria-label="15个课堂节点"></div>
+        </div>
+      </div>
+
+      <div class="dock-meta">
+        <span class="chapter-index" id="chapterIndexLabel">1 / 15</span>
+        <button type="button" class="dock-map-btn" id="jumpMapBtn">任务地图</button>
+      </div>
+    </footer>
+
+    <!-- Slide-Over Verbatim Teacher Script & Cue Card Drawer -->
+    <aside class="script-drawer" id="scriptDrawer" aria-hidden="true" aria-label="教师逐字讲稿与板书提词卡">
+      <div class="drawer-head">
+        <h3>逐字讲稿与板书提词卡</h3>
+        <button type="button" class="drawer-close" id="closeDrawerBtn" aria-label="关闭讲稿抽屉">✕</button>
+      </div>
+      <div class="drawer-body" id="scriptDrawerBody"></div>
+    </aside>
+
+    <!-- Classroom Chant Modal Overlay -->
+    <div class="chant-overlay" id="chantOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="chantHeading">
+      <div class="chant-card">
+        <h2 id="chantHeading">小小工程师！</h2>
+        <p class="chant-reply">全班齐答：「嘀、嘀、嘀，坐端正！」</p>
+        <p class="chant-note">随时点击右上角「课堂口令」，3 秒收拢全班注意力。</p>
+        <button type="button" class="primary-action-btn" id="closeChantBtn">坐端正啦，继续上课</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

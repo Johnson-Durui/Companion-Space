@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "robotics-intro-40min",
+  "title": "一年级机器人启蒙课（40分钟完整课堂）",
+  "subtitle": "驱动大问题：造一个机器人，要学好哪些课？",
+  "audience": "primary",
+  "grade": "一年级（6-7岁）",
+  "duration_minutes": 40,
+  "recommended_tutor_id": "tutor-chutang",
+  "online_demo_path": "docs/demo/index.html",
+  "materials": [
+    { "file": "textbook.md", "role": "textbook", "title": "机器人启蒙课 · 单节 40 分钟完整讲义" },
+    { "file": "quiz-bank.md", "role": "practice", "title": "机器人启蒙课 · 16 题随堂练习题库" },
+    { "file": "cue-card.md", "role": "teacher_guide", "title": "40 分钟讲台手持提词卡（1 页速览版）" }
+  ],
+  "modules": [
+    {
+      "id": "mod-1",
+      "title": "模块一：认识机器人（真假辨别、三大本领与核心部件）",
+      "time_range": "00:00–12:00",
+      "chapters": ["开场 · 机器人的秘密", "任务地图与课堂口令", "任务1 · 真的假的", "知识小课堂① · 什么是机器人", "任务2 · 机器人怎么工作"]
+    },
+    {
+      "id": "mod-2",
+      "title": "模块二：学科密码与像素涂色（七门课与数字语言）",
+      "time_range": "12:00–20:30",
+      "chapters": ["任务3 · 造机器人要学哪些课", "知识小课堂② · 机器人和数学", "任务4 · 机器人眼里的数字"]
+    },
+    {
+      "id": "mod-3",
+      "title": "模块三：准确指令、程序顺序与调试找错",
+      "time_range": "20:30–25:30",
+      "chapters": ["任务5 · 准确的指令", "知识小课堂③ · 什么是程序"]
+    },
+    {
+      "id": "mod-4",
+      "title": "模块四：小小工程师实战（网格编程、设计未来机器人与毕业典礼）",
+      "time_range": "25:30–40:00",
+      "chapters": ["任务6 · 编程送波波回家", "任务7 · 设计未来机器人", "任务8 · 随堂快问快答", "课堂小结 · 知识树大丰收", "毕业典礼 · 小小机器人工程师"]
+    }
+  ]
+}

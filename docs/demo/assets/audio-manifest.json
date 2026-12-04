@@ -1,0 +1,590 @@
+{
+  "ch01_intro": {
+    "src": "./assets/audio/ch01_intro.mp3",
+    "sourceClip": "clip_077",
+    "text": "大家好！我是机器人波波！造我的工程师说，要学好好几门课，才能造出一个机器人。你们猜一猜，是哪几门课呢？今天我们一起找答案！",
+    "duration": 11.18
+  },
+  "ch01_chant": {
+    "src": "./assets/audio/ch01_chant.mp3",
+    "sourceClip": "clip_031",
+    "text": "你们真是小小工程师！3加2等于5，一共走5步！给机器人编程，先要把步数算准，这就是数学的用处。",
+    "duration": 9.36
+  },
+  "ch01_chip": {
+    "src": "./assets/audio/ch01_chip.mp3",
+    "sourceClip": "clip_336",
+    "text": "我的大脑是一块芯片！",
+    "duration": 1.56
+  },
+  "ch02_map": {
+    "src": "./assets/audio/ch02_map.mp3",
+    "sourceClip": "clip_027",
+    "text": "今天的大秘密藏在终点：造一个机器人，要学好哪些课？大家先猜一猜。路上有八个任务，还有四个知识小课堂，学完了，再看看猜对了没有！",
+    "duration": 11.56
+  },
+  "ch02_chant_ok": {
+    "src": "./assets/audio/ch02_chant_ok.mp3",
+    "sourceClip": "clip_083",
+    "text": "太棒啦！口令学会啦！",
+    "duration": 1.83
+  },
+  "ch03_mars_ok": {
+    "src": "./assets/audio/ch03_mars_ok.mp3",
+    "sourceClip": "clip_440",
+    "text": "猜对啦！是真的！2021年，中国的祝融号火星车登上火星，在火星表面行驶了一千九百多米，一边走一边拍照探测。造火星车，要懂科学，还要用数学算好路线！",
+    "duration": 14.97
+  },
+  "ch03_mars_wow": {
+    "src": "./assets/audio/ch03_mars_wow.mp3",
+    "sourceClip": "clip_428",
+    "text": "没想到吧！这是真的！2021年，中国的祝融号火星车登上火星，在火星表面行驶了一千九百多米，一边走一边拍照探测。造火星车，要懂科学，还要用数学算好路线！",
+    "duration": 14.87
+  },
+  "ch03_sea_ok": {
+    "src": "./assets/audio/ch03_sea_ok.mp3",
+    "sourceClip": "clip_439",
+    "text": "猜对啦！是真的！2020年，无人潜水器海斗一号下潜到马里亚纳海沟一万多米深的海底。造深海机器人，要懂大海的科学，还要用数学算深度！",
+    "duration": 12.81
+  },
+  "ch03_sea_wow": {
+    "src": "./assets/audio/ch03_sea_wow.mp3",
+    "sourceClip": "clip_427",
+    "text": "没想到吧！这是真的！2020年，无人潜水器海斗一号下潜到马里亚纳海沟一万多米深的海底。造深海机器人，要懂大海的科学，还要用数学算深度！",
+    "duration": 12.71
+  },
+  "ch03_eye_exp": {
+    "src": "./assets/audio/ch03_eye_exp.mp3",
+    "sourceClip": "clip_024",
+    "text": "不一样哦！机器人用摄像头看，看到的是一格一格的数字，要用数学才能看懂，还要懂光的科学。",
+    "duration": 8.32
+  },
+  "ch03_dance_ok": {
+    "src": "./assets/audio/ch03_dance_ok.mp3",
+    "sourceClip": "clip_441",
+    "text": "猜对啦！是真的！2025年央视春晚，16个宇树机器人穿着花棉袄，转着手绢扭秧歌，和演员一起跳舞。让机器人站稳、跳舞，要研究体育里的平衡，还要编程！",
+    "duration": 14.64
+  },
+  "ch03_dance_wow": {
+    "src": "./assets/audio/ch03_dance_wow.mp3",
+    "sourceClip": "clip_429",
+    "text": "没想到吧！这是真的！2025年央视春晚，16个宇树机器人穿着花棉袄，转着手绢扭秧歌，和演员一起跳舞。让机器人站稳、跳舞，要研究体育里的平衡，还要编程！",
+    "duration": 14.54
+  },
+  "ch03_human_ok": {
+    "src": "./assets/audio/ch03_human_ok.mp3",
+    "sourceClip": "clip_438",
+    "text": "猜对啦！是假的！机器人的本领是工程师设计、编程、训练出来的，还需要人来安排任务、检查和维修。教机器人本领，要会编程，还要学好数学！",
+    "duration": 12.73
+  },
+  "ch03_human_wow": {
+    "src": "./assets/audio/ch03_human_wow.mp3",
+    "sourceClip": "clip_426",
+    "text": "没想到吧！这是假的！机器人的本领是工程师设计、编程、训练出来的，还需要人来安排任务、检查和维修。教机器人本领，要会编程，还要学好数学！",
+    "duration": 13.03
+  },
+  "ch03_taxi_ok": {
+    "src": "./assets/audio/ch03_taxi_ok.mp3",
+    "sourceClip": "clip_442",
+    "text": "猜对啦！是真的！在武汉等城市，车里没有司机的无人驾驶出租车已经在载客，它用激光雷达和摄像头看路。用激光量距离，要用到科学和数学！",
+    "duration": 13.09
+  },
+  "ch03_taxi_wow": {
+    "src": "./assets/audio/ch03_taxi_wow.mp3",
+    "sourceClip": "clip_430",
+    "text": "没想到吧！这是真的！在武汉等城市，车里没有司机的无人驾驶出租车已经在载客，它用激光雷达和摄像头看路。用激光量距离，要用到科学和数学！",
+    "duration": 12.99
+  },
+  "ch03_summary": {
+    "src": "./assets/audio/ch03_summary.mp3",
+    "sourceClip": "clip_041",
+    "text": "六个里有四个是真的！这些厉害的机器人，都是工程师用数学和科学造出来的！",
+    "duration": 6.0
+  },
+  "ch04_compare_q": {
+    "src": "./assets/audio/ch04_compare_q.mp3",
+    "sourceClip": "clip_448",
+    "text": "电风扇和扫地机器人，都是会动的机器。为什么扫地机器人叫机器人，电风扇却不是呢？举手说一说！",
+    "duration": 8.08
+  },
+  "ch04_compare_a": {
+    "src": "./assets/audio/ch04_compare_a.mp3",
+    "sourceClip": "clip_449",
+    "text": "电风扇打开以后，只会一直转，它不会看，也不会想。扫地机器人打开以后，能自己看路、自己想办法、自己拐弯打扫，所以它是机器人！当然，还要人给它安排任务哦。",
+    "duration": 14.81
+  },
+  "ch04_three": {
+    "src": "./assets/audio/ch04_three.mp3",
+    "sourceClip": "clip_460",
+    "text": "第一，它用激光雷达、摄像头这些传感器看清房间，这叫感知。第二，它用芯片想一想：先扫哪里，怎么绕开袜子，这叫思考。第三，电机带着轮子和刷子动起来，这叫行动！就像我们人，用眼睛看，用大脑想，用手脚动。",
+    "duration": 18.72
+  },
+  "ch04_helper": {
+    "src": "./assets/audio/ch04_helper.mp3",
+    "sourceClip": "clip_491",
+    "text": "还记得海斗一号和祝融号吗？机器人能去深海、火星这些危险的地方；在工厂里搬运、焊接，做又累又重复的活儿；还能帮医生做又细又准的手术。机器人是人类的好帮手！",
+    "duration": 13.88
+  },
+  "ch04_read": {
+    "src": "./assets/audio/ch04_read.mp3",
+    "sourceClip": "clip_479",
+    "text": "跟我读：会感知，会思考，会行动，帮人做事的机器，叫机器人！全班一起大声读一遍！",
+    "duration": 7.76
+  },
+  "ch05_sensor": {
+    "src": "./assets/audio/ch05_sensor.mp3",
+    "sourceClip": "clip_344",
+    "text": "我身上有好多传感器：摄像头帮我看，激光雷达帮我量距离，水下机器人还用声呐听回声！一起做个小望远镜，看一看！",
+    "duration": 9.02
+  },
+  "ch05_chip": {
+    "src": "./assets/audio/ch05_chip.mp3",
+    "sourceClip": "clip_337",
+    "text": "我的大脑是一块芯片，一秒钟能算几十亿次！工程师用程序教我怎么想。一起点点脑袋，想一想！",
+    "duration": 7.66
+  },
+  "ch05_motor": {
+    "src": "./assets/audio/ch05_motor.mp3",
+    "sourceClip": "clip_445",
+    "text": "电机让我的轮子和手臂动起来。转几圈、伸多长，都要算得准准的！一起摆摆手臂，动一动！",
+    "duration": 7.54
+  },
+  "ch05_chant": {
+    "src": "./assets/audio/ch05_chant.mp3",
+    "sourceClip": "clip_096",
+    "text": "感知，思考，行动，三步合起来，就是机器人！每一步都离不开数学和科学！",
+    "duration": 6.63
+  },
+  "ch06_intro": {
+    "src": "./assets/audio/ch06_intro.mp3",
+    "sourceClip": "clip_093",
+    "text": "工程师造我的时候，每个零件都要用到学校里学的知识。点一点图纸上的数字，看看要学好哪些课！",
+    "duration": 7.67
+  },
+  "ch06_eye": {
+    "src": "./assets/audio/ch06_eye.mp3",
+    "sourceClip": "clip_340",
+    "text": "我的眼睛是摄像头。光照进来，变成一格一格的数字。懂光要学科学，看懂数字要学数学！",
+    "duration": 8.19
+  },
+  "ch06_brain": {
+    "src": "./assets/audio/ch06_brain.mp3",
+    "sourceClip": "clip_338",
+    "text": "我的大脑是芯片，里面装着程序。程序就是一步一步的指令，要学好数学和编程！",
+    "duration": 6.8
+  },
+  "ch06_mouth": {
+    "src": "./assets/audio/ch06_mouth.mp3",
+    "sourceClip": "clip_101",
+    "text": "我会听话、说话。人工智能读了好多好多书，才学会说话。要学好语文和英语！",
+    "duration": 6.65
+  },
+  "ch06_wheel": {
+    "src": "./assets/audio/ch06_wheel.mp3",
+    "sourceClip": "clip_446",
+    "text": "电让电机转起来，这是科学；走多远要算，这是数学；像人一样站稳不摔倒，还要研究体育里的平衡！",
+    "duration": 9.19
+  },
+  "ch06_shell": {
+    "src": "./assets/audio/ch06_shell.mp3",
+    "sourceClip": "clip_335",
+    "text": "我的外壳要好看又结实。画设计图要学美术，长方体、圆柱这些形状，是数学课学的！",
+    "duration": 7.28
+  },
+  "ch06_summary": {
+    "src": "./assets/audio/ch06_summary.mp3",
+    "sourceClip": "clip_388",
+    "text": "数学用了四次，最多！每门课都有用。可是，机器人为什么这么需要数学呢？我们去看看！",
+    "duration": 8.19
+  },
+  "ch07_see_q": {
+    "src": "./assets/audio/ch07_see_q.mp3",
+    "sourceClip": "clip_490",
+    "text": "还记得吗？我的眼睛是摄像头。我看到的苹果，到了芯片里，变成了什么？",
+    "duration": 6.32
+  },
+  "ch07_see_a": {
+    "src": "./assets/audio/ch07_see_a.mp3",
+    "sourceClip": "clip_049",
+    "text": "变成了数字！摄像头把画面分成一格一格的小方块，叫像素，每一格都是数字。机器人算一算这些数字，才知道看到的是苹果。等一会儿，我们就来当一回机器人的眼睛！",
+    "duration": 13.2
+  },
+  "ch07_move_q": {
+    "src": "./assets/audio/ch07_move_q.mp3",
+    "sourceClip": "clip_342",
+    "text": "我要走到小旗子那里。只说\"往前走\"，我知道要走几步吗？",
+    "duration": 4.86
+  },
+  "ch07_move_a": {
+    "src": "./assets/audio/ch07_move_a.mp3",
+    "sourceClip": "clip_025",
+    "text": "不知道！要说清楚：向前走五步！轮子转几圈、手臂伸多长、走几步，都要用准确的数字说清楚。等一会儿，我们就来练一练准确的指令！",
+    "duration": 11.27
+  },
+  "ch07_calc_q": {
+    "src": "./assets/audio/ch07_calc_q.mp3",
+    "sourceClip": "clip_489",
+    "text": "还记得吗？我的大脑是一块芯片。它一秒钟能算多少次？",
+    "duration": 4.53
+  },
+  "ch07_calc_a": {
+    "src": "./assets/audio/ch07_calc_a.mp3",
+    "sourceClip": "clip_044",
+    "text": "几十亿次！机器人找路的时候，也要算一算：先向右走四步，再向下走三步，四加三等于七，一共走七步！",
+    "duration": 10.21
+  },
+  "ch07_read": {
+    "src": "./assets/audio/ch07_read.mp3",
+    "sourceClip": "clip_481",
+    "text": "跟我读：数字是机器人的语言。学好数学，机器人才能看得懂、做得准、算得对！全班一起大声读一遍！",
+    "duration": 9.21
+  },
+  "ch08_paint1": {
+    "src": "./assets/audio/ch08_paint1.mp3",
+    "sourceClip": "clip_009",
+    "text": "1已经涂成蓝色啦！",
+    "duration": 1.31
+  },
+  "ch08_paint2": {
+    "src": "./assets/audio/ch08_paint2.mp3",
+    "sourceClip": "clip_013",
+    "text": "2已经涂成黄色啦！",
+    "duration": 1.81
+  },
+  "ch08_paint3": {
+    "src": "./assets/audio/ch08_paint3.mp3",
+    "sourceClip": "clip_014",
+    "text": "3已经涂成深蓝色啦！",
+    "duration": 1.93
+  },
+  "ch08_paint4": {
+    "src": "./assets/audio/ch08_paint4.mp3",
+    "sourceClip": "clip_015",
+    "text": "4已经涂成橙色啦！",
+    "duration": 1.52
+  },
+  "ch08_bobo": {
+    "src": "./assets/audio/ch08_bobo.mp3",
+    "sourceClip": "clip_063",
+    "text": "哇，是我，波波！原来呀，摄像头把画面变成很多小格子，叫像素。手机拍的照片由几百万到几千万个像素组成，每个小格子在电脑里都是几个数字。机器人用数学计算这些数字，才知道自己看到了什么！",
+    "duration": 17.28
+  },
+  "ch08_rocket": {
+    "src": "./assets/audio/ch08_rocket.mp3",
+    "sourceClip": "clip_062",
+    "text": "哇，是一枚火箭！又是数字拼出来的。记住：这些小格子叫像素。机器人用数学算这些数字，才能看懂世界！",
+    "duration": 8.91
+  },
+  "ch08_bobo_ok": {
+    "src": "./assets/audio/ch08_bobo_ok.mp3",
+    "sourceClip": "clip_469",
+    "text": "答对啦！上面2个，下面2个，2加2等于4。机器人也是这样数的，看！",
+    "duration": 7.34
+  },
+  "ch08_rocket_ok": {
+    "src": "./assets/audio/ch08_rocket_ok.mp3",
+    "sourceClip": "clip_470",
+    "text": "答对啦！火焰6个，星星2个，6加2等于8。机器人也是这样数的，看！",
+    "duration": 7.21
+  },
+  "ch09_stand": {
+    "src": "./assets/audio/ch09_stand.mp3",
+    "sourceClip": "clip_039",
+    "text": "全班起立！跟着波波做动作！",
+    "duration": 2.54
+  },
+  "ch09_vague1": {
+    "src": "./assets/audio/ch09_vague1.mp3",
+    "sourceClip": "clip_018",
+    "text": "“几下”是几下？我算不出来！请给我一个准确的数字！",
+    "duration": 4.45
+  },
+  "ch09_exact1": {
+    "src": "./assets/audio/ch09_exact1.mp3",
+    "sourceClip": "clip_418",
+    "text": "正好3下！有了准确的数字，我就知道该拍几下了。",
+    "duration": 3.97
+  },
+  "ch09_vague2": {
+    "src": "./assets/audio/ch09_vague2.mp3",
+    "sourceClip": "clip_020",
+    "text": "“高一点”是多高？要跳几下？我算不出来！请给我一个准确的数字！",
+    "duration": 4.96
+  },
+  "ch09_exact2": {
+    "src": "./assets/audio/ch09_exact2.mp3",
+    "sourceClip": "clip_420",
+    "text": "正好跳了2下！说清楚跳几下，我就不会乱跳。",
+    "duration": 3.83
+  },
+  "ch09_vague3": {
+    "src": "./assets/audio/ch09_vague3.mp3",
+    "sourceClip": "clip_019",
+    "text": "“点点头”要点几下？我算不出来！请给我一个准确的数字！",
+    "duration": 4.68
+  },
+  "ch09_exact3": {
+    "src": "./assets/audio/ch09_exact3.mp3",
+    "sourceClip": "clip_419",
+    "text": "正好5下！你们都是准确的小机器人！",
+    "duration": 2.71
+  },
+  "ch09_mini": {
+    "src": "./assets/audio/ch09_mini.mp3",
+    "sourceClip": "clip_365",
+    "text": "把准确的指令排成一串，就是一个小程序！点运行程序，全班跟我一起做！",
+    "duration": 5.53
+  },
+  "ch09_done": {
+    "src": "./assets/audio/ch09_done.mp3",
+    "sourceClip": "clip_406",
+    "text": "机器人只听得懂准确的数字。数学，让指令变得准确！全班坐好，我们去编程！",
+    "duration": 7.66
+  },
+  "ch10_q1": {
+    "src": "./assets/audio/ch10_q1.mp3",
+    "sourceClip": "clip_045",
+    "text": "刚才做动作的时候，波波为什么总说“我算不出来”？举手说一说！",
+    "duration": 5.04
+  },
+  "ch10_a1": {
+    "src": "./assets/audio/ch10_a1.mp3",
+    "sourceClip": "clip_069",
+    "text": "因为指令不准确！告诉机器人做一件事的话，叫指令。指令要说清楚、说准确，比如：拍手三下，机器人才能做对。",
+    "duration": 10.24
+  },
+  "ch10_q2": {
+    "src": "./assets/audio/ch10_q2.mp3",
+    "sourceClip": "clip_456",
+    "text": "穿鞋子有三件事：系鞋带、穿袜子、穿鞋。先做哪一件？再做哪一件？",
+    "duration": 6.6
+  },
+  "ch10_a2": {
+    "src": "./assets/audio/ch10_a2.mp3",
+    "sourceClip": "clip_037",
+    "text": "先穿袜子，再穿鞋，最后系鞋带！要是先穿鞋，再穿袜子，袜子就套在鞋外面啦！做事要按顺序，机器人也一样。",
+    "duration": 10.93
+  },
+  "ch10_a3": {
+    "src": "./assets/audio/ch10_a3.mp3",
+    "sourceClip": "clip_092",
+    "text": "就是程序！程序，就是一条条准确的指令，按顺序排好。程序出错了也不怕，找到错误，改过来，这叫调试。工程师每天都在调试！",
+    "duration": 12.01
+  },
+  "ch10_read": {
+    "src": "./assets/audio/ch10_read.mp3",
+    "sourceClip": "clip_480",
+    "text": "跟我读：准确的指令，按顺序排好，就是程序。出错不怕，调试一下！全班一起大声读一遍！",
+    "duration": 7.6
+  },
+  "ch11_lv1": {
+    "src": "./assets/audio/ch11_lv1.mp3",
+    "sourceClip": "clip_457",
+    "text": "第一关！点箭头，一步一步排好指令，这就是我的程序！再按出发，送我回家吧！",
+    "duration": 6.66
+  },
+  "ch11_lv2": {
+    "src": "./assets/audio/ch11_lv2.mp3",
+    "sourceClip": "clip_465",
+    "text": "第二关！小心石头、水坑和路障哦！",
+    "duration": 3.3
+  },
+  "ch11_lv3": {
+    "src": "./assets/audio/ch11_lv3.mp3",
+    "sourceClip": "clip_461",
+    "text": "第三关！路更难啦，先想一想，再出发！",
+    "duration": 3.88
+  },
+  "ch11_bump": {
+    "src": "./assets/audio/ch11_bump.mp3",
+    "sourceClip": "clip_065",
+    "text": "哎呀，撞到了！我们调试一下程序吧。",
+    "duration": 3.02
+  },
+  "ch11_short": {
+    "src": "./assets/audio/ch11_short.mp3",
+    "sourceClip": "clip_488",
+    "text": "还差一点点，再加几步吧！",
+    "duration": 2.08
+  },
+  "ch11_win1": {
+    "src": "./assets/audio/ch11_win1.mp3",
+    "sourceClip": "clip_182",
+    "text": "我回家啦！我的程序是：三加一，一共四步！",
+    "duration": 4.29
+  },
+  "ch11_win2": {
+    "src": "./assets/audio/ch11_win2.mp3",
+    "sourceClip": "clip_187",
+    "text": "我回家啦！我的程序是：三加三，一共六步！",
+    "duration": 4.12
+  },
+  "ch11_win_all": {
+    "src": "./assets/audio/ch11_win_all.mp3",
+    "sourceClip": "clip_023",
+    "text": "三关全部通关！你们都是小小程序员！",
+    "duration": 3.42
+  },
+  "ch12_intro": {
+    "src": "./assets/audio/ch12_intro.mp3",
+    "sourceClip": "clip_061",
+    "text": "哇！一个全新的机器人！看看说明书，要学好哪几门课？",
+    "duration": 4.74
+  },
+  "ch12_cam": {
+    "src": "./assets/audio/ch12_cam.mp3",
+    "sourceClip": "clip_374",
+    "text": "摄像头眼睛！拍下的照片，在电脑里全是数字，所以要学好科学和数学！",
+    "duration": 6.6
+  },
+  "ch12_wheel": {
+    "src": "./assets/audio/ch12_wheel.mp3",
+    "sourceClip": "clip_486",
+    "text": "轮子！圆圆的轮子跑得又快又省力。2021年，祝融号火星车就是用轮子在火星上行驶的！",
+    "duration": 7.85
+  },
+  "ch12_legs": {
+    "src": "./assets/audio/ch12_legs.mp3",
+    "sourceClip": "clip_506",
+    "text": "长腿！要研究人怎么跑步、怎么保持平衡，科学和体育都有用！2026年，有机器人跑半程马拉松，比人类世界纪录还快！",
+    "duration": 10.52
+  },
+  "ch12_brush": {
+    "src": "./assets/audio/ch12_brush.mp3",
+    "sourceClip": "clip_090",
+    "text": "小刷子，帮大家打扫卫生！扫地机器人还会用激光雷达给房间画地图呢！",
+    "duration": 6.14
+  },
+  "ch13_q1": {
+    "src": "./assets/audio/ch13_q1.mp3",
+    "sourceClip": "clip_459",
+    "text": "第一题：机器人的眼睛看到的是什么？一号，数字格子；二号，颜料；三号，镜子。伸出手指告诉我！",
+    "duration": 9.2
+  },
+  "ch13_q1_ok": {
+    "src": "./assets/audio/ch13_q1_ok.mp3",
+    "sourceClip": "clip_472",
+    "text": "答对啦，充电成功！手机拍的照片，由几百万到几千万个叫像素的小格子组成，每个小格子在电脑里都是几个数字。机器人的摄像头看到的也是数字，要用数学和科学来看懂！",
+    "duration": 13.74
+  },
+  "ch13_q1_hint": {
+    "src": "./assets/audio/ch13_q1_hint.mp3",
+    "sourceClip": "clip_421",
+    "text": "没关系，调试一下！想一想：机器人眼里的格子图！",
+    "duration": 4.66
+  },
+  "ch13_q2": {
+    "src": "./assets/audio/ch13_q2.mp3",
+    "sourceClip": "clip_468",
+    "text": "第二题：程序出错了，波波撞到了石头，怎么办？一号，不玩了；二号，找到错误，调试一下；三号，哭鼻子。伸出手指告诉我！",
+    "duration": 12.66
+  },
+  "ch13_q2_ok": {
+    "src": "./assets/audio/ch13_q2_ok.mp3",
+    "sourceClip": "clip_474",
+    "text": "答对啦，充电成功！程序出错不要怕，找到错误，改过来，这叫调试。工程师每天都在调试！",
+    "duration": 8.14
+  },
+  "ch13_q2_hint": {
+    "src": "./assets/audio/ch13_q2_hint.mp3",
+    "sourceClip": "clip_422",
+    "text": "没关系，调试一下！想一想：程序出错了，工程师会怎么做？",
+    "duration": 5.27
+  },
+  "ch13_q3": {
+    "src": "./assets/audio/ch13_q3.mp3",
+    "sourceClip": "clip_464",
+    "text": "第三题：向右走3步，再走2步，一共走了几步？一号，4步；二号，5步；三号，6步。伸出手指告诉我！",
+    "duration": 9.27
+  },
+  "ch13_q3_ok": {
+    "src": "./assets/audio/ch13_q3_ok.mp3",
+    "sourceClip": "clip_471",
+    "text": "答对啦，充电成功！3加2等于5，一共走5步！给机器人编程，先要把步数算准，这就是数学的用处。",
+    "duration": 9.2
+  },
+  "ch13_q3_hint": {
+    "src": "./assets/audio/ch13_q3_hint.mp3",
+    "sourceClip": "clip_423",
+    "text": "没关系，调试一下！数一数：3 加 2 等于几？",
+    "duration": 5.11
+  },
+  "ch13_q4": {
+    "src": "./assets/audio/ch13_q4.mp3",
+    "sourceClip": "clip_390",
+    "text": "最后一题：造机器人，要学好哪些课？一号，只学数学；二号，只学画画；三号，每门课都学好。伸出手指告诉我！",
+    "duration": 10.78
+  },
+  "ch13_q4_ok": {
+    "src": "./assets/audio/ch13_q4_ok.mp3",
+    "sourceClip": "clip_473",
+    "text": "答对啦，充电成功！每门课都有用！",
+    "duration": 3.24
+  },
+  "ch13_q4_hint": {
+    "src": "./assets/audio/ch13_q4_hint.mp3",
+    "sourceClip": "clip_424",
+    "text": "没关系，调试一下！还记得学科地图吗？每门课都有用！",
+    "duration": 4.81
+  },
+  "ch13_all_ok": {
+    "src": "./assets/audio/ch13_all_ok.mp3",
+    "sourceClip": "clip_040",
+    "text": "全部答对！机器人的本领，是工程师设计、编程、训练出来的。学好每一门课，以后造火星车、造机器人的，说不定就是你！我们先做个课堂小结，再去毕业典礼充最后一格电！",
+    "duration": 14.91
+  },
+  "ch14_q1": {
+    "src": "./assets/audio/ch14_q1.mp3",
+    "sourceClip": "clip_099",
+    "text": "我们一起来回顾。第一问：机器人有哪三个本领？举手说一说！",
+    "duration": 5.27
+  },
+  "ch14_a1": {
+    "src": "./assets/audio/ch14_a1.mp3",
+    "sourceClip": "clip_029",
+    "text": "会感知、会思考、会行动！这就是机器人和普通机器不一样的地方。",
+    "duration": 5.73
+  },
+  "ch14_a2": {
+    "src": "./assets/audio/ch14_a2.mp3",
+    "sourceClip": "clip_444",
+    "text": "用传感器看，用芯片想，用电机动！",
+    "duration": 2.8
+  },
+  "ch14_a3": {
+    "src": "./assets/audio/ch14_a3.mp3",
+    "sourceClip": "clip_385",
+    "text": "数字是机器人的语言，学好数学，机器人才能看得懂、做得准、算得对。还有，准确的指令按顺序排好，就是程序！",
+    "duration": 10.07
+  },
+  "ch14_a4": {
+    "src": "./assets/audio/ch14_a4.mp3",
+    "sourceClip": "clip_386",
+    "text": "数学、科学、语文、英语、美术、体育、编程，每一门课都有用，数学用得最多！",
+    "duration": 8.62
+  },
+  "ch14_read": {
+    "src": "./assets/audio/ch14_read.mp3",
+    "sourceClip": "clip_482",
+    "text": "跟我读：每一门课都有用，数学用得最多！学好每一门课，我也能造机器人！全班一起大声读一遍！",
+    "duration": 8.14
+  },
+  "ch15_low": {
+    "src": "./assets/audio/ch15_low.mp3",
+    "sourceClip": "clip_279",
+    "text": "我快没电了，大家一起喊：充电！",
+    "duration": 2.64
+  },
+  "ch15_full": {
+    "src": "./assets/audio/ch15_full.mp3",
+    "sourceClip": "clip_036",
+    "text": "充电成功！谢谢你们，未来的机器人工程师！学好数学和科学，你们也能造出机器人！",
+    "duration": 7.59
+  },
+  "ch15_bye": {
+    "src": "./assets/audio/ch15_bye.mp3",
+    "sourceClip": "clip_043",
+    "text": "再见啦！下次见！别忘了，好好学数学哦！",
+    "duration": 4.13
+  }
+}

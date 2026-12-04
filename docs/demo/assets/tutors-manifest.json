@@ -1,0 +1,74 @@
+[
+  {
+    "id": "chutang",
+    "name": "初棠",
+    "title": "鼓励式伴学老师",
+    "accent": "#C4497A",
+    "accentStrong": "#A93A66",
+    "accentSoft": "#FBE9F0",
+    "tagline": "清新温暖 · 耐心拆解每一步",
+    "greeting": "小朋友你好呀！我是初棠老师，今天陪你一起揭开机器人的大秘密！",
+    "basePath": "./assets/tutors/chutang",
+    "clips": [
+      "idle_breathe",
+      "speak_explain_a",
+      "greet_wave",
+      "think_chin",
+      "react_celebrate"
+    ]
+  },
+  {
+    "id": "xuechuan",
+    "name": "雪川",
+    "title": "星空科学助教",
+    "accent": "#3F66D8",
+    "accentStrong": "#3355BC",
+    "accentSoft": "#E7ECFB",
+    "tagline": "清透循序 · 把原理画成坐标图",
+    "greeting": "你好！我是雪川，我们一起像工程师一样观察机器人的感知、思考与行动。",
+    "basePath": "./assets/tutors/xuechuan",
+    "clips": [
+      "idle_breathe",
+      "speak_explain_a",
+      "greet_wave",
+      "think_chin",
+      "react_celebrate"
+    ]
+  },
+  {
+    "id": "lanyue",
+    "name": "岚玥",
+    "title": "意象故事导师",
+    "accent": "#8A55C4",
+    "accentStrong": "#7443AE",
+    "accentSoft": "#F1EAFA",
+    "tagline": "温润从容 · 用画面讲透概念",
+    "greeting": "欢迎来到机器人小课堂，我是岚玥，让我们带着好奇心出发吧。",
+    "basePath": "./assets/tutors/lanyue",
+    "clips": [
+      "idle_breathe",
+      "speak_explain_a",
+      "greet_wave",
+      "think_chin",
+      "react_celebrate"
+    ]
+  },
+  {
+    "id": "shenyan",
+    "name": "沈砚",
+    "title": "工程逻辑导师",
+    "accent": "#3A5478",
+    "accentStrong": "#2B405D",
+    "accentSoft": "#E8EEF5",
+    "tagline": "沉稳笃定 · 直击算法与调试核心",
+    "greeting": "准备好了吗？我是沈砚。记住工程师铁律：指令要准确，出错就调试。",
+    "basePath": "./assets/tutors/shenyan",
+    "clips": [
+      "idle_breathe",
+      "speak_explain_a",
+      "greet_wave",
+      "think_chin",
+      "react_celebrate"
+    ]
+  }
+]
