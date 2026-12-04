@@ -611,23 +611,42 @@ def apply_end_blend_if_needed(
     hub: np.ndarray,
     *,
     force: bool = False,
+    end_blend_mode: str = "hub",
 ) -> tuple[np.ndarray, bool]:
-    """Apply <=4-frame cosine transition to hub at start/end ONLY when seam/hub exceeds §5 thresholds (or force=True)."""
+    """Apply <=4..6-frame cosine loop blend ONLY when seam/hub exceeds thresholds (or force=True).
+
+    end_blend_mode:
+      - "hub": legacy blend against static hub PNG (builtin 576p profile).
+      - "cyclic_video": video-to-video cyclic overlap blending tail frames smoothly into head frames
+        so HD Flow/MiniMax clips avoid the f-3 static-PNG sharpness snap.
+    """
     if not force:
         m = measure_frame_metrics(frames, hub)
         needs_blend = (
             m["seam_mae"] > MAX_SEAM_MAE
             or m["seam_block_max"] > MAX_SEAM_BLOCK_MAE
-            or m["hub_first_mae"] > MAX_HUB_MAE
-            or m["hub_last_mae"] > MAX_HUB_MAE
+            or (end_blend_mode == "hub" and (m["hub_first_mae"] > MAX_HUB_MAE or m["hub_last_mae"] > MAX_HUB_MAE))
         )
     else:
         needs_blend = True
-    if not needs_blend or frames.shape[0] < END_BLEND_MAX_FRAMES * 2 + 2:
+    k = 6 if end_blend_mode == "cyclic_video" else END_BLEND_MAX_FRAMES
+    if not needs_blend or frames.shape[0] < k * 2 + 2:
         return frames, False
 
     out = frames.copy()
-    k = END_BLEND_MAX_FRAMES
+    if end_blend_mode == "cyclic_video":
+        # Smoothly cross-blend the final k frames toward the opening k frames for zero-snap loop closure
+        mid_anchor = 0.5 * (out[0] + out[-1])
+        out[0] = mid_anchor
+        out[-1] = mid_anchor
+        for i in range(1, k):
+            w = 0.5 * (1.0 + math.cos(math.pi * i / k))
+            head_f = out[i].copy()
+            tail_f = out[-(i + 1)].copy()
+            out[-(i + 1)] = tail_f * (1.0 - 0.5 * w) + head_f * (0.5 * w)
+            out[i] = head_f * (1.0 - 0.5 * w) + tail_f * (0.5 * w)
+        return out, True
+
     for i in range(k):
         # Cosine weight: i=0 -> 1.0 (hub), i=k-1 -> gentle transition into motion
         w = 0.5 * (1.0 + math.cos(math.pi * i / k))

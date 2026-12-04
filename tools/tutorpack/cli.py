@@ -130,7 +130,13 @@ def scaffold_pack(name: str, anchor: Path, output_dir: Path, *, author: str, ter
     return output_dir
 
 
-def validate_directory(pack_dir: Path, *, check_media: bool = True, strict_limits: bool = False) -> dict[str, Any]:
+def validate_directory(
+    pack_dir: Path,
+    *,
+    check_media: bool = True,
+    strict_limits: bool = False,
+    profile: str = "builtin",
+) -> dict[str, Any]:
     if not pack_dir.is_dir():
         raise ValueError(f"Pack directory does not exist: {pack_dir}")
     manifest_file = pack_dir / "manifest.json"
@@ -215,8 +221,9 @@ def validate_directory(pack_dir: Path, *, check_media: bool = True, strict_limit
         is_ingested = slot in clip_meta and isinstance(clip_meta.get(slot), dict) and "duration_ms" in clip_meta[slot]
         c_rep: dict[str, Any] = {"path": clean_rel, "bytes": size, "ingested": is_ingested}
 
-        if strict_limits and size > media_ops.MAX_CLIP_BYTES_BUILTIN:
-            media_failures.append(f"{slot}: size {size} exceeds {media_ops.MAX_CLIP_BYTES_BUILTIN}")
+        max_clip_bytes = media_ops.MAX_CLIP_BYTES_BUILTIN if profile == "builtin" else 8 * 1024 * 1024
+        if strict_limits and size > max_clip_bytes:
+            media_failures.append(f"{slot}: size {size} exceeds {max_clip_bytes}")
 
         if check_media and ffprobe_bin:
             probe = media_ops.probe_video(clip_file, ffprobe=ffprobe_bin, ffmpeg=ffmpeg_bin)
@@ -224,19 +231,26 @@ def validate_directory(pack_dir: Path, *, check_media: bool = True, strict_limit
                 c_rep.update(probe)
                 seen_dims.add((probe["width"], probe["height"]))
                 if strict_limits:
-                    if probe["codec"] != "vp9":
-                        media_failures.append(f"{slot}: codec={probe['codec']} (expected vp9)")
-                    if "0" not in probe["profile"]:
+                    allowed_codecs = {"vp9"} if profile == "builtin" else {"vp9", "h264"}
+                    if probe["codec"] not in allowed_codecs:
+                        media_failures.append(f"{slot}: codec={probe['codec']} (expected {sorted(allowed_codecs)})")
+                    if probe["codec"] == "vp9" and "0" not in probe["profile"]:
                         media_failures.append(f"{slot}: profile={probe['profile']} (expected Profile 0)")
                     if probe["pix_fmt"] != "yuv420p":
                         media_failures.append(f"{slot}: pix_fmt={probe['pix_fmt']} (expected yuv420p)")
-                    if (probe["width"], probe["height"]) not in {(576, 1024), (480, 864)}:
-                        media_failures.append(f"{slot}: canvas {probe['width']}x{probe['height']} not 576x1024 or 480x864")
+                    allowed_dims = (
+                        {(576, 1024), (480, 864)}
+                        if profile == "builtin"
+                        else {(576, 1024), (720, 1280), (1080, 1920)}
+                    )
+                    if (probe["width"], probe["height"]) not in allowed_dims:
+                        media_failures.append(f"{slot}: canvas {probe['width']}x{probe['height']} not in {sorted(allowed_dims)}")
                     if declared_canvas:
                         if probe["width"] != declared_canvas.get("width") or probe["height"] != declared_canvas.get("height"):
                             media_failures.append(f"{slot}: canvas mismatch vs manifest.canvas")
-                    if abs(probe["fps"] - 24.0) > 0.2:
-                        media_failures.append(f"{slot}: fps={probe['fps']} (expected 24)")
+                    allowed_fps = (24.0,) if profile == "builtin" else (24.0, 30.0)
+                    if not any(abs(probe["fps"] - target) <= 0.25 for target in allowed_fps):
+                        media_failures.append(f"{slot}: fps={probe['fps']} (expected {allowed_fps})")
                     allow_audio = bool(entry.get("allow_audio"))
                     if not allow_audio and probe["audio_streams"]:
                         media_failures.append(f"{slot}: unexpected audio stream")
@@ -251,7 +265,7 @@ def validate_directory(pack_dir: Path, *, check_media: bool = True, strict_limit
                                 media_failures.append(
                                     f"{slot}: audio must be opus mono, got codec={astream.get('codec_name')} channels={astream.get('channels')}"
                                 )
-                    if probe["keyframes"] != 1:
+                    if profile == "builtin" and probe["keyframes"] != 1:
                         media_failures.append(f"{slot}: keyframes={probe['keyframes']} (expected 1)")
 
                 if ffmpeg_bin and probe["width"] > 0 and probe["height"] > 0:
@@ -282,7 +296,7 @@ def validate_directory(pack_dir: Path, *, check_media: bool = True, strict_limit
 
     if strict_limits and len(seen_dims) > 1:
         media_failures.append(f"non-uniform canvas dimensions across pack: {sorted(seen_dims)}")
-    if strict_limits and total_clip_bytes > media_ops.MAX_PACK_CLIPS_BYTES_BUILTIN:
+    if strict_limits and profile == "builtin" and total_clip_bytes > media_ops.MAX_PACK_CLIPS_BYTES_BUILTIN:
         media_failures.append(
             f"total clip bytes {total_clip_bytes} exceeds {media_ops.MAX_PACK_CLIPS_BYTES_BUILTIN}"
         )
@@ -446,8 +460,14 @@ def main(argv: list[str] | None = None) -> int:
 
     p_validate = sub.add_parser("validate", help="Validate a .tutorpack directory or archive")
     p_validate.add_argument("target", type=Path, help="Directory or .tutorpack archive")
-    p_validate.add_argument("--strict", action="store_true", help="Enforce spec §5 built-in thresholds via ffprobe/ffmpeg")
+    p_validate.add_argument("--strict", action="store_true", help="Enforce spec §5 thresholds via ffprobe/ffmpeg")
     p_validate.add_argument("--no-media", action="store_true", help="Skip ffprobe/ffmpeg frame checks")
+    p_validate.add_argument(
+        "--profile",
+        choices=("builtin", "local_hd"),
+        default="builtin",
+        help="Validation profile: builtin (576p VP9 <=14MB) or local_hd (720p/1080p H.264/VP9)",
+    )
 
     p_pack = sub.add_parser("pack", help="Validate and bundle a directory into a .tutorpack archive")
     p_pack.add_argument("source", type=Path, help="Pack directory containing manifest.json")
@@ -513,7 +533,12 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "validate":
             if args.target.is_dir():
-                report = validate_directory(args.target, check_media=not args.no_media, strict_limits=args.strict)
+                report = validate_directory(
+                    args.target,
+                    check_media=not args.no_media,
+                    strict_limits=args.strict,
+                    profile=args.profile,
+                )
             else:
                 report = validate_archive(args.target)
             print(json.dumps({"ok": True, **report}, ensure_ascii=False, indent=2))

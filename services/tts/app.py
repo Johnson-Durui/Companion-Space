@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import multiprocessing
@@ -61,6 +62,7 @@ _BASE_PRESET_REF_SLUGS = {
     "Uncle_Fu": "shenyan",
 }
 _PROMPT_CACHE_MAXSIZE = 32
+_AUDIO_CACHE_BYTES = 24 * 1024 * 1024
 _SPEED_STRETCH_DEADZONE = 0.18
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _VOICES_ROOT = (_REPO_ROOT / "assets" / "avatars" / "voices").resolve()
@@ -68,6 +70,13 @@ _VOICES_ROOT = (_REPO_ROOT / "assets" / "avatars" / "voices").resolve()
 
 def active_source_model_id() -> str:
     return os.getenv("TTS_SOURCE_MODEL_ID", "").strip() or SOURCE_MODEL_ID
+
+
+def local_files_only() -> bool:
+    return any(
+        os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
+        for name in ("TTS_LOCAL_FILES_ONLY", "COMPANION_OFFLINE", "HF_HUB_OFFLINE")
+    )
 
 
 def active_model_revision() -> str | None:
@@ -219,6 +228,10 @@ def _install_fast_code_predictor(tts_model: Any) -> None:
         if device.type != "cuda":
             return
     except Exception:
+        logger.warning(
+            "CUDA Graph code_predictor acceleration unavailable; falling back to eager mode",
+            exc_info=True,
+        )
         return
 
     max_cache_len = num_steps + 2
@@ -411,6 +424,561 @@ def _install_fast_code_predictor(tts_model: Any) -> None:
     logger.info("Enabled CUDA Graph acceleration for Qwen3-TTS code_predictor")
 
 
+def _install_fast_talker(tts_model: Any) -> None:
+    """Fuse 15-step code_predictor + 28-layer talker decode into a single CUDA Graph with static KV cache."""
+    try:
+        import torch
+        import torch.nn.functional as F
+
+        talker = tts_model.model.talker
+        cfg = talker.config
+        cp = talker.code_predictor
+        cp_cfg = cp.config
+        first_param = next(talker.parameters())
+        device = first_param.device
+        dtype = first_param.dtype
+        if device.type != "cuda":
+            return
+        num_layers = int(cfg.num_hidden_layers)
+        num_heads = int(cfg.num_attention_heads)
+        num_kv_heads = int(cfg.num_key_value_heads)
+        head_dim = int(getattr(cfg, "head_dim", cfg.hidden_size // num_heads))
+        hidden_size = int(cfg.hidden_size)
+        vocab_size = int(cfg.vocab_size)
+        eos_default = int(cfg.codec_eos_token_id)
+        rms_eps = float(cfg.rms_norm_eps)
+
+        cp_layers = int(cp_cfg.num_hidden_layers)
+        cp_heads = int(cp_cfg.num_attention_heads)
+        cp_kv_heads = int(cp_cfg.num_key_value_heads)
+        cp_head_dim = int(getattr(cp_cfg, "head_dim", cp_cfg.hidden_size // cp_heads))
+        cp_hidden_size = int(cp_cfg.hidden_size)
+        cp_rms_eps = float(cp_cfg.rms_norm_eps)
+        cp_num_steps = int(cp_cfg.num_code_groups) - 1
+        if num_layers <= 0 or cp_num_steps <= 0 or getattr(cfg, "sliding_window", None) is not None:
+            return
+    except Exception:
+        logger.warning(
+            "CUDA Graph talker acceleration unavailable; falling back to eager mode",
+            exc_info=True,
+        )
+        return
+
+    max_seq = int(os.getenv("TTS_FAST_TALKER_MAX_SEQ", "512") or "512")
+    q_dim = num_heads * head_dim
+    kv_dim = num_kv_heads * head_dim
+    gqa_rep = num_heads // num_kv_heads
+    attn_scale = head_dim ** -0.5
+
+    cp_q_dim = cp_heads * cp_head_dim
+    cp_kv_dim = cp_kv_heads * cp_head_dim
+    cp_gqa_rep = cp_heads // cp_kv_heads
+    cp_attn_scale = cp_head_dim ** -0.5
+
+    def _pack_layers(layers: Any) -> list[tuple[Any, ...]]:
+        packed = []
+        for layer in layers:
+            attn = layer.self_attn
+            mlp = layer.mlp
+            qkv_w = torch.cat(
+                [attn.q_proj.weight.data, attn.k_proj.weight.data, attn.v_proj.weight.data],
+                dim=0,
+            ).contiguous()
+            qkv_b = (
+                torch.cat(
+                    [attn.q_proj.bias.data, attn.k_proj.bias.data, attn.v_proj.bias.data],
+                    dim=0,
+                ).contiguous()
+                if attn.q_proj.bias is not None
+                else None
+            )
+            gu_w = torch.cat([mlp.gate_proj.weight.data, mlp.up_proj.weight.data], dim=0).contiguous()
+            packed.append(
+                (
+                    layer.input_layernorm.weight.data,
+                    qkv_w,
+                    qkv_b,
+                    attn.q_norm.weight.data,
+                    attn.k_norm.weight.data,
+                    attn.o_proj.weight.data,
+                    attn.o_proj.bias.data if attn.o_proj.bias is not None else None,
+                    layer.post_attention_layernorm.weight.data,
+                    gu_w,
+                    mlp.down_proj.weight.data,
+                    int(mlp.gate_proj.weight.shape[0]),
+                )
+            )
+        return packed
+
+    def _rms_norm_exact(x: Any, weight: Any, eps: float) -> Any:
+        return F.rms_norm(x, (x.shape[-1],), weight, eps)
+
+    def _rotate_half(x: Any) -> Any:
+        half = x.shape[-1] // 2
+        return torch.cat((-x[..., half:], x[..., :half]), dim=-1)
+
+    with torch.inference_mode():
+        talker_packed = _pack_layers(talker.model.layers)
+        talker_norm_w = talker.model.norm.weight.data
+        cp_packed = _pack_layers(cp.model.layers)
+        cp_norm_w = cp.model.norm.weight.data
+
+        pos_1d = torch.arange(max_seq, device=device, dtype=torch.long)
+        pos_3d = pos_1d.view(1, 1, max_seq).expand(3, 1, max_seq)
+        dummy_t = torch.empty((1, max_seq, hidden_size), device=device, dtype=dtype)
+        cos3, sin3 = talker.model.rotary_emb(dummy_t, pos_3d)
+        if not (torch.equal(cos3[0], cos3[1]) and torch.equal(cos3[0], cos3[2])):
+            return
+        talker_cos = cos3[0].unsqueeze(1).contiguous()
+        talker_sin = sin3[0].unsqueeze(1).contiguous()
+
+        cp_max = cp_num_steps + 3
+        cp_pos = torch.arange(cp_max, device=device, dtype=torch.long).unsqueeze(0)
+        dummy_cp = torch.empty((1, cp_max, cp_hidden_size), device=device, dtype=dtype)
+        cp_cos, cp_sin = cp.model.rotary_emb(dummy_cp, cp_pos)
+        cp_cos = cp_cos.unsqueeze(1).contiguous()
+        cp_sin = cp_sin.unsqueeze(1).contiguous()
+
+        k_cache = torch.zeros((num_layers, 1, num_kv_heads, max_seq, head_dim), device=device, dtype=dtype)
+        v_cache = torch.zeros((num_layers, 1, num_kv_heads, max_seq, head_dim), device=device, dtype=dtype)
+        attn_mask_buf = torch.full((1, 1, 1, max_seq), float("-inf"), device=device, dtype=dtype)
+        slot_idx = torch.zeros((1,), device=device, dtype=torch.long)
+
+        cp_k_cache = torch.zeros((cp_layers, 1, cp_kv_heads, cp_num_steps + 2, cp_head_dim), device=device, dtype=dtype)
+        cp_v_cache = torch.zeros((cp_layers, 1, cp_kv_heads, cp_num_steps + 2, cp_head_dim), device=device, dtype=dtype)
+
+        static_past_hidden = torch.zeros((1, 1, hidden_size), device=device, dtype=dtype)
+        static_tok0 = torch.zeros((1, 1), device=device, dtype=torch.long)
+        static_text_embed = torch.zeros((1, 1, hidden_size), device=device, dtype=dtype)
+        static_seen_mask = torch.zeros((1, vocab_size), device=device, dtype=torch.bool)
+        static_suppress_mask = torch.zeros((1, vocab_size), device=device, dtype=torch.bool)
+        static_eos_bias = torch.zeros((1,), device=device, dtype=torch.float32)
+        codes_buf = torch.empty((max_seq, cp_num_steps + 1), device=device, dtype=torch.long)
+        tok_hist = torch.empty((max_seq,), device=device, dtype=torch.long)
+        pos_range = torch.arange(max_seq, device=device, dtype=torch.long)
+        zero_attn = torch.zeros((1, 1, 1, 1), device=device, dtype=dtype)
+        zero_bias = torch.zeros((1,), device=device, dtype=torch.float32)
+        neg_inf_bias = torch.tensor([float("-inf")], device=device, dtype=torch.float32)
+        dummy_hidden_marker = torch.zeros((1, 1, 1), device=device, dtype=dtype)
+
+        default_suppress_mask = torch.zeros((1, vocab_size), device=device, dtype=torch.bool)
+        for idx_tok in range(max(0, vocab_size - 1024), vocab_size):
+            if idx_tok != eos_default:
+                default_suppress_mask[0, idx_tok] = True
+
+    talker_embed = talker.get_input_embeddings()
+    talker_codec_head = talker.codec_head
+    cp_embed_layers = cp.model.get_input_embeddings()
+    cp_lm_heads = cp.lm_head
+    cp_proj = cp.small_to_mtp_projection
+
+    def _sample_gumbel(
+        logits: Any,
+        *,
+        do_sample: bool,
+        temperature: float,
+        top_k: int,
+        top_p: float,
+    ) -> Any:
+        if not do_sample:
+            return torch.argmax(logits, dim=-1, keepdim=True)
+        scores = logits.float()
+        if temperature and temperature != 1.0:
+            scores = scores / temperature
+        if top_k and 0 < top_k < scores.shape[-1]:
+            top_vals, top_idx = torch.topk(scores, top_k, dim=-1)
+            if 0.0 < top_p < 1.0:
+                sorted_vals, order = torch.sort(top_vals, descending=True, dim=-1)
+                probs = torch.softmax(sorted_vals, dim=-1)
+                cumprobs = torch.cumsum(probs, dim=-1)
+                remove = cumprobs > top_p
+                remove[..., 1:] = remove[..., :-1].clone()
+                remove[..., 0] = False
+                sorted_vals = sorted_vals.masked_fill(remove, float("-inf"))
+                uniform = torch.empty_like(sorted_vals).uniform_(1e-6, 1.0 - 1e-6)
+                pick = torch.argmax(sorted_vals - torch.log(-torch.log(uniform)), dim=-1, keepdim=True)
+                return top_idx.gather(-1, order.gather(-1, pick))
+            uniform = torch.empty_like(top_vals).uniform_(1e-6, 1.0 - 1e-6)
+            pick = torch.argmax(top_vals - torch.log(-torch.log(uniform)), dim=-1, keepdim=True)
+            return top_idx.gather(-1, pick)
+        if 0.0 < top_p < 1.0:
+            sorted_logits, sorted_indices = torch.sort(scores, descending=True, dim=-1)
+            probs = torch.softmax(sorted_logits, dim=-1)
+            cumprobs = torch.cumsum(probs, dim=-1)
+            remove = cumprobs > top_p
+            remove[..., 1:] = remove[..., :-1].clone()
+            remove[..., 0] = False
+            sorted_logits = sorted_logits.masked_fill(remove, float("-inf"))
+            uniform = torch.empty_like(sorted_logits).uniform_(1e-6, 1.0 - 1e-6)
+            pick = torch.argmax(sorted_logits - torch.log(-torch.log(uniform)), dim=-1, keepdim=True)
+            return sorted_indices.gather(-1, pick)
+        uniform = torch.empty_like(scores).uniform_(1e-6, 1.0 - 1e-6)
+        gumbel = -torch.log(-torch.log(uniform))
+        return torch.argmax(scores + gumbel, dim=-1, keepdim=True)
+
+    def _run_prefill(inputs_embeds: Any) -> tuple[Any, Any, int]:
+        seq_len = int(inputs_embeds.shape[1])
+        cos = talker_cos[:, :, :seq_len, :]
+        sin = talker_sin[:, :, :seq_len, :]
+        hidden = inputs_embeds
+        for idx, (in_w, qkv_w, qkv_b, qn_w, kn_w, o_w, o_b, post_w, gu_w, down_w, inter_sz) in enumerate(
+            talker_packed
+        ):
+            h = _rms_norm_exact(hidden, in_w, rms_eps)
+            qkv = F.linear(h, qkv_w, qkv_b)
+            q, k, v = qkv.split((q_dim, kv_dim, kv_dim), dim=-1)
+            q = _rms_norm_exact(q.view(1, seq_len, num_heads, head_dim), qn_w, rms_eps).transpose(1, 2)
+            k = _rms_norm_exact(k.view(1, seq_len, num_kv_heads, head_dim), kn_w, rms_eps).transpose(1, 2)
+            v = v.view(1, seq_len, num_kv_heads, head_dim).transpose(1, 2)
+            q = (q * cos) + (_rotate_half(q) * sin)
+            k = (k * cos) + (_rotate_half(k) * sin)
+            k_cache[idx, :, :, :seq_len, :].copy_(k)
+            v_cache[idx, :, :, :seq_len, :].copy_(v)
+            out = F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=(gqa_rep > 1))
+            hidden = hidden + F.linear(out.transpose(1, 2).reshape(1, seq_len, q_dim), o_w, o_b)
+            h2 = _rms_norm_exact(hidden, post_w, rms_eps)
+            gu = F.linear(h2, gu_w)
+            g, u = gu.split((inter_sz, inter_sz), dim=-1)
+            hidden = hidden + F.linear(F.silu(g) * u, down_w)
+        hidden = _rms_norm_exact(hidden, talker_norm_w, rms_eps)
+        last_hidden = hidden[:, -1:, :]
+        logits = talker_codec_head(last_hidden[:, 0, :])
+        return last_hidden, logits, seq_len
+
+    def _run_fused_step(
+        *,
+        do_sample: bool,
+        temperature: float,
+        top_k: int,
+        top_p: float,
+        repetition_penalty: float,
+        eos_id: int,
+        sub_do_sample: bool,
+        sub_temperature: float,
+        sub_top_k: int,
+        sub_top_p: float,
+    ) -> tuple[Any, Any]:
+        # Part 1: 15-step code_predictor with static KV cache and direct BMM GQA
+        last_id_hidden = talker_embed(static_tok0)
+        hidden = cp_proj(torch.cat((static_past_hidden, last_id_hidden), dim=1))
+        cos2 = cp_cos[:, :, :2, :]
+        sin2 = cp_sin[:, :, :2, :]
+        for idx, (in_w, qkv_w, qkv_b, qn_w, kn_w, o_w, o_b, post_w, gu_w, down_w, inter_sz) in enumerate(cp_packed):
+            h = _rms_norm_exact(hidden, in_w, cp_rms_eps)
+            qkv = F.linear(h, qkv_w, qkv_b)
+            q, k, v = qkv.split((cp_q_dim, cp_kv_dim, cp_kv_dim), dim=-1)
+            q = _rms_norm_exact(q.view(1, 2, cp_heads, cp_head_dim), qn_w, cp_rms_eps).transpose(1, 2)
+            k = _rms_norm_exact(k.view(1, 2, cp_kv_heads, cp_head_dim), kn_w, cp_rms_eps).transpose(1, 2)
+            v = v.view(1, 2, cp_kv_heads, cp_head_dim).transpose(1, 2)
+            q = (q * cos2) + (_rotate_half(q) * sin2)
+            k = (k * cos2) + (_rotate_half(k) * sin2)
+            cp_k_cache[idx, :, :, :2, :].copy_(k)
+            cp_v_cache[idx, :, :, :2, :].copy_(v)
+            out = F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=(cp_gqa_rep > 1))
+            hidden = hidden + F.linear(out.transpose(1, 2).reshape(1, 2, cp_q_dim), o_w, o_b)
+            h2 = _rms_norm_exact(hidden, post_w, cp_rms_eps)
+            gu = F.linear(h2, gu_w)
+            g, u = gu.split((inter_sz, inter_sz), dim=-1)
+            hidden = hidden + F.linear(F.silu(g) * u, down_w)
+        hidden = _rms_norm_exact(hidden, cp_norm_w, cp_rms_eps)
+        tok = _sample_gumbel(
+            cp_lm_heads[0](hidden[:, -1, :]),
+            do_sample=sub_do_sample,
+            temperature=sub_temperature,
+            top_k=sub_top_k,
+            top_p=sub_top_p,
+        )
+        out_tokens = [tok]
+        sum_embed = last_id_hidden
+
+        for step in range(1, cp_num_steps):
+            pos = step + 1
+            tok_emb = cp_embed_layers[step - 1](tok)
+            sum_embed = sum_embed + tok_emb
+            hidden = cp_proj(tok_emb)
+            cos1 = cp_cos[:, :, pos : pos + 1, :]
+            sin1 = cp_sin[:, :, pos : pos + 1, :]
+            for idx, (in_w, qkv_w, qkv_b, qn_w, kn_w, o_w, o_b, post_w, gu_w, down_w, inter_sz) in enumerate(cp_packed):
+                h = _rms_norm_exact(hidden, in_w, cp_rms_eps)
+                qkv = F.linear(h, qkv_w, qkv_b)
+                q, k, v = qkv.split((cp_q_dim, cp_kv_dim, cp_kv_dim), dim=-1)
+                q = _rms_norm_exact(q.view(1, 1, cp_heads, cp_head_dim), qn_w, cp_rms_eps).transpose(1, 2)
+                k = _rms_norm_exact(k.view(1, 1, cp_kv_heads, cp_head_dim), kn_w, cp_rms_eps).transpose(1, 2)
+                v = v.view(1, 1, cp_kv_heads, cp_head_dim).transpose(1, 2)
+                q = (q * cos1) + (_rotate_half(q) * sin1)
+                k = (k * cos1) + (_rotate_half(k) * sin1)
+                cp_k_cache[idx, :, :, pos : pos + 1, :].copy_(k)
+                cp_v_cache[idx, :, :, pos : pos + 1, :].copy_(v)
+                qg = q.view(cp_kv_heads, cp_gqa_rep, cp_head_dim)
+                kc = cp_k_cache[idx, 0, :, : pos + 1, :]
+                vc = cp_v_cache[idx, 0, :, : pos + 1, :]
+                attn = torch.softmax(
+                    torch.bmm(qg, kc.transpose(1, 2)) * cp_attn_scale,
+                    dim=-1,
+                    dtype=torch.float32,
+                ).to(dtype)
+                out_lin = torch.bmm(attn, vc).reshape(1, 1, cp_q_dim)
+                hidden = hidden + F.linear(out_lin, o_w, o_b)
+                h2 = _rms_norm_exact(hidden, post_w, cp_rms_eps)
+                gu = F.linear(h2, gu_w)
+                g, u = gu.split((inter_sz, inter_sz), dim=-1)
+                hidden = hidden + F.linear(F.silu(g) * u, down_w)
+            hidden = _rms_norm_exact(hidden, cp_norm_w, cp_rms_eps)
+            tok = _sample_gumbel(
+                cp_lm_heads[step](hidden[:, 0, :]),
+                do_sample=sub_do_sample,
+                temperature=sub_temperature,
+                top_k=sub_top_k,
+                top_p=sub_top_p,
+            )
+            out_tokens.append(tok)
+
+        sum_embed = sum_embed + cp_embed_layers[cp_num_steps - 1](tok)
+        codec_16 = torch.cat([static_tok0, *out_tokens], dim=-1)
+
+        # Part 2: 28-layer talker decode step with static KV cache and direct BMM GQA
+        hidden = sum_embed + static_text_embed
+        t_cos = talker_cos.index_select(2, slot_idx)
+        t_sin = talker_sin.index_select(2, slot_idx)
+        mask_slice = attn_mask_buf[0]
+        for idx, (in_w, qkv_w, qkv_b, qn_w, kn_w, o_w, o_b, post_w, gu_w, down_w, inter_sz) in enumerate(
+            talker_packed
+        ):
+            h = _rms_norm_exact(hidden, in_w, rms_eps)
+            qkv = F.linear(h, qkv_w, qkv_b)
+            q, k, v = qkv.split((q_dim, kv_dim, kv_dim), dim=-1)
+            q = _rms_norm_exact(q.view(1, 1, num_heads, head_dim), qn_w, rms_eps).transpose(1, 2)
+            k = _rms_norm_exact(k.view(1, 1, num_kv_heads, head_dim), kn_w, rms_eps).transpose(1, 2)
+            v = v.view(1, 1, num_kv_heads, head_dim).transpose(1, 2)
+            q = (q * t_cos) + (_rotate_half(q) * t_sin)
+            k = (k * t_cos) + (_rotate_half(k) * t_sin)
+            k_cache[idx].index_copy_(2, slot_idx, k)
+            v_cache[idx].index_copy_(2, slot_idx, v)
+            qg = q.view(num_kv_heads, gqa_rep, head_dim)
+            kc = k_cache[idx, 0]
+            vc = v_cache[idx, 0]
+            attn_logits = torch.bmm(qg, kc.transpose(1, 2)) * attn_scale + mask_slice
+            attn = torch.softmax(attn_logits, dim=-1, dtype=torch.float32).to(dtype)
+            out_lin = torch.bmm(attn, vc).reshape(1, 1, q_dim)
+            hidden = hidden + F.linear(out_lin, o_w, o_b)
+            h2 = _rms_norm_exact(hidden, post_w, rms_eps)
+            gu = F.linear(h2, gu_w)
+            g, u = gu.split((inter_sz, inter_sz), dim=-1)
+            hidden = hidden + F.linear(F.silu(g) * u, down_w)
+        hidden = _rms_norm_exact(hidden, talker_norm_w, rms_eps)
+        static_past_hidden.copy_(hidden)
+        raw_logits = talker_codec_head(hidden[:, 0, :])
+
+        # Part 3: In-graph repetition penalty + suppress + Gumbel-Max next-token sample
+        scores = raw_logits.float()
+        if repetition_penalty and repetition_penalty != 1.0:
+            penalized = torch.where(
+                scores < 0,
+                scores * repetition_penalty,
+                scores / repetition_penalty,
+            )
+            scores = torch.where(static_seen_mask, penalized, scores)
+        scores = scores.masked_fill(static_suppress_mask, float("-inf"))
+        scores[:, eos_id] = scores[:, eos_id] + static_eos_bias
+        next_tok = _sample_gumbel(
+            scores,
+            do_sample=do_sample,
+            temperature=temperature,
+            top_k=top_k,
+            top_p=top_p,
+        )
+        static_seen_mask.scatter_(1, next_tok, True)
+        static_tok0.copy_(next_tok)
+        return codec_16, next_tok
+
+    fused_graphs: dict[tuple[Any, ...], tuple[Any, Any, Any]] = {}
+    orig_talker_generate = talker.generate
+
+    def _get_fused_graph(key: tuple[Any, ...]) -> tuple[Any, Any, Any]:
+        entry = fused_graphs.get(key)
+        if entry is not None:
+            return entry
+        attn_mask_buf.fill_(float("-inf"))
+        attn_mask_buf[:, :, :, :10] = 0.0
+        slot_idx.fill_(10)
+        static_seen_mask.zero_()
+        static_suppress_mask.copy_(default_suppress_mask)
+        static_eos_bias.copy_(zero_bias)
+        side_stream = torch.cuda.Stream()
+        side_stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(side_stream):
+            for _ in range(2):
+                _ = _run_fused_step(
+                    do_sample=key[0],
+                    temperature=key[1],
+                    top_k=key[2],
+                    top_p=key[3],
+                    repetition_penalty=key[4],
+                    eos_id=key[5],
+                    sub_do_sample=key[6],
+                    sub_temperature=key[7],
+                    sub_top_k=key[8],
+                    sub_top_p=key[9],
+                )
+        torch.cuda.current_stream().wait_stream(side_stream)
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph):
+            out_codec16, out_next_tok = _run_fused_step(
+                do_sample=key[0],
+                temperature=key[1],
+                top_k=key[2],
+                top_p=key[3],
+                repetition_penalty=key[4],
+                eos_id=key[5],
+                sub_do_sample=key[6],
+                sub_temperature=key[7],
+                sub_top_k=key[8],
+                sub_top_p=key[9],
+            )
+        entry = (graph, out_codec16, out_next_tok)
+        fused_graphs[key] = entry
+        return entry
+
+    def fast_talker_generate(
+        *,
+        inputs_embeds: Any = None,
+        attention_mask: Any = None,
+        trailing_text_hidden: Any = None,
+        tts_pad_embed: Any = None,
+        max_new_tokens: int = 2048,
+        min_new_tokens: int = 2,
+        do_sample: bool = True,
+        top_k: int = 50,
+        top_p: float = 1.0,
+        temperature: float = 0.9,
+        repetition_penalty: float = 1.05,
+        subtalker_dosample: bool = True,
+        subtalker_top_k: int = 50,
+        subtalker_top_p: float = 1.0,
+        subtalker_temperature: float = 0.9,
+        eos_token_id: int | None = None,
+        suppress_tokens: list[int] | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        prefill_len = int(inputs_embeds.shape[1]) if inputs_embeds is not None else 0
+        can_use_fast = (
+            inputs_embeds is not None
+            and inputs_embeds.is_cuda
+            and inputs_embeds.shape[0] == 1
+            and prefill_len > 1
+            and prefill_len + 32 < max_seq
+            and trailing_text_hidden is not None
+            and tts_pad_embed is not None
+            and (attention_mask is None or bool(torch.all(attention_mask == 1).item()))
+        )
+        if not can_use_fast:
+            return orig_talker_generate(
+                inputs_embeds=inputs_embeds,
+                attention_mask=attention_mask,
+                trailing_text_hidden=trailing_text_hidden,
+                tts_pad_embed=tts_pad_embed,
+                max_new_tokens=max_new_tokens,
+                min_new_tokens=min_new_tokens,
+                do_sample=do_sample,
+                top_k=top_k,
+                top_p=top_p,
+                temperature=temperature,
+                repetition_penalty=repetition_penalty,
+                subtalker_dosample=subtalker_dosample,
+                subtalker_top_k=subtalker_top_k,
+                subtalker_top_p=subtalker_top_p,
+                subtalker_temperature=subtalker_temperature,
+                eos_token_id=eos_token_id,
+                suppress_tokens=suppress_tokens,
+                **kwargs,
+            )
+
+        eos = eos_default if eos_token_id is None else int(eos_token_id)
+        graph_key = (
+            bool(do_sample),
+            float(temperature or 1.0),
+            int(top_k or 0),
+            float(top_p or 1.0),
+            float(repetition_penalty or 1.0),
+            eos,
+            bool(subtalker_dosample),
+            float(subtalker_temperature or 1.0),
+            int(subtalker_top_k or 0),
+            float(subtalker_top_p or 1.0),
+        )
+        with torch.inference_mode():
+            graph, out_codec16, out_next_tok = _get_fused_graph(graph_key)
+            if suppress_tokens is None and eos == eos_default:
+                static_suppress_mask.copy_(default_suppress_mask)
+            else:
+                static_suppress_mask.zero_()
+                if suppress_tokens:
+                    valid_ids = [int(t) for t in suppress_tokens if 0 <= int(t) < vocab_size]
+                    if valid_ids:
+                        static_suppress_mask[0, valid_ids] = True
+
+            last_hidden, logits, seq_len = _run_prefill(inputs_embeds)
+            attn_mask_buf.fill_(float("-inf"))
+            attn_mask_buf[:, :, :, :seq_len] = 0.0
+            static_seen_mask.zero_()
+
+            # Pick first token from prefill logits
+            first_scores = logits.float().masked_fill(static_suppress_mask, float("-inf"))
+            if min_new_tokens > 0:
+                first_scores[:, eos] = float("-inf")
+            first_tok = _sample_gumbel(
+                first_scores,
+                do_sample=bool(do_sample),
+                temperature=float(temperature or 1.0),
+                top_k=int(top_k or 0),
+                top_p=float(top_p or 1.0),
+            )
+            static_seen_mask.scatter_(1, first_tok, True)
+            static_tok0.copy_(first_tok)
+            static_past_hidden.copy_(last_hidden)
+
+            trailing_len = int(trailing_text_hidden.shape[1])
+            max_steps = min(int(max_new_tokens), max_seq - seq_len - 1)
+            produced = 0
+
+            if int(first_tok.item()) != eos:
+                for step_i in range(max_steps):
+                    cur_pos = seq_len + step_i
+                    attn_mask_buf[:, :, :, cur_pos : cur_pos + 1].copy_(zero_attn)
+                    slot_idx.copy_(pos_range[cur_pos : cur_pos + 1])
+                    if step_i + 1 < min_new_tokens:
+                        static_eos_bias.copy_(neg_inf_bias)
+                    else:
+                        static_eos_bias.copy_(zero_bias)
+                    if step_i < trailing_len:
+                        static_text_embed.copy_(trailing_text_hidden[:, step_i : step_i + 1, :])
+                    else:
+                        static_text_embed.copy_(tts_pad_embed)
+                    graph.replay()
+                    codes_buf[step_i].copy_(out_codec16[0])
+                    tok_hist[step_i].copy_(out_next_tok[0, 0])
+                    produced = step_i + 1
+                    # Sync only every 4 steps (or at end) to minimize WDDM CPU<->GPU stalls
+                    if (step_i & 3) == 3 or step_i + 1 == max_steps:
+                        block_start = step_i - (step_i & 3)
+                        recent = tok_hist[block_start:produced].tolist()
+                        if eos in recent:
+                            produced = block_start + recent.index(eos) + 1
+                            break
+
+            eos_row = torch.full((1, cp_num_steps + 1), eos, device=device, dtype=torch.long)
+            valid_codes = codes_buf[:produced].clone()
+            hidden_states = (
+                [([dummy_hidden_marker], None)]
+                + [([dummy_hidden_marker], valid_codes[i : i + 1]) for i in range(produced)]
+                + [([dummy_hidden_marker], eos_row)]
+            )
+            return SimpleNamespace(hidden_states=hidden_states)
+
+    talker.generate = fast_talker_generate
+    logger.info("Enabled fused BMM CUDA Graph acceleration for Qwen3-TTS talker + code_predictor")
+
+
 def load_qwen_model() -> Any:
     import torch
     from huggingface_hub import snapshot_download
@@ -430,6 +998,8 @@ def load_qwen_model() -> Any:
     }
     if revision is not None:
         download_kwargs["revision"] = revision
+    if local_files_only():
+        download_kwargs["local_files_only"] = True
 
     try:
         snapshot_path = snapshot_download(**download_kwargs)
@@ -448,7 +1018,18 @@ def load_qwen_model() -> Any:
     )
     if use_cuda and os.getenv("TTS_DISABLE_CUDA_GRAPH", "").strip().lower() not in {"1", "true", "yes"}:
         _install_fast_code_predictor(model)
+        _install_fast_talker(model)
     return model
+
+
+def _detect_tts_language(text: str) -> str:
+    has_han = any("\u3400" <= ch <= "\u9fff" or "\uf900" <= ch <= "\ufaff" for ch in text)
+    if has_han:
+        return "Chinese"
+    has_latin = any(("a" <= ch <= "z") or ("A" <= ch <= "Z") for ch in text)
+    if has_latin:
+        return "English"
+    return "Chinese"
 
 
 def _get_or_create_clone_prompt(
@@ -485,6 +1066,7 @@ def _generate_with_model(
 ) -> tuple[Any, int]:
     safe_ref = _safe_ref_audio_path(ref_audio_path)
     clean_prompt = (prompt_text or "").strip()
+    language = _detect_tts_language(text)
     model_type = getattr(getattr(model, "model", model), "tts_model_type", None)
     is_base_model = str(model_type or "").lower() == "base"
     if safe_ref is None and is_base_model:
@@ -506,12 +1088,12 @@ def _generate_with_model(
                 )
                 return model.generate_voice_clone(
                     text=text,
-                    language="Chinese",
+                    language=language,
                     voice_clone_prompt=cached_prompt,
                 )
             return model.generate_voice_clone(
                 text=text,
-                language="Chinese",
+                language=language,
                 ref_audio=safe_ref,
                 ref_text=clean_prompt,
             )
@@ -519,10 +1101,79 @@ def _generate_with_model(
             logger.debug("Model does not support voice cloning; falling back to custom voice speaker %s", speaker)
     return model.generate_custom_voice(
         text=text,
-        language="Chinese",
+        language=language,
         speaker=speaker,
         instruct=instruct,
     )
+
+
+def _model_device(model: Any) -> str | None:
+    inner = getattr(model, "model", model)
+    device = str(getattr(inner, "device", "")).split(":", 1)[0]
+    return device if device in {"cpu", "cuda"} else None
+
+
+def _select_warmup_refs() -> list[tuple[str, str, str]]:
+    mode = os.getenv("TTS_WARMUP_VOICES", "all").strip()
+    if mode.lower() in {"0", "false", "none", "off"}:
+        return []
+    seen: set[tuple[str, str]] = set()
+    ordered: list[tuple[str, str, str]] = []
+
+    def _add(ref: tuple[str, str, str] | None) -> None:
+        if ref is None:
+            return
+        safe_ref = _safe_ref_audio_path(ref[0])
+        if safe_ref is None:
+            return
+        key = (safe_ref, ref[1].strip())
+        if key not in seen:
+            seen.add(key)
+            ordered.append((safe_ref, key[1], ref[2]))
+
+    if mode.lower() == "all":
+        _add(resolve_studio_ref("xuechuan"))
+        _add(resolve_studio_ref("tangling"))
+        for record in _studio_voice_refs().values():
+            _add(record)
+    else:
+        for token in mode.split(","):
+            slug = token.strip()
+            if slug:
+                _add(resolve_studio_ref(slug))
+    return ordered[:_PROMPT_CACHE_MAXSIZE]
+
+
+def _warmup_worker_model(model: Any, prompt_cache: OrderedDict[tuple[str, str], Any]) -> None:
+    """Pre-compute studio voice-clone prompt embeddings and warm CUDA graphs + decoder kernels."""
+    model_type = str(getattr(getattr(model, "model", model), "tts_model_type", "") or "").lower()
+    if model_type == "base":
+        refs = _select_warmup_refs()
+        if hasattr(model, "create_voice_clone_prompt"):
+            for safe_ref, prompt_text, _ in refs:
+                _get_or_create_clone_prompt(model, prompt_cache, safe_ref, prompt_text)
+        primary = refs[0] if refs else resolve_studio_ref("xuechuan") or resolve_studio_ref("tangling")
+        if primary is not None:
+            wavs, sr = _generate_with_model(
+                model,
+                text="你好。",
+                speaker=primary[2],
+                instruct=EMOTION_PROFILES["warm"].instruct,
+                ref_audio_path=primary[0],
+                prompt_text=primary[1],
+                prompt_cache=prompt_cache,
+            )
+            to_pcm16(wavs[0], sr, 1.0)
+        return
+    if hasattr(model, "generate_custom_voice"):
+        wavs, sr = _generate_with_model(
+            model,
+            text="你好。",
+            speaker="Dylan",
+            instruct=EMOTION_PROFILES["warm"].instruct,
+            prompt_cache=prompt_cache,
+        )
+        to_pcm16(wavs[0], sr, 1.0)
 
 
 def _model_worker(request_queue: Any, response_queue: Any) -> None:
@@ -533,24 +1184,12 @@ def _model_worker(request_queue: Any, response_queue: Any) -> None:
         response_queue.put(("startup", False, type(exc).__name__))
         return
     prompt_cache: OrderedDict[tuple[str, str], Any] = OrderedDict()
-    # Warm up CUDA Graph and default studio voice prompt once before reporting ready
+    # Warm up CUDA Graphs, decoder kernels, and studio voice-clone prompt caches before reporting ready
     try:
-        model_type = getattr(getattr(model, "model", model), "tts_model_type", None)
-        if str(model_type or "").lower() == "base":
-            warmup_ref = resolve_studio_ref("tangling")
-            if warmup_ref is not None:
-                _generate_with_model(
-                    model,
-                    text="你好。",
-                    speaker=warmup_ref[2],
-                    instruct=EMOTION_PROFILES["warm"].instruct,
-                    ref_audio_path=warmup_ref[0],
-                    prompt_text=warmup_ref[1],
-                    prompt_cache=prompt_cache,
-                )
+        _warmup_worker_model(model, prompt_cache)
     except Exception:
         logger.debug("Optional startup warmup skipped", exc_info=True)
-    response_queue.put(("startup", True, None))
+    response_queue.put(("startup", True, _model_device(model)))
     while True:
         job = request_queue.get()
         if job is None:
@@ -586,6 +1225,7 @@ class Runtime:
         self.model: Any | None = None
         self.status = "loading"
         self.error: str | None = None
+        self.device: str | None = None
         self._load_lock = asyncio.Lock()
         # ponytail: one inference lock is intentional for the 8 GB target GPU.
         self._inference_lock = asyncio.Lock()
@@ -601,6 +1241,8 @@ class Runtime:
         self._worker_stop_failed = False
         self._closing = False
         self._prompt_cache: OrderedDict[tuple[str, str], Any] = OrderedDict()
+        self._audio_cache: OrderedDict[bytes, bytes] = OrderedDict()
+        self._audio_cache_size = 0
 
     async def load(self) -> None:
         async with self._load_lock:
@@ -614,6 +1256,7 @@ class Runtime:
                     if self._closing:
                         return
                     self.model = loaded_model
+                    self.device = _model_device(loaded_model)
                 else:
                     await self._start_worker()
                     if self._closing:
@@ -646,9 +1289,15 @@ class Runtime:
             speaker = VOICE_ALIASES.get(request.voice, request.voice)
         profile = EMOTION_PROFILES[request.emotion]
         speed = min(2.0, max(0.5, request.speed * profile.speed_multiplier))
+        # Keep only a digest and generated PCM in this process. Inference IDs identify
+        # individual callers, so they are deliberately excluded from the cache key.
+        key = hashlib.sha256(request.model_dump_json().encode("utf-8")).digest()
         async with self._inference_lock:
+            if key in self._audio_cache:
+                self._audio_cache.move_to_end(key)
+                return self._audio_cache[key]
             if self.loader is None:
-                return await self._synthesize_in_worker(
+                pcm = await self._synthesize_in_worker(
                     text=request.input,
                     speaker=speaker,
                     speed=speed,
@@ -657,17 +1306,25 @@ class Runtime:
                     ref_audio_path=ref_audio_path,
                     prompt_text=prompt_text,
                 )
-            wavs, sample_rate = await asyncio.to_thread(
-                _generate_with_model,
-                self.model,
-                text=request.input,
-                speaker=speaker,
-                instruct=profile.instruct,
-                ref_audio_path=ref_audio_path,
-                prompt_text=prompt_text,
-                prompt_cache=self._prompt_cache,
-            )
-            return await asyncio.to_thread(to_pcm16, wavs[0], sample_rate, speed)
+            else:
+                wavs, sample_rate = await asyncio.to_thread(
+                    _generate_with_model,
+                    self.model,
+                    text=request.input,
+                    speaker=speaker,
+                    instruct=profile.instruct,
+                    ref_audio_path=ref_audio_path,
+                    prompt_text=prompt_text,
+                    prompt_cache=self._prompt_cache,
+                )
+                pcm = await asyncio.to_thread(to_pcm16, wavs[0], sample_rate, speed)
+            if 0 < len(pcm) <= _AUDIO_CACHE_BYTES:
+                self._audio_cache[key] = pcm
+                self._audio_cache_size += len(pcm)
+                while self._audio_cache_size > _AUDIO_CACHE_BYTES or len(self._audio_cache) > 256:
+                    _, evicted = self._audio_cache.popitem(last=False)
+                    self._audio_cache_size -= len(evicted)
+            return pcm
 
     async def _start_worker(self) -> None:
         if self._worker_stop_failed:
@@ -712,6 +1369,7 @@ class Runtime:
         if not ok:
             await self._stop_worker(expected_worker=worker)
             raise RuntimeError(f"Qwen worker failed to start: {detail}")
+        self.device = detail if detail in ("cuda", "cpu") else None
 
     async def _synthesize_in_worker(
         self,
@@ -918,7 +1576,7 @@ class Runtime:
                     ):
                         raise InferenceCancelledError("TTS inference was cancelled")
                     raise RuntimeError("Qwen worker exited unexpectedly")
-                await asyncio.sleep(min(0.05, remaining))
+                await asyncio.sleep(min(0.005, remaining))
             except (EOFError, OSError, ValueError) as exc:
                 if job_id is not None and (
                     self._worker is not worker
@@ -1049,6 +1707,9 @@ def to_pcm16(wav: Any, sample_rate: int, speed: float) -> bytes:
         raise ValueError("audio processing returned invalid audio")
     if audio.size >= 480:
         audio = audio.copy()
+        peak = float(np.max(np.abs(audio)))
+        if peak > 0.96:
+            audio *= 0.96 / peak
         fade_len = min(int(SAMPLE_RATE * 0.005), audio.size // 8)
         if fade_len > 1:
             ramp = np.linspace(0.0, 1.0, fade_len, dtype=np.float32)
@@ -1078,7 +1739,13 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
             active_runtime.status = "error"
             active_runtime.error = "WorkerExited"
             active_runtime._schedule_rewarm()
-        body = {"status": active_runtime.status, "model": MODEL_ID}
+        body = {
+            "status": active_runtime.status,
+            "model": MODEL_ID,
+            "source_model": active_source_model_id(),
+            "device": active_runtime.device if active_runtime.status == "ready" else None,
+            "local_files_only": local_files_only(),
+        }
         if active_runtime.error:
             body["error"] = active_runtime.error
         return JSONResponse(body, status_code=200 if active_runtime.status == "ready" else 503)
@@ -1113,7 +1780,7 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
                     with suppress(asyncio.CancelledError):
                         await synthesis_task
                     raise HTTPException(status_code=499, detail="TTS request was cancelled")
-                await asyncio.sleep(0.05)
+                await asyncio.sleep(0.005)
             pcm = await synthesis_task
         except InferenceCancelledError as exc:
             raise HTTPException(status_code=499, detail="TTS request was cancelled") from exc

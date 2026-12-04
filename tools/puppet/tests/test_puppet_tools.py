@@ -140,3 +140,42 @@ def test_prompt_generator_and_originality_checklists_cover_all_archetypes() -> N
     for trait in ("头部中线鳍", "蛋形眼", "胸口圆形指示灯", "U 形条纹护胸甲", "银底红线配色"):
         assert trait in checklist
     assert FORBIDDEN_HERO_PREFIX not in checklist
+
+
+def test_psd_builder_writes_valid_multilayer_psd_header_and_layers(tmp_path: Path) -> None:
+    import psd_builder  # noqa: E402
+
+    bg = Image.new("RGBA", (64, 64), (210, 225, 245, 255))
+    fg = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    for x in range(8, 24):
+        for y in range(8, 24):
+            fg.putpixel((x, y), (90, 140, 220, 255))
+
+    psd_file = psd_builder.write_psd(
+        tmp_path / "sample.psd",
+        64,
+        64,
+        [
+            psd_builder.PsdLayerInput("background", bg, (0, 0)),
+            psd_builder.PsdLayerInput("</Layer group>", folder_kind="divider"),
+            psd_builder.PsdLayerInput("雪川_face", fg, (16, 16)),
+            psd_builder.PsdLayerInput("front_0deg", folder_kind="open_folder"),
+        ],
+    )
+    raw = psd_file.read_bytes()
+    assert raw[:4] == b"8BPS"
+    assert b"8BIMluni" in raw
+    assert b"8BIMlsct" in raw
+    assert "雪川_face".encode("utf-16-be") in raw
+
+
+def test_xuechuan_rig25d_pack_passes_strict_v2_validation() -> None:
+    rig_dir = REPO_ROOT / "assets" / "avatars" / "packs" / "tutor-xuechuan" / "rig25d"
+    assert (rig_dir / "puppet.json").is_file(), f"Missing Xuechuan 2.5D rig manifest: {rig_dir}"
+    report = validate_puppet.validate_puppet_dir(rig_dir, strict=True)
+    assert report.ok, f"tutor-xuechuan rig25d failed v2 validation: {report.errors}"
+    assert report.total_bytes < validate_puppet.DEFAULT_MAX_PACK_BYTES, (
+        f"tutor-xuechuan rig25d exceeds 2 MB budget: {report.total_bytes:,} bytes"
+    )
+    assert report.layer_count >= 50
+    assert report.still_count == 7

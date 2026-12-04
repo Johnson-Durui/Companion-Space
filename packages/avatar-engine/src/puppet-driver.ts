@@ -7,6 +7,7 @@ import {
 } from "./choreographer";
 import {
   DEFAULT_PUPPET_MOTION,
+  isPuppetManifestV2,
   type PuppetActionKeyframe,
   type PuppetActionName,
   type PuppetAvatarRuntimeConfig,
@@ -17,8 +18,11 @@ import {
   type PuppetParticleKind,
   type PuppetRigSnapshot,
 } from "./puppet-types";
+import { collectRig25DAssetEntries, Rig25DEngine } from "./rig-25d-engine";
 import type {
   AudioLipSyncFrame,
+  BoardTargetDirective,
+  ClassroomAvatarAction,
   ClipSlot,
   InstantAction,
   ITutorVideoDriver,
@@ -104,7 +108,22 @@ function resolveAssetUrl(baseUrl: string, rel: string): string {
   if (/^(https?:|data:|blob:|\/)/i.test(rel)) return rel;
   const trimmedBase = baseUrl.replace(/\/+$/, "");
   const trimmedRel = rel.replace(/^\/+/, "");
-  return trimmedBase ? `${trimmedBase}/${trimmedRel}` : trimmedRel;
+  const raw = trimmedBase ? `${trimmedBase}/${trimmedRel}` : trimmedRel;
+  // Normalize relative ".." and "." segments while preserving leading slash or scheme
+  const hasLeadingSlash = raw.startsWith("/");
+  const parts = raw.split("/");
+  const stack: string[] = [];
+  for (const part of parts) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (stack.length > 0 && stack[stack.length - 1] !== "..") {
+        stack.pop();
+      }
+    } else {
+      stack.push(part);
+    }
+  }
+  return (hasLeadingSlash ? "/" : "") + stack.join("/");
 }
 
 function dirnameUrl(url: string): string {
@@ -188,6 +207,48 @@ export function puppetActionToStill(action: PuppetActionName): StillSlot | "anch
   }
 }
 
+export function oneShotToClassroomAction(kind: OneShotKind): ClassroomAvatarAction | null {
+  switch (kind) {
+    case "praise":
+    case "celebrate":
+    case "surprise":
+      return "react_praise";
+    case "comfort":
+    case "encourage":
+      return "react_comfort";
+    case "hint":
+      return "hinting";
+    case "board_point":
+      return "board_point";
+    case "board_glance":
+      return "board_glance";
+    case "ack":
+      return "listening";
+    case "greet":
+    case "farewell":
+      return "explaining";
+  }
+}
+
+export function instantActionToClassroomAction(action: InstantAction): ClassroomAvatarAction | null {
+  switch (action) {
+    case "praise_thumbs_up":
+    case "praise_clap":
+      return "react_praise";
+    case "gentle_encourage":
+      return "react_comfort";
+    case "think_chin":
+      return "thinking";
+    case "board_point":
+      return "board_point";
+    case "empathy_nod":
+      return "listening";
+    case "greet":
+    case "farewell":
+      return "explaining";
+  }
+}
+
 export function clipSlotToPuppetDirective(
   slot: ClipSlot,
 ): { situation?: Situation; action?: PuppetActionName } {
@@ -253,6 +314,11 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
   private activeImgIndex: 0 | 1 = 0;
 
   private manifest: PuppetManifest | null = null;
+  private rig25d: Rig25DEngine | null = null;
+  private hasFallbackLoopClips = false;
+  private rig25dRequiredTotal = 0;
+  private rig25dRequiredLoaded = 0;
+  private rig25dDegraded = false;
   private baseUrl = "";
   private anchorImage = "";
   private stills: Partial<Record<StillSlot, string>> = {};
@@ -325,6 +391,7 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     const config = rawConfig as PuppetAvatarRuntimeConfig;
 
     this.anchorImage = config.anchorImage;
+    this.hasFallbackLoopClips = Boolean(config.loopPack?.clips?.idle_breathe);
     this.reducedMotion = detectPrefersReducedMotion(config.reducedMotion);
     this.random = config.random ?? Math.random;
     this.currentStill = "anchor";
@@ -340,6 +407,10 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     this.timeSec = 0;
     this.lastRafMs = null;
     this.activeAction = null;
+    this.rig25d = null;
+    this.rig25dRequiredTotal = 0;
+    this.rig25dRequiredLoaded = 0;
+    this.rig25dDegraded = false;
     this.resetSmoothChannels();
 
     const loaded = await this.loadManifest(config);
@@ -350,15 +421,23 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
         tier: "puppet",
         code: "puppet_manifest_unavailable",
         reason: "Puppet rig manifest is unavailable.",
-        fallbackTier: "static",
+        fallbackTier: this.hasFallbackLoopClips ? "loop_pack" : "static",
       });
       return;
     }
 
     this.manifest = loaded.manifest;
     this.baseUrl = loaded.baseUrl;
-    this.orderedLayers = [...loaded.manifest.layers].sort((a, b) => a.z - b.z);
-    this.layerMap = new Map(this.orderedLayers.map((layer) => [layer.id, layer]));
+    const isV2 = isPuppetManifestV2(loaded.manifest);
+    if (isPuppetManifestV2(loaded.manifest)) {
+      this.rig25d = new Rig25DEngine(loaded.manifest, this.random);
+      this.orderedLayers = [];
+      this.layerMap = new Map();
+    } else {
+      this.rig25d = null;
+      this.orderedLayers = [...loaded.manifest.layers].sort((a, b) => a.z - b.z);
+      this.layerMap = new Map(this.orderedLayers.map((layer) => [layer.id, layer]));
+    }
 
     // Merge stills from loopPack and puppet manifest
     const mergedStills: Partial<Record<StillSlot, string>> = {
@@ -374,8 +453,9 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     this.stills = mergedStills;
 
     const root = document.createElement("div");
-    root.className = "tvb-surface tvb-puppet";
+    root.className = isV2 ? "tvb-surface tvb-puppet tvb-puppet-25d" : "tvb-surface tvb-puppet";
     root.dataset.tier = "puppet";
+    root.dataset.rigVersion = isV2 ? "2" : "1";
     root.dataset.pose = this.currentPose;
     root.dataset.situation = this.currentSituation;
     root.dataset.emotion = this.currentEmotion;
@@ -384,12 +464,15 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     root.style.setProperty("--speech-level", "0");
     root.style.setProperty("--speech-presence", "0");
 
+    const hasBrowserImages = typeof Image !== "undefined";
+    const deferCanvasReveal = isV2 && !this.reducedMotion && hasBrowserImages;
+
     const imgA = document.createElement("img");
     imgA.className = "tvb-anchor tvb-still-layer";
     imgA.src = this.anchorImage;
     imgA.alt = config.name;
     imgA.decoding = "async";
-    imgA.style.opacity = this.reducedMotion ? "1" : "0";
+    imgA.style.opacity = this.reducedMotion || deferCanvasReveal ? "1" : "0";
     imgA.style.zIndex = "2";
 
     const imgB = document.createElement("img");
@@ -402,11 +485,11 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     imgB.style.zIndex = "1";
 
     const canvas = document.createElement("canvas");
-    canvas.className = "tvb-canvas tvb-puppet-canvas";
+    canvas.className = isV2 ? "tvb-canvas tvb-puppet-canvas tvb-puppet-25d-canvas" : "tvb-canvas tvb-puppet-canvas";
     canvas.width = loaded.manifest.canvas.width;
     canvas.height = loaded.manifest.canvas.height;
     canvas.setAttribute("aria-hidden", "true");
-    canvas.style.opacity = this.reducedMotion ? "0" : "1";
+    canvas.style.opacity = this.reducedMotion || deferCanvasReveal ? "0" : "1";
 
     const halo = document.createElement("span");
     halo.className = "tvb-halo";
@@ -448,6 +531,10 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     this.orderedLayers = [];
     this.layerMap.clear();
     this.manifest = null;
+    this.rig25d = null;
+    this.rig25dRequiredTotal = 0;
+    this.rig25dRequiredLoaded = 0;
+    this.rig25dDegraded = false;
     this.canvas = null;
     this.stillImgs = null;
     this.activeAction = null;
@@ -460,6 +547,7 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
   pushSpeechLevel(level: number): void {
     const clamped = Number.isFinite(level) ? clamp(level, 0, 1) : 0;
     this.speechTarget = this.reducedMotion ? 0 : clamped;
+    this.rig25d?.pushSpeechLevel(clamped, this.reducedMotion);
     if (!this.telemetryActive) {
       this.telemetryOpen = this.speechTarget;
       this.telemetryVoiced = this.speechTarget > 0.04;
@@ -471,12 +559,18 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
   }
 
   pushAudioTelemetry(frame: AudioLipSyncFrame): void {
+    if (typeof frame.gen === "number" && frame.gen > 0 && frame.gen < this.currentGen) {
+      return;
+    }
     this.telemetryActive = true;
+    this.rig25d?.pushAudioTelemetry(frame, this.reducedMotion);
     const rms = Number.isFinite(frame.rms) ? clamp(frame.rms, 0, 1) : 0;
     const open = Number.isFinite(frame.open) ? clamp(frame.open, 0, 1) : 0;
     const spread = Number.isFinite(frame.spread) ? clamp(frame.spread, 0, 1) : 0;
     const round = Number.isFinite(frame.round) ? clamp(frame.round, 0, 1) : 0;
-    this.telemetryVoiced = !this.reducedMotion && (frame.voiced || (frame.viseme !== "sil" && open >= 0.06));
+    const playing = frame.playing !== false;
+    this.telemetryVoiced =
+      !this.reducedMotion && playing && (frame.voiced || (frame.viseme !== "sil" && open >= 0.06));
     this.telemetryViseme = this.telemetryVoiced ? frame.viseme : "sil";
     this.telemetryOpen = this.telemetryVoiced ? Math.max(open, rms * 0.65) : 0;
     this.telemetrySpread = this.telemetryVoiced ? spread : 0;
@@ -580,6 +674,10 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
 
     this.showingStillOverride = false;
     this.syncSurfaceVisibility();
+    const classroomAction = oneShotToClassroomAction(kind);
+    if (classroomAction) {
+      this.rig25d?.triggerClassroomAction(classroomAction, this.currentGen);
+    }
     this.startAction(actionName, kind);
   }
 
@@ -600,7 +698,53 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
 
     this.showingStillOverride = false;
     this.syncSurfaceVisibility();
+    const classroomAction = instantActionToClassroomAction(action);
+    if (classroomAction) {
+      this.rig25d?.triggerClassroomAction(classroomAction, this.currentGen);
+    }
     this.startAction(puppetAction, null);
+  }
+
+  /** Direct 2.5D classroom action trigger for all 8 core teaching actions. */
+  triggerClassroomAction(action: ClassroomAvatarAction, gen: number): void {
+    if (gen > 0 && gen < this.currentGen) return;
+    this.currentGen = Math.max(this.currentGen, gen);
+    this.rig25d?.triggerClassroomAction(action, this.currentGen);
+    if (this.root) {
+      this.root.dataset.classroomAction = action;
+    }
+    if (this.reducedMotion) {
+      if (action === "react_praise") this.applyStill("praise");
+      else if (action === "react_comfort") this.applyStill("caring");
+      else if (action === "thinking") this.applyStill("thinking");
+      else if (action === "hinting") this.applyStill("playful");
+      else if (action === "board_point" || action === "board_glance") this.applyStill("focused");
+      else this.applyStill("anchor");
+      return;
+    }
+    this.showingStillOverride = false;
+    this.syncSurfaceVisibility();
+    this.advanceFrame(0);
+    if (!this.suspended && this.visible) {
+      this.startLoop();
+    }
+  }
+
+  /** Bind live whiteboard normalized target direction for 2.5D gaze-leads-head and hierarchical pointing. */
+  setBoardTarget(target: BoardTargetDirective | null, gen = 0): void {
+    if (gen > 0 && gen < this.currentGen) return;
+    if (gen > 0) this.currentGen = Math.max(this.currentGen, gen);
+    this.rig25d?.setBoardTarget(target, this.currentGen);
+    if (this.root) {
+      if (target?.active) {
+        this.root.dataset.boardTarget = target.targetId ?? `${target.x.toFixed(2)},${target.y.toFixed(2)}`;
+      } else {
+        delete this.root.dataset.boardTarget;
+      }
+    }
+    if (!this.reducedMotion && !this.showingStillOverride) {
+      this.advanceFrame(0);
+    }
   }
 
   /** Direct procedural puppet action trigger (supports companion actions `transform` & `sleepy`). */
@@ -635,6 +779,13 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     if (cue.emotion) {
       this.setMood(cue.emotion, 1, this.currentGen);
     }
+    if (cue.boardTarget !== undefined) {
+      this.setBoardTarget(cue.boardTarget, this.currentGen);
+    }
+    if (cue.classroomAction) {
+      this.triggerClassroomAction(cue.classroomAction, this.currentGen);
+      return;
+    }
     if (cue.oneShot) {
       this.triggerOneShot(cue.oneShot, this.currentGen);
       return;
@@ -646,6 +797,9 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     if (cue.look === "board") {
       this.setSituation("speaking_board", 0, this.currentGen);
       return;
+    }
+    if (cue.look === "student") {
+      this.setBoardTarget(null, this.currentGen);
     }
     if (cue.pose) {
       this.setPose(cue.pose, this.currentGen);
@@ -694,9 +848,11 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     this.showingStillOverride = false;
     this.currentPose = "listening_empathy";
     this.currentSituation = "listening";
+    this.rig25d?.interrupt(this.currentGen);
     if (this.root) {
       delete this.root.dataset.action;
       delete this.root.dataset.puppetAction;
+      delete this.root.dataset.boardTarget;
       this.root.dataset.pose = "listening_empathy";
       this.root.dataset.situation = "listening";
       this.root.style.setProperty("--speech-level", "0");
@@ -803,7 +959,9 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
       const response = await fetch(manifestUrl, { credentials: "same-origin" });
       if (!response.ok) return null;
       const parsed = (await response.json()) as PuppetManifest;
-      if (!parsed || parsed.schema_version !== 1 || !Array.isArray(parsed.layers)) {
+      const validV1 = parsed && parsed.schema_version === 1 && Array.isArray(parsed.layers);
+      const validV2 = isPuppetManifestV2(parsed);
+      if (!validV1 && !validV2) {
         return null;
       }
       return { manifest: parsed, baseUrl };
@@ -814,6 +972,54 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
 
   private preloadLayerImages(): void {
     if (!this.manifest || typeof Image === "undefined") return;
+    if (isPuppetManifestV2(this.manifest)) {
+      const seq = this.mountSeq;
+      const entries = collectRig25DAssetEntries(this.manifest);
+      const requiredEntries = entries.filter((entry) => entry.required);
+      this.rig25dRequiredTotal = requiredEntries.length;
+      this.rig25dRequiredLoaded = 0;
+
+      if (requiredEntries.length === 0) {
+        this.syncSurfaceVisibility();
+      }
+
+      for (const entry of entries) {
+        const url = resolveAssetUrl(this.baseUrl, entry.src);
+        if (!url || this.loadedImages.has(entry.key)) continue;
+        const img = new Image();
+        img.decoding = "async";
+        img.onload = () => {
+          if (seq !== this.mountSeq || this.rig25dDegraded) return;
+          if (entry.required) {
+            this.rig25dRequiredLoaded += 1;
+            if (this.rig25dRequiredLoaded >= this.rig25dRequiredTotal) {
+              this.syncSurfaceVisibility();
+            }
+          }
+          if (!this.reducedMotion && !this.showingStillOverride) {
+            this.renderCurrentFrame();
+          }
+        };
+        img.onerror = () => {
+          if (seq !== this.mountSeq || this.rig25dDegraded) return;
+          if (entry.required) {
+            this.rig25dDegraded = true;
+            this.stopLoop();
+            this.emitStatus({
+              state: "degraded",
+              tier: "puppet",
+              code: "puppet_assets_failed",
+              reason: `2.5D rig layer "${entry.layerId}" failed to load.`,
+              fallbackTier: this.hasFallbackLoopClips ? "loop_pack" : "static",
+            });
+          }
+        };
+        img.src = url;
+        this.loadedImages.set(entry.key, img);
+      }
+      return;
+    }
+
     for (const layer of this.orderedLayers) {
       const url = resolveAssetUrl(this.baseUrl, layer.src);
       if (!url || this.loadedImages.has(layer.id)) continue;
@@ -830,7 +1036,10 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
   }
 
   private motionSpec(): PuppetMotionSpec {
-    return this.manifest?.motion ?? DEFAULT_PUPPET_MOTION;
+    return {
+      ...DEFAULT_PUPPET_MOTION,
+      ...(this.manifest?.motion ?? {}),
+    };
   }
 
   private scheduleNextBlink(nowSec: number): void {
@@ -841,6 +1050,39 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
   }
 
   private evaluateRig(dt: number): PuppetRigSnapshot {
+    if (this.rig25d) {
+      let actionProgress = 0;
+      if (this.activeAction && !this.reducedMotion) {
+        const elapsed = this.timeSec - this.activeAction.startedAtSec;
+        actionProgress = clamp(elapsed / this.activeAction.durationSec, 0, 1);
+        if (elapsed >= this.activeAction.durationSec) {
+          this.activeAction = null;
+          if (this.root) {
+            delete this.root.dataset.action;
+            delete this.root.dataset.puppetAction;
+          }
+        }
+      }
+      const snap = this.rig25d.evaluate({
+        dtSec: dt,
+        timeSec: this.timeSec,
+        situation: this.currentSituation,
+        pose: this.currentPose,
+        emotion: this.currentEmotion,
+        reducedMotion: this.reducedMotion,
+        activeStill: this.currentStill,
+        activePuppetAction: this.activeAction?.name ?? null,
+        actionProgress,
+      });
+      if (this.root && snap.rig25d) {
+        this.root.dataset.classroomAction = snap.rig25d.classroomAction;
+        this.root.dataset.yaw = snap.rig25d.headYawDeg.toFixed(1);
+        this.root.dataset.viseme = snap.rig25d.activeViseme;
+        this.root.dataset.activeView = snap.rig25d.activeView;
+      }
+      return snap;
+    }
+
     const motion = this.motionSpec();
     const canvas = this.manifest?.canvas ?? { width: 1080, height: 1920 };
     const t = this.timeSec;
@@ -1354,6 +1596,16 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     }
     if (!ctx) return;
 
+    if (this.rig25d && snapshot.rig25d) {
+      const { width, height } = this.manifest.canvas;
+      if (this.canvas.width !== width || this.canvas.height !== height) {
+        this.canvas.width = width;
+        this.canvas.height = height;
+      }
+      this.rig25d.render(ctx, snapshot, this.loadedImages);
+      return;
+    }
+
     const { width, height } = this.manifest.canvas;
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
@@ -1526,7 +1778,12 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
   }
 
   private syncSurfaceVisibility(): void {
-    const showStill = this.reducedMotion || this.showingStillOverride;
+    const waitingFor25DAssets =
+      Boolean(this.rig25d) &&
+      typeof Image !== "undefined" &&
+      this.rig25dRequiredTotal > 0 &&
+      this.rig25dRequiredLoaded < this.rig25dRequiredTotal;
+    const showStill = this.reducedMotion || this.showingStillOverride || waitingFor25DAssets;
     if (this.canvas) {
       this.canvas.style.opacity = showStill ? "0" : "1";
     }

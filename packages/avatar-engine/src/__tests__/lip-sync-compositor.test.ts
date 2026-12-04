@@ -633,4 +633,55 @@ describe("LipSyncCompositor, non-freezing lecture variety & Puppet telemetry", (
     expect(getSurface()?.style["--speech-presence"]).toBe("0");
     await driver.unmount();
   });
+
+  it("foreshortens horizontal mouth scale and attenuates extreme 3/4 profile turns on closed-base clips", async () => {
+    vi.useFakeTimers();
+    const { container, videos } = makeCanvasHarness(5.0);
+    const driver = new LoopPackVideoDriver();
+    const rig = makeTestRig();
+    rig.canvas = { width: 720, height: 1280 };
+    rig.clips.speak_board = {
+      durationMs: 5000,
+      activeStartMs: 100,
+      activeEndMs: 4600,
+      nativeMouthOpen: false,
+      tracks: [
+        [0, 0, 0, 1, 0, 0],
+        [1000, 68, -20, 1, 0, 0],
+        [2000, 110, -20, 1, 0, 0],
+      ],
+    };
+
+    await driver.mount(container, {
+      characterId: "tutor-chutang",
+      name: "Chutang",
+      aspectRatio: "9:16",
+      preferredTier: "loop_pack",
+      anchorImage: "/anchor.webp",
+      loopPack: { crossfadeMs: 180, clips: FULL_27_CLIPS },
+      random: () => 0,
+    });
+
+    const atlasStub = { complete: true, naturalWidth: 600, naturalHeight: 70 } as unknown as HTMLImageElement;
+    driver.attachLipSyncRig(rig, atlasStub);
+    const compositor = driver.getLipSyncCompositor()!;
+
+    driver.playClip("speak_board", 1);
+    vi.advanceTimersByTime(240);
+    const vid = videos.find((v) => v.src.includes("speak_board"))!;
+    driver.pushAudioTelemetry(makeFrame({ rms: 0.6, open: 0.75, viseme: "aa", voiced: true }));
+
+    // Moderate 3/4 turn (dx=68 / 720 = 0.094): visible and horizontally foreshortened
+    vid.currentTime = 1.0;
+    let diag = compositor.stepAndRender(40, Date.now());
+    for (let i = 0; i < 8; i += 1) diag = compositor.stepAndRender(40, Date.now());
+    expect(diag.overlayOpacity).toBeGreaterThan(0.8);
+
+    // Extreme side turn (dx=110 / 720 = 0.153): cleanly attenuated so patch cannot bleed off-cheek
+    vid.currentTime = 2.0;
+    for (let i = 0; i < 16; i += 1) diag = compositor.stepAndRender(40, Date.now());
+    expect(diag.overlayOpacity).toBeLessThan(0.08);
+
+    await driver.unmount();
+  });
 });

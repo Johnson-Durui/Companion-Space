@@ -94,3 +94,40 @@ def test_sidecar_endpoints_stream_control_interrupt_and_delete() -> None:
         closed = client.delete(f"/v1/avatar/sessions/{session_id}")
         assert closed.status_code == 200
         assert closed.json()["closed"] is True
+
+
+def test_mood_and_unknown_adapter_falls_back_cleanly() -> None:
+    app = create_sidecar_app("anime_2d_reference")
+    with TestClient(app) as client:
+        created = client.post(
+            "/v1/avatar/sessions",
+            json={
+                "character_id": "tutor-xuechuan",
+                "anchor_image_b64": _sample_anchor_b64(),
+                "anchor_mime": "image/png",
+                "aspect_ratio": "9:16",
+                "fps": 25,
+                "resolution": "512x896",
+                "transport": "ws_frames",
+            },
+        )
+        assert created.status_code == 201
+        session_id = created.json()["session_id"]
+        with client.websocket_connect(created.json()["stream_path"]) as ws:
+            ready = ws.receive_json()
+            assert ready["fps"] == 25
+            ws.send_json({"type": "mood", "gen": 1, "payload": {"emotion": "cheerful", "intensity": 0.9}})
+            ws.send_json({"type": "pose", "gen": 1, "payload": {"pose": "board_guiding"}})
+            ws.send_json({"type": "interrupt", "gen": 4, "payload": {}})
+            got_gen4 = False
+            for _ in range(15):
+                msg = ws.receive()
+                if msg.get("bytes"):
+                    magic, gen, _ts, _codec, _flags = HEADER_STRUCT.unpack_from(msg["bytes"], 0)
+                    assert magic == TSVF_MAGIC
+                    if gen >= 4:
+                        got_gen4 = True
+                        break
+            assert got_gen4
+        closed = client.delete(f"/v1/avatar/sessions/{session_id}")
+        assert closed.status_code == 200 and closed.json()["closed"] is True

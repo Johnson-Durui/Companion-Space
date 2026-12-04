@@ -27,7 +27,14 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
-import av
+try:
+    import av  # type: ignore[import-not-found]
+except ImportError:
+    av = None
+try:
+    import cv2  # type: ignore[import-not-found]
+except ImportError:
+    cv2 = None
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage, signal
@@ -62,13 +69,28 @@ def _load_anchor_rgb(pack_dir: Path, width: int, height: int) -> np.ndarray:
 
 def _decode_clip_frames(clip_path: Path, step: int = 1) -> tuple[list[np.ndarray], list[int], float, int]:
     """Decode video frames with optional stride (always including first and last frame)."""
-    container = av.open(str(clip_path))
-    stream = container.streams.video[0]
-    fps = float(stream.average_rate) if stream.average_rate else 24.0
     raw_frames: list[np.ndarray] = []
-    for frame in container.decode(video=0):
-        raw_frames.append(frame.to_ndarray(format="rgb24"))
-    container.close()
+    fps = 24.0
+    if av is not None:
+        container = av.open(str(clip_path))
+        stream = container.streams.video[0]
+        fps = float(stream.average_rate) if stream.average_rate else 24.0
+        for frame in container.decode(video=0):
+            raw_frames.append(frame.to_ndarray(format="rgb24"))
+        container.close()
+    elif cv2 is not None:
+        cap = cv2.VideoCapture(str(clip_path))
+        fps = float(cap.get(cv2.CAP_PROP_FPS) or 24.0)
+        if not math.isfinite(fps) or fps <= 1.0:
+            fps = 24.0
+        while True:
+            ok, bgr = cap.read()
+            if not ok:
+                break
+            raw_frames.append(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+        cap.release()
+    else:
+        raise RuntimeError("Neither PyAV (av) nor OpenCV (cv2) is installed to decode video frames.")
     total = len(raw_frames)
     if total == 0:
         return [], [], fps, 0
@@ -106,23 +128,31 @@ def _ncc_match_subpixel(
     if sh < th or sw < tw:
         return 0.0, 0.0, 0.0
 
-    t = template.astype(np.float64)
-    t_zm = t - t.mean()
-    t_norm = math.sqrt(float(np.sum(t_zm * t_zm)))
-    if t_norm < 1e-6:
-        return (sw - tw) * 0.5, (sh - th) * 0.5, 0.0
+    if cv2 is not None:
+        ncc = cv2.matchTemplate(
+            search.astype(np.float32),
+            template.astype(np.float32),
+            cv2.TM_CCOEFF_NORMED,
+        ).astype(np.float64)
+        ncc = np.nan_to_num(ncc, nan=-1.0, posinf=1.0, neginf=-1.0)
+    else:
+        t = template.astype(np.float64)
+        t_zm = t - t.mean()
+        t_norm = math.sqrt(float(np.sum(t_zm * t_zm)))
+        if t_norm < 1e-6:
+            return (sw - tw) * 0.5, (sh - th) * 0.5, 0.0
 
-    s = search.astype(np.float64)
-    # Cross-correlation via fftconvolve with flipped zero-mean template
-    num = signal.fftconvolve(s, t_zm[::-1, ::-1], mode="valid")
+        s = search.astype(np.float64)
+        # Cross-correlation via fftconvolve with flipped zero-mean template
+        num = signal.fftconvolve(s, t_zm[::-1, ::-1], mode="valid")
 
-    # Local sum & local sum-of-squares over (th, tw) via 2D integral images
-    ones = np.ones((th, tw), dtype=np.float64)
-    s_sum = signal.fftconvolve(s, ones, mode="valid")
-    s_sq = signal.fftconvolve(s * s, ones, mode="valid")
-    area = float(th * tw)
-    var = np.maximum(s_sq - (s_sum * s_sum) / area, 1e-6)
-    ncc = num / (np.sqrt(var) * t_norm)
+        # Local sum & local sum-of-squares over (th, tw) via 2D integral images
+        ones = np.ones((th, tw), dtype=np.float64)
+        s_sum = signal.fftconvolve(s, ones, mode="valid")
+        s_sq = signal.fftconvolve(s * s, ones, mode="valid")
+        area = float(th * tw)
+        var = np.maximum(s_sq - (s_sum * s_sum) / area, 1e-6)
+        ncc = num / (np.sqrt(var) * t_norm)
 
     oh, ow = ncc.shape
     peak_flat = int(np.argmax(ncc))
@@ -528,6 +558,197 @@ def _refine_mouth_with_jaw_contour(
     return img_dx * weight, img_dy * weight, peak_ncc
 
 
+def _resample_scaled_patch(
+    frame_rgb: np.ndarray,
+    cx: float,
+    cy: float,
+    pw: int,
+    ph: int,
+    scale_x: float = 1.0,
+    scale_y: float = 1.0,
+    rot_deg: float = 0.0,
+) -> np.ndarray:
+    """Sample a (ph, pw, 3) patch with independent horizontal/vertical scale (for yaw-foreshortened templates)."""
+    h, w, _ = frame_rgb.shape
+    ux = np.linspace(-(pw - 1) * 0.5, (pw - 1) * 0.5, pw, dtype=np.float32) / max(0.35, scale_x)
+    uy = np.linspace(-(ph - 1) * 0.5, (ph - 1) * 0.5, ph, dtype=np.float32) / max(0.35, scale_y)
+    gy, gx = np.meshgrid(uy, ux, indexing="ij")
+
+    rad = math.radians(rot_deg)
+    cos_r = math.cos(rad)
+    sin_r = math.sin(rad)
+    sx = np.clip(cx + (gx * cos_r - gy * sin_r), 0.0, w - 1.001)
+    sy = np.clip(cy + (gx * sin_r + gy * cos_r), 0.0, h - 1.001)
+    x0 = np.floor(sx).astype(np.int32)
+    y0 = np.floor(sy).astype(np.int32)
+    x1 = np.minimum(x0 + 1, w - 1)
+    y1 = np.minimum(y0 + 1, h - 1)
+    fx = (sx - x0)[..., None]
+    fy = (sy - y0)[..., None]
+
+    f = frame_rgb.astype(np.float32)
+    top = f[y0, x0] * (1.0 - fx) + f[y0, x1] * fx
+    bot = f[y1, x0] * (1.0 - fx) + f[y1, x1] * fx
+    return top * (1.0 - fy) + bot * fy
+
+
+def _mouth_rgb_feature(rgb: np.ndarray) -> np.ndarray:
+    """3-channel float32 feature emphasizing coral lips + skin brightness (rejects grey/pink blush false peaks)."""
+    f = rgb.astype(np.float32)
+    luma = 0.299 * f[..., 0] + 0.587 * f[..., 1] + 0.114 * f[..., 2]
+    lip_red = (f[..., 0] - 0.5 * (f[..., 1] + f[..., 2])) * 2.2
+    rg_diff = (f[..., 0] - f[..., 1]) * 1.8
+    return np.stack((luma, lip_red, rg_diff), axis=-1)
+
+
+def _match_multichannel_ncc(tpl: np.ndarray, search: np.ndarray) -> tuple[float, float, float]:
+    """Sub-pixel multi-channel normalized cross-correlation (uses SIMD cv2 when available)."""
+    th, tw = tpl.shape[:2]
+    sh, sw = search.shape[:2]
+    if sh < th or sw < tw:
+        return (sw - tw) * 0.5, (sh - th) * 0.5, 0.0
+    if cv2 is not None:
+        ncc = cv2.matchTemplate(
+            search.astype(np.float32),
+            tpl.astype(np.float32),
+            cv2.TM_CCOEFF_NORMED,
+        ).astype(np.float64)
+        ncc = np.nan_to_num(ncc, nan=-1.0, posinf=1.0, neginf=-1.0)
+        oh, ow = ncc.shape
+        peak_flat = int(np.argmax(ncc))
+        py, px = divmod(peak_flat, ow)
+        peak_val = float(ncc[py, px])
+        sub_dy = 0.0
+        sub_dx = 0.0
+        if 0 < py < oh - 1:
+            y0, y1, y2 = float(ncc[py - 1, px]), peak_val, float(ncc[py + 1, px])
+            d = y0 - 2.0 * y1 + y2
+            if abs(d) > 1e-8:
+                sub_dy = max(-0.5, min(0.5, 0.5 * (y0 - y2) / d))
+        if 0 < px < ow - 1:
+            x0, x1, x2 = float(ncc[py, px - 1]), peak_val, float(ncc[py, px + 1])
+            d = x0 - 2.0 * x1 + x2
+            if abs(d) > 1e-8:
+                sub_dx = max(-0.5, min(0.5, 0.5 * (x0 - x2) / d))
+        return float(px) + sub_dx, float(py) + sub_dy, peak_val
+    # Fallback without cv2: match on luma channel
+    return _ncc_match_subpixel(tpl[..., 0], search[..., 0])
+
+
+def _track_closed_mouth_sequence(
+    frames: list[np.ndarray],
+    anchor_rgb: np.ndarray,
+    mx: float,
+    my: float,
+    pw: int,
+    ph: int,
+    eye_mouth_poses: list[tuple[float, float, float, float, float]],
+    ref_contour_edge: np.ndarray,
+    contour_mask: np.ndarray,
+) -> list[tuple[float, float, float, float, float]]:
+    """Directly track closed-mouth lip template anchored on eye-predicted pose.
+
+    - Uses a tight lip+philtrum RGB+lip-redness template (~64% of patch size) so it locks
+      exclusively onto the closed mouth line rather than cheek blush, eyes, or jawline.
+    - Searches around the eye-predicted mouth pose with generous vertical slack (+-30px)
+      to immediately eliminate +10..20px eye-blink downward spikes, while staying tightly
+      anchored to the head during large 3/4 yaw turns (e.g. speak_board / board_point).
+    Returns list of (mdx, mdy, scale, rot_deg, mouth_ncc) per frame.
+    """
+    h, w, _ = anchor_rgb.shape
+    tw = _even(max(44, int(round(pw * 0.64))))
+    th = _even(max(32, int(round(ph * 0.64))))
+    # Build frontal + gently yaw-foreshortened (0.82x) lip templates centered cleanly at (mx, my)
+    tpl_bank: list[tuple[float, np.ndarray]] = [
+        (1.0, _mouth_rgb_feature(_resample_scaled_patch(anchor_rgb, mx, my, tw, th, scale_x=1.0))),
+        (0.82, _mouth_rgb_feature(_resample_scaled_patch(anchor_rgb, mx, my, _even(max(34, int(round(tw * 0.82)))), th, scale_x=0.82))),
+    ]
+
+    def _match_at(
+        frm_rgb: np.ndarray,
+        tpl: np.ndarray,
+        center_dx: float,
+        center_dy: float,
+        radius_x: int,
+        radius_y: int,
+    ) -> tuple[float, float, float]:
+        t_h, t_w = tpl.shape[:2]
+        cx_pred = mx + center_dx
+        cy_pred = my + center_dy
+        sx0 = max(0, int(round(cx_pred - t_w * 0.5)) - radius_x)
+        sy0 = max(0, int(round(cy_pred - t_h * 0.5)) - radius_y)
+        sx1 = min(w, int(round(cx_pred + t_w * 0.5)) + radius_x)
+        sy1 = min(h, int(round(cy_pred + t_h * 0.5)) + radius_y)
+        if sx1 - sx0 < t_w + 2 or sy1 - sy0 < t_h + 2:
+            return center_dx, center_dy, 0.0
+        search_feat = _mouth_rgb_feature(frm_rgb[sy0:sy1, sx0:sx1])
+        bx, by, peak = _match_multichannel_ncc(tpl, search_feat)
+        cur_cx = sx0 + bx + (t_w - 1) * 0.5
+        cur_cy = sy0 + by + (t_h - 1) * 0.5
+        return cur_cx - mx, cur_cy - my, peak
+
+    results: list[tuple[float, float, float, float, float]] = []
+    prev_dx = 0.0
+    prev_dy = 0.0
+    prev_rot = 0.0
+    prev_sc = 1.0
+    for idx_f, frm in enumerate(frames):
+        eye_mdx, eye_mdy, sc_v, rdeg, eye_conf = eye_mouth_poses[idx_f]
+        if idx_f > 0 and abs(rdeg - prev_rot) > 4.5 and eye_conf < 0.72:
+            rdeg = prev_rot + math.copysign(4.5, rdeg - prev_rot)
+
+        # Search around eye-predicted pose (generous vertical slack undoes blink drops;
+        # horizontal slack corrects 3/4 yaw lever-arm error while never drifting onto cheeks!)
+        rx_eye = 26 if abs(eye_mdx) > 25.0 else 18
+        ry_eye = 32
+        candidates: list[tuple[float, float, float]] = []
+        candidates.append(_match_at(frm, tpl_bank[0][1], eye_mdx, eye_mdy, rx_eye, ry_eye))
+        if abs(eye_mdx) > 28.0 or candidates[0][2] < 0.80:
+            cdx, cdy, cncc = _match_at(frm, tpl_bank[1][1], eye_mdx, eye_mdy, rx_eye + 6, ry_eye)
+            # Slight preference for frontal template unless foreshortened clearly fits 3/4 turn better
+            candidates.append((cdx, cdy, cncc - 0.015))
+        # Also search tightly around prev_dx/prev_dy ONLY when close to eye prediction
+        if idx_f > 0 and math.hypot(prev_dx - eye_mdx, prev_dy - eye_mdy) <= 28.0:
+            candidates.append(_match_at(frm, tpl_bank[0][1], prev_dx, prev_dy, 14, 14))
+
+        # Score candidates by NCC minus gentle distance prior toward temporal continuity
+        best_dx, best_dy, best_ncc = max(
+            candidates,
+            key=lambda c: c[2] - 0.0012 * math.hypot(c[0] - prev_dx, c[1] - prev_dy),
+        )
+
+        # Reject matches that jump implausibly far above the eyes or off-face relative to eye prediction
+        eye_delta_x = abs(best_dx - eye_mdx)
+        eye_delta_y = best_dy - eye_mdy
+        plausible = eye_delta_x <= 32.0 and -34.0 <= eye_delta_y <= 18.0
+
+        if best_ncc >= 0.70 and plausible:
+            final_dx, final_dy = best_dx, best_dy
+            # When mouth didn't move vertically while eye tracker dropped (blink), hold calm scale/rot
+            if abs(final_dy - prev_dy) < 2.5 and (eye_mdy - final_dy) > 5.0:
+                sc_v = prev_sc
+                rdeg = prev_rot * 0.9
+        elif best_ncc >= 0.55 and plausible:
+            jdx, jdy, _jconf = _refine_mouth_with_jaw_contour(
+                frm, ref_contour_edge, contour_mask, mx + eye_mdx, my + eye_mdy, sc_v, rdeg, max_radius=14
+            )
+            w_m = (best_ncc - 0.55) / 0.15
+            final_dx = w_m * best_dx + (1.0 - w_m) * (eye_mdx + jdx)
+            final_dy = w_m * best_dy + (1.0 - w_m) * (eye_mdy + jdy)
+        else:
+            jdx, jdy, _jconf = _refine_mouth_with_jaw_contour(
+                frm, ref_contour_edge, contour_mask, mx + eye_mdx, my + eye_mdy, sc_v, rdeg, max_radius=12
+            )
+            final_dx, final_dy = eye_mdx + jdx, eye_mdy + jdy
+
+        prev_dx = final_dx
+        prev_dy = final_dy
+        prev_sc = sc_v
+        prev_rot = rdeg
+        results.append((final_dx, final_dy, sc_v, rdeg, best_ncc))
+    return results
+
+
 def _crop_aligned_patch(
     frame_rgb: np.ndarray,
     cx: float,
@@ -565,18 +786,26 @@ def _crop_aligned_patch(
 
 
 def _make_elliptical_alpha(pw: int, ph: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return (feather_alpha, inner_mouth_mask, outer_skin_ring_mask) of shape (ph, pw)."""
+    """Return (feather_alpha, inner_mouth_mask, outer_skin_ring_mask) of shape (ph, pw).
+
+    Uses an asymmetric vertical radius (tighter upper radius below philtrum/nostrils,
+    fuller lower radius covering lower lip & chin curve) to prevent nostril-shadow ghosting.
+    """
     yy, xx = np.mgrid[0:ph, 0:pw].astype(np.float32)
+    cy = (ph - 1) * 0.46
     nx = (xx - (pw - 1) * 0.5) / max(1.0, pw * 0.49)
-    ny = (yy - (ph - 1) * 0.5) / max(1.0, ph * 0.47)
+    dy = yy - cy
+    ry_top = max(1.0, ph * 0.38)
+    ry_bot = max(1.0, ph * 0.51)
+    ny = np.where(dy < 0.0, dy / ry_top, dy / ry_bot)
     r = np.hypot(nx, ny)
-    # Generous solid interior (r <= 0.62) completely covers wide anime smiles; smooth cosine feather to 0.98
+    # Generous solid interior (r <= 0.60) completely covers anime smiles; smooth cosine feather to 0.98
     alpha = np.where(
-        r <= 0.62,
+        r <= 0.60,
         1.0,
-        np.where(r >= 0.98, 0.0, 0.5 * (1.0 + np.cos(math.pi * (r - 0.62) / (0.98 - 0.62)))),
+        np.where(r >= 0.98, 0.0, 0.5 * (1.0 + np.cos(math.pi * (r - 0.60) / (0.98 - 0.60)))),
     ).astype(np.float32)
-    inner = r <= 0.64
+    inner = r <= 0.62
     ring = (r >= 0.68) & (r <= 0.96)
     return alpha, inner, ring
 
@@ -672,9 +901,11 @@ def _detect_mouth_center(
         lip_y = ly0 + float(np.argmax(row_score)) + 0.5
         my = 0.62 * my + 0.38 * (lip_y + ec * 0.02)
 
-    # Generous patch size completely covers wide anime smiles & wide 'aa' jaw openings without corner bleed
-    pw = _even(max(98, min(124, int(round(ec * 0.84)))))
-    ph = _even(max(68, min(94, int(round(ec * 0.58)))))
+    # Scale-adaptive patch size for 576p / 720p / 1080p canvases, keeping top edge strictly below nostrils
+    res_scale = max(1.0, h / 1024.0)
+    pw = _even(max(int(round(98 * res_scale)), min(int(round(136 * res_scale)), int(round(ec * 0.84)))))
+    ph = _even(max(int(round(62 * res_scale)), min(int(round(88 * res_scale)), int(round(ec * 0.52)))))
+    my = my + 0.04 * ph
     return round(mx, 2), round(my, 2), pw, ph
 
 
@@ -919,13 +1150,17 @@ def _process_single_tutor(
     pack_name: str,
     tutor_entry: dict[str, Any],
     preview_dir: str | None = None,
+    packs_root: Path | None = None,
+    viseme_source: Path | None = None,
+    tracks_only: bool = False,
 ) -> dict[str, Any]:
-    pack_dir = PACKS_ROOT / pack_name
+    pack_dir = (packs_root if packs_root is not None else PACKS_ROOT) / pack_name
     manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8-sig"))
     canvas = manifest.get("canvas") or {"width": 576, "height": 1024, "fps": 24}
     w = int(canvas["width"])
     h = int(canvas["height"])
     clips_map: dict[str, str] = manifest.get("clips") or {}
+    clip_meta_map: dict[str, Any] = manifest.get("clip_meta") or {}
     if not clips_map:
         return {"pack": pack_name, "skipped": True}
 
@@ -939,28 +1174,57 @@ def _process_single_tutor(
     left_eye, right_eye = _detect_anchor_eyes(anchor_rgb, head_box, landmarks)
     tracker = _DualEyeTracker(anchor_rgb, left_eye, right_eye, ec)
 
-    # Pass 1: Decode & track speaking clips (12 Hz)
+    existing_rig_path = pack_dir / "lipsync.json"
+    atlas_path = pack_dir / "mouth_atlas.webp"
+    reuse_existing_atlas = (
+        tracks_only and existing_rig_path.is_file() and atlas_path.is_file()
+    )
+
+    # Pass 1: Decode & track speaking clips (12 Hz) plus optional external viseme calibration source
     speak_cache: dict[str, tuple[list[np.ndarray], list[int], float, int, list[tuple[float, float, float, float, float]]]] = {}
+    viseme_cache: dict[str, tuple[list[np.ndarray], list[int], float, int, list[tuple[float, float, float, float, float]]]] = {}
     detect_samples: list[tuple[np.ndarray, tuple[float, float, float, float, float]]] = []
 
-    for slot in SPEAK_SOURCE_SLOTS:
-        rel = clips_map.get(slot)
-        if not rel:
-            continue
-        clip_path = pack_dir / rel
-        if not clip_path.is_file():
-            continue
-        frames, indices, fps, total = _decode_clip_frames(clip_path, step=2)
-        poses = tracker.track_sequence(frames)
-        speak_cache[slot] = (frames, indices, fps, total, poses)
-        if slot in ("speak_calm", "speak_explain_a", "speak_explain_b"):
-            for i in range(0, len(frames), 2):
-                detect_samples.append((frames[i], poses[i]))
+    if not reuse_existing_atlas:
+        if viseme_source is not None and viseme_source.is_file():
+            v_frames, v_indices, v_fps, v_total = _decode_clip_frames(viseme_source, step=1)
+            v_poses = tracker.track_sequence(v_frames)
+            viseme_cache["viseme_source"] = (v_frames, v_indices, v_fps, v_total, v_poses)
+            for i in range(0, len(v_frames), 2):
+                detect_samples.append((v_frames[i], v_poses[i]))
 
-    mx, my, pw, ph = _detect_mouth_center(anchor_rgb, tracker, detect_samples, landmarks)
-    alpha_mask, inner_mask, ring_mask = _make_elliptical_alpha(pw, ph)
-    anchor_patch = _crop_aligned_patch(anchor_rgb, mx, my, pw, ph)
-    ring_rgb = [round(float(v), 1) for v in anchor_patch[ring_mask].mean(axis=0)]
+        for slot in SPEAK_SOURCE_SLOTS:
+            rel = clips_map.get(slot)
+            if not rel:
+                continue
+            clip_path = pack_dir / rel
+            if not clip_path.is_file():
+                continue
+            frames, indices, fps, total = _decode_clip_frames(clip_path, step=2)
+            poses = tracker.track_sequence(frames)
+            speak_cache[slot] = (frames, indices, fps, total, poses)
+            if not viseme_cache and slot in ("speak_calm", "speak_explain_a", "speak_explain_b"):
+                for i in range(0, len(frames), 2):
+                    detect_samples.append((frames[i], poses[i]))
+
+    if reuse_existing_atlas:
+        prev_rig = json.loads(existing_rig_path.read_text(encoding="utf-8-sig"))
+        mouth_cfg = prev_rig["mouth"]
+        mx = float(mouth_cfg["cx"])
+        my = float(mouth_cfg["cy"])
+        pw = int(mouth_cfg["width"])
+        ph = int(mouth_cfg["height"])
+        alpha_mask, inner_mask, ring_mask = _make_elliptical_alpha(pw, ph)
+        anchor_patch = _crop_aligned_patch(anchor_rgb, mx, my, pw, ph)
+        ring_rgb = list(mouth_cfg.get("ringRgb") or [round(float(v), 1) for v in anchor_patch[ring_mask].mean(axis=0)])
+        viseme_meta = prev_rig.get("visemeMeta") or {}
+        with Image.open(atlas_path) as aim:
+            atlas_rgba = np.asarray(aim.convert("RGBA"), dtype=np.uint8)
+    else:
+        mx, my, pw, ph = _detect_mouth_center(anchor_rgb, tracker, detect_samples, landmarks)
+        alpha_mask, inner_mask, ring_mask = _make_elliptical_alpha(pw, ph)
+        anchor_patch = _crop_aligned_patch(anchor_rgb, mx, my, pw, ph)
+        ring_rgb = [round(float(v), 1) for v in anchor_patch[ring_mask].mean(axis=0)]
 
     # Build mouth-masked nose-tip + jawline contour template on anchor for Stage-2 sub-pixel refinement
     cw = _even(max(pw + 44, int(round(ec * 1.24))))
@@ -977,46 +1241,47 @@ def _process_single_tutor(
     r_outer = np.hypot(nx_out, ny_out)
     contour_mask = ((r_mouth_hole >= 0.86) & (r_outer <= 0.98)).astype(np.float64)
 
-    # Pass 2: Extract jaw-refined, de-rotated, near-frontal candidate visemes from speaking clips
-    candidates: list[dict[str, Any]] = []
-    for slot, (frames, indices, _fps, _total, poses) in speak_cache.items():
-        for i, frm in enumerate(frames):
-            eye_dx, eye_dy, scale, rot_rad, conf = poses[i]
-            if conf < 0.58 or abs(math.degrees(rot_rad)) > 5.5 or abs(eye_dx) > 18.0 or abs(eye_dy) > 18.0:
-                continue
-            mdx, mdy, sc, rdeg = tracker.mouth_pose_from_eyes(mx, my, eye_dx, eye_dy, scale, rot_rad)
-            rdx, rdy, _jconf = _refine_mouth_with_jaw_contour(
-                frm, ref_contour_edge, contour_mask, mx + mdx, my + mdy, sc, rdeg, max_radius=12
-            )
-            mdx += rdx
-            mdy += rdy
-            patch = _crop_aligned_patch(frm, mx + mdx, my + mdy, pw, ph, scale=sc, rot_deg=rdeg)
-            metrics = _measure_mouth_shape(patch, anchor_patch, inner_mask, ring_mask)
-            if metrics["area"] >= 14.0:
-                candidates.append({
-                    "key": f"{slot}:{indices[i]}",
-                    "source": slot,
-                    "frame": int(indices[i]),
-                    "patch": patch,
-                    **metrics,
-                })
+    if not reuse_existing_atlas:
+        # Pass 2: Extract jaw-refined, de-rotated, near-frontal candidate visemes from calibration clip (or speaking clips)
+        candidates: list[dict[str, Any]] = []
+        candidate_source_cache = viseme_cache if viseme_cache else speak_cache
+        for slot, (frames, indices, _fps, _total, poses) in candidate_source_cache.items():
+            for i, frm in enumerate(frames):
+                eye_dx, eye_dy, scale, rot_rad, conf = poses[i]
+                if conf < 0.58 or abs(math.degrees(rot_rad)) > 5.5 or abs(eye_dx) > 18.0 or abs(eye_dy) > 18.0:
+                    continue
+                mdx, mdy, sc, rdeg = tracker.mouth_pose_from_eyes(mx, my, eye_dx, eye_dy, scale, rot_rad)
+                rdx, rdy, _jconf = _refine_mouth_with_jaw_contour(
+                    frm, ref_contour_edge, contour_mask, mx + mdx, my + mdy, sc, rdeg, max_radius=12
+                )
+                mdx += rdx
+                mdy += rdy
+                patch = _crop_aligned_patch(frm, mx + mdx, my + mdy, pw, ph, scale=sc, rot_deg=rdeg)
+                metrics = _measure_mouth_shape(patch, anchor_patch, inner_mask, ring_mask)
+                if metrics["area"] >= 14.0:
+                    candidates.append({
+                        "key": f"{slot}:{indices[i]}",
+                        "source": slot,
+                        "frame": int(indices[i]),
+                        "patch": patch,
+                        **metrics,
+                    })
 
-    viseme_patches, viseme_meta = _select_viseme_patches(anchor_patch, candidates, inner_mask, ring_mask)
+        viseme_patches, viseme_meta = _select_viseme_patches(anchor_patch, candidates, inner_mask, ring_mask)
 
-    # Assemble horizontal RGBA WebP atlas (sil, ih, aa, oh, ou, ee)
-    atlas_rgba = np.zeros((ph, pw * len(VISEME_ORDER), 4), dtype=np.uint8)
-    for v_idx, vis in enumerate(VISEME_ORDER):
-        rgb = viseme_patches[vis]
-        # Feather outer border RGB smoothly toward anchor skin so alpha blend has zero halo
-        border_w = np.clip((alpha_mask - 0.12) / 0.58, 0.0, 1.0)[..., None]
-        clean_rgb = rgb * border_w + anchor_patch * (1.0 - border_w)
-        tile = np.zeros((ph, pw, 4), dtype=np.uint8)
-        tile[..., :3] = np.clip(np.round(clean_rgb), 0, 255).astype(np.uint8)
-        tile[..., 3] = np.clip(np.round(alpha_mask * 255.0), 0, 255).astype(np.uint8)
-        atlas_rgba[:, v_idx * pw : (v_idx + 1) * pw, :] = tile
+        # Assemble horizontal RGBA WebP atlas (sil, ih, aa, oh, ou, ee)
+        atlas_rgba = np.zeros((ph, pw * len(VISEME_ORDER), 4), dtype=np.uint8)
+        for v_idx, vis in enumerate(VISEME_ORDER):
+            rgb = viseme_patches[vis]
+            # Feather outer border RGB smoothly toward anchor skin so alpha blend has zero halo
+            border_w = np.clip((alpha_mask - 0.12) / 0.58, 0.0, 1.0)[..., None]
+            clean_rgb = rgb * border_w + anchor_patch * (1.0 - border_w)
+            tile = np.zeros((ph, pw, 4), dtype=np.uint8)
+            tile[..., :3] = np.clip(np.round(clean_rgb), 0, 255).astype(np.uint8)
+            tile[..., 3] = np.clip(np.round(alpha_mask * 255.0), 0, 255).astype(np.uint8)
+            atlas_rgba[:, v_idx * pw : (v_idx + 1) * pw, :] = tile
 
-    atlas_path = pack_dir / "mouth_atlas.webp"
-    Image.fromarray(atlas_rgba, mode="RGBA").save(atlas_path, format="WEBP", quality=92, method=5)
+        Image.fromarray(atlas_rgba, mode="RGBA").save(atlas_path, format="WEBP", quality=92, method=5)
 
     # Pass 3: Track exact mouth trajectory + occlusion + active window across ALL clips in the pack
     mouth_bbox = (
@@ -1036,18 +1301,50 @@ def _process_single_tutor(
         else:
             frames, indices, fps, total = _decode_clip_frames(clip_path, step=2)
             poses = tracker.track_sequence(frames)
+            if slot == "speak_explain_a" and preview_dir:
+                speak_cache[slot] = (frames, indices, fps, total, poses)
 
         if not frames:
             continue
 
-        # Convert eye similarity poses to mouth-center poses + Stage-2 nose/jawline contour refinement
-        raw_mouth: list[tuple[float, float, float, float]] = []
-        for idx_f, (eye_dx, eye_dy, sc, rot_rad, _conf) in enumerate(poses):
+        meta_entry = clip_meta_map.get(slot)
+        mouth_mode = meta_entry.get("mouth_mode") if isinstance(meta_entry, dict) else None
+        if mouth_mode == "closed_base":
+            is_speak_native_open = False
+        elif mouth_mode == "native_open":
+            is_speak_native_open = True
+        else:
+            is_speak_native_open = slot in NATIVE_OPEN_MOUTH_SLOTS
+
+        # Convert eye similarity poses to mouth-center poses; on closed-base & gesture clips,
+        # use direct closed-mouth template tracking to eliminate eye-blink downward spikes & 3/4 drift!
+        eye_mouth_poses: list[tuple[float, float, float, float, float]] = []
+        for eye_dx, eye_dy, sc, rot_rad, conf_e in poses:
             mdx, mdy, sc_v, rdeg = tracker.mouth_pose_from_eyes(mx, my, eye_dx, eye_dy, sc, rot_rad)
-            rdx, rdy, _jconf = _refine_mouth_with_jaw_contour(
-                frames[idx_f], ref_contour_edge, contour_mask, mx + mdx, my + mdy, sc_v, rdeg, max_radius=12
+            eye_mouth_poses.append((mdx, mdy, sc_v, rdeg, conf_e))
+
+        mouth_nccs: np.ndarray | None = None
+        if not is_speak_native_open:
+            tracked = _track_closed_mouth_sequence(
+                frames,
+                anchor_rgb,
+                mx,
+                my,
+                pw,
+                ph,
+                eye_mouth_poses,
+                ref_contour_edge,
+                contour_mask,
             )
-            raw_mouth.append((mdx + rdx, mdy + rdy, sc_v, rdeg))
+            raw_mouth = [(t[0], t[1], t[2], t[3]) for t in tracked]
+            mouth_nccs = np.array([t[4] for t in tracked], dtype=np.float32)
+        else:
+            raw_mouth = []
+            for idx_f, (mdx, mdy, sc_v, rdeg, _conf_e) in enumerate(eye_mouth_poses):
+                rdx, rdy, _jconf = _refine_mouth_with_jaw_contour(
+                    frames[idx_f], ref_contour_edge, contour_mask, mx + mdx, my + mdy, sc_v, rdeg, max_radius=12
+                )
+                raw_mouth.append((mdx + rdx, mdy + rdy, sc_v, rdeg))
         dxs = np.array([m[0] for m in raw_mouth], dtype=np.float32)
         dys = np.array([m[1] for m in raw_mouth], dtype=np.float32)
         scales = np.array([m[2] for m in raw_mouth], dtype=np.float32)
@@ -1103,15 +1400,18 @@ def _process_single_tutor(
             rot_v = float(rots[i])
             conf_v = float(confs[i])
 
-            # Gate occlusion primarily on outer skin-ring structural mismatch (real hand/chin occlusion),
-            # never dropping lip-sync on benign eye blinks / head tilts where ring_diff stays low!
+            # Gate occlusion primarily on outer skin-ring structural mismatch (real hand/chin occlusion)
+            # and closed-mouth template drop (hand covering mouth), never dropping lip-sync on benign blinks!
             patch = _crop_aligned_patch(frm, mx + dx_v, my + dy_v, pw, ph, scale=sc_v, rot_deg=rot_v)
             matched = _color_match_patch(patch, anchor_patch, ring_mask)
             ring_diff = float(np.abs(matched[ring_mask] - anchor_patch[ring_mask]).mean())
-            if ring_diff > 32.0 or (conf_v < 0.18 and ring_diff > 18.0):
+            m_ncc = float(mouth_nccs[i]) if mouth_nccs is not None else 1.0
+            if ring_diff > 32.0 or (conf_v < 0.18 and ring_diff > 18.0) or (m_ncc < 0.42 and ring_diff > 16.0):
                 occluded = 1.0
             elif ring_diff > 22.0:
                 occluded = round((ring_diff - 22.0) / 10.0, 2)
+            elif m_ncc < 0.52 and ring_diff > 12.0:
+                occluded = round(max(0.0, min(1.0, (0.52 - m_ncc) / 0.12)), 2)
             elif conf_v < 0.22 and ring_diff > 14.0:
                 occluded = round((ring_diff - 14.0) / 10.0, 2)
             else:
@@ -1126,15 +1426,14 @@ def _process_single_tutor(
                 occluded,
             ])
 
-        is_speak = slot in NATIVE_OPEN_MOUTH_SLOTS
         active_start_ms, active_end_ms = _compute_active_window(
-            frames, indices, fps, total, is_speak, mouth_bbox
+            frames, indices, fps, total, slot in NATIVE_OPEN_MOUTH_SLOTS, mouth_bbox
         )
         clips_out[slot] = {
             "durationMs": int(round((total / max(1.0, fps)) * 1000.0)),
             "activeStartMs": active_start_ms,
             "activeEndMs": active_end_ms,
-            "nativeMouthOpen": is_speak,
+            "nativeMouthOpen": is_speak_native_open,
             "tracks": tracks,
         }
 
@@ -1269,12 +1568,30 @@ def main() -> int:
         default=None,
         help="Optional directory OUTSIDE repo to save visual QA sheets (e.g. F:\\Gemini\\scratch\\lipsync-preview).",
     )
+    parser.add_argument(
+        "--packs-root",
+        type=Path,
+        default=None,
+        help="Override tutor packs root directory (e.g. storage/avatar_packs).",
+    )
+    parser.add_argument(
+        "--viseme-source",
+        type=Path,
+        default=None,
+        help="Optional standalone clean articulation calibration clip to extract mouth_atlas.webp visemes from.",
+    )
+    parser.add_argument(
+        "--tracks-only",
+        action="store_true",
+        help="Preserve existing mouth_atlas.webp and mouth config from lipsync.json; only recompute clip tracks.",
+    )
     args = parser.parse_args()
 
+    effective_packs_root = args.packs_root if args.packs_root is not None else PACKS_ROOT
     tutors_by_id = _load_tutors_by_id()
     target_ids = args.tutors if args.tutors else sorted(tutors_by_id.keys())
 
-    missing = [tid for tid in target_ids if not (PACKS_ROOT / tid / "manifest.json").is_file()]
+    missing = [tid for tid in target_ids if not (effective_packs_root / tid / "manifest.json").is_file()]
     if missing:
         print(f"ERROR: missing pack manifests for: {missing}", file=sys.stderr)
         return 1
@@ -1282,13 +1599,28 @@ def main() -> int:
     results: list[dict[str, Any]] = []
     if args.workers <= 1 or len(target_ids) <= 1:
         for tid in target_ids:
-            res = _process_single_tutor(tid, tutors_by_id.get(tid, {}), args.preview_dir)
+            res = _process_single_tutor(
+                tid,
+                tutors_by_id.get(tid, {}),
+                args.preview_dir,
+                packs_root=effective_packs_root,
+                viseme_source=args.viseme_source,
+                tracks_only=args.tracks_only,
+            )
             results.append(res)
             print(json.dumps(res, ensure_ascii=False), flush=True)
     else:
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             futs = {
-                pool.submit(_process_single_tutor, tid, tutors_by_id.get(tid, {}), args.preview_dir): tid
+                pool.submit(
+                    _process_single_tutor,
+                    tid,
+                    tutors_by_id.get(tid, {}),
+                    args.preview_dir,
+                    effective_packs_root,
+                    args.viseme_source,
+                    args.tracks_only,
+                ): tid
                 for tid in target_ids
             }
             for fut in as_completed(futs):

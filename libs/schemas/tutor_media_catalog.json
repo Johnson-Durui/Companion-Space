@@ -21,7 +21,9 @@
     "max_archive_files": 96,
     "max_clip_bytes": 15728640,
     "builtin_max_clip_bytes": 1200000,
-    "builtin_max_pack_clips_bytes": 14000000
+    "builtin_max_pack_clips_bytes": 14000000,
+    "builtin_hd_max_clip_bytes": 4000000,
+    "builtin_hd_max_pack_clips_bytes": 50000000
   },
   "clips": [
     {

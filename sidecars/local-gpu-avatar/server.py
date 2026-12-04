@@ -36,7 +36,11 @@ def _parse_resolution(value: str) -> tuple[int, int]:
         return 384, 682
 
 
-def _build_renderer(adapter_name: str) -> BaseAvatarRenderer:
+def _build_renderer(adapter_name: str, *, eager_load: bool = False) -> BaseAvatarRenderer:
+    if adapter_name in {"ditto_pytorch", "ditto"}:
+        from adapters.ditto_pytorch import DittoPyTorchRenderer
+
+        return DittoPyTorchRenderer(eager_load=eager_load)
     if adapter_name == "gpu_bridge":
         return LocalGpuBridgeTemplate()
     return Anime2DReferenceRenderer()
@@ -55,7 +59,7 @@ class SidecarSession:
 
 def create_sidecar_app(adapter_name: str | None = None) -> FastAPI:
     selected = (adapter_name or os.environ.get("AVATAR_ADAPTER") or "anime_2d_reference").strip().lower()
-    probe_instance = _build_renderer(selected)
+    probe_instance = _build_renderer(selected, eager_load=True)
     sessions: dict[str, SidecarSession] = {}
 
     app = FastAPI(title="Companion Space Local GPU Avatar Sidecar", version="0.1.0")
@@ -129,6 +133,7 @@ def create_sidecar_app(adapter_name: str | None = None) -> FastAPI:
         async def push_frames() -> None:
             interval = 1.0 / max(1, session.fps)
             started = monotonic()
+            frame_idx = 0
             while not stop_event.is_set():
                 elapsed = monotonic() - started
                 payload, codec = await asyncio.to_thread(session.renderer.render_frame, elapsed)
@@ -139,7 +144,14 @@ def create_sidecar_app(adapter_name: str | None = None) -> FastAPI:
                     codec=codec,
                 )
                 await websocket.send_bytes(frame)
-                await asyncio.sleep(interval)
+                frame_idx += 1
+                next_tick = started + frame_idx * interval
+                delay = next_tick - monotonic()
+                if delay > 0.0:
+                    await asyncio.sleep(delay)
+                elif delay < -interval * 2.0:
+                    started = monotonic() - frame_idx * interval
+                    await asyncio.sleep(0)
 
         producer = asyncio.create_task(push_frames())
         try:

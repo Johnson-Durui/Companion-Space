@@ -4,6 +4,8 @@ import type { PuppetActionName } from "./puppet-types";
 import { tutorVideoCoordinator } from "./video-coordinator";
 import type {
   AudioLipSyncFrame,
+  BoardTargetDirective,
+  ClassroomAvatarAction,
   ClipSlot,
   DecodedSpeechChunk,
   InstantAction,
@@ -41,11 +43,14 @@ export interface TutorVideoBoxHandle {
   triggerInstantAction: (action: InstantAction, gen: number) => void;
   triggerOneShot: (kind: OneShotKind, gen: number) => void;
   triggerPuppetAction: (action: PuppetActionName, gen: number) => void;
+  triggerClassroomAction?: (action: ClassroomAvatarAction, gen: number) => void;
+  setBoardTarget?: (target: BoardTargetDirective | null, gen?: number) => void;
   applySemanticCue: (cue: SemanticCueDirective, gen: number) => void;
   playClip: (slot: ClipSlot, gen: number) => void;
   showStill: (still: StillSlot | "anchor") => void;
   interrupt: (gen: number) => void;
   switchToFreeTier: () => Promise<void>;
+  getContainerElement?: () => HTMLDivElement | null;
 }
 
 export interface TutorVideoBoxProps {
@@ -55,6 +60,7 @@ export interface TutorVideoBoxProps {
   situation?: Situation;
   sentenceSeq?: number;
   emotion: TutorEmotion;
+  boardTarget?: BoardTargetDirective | null;
   gen: number;
   statusLabel: string;
   phase?: LessonPhase;
@@ -86,6 +92,7 @@ export function TutorVideoBox({
   situation,
   sentenceSeq = 0,
   emotion,
+  boardTarget,
   gen,
   statusLabel,
   phase,
@@ -102,6 +109,7 @@ export function TutorVideoBox({
   onDegraded,
   onQualityInfoClick,
 }: TutorVideoBoxProps) {
+  const frameRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const managerRef = useRef<VideoDriverManager | null>(null);
   const onTierChangeRef = useRef(onTierChange);
@@ -151,6 +159,12 @@ export function TutorVideoBox({
       triggerPuppetAction(action: PuppetActionName, actionGen: number) {
         managerRef.current?.triggerPuppetAction(action, actionGen);
       },
+      triggerClassroomAction(action: ClassroomAvatarAction, actionGen: number) {
+        managerRef.current?.triggerClassroomAction(action, actionGen);
+      },
+      setBoardTarget(target: BoardTargetDirective | null, targetGen?: number) {
+        managerRef.current?.setBoardTarget(target, targetGen);
+      },
       applySemanticCue(cue: SemanticCueDirective, cueGen: number) {
         managerRef.current?.applySemanticCue(cue, cueGen);
       },
@@ -165,6 +179,9 @@ export function TutorVideoBox({
       },
       async switchToFreeTier() {
         await managerRef.current?.switchToFreeTier();
+      },
+      getContainerElement() {
+        return frameRef.current;
       },
     }),
     [],
@@ -210,6 +227,9 @@ export function TutorVideoBox({
     } else {
       manager.setPose(pose, gen);
     }
+    if (boardTarget !== undefined) {
+      manager.setBoardTarget(boardTarget, gen);
+    }
     void manager.mount(container, config);
     const unregisterCue =
       stageMode && !compact
@@ -239,6 +259,11 @@ export function TutorVideoBox({
     managerRef.current?.setPose(pose, gen);
   }, [situation, pose, gen]);
 
+  useLayoutEffect(() => {
+    if (boardTarget === undefined) return;
+    managerRef.current?.setBoardTarget(boardTarget, gen);
+  }, [boardTarget, gen]);
+
   const showFreeSwitch = !stageMode && (activeTier === "local_sidecar" || activeTier === "cloud_live");
   const isThinkingPhase = phase === "thinking" || phase === "buffering" || phase === "preparing";
   const hasVisibleCaption = captionVisible && Boolean(caption.trim());
@@ -246,6 +271,7 @@ export function TutorVideoBox({
 
   return (
     <div
+      ref={frameRef}
       className={`tvb-frame ${stageMode ? "tvb-stage-fill" : ""} ${compact ? "tvb-compact" : ""}`.trim()}
       data-testid="tutor-video-box"
       data-aspect={config.aspectRatio}

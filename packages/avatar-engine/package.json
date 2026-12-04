@@ -14,6 +14,8 @@
     "./catalog": "./src/catalog.ts",
     "./types": "./src/types.ts",
     "./puppet-types": "./src/puppet-types.ts",
+    "./mesh-warp": "./src/mesh-warp.ts",
+    "./rig-25d-engine": "./src/rig-25d-engine.ts",
     "./choreographer": "./src/choreographer.ts",
     "./static-driver": "./src/static-driver.ts",
     "./puppet-driver": "./src/puppet-driver.ts",

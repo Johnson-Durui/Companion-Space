@@ -335,6 +335,16 @@ export class LoopPackLipSyncCompositor {
     const round = Number.isFinite(frame.round) ? clamp(frame.round, 0, 1) : 0;
     const emphasis = Number.isFinite(frame.emphasis) ? clamp(frame.emphasis, 0, 1) : 0;
 
+    if (frame.playing === false) {
+      this.targetVoiced = false;
+      this.targetViseme = "sil";
+      this.targetOpen = 0;
+      this.targetSpread = 0;
+      this.targetRound = 0;
+      this.targetEmphasis = 0;
+      return;
+    }
+
     // Hysteresis silence gate prevents lip chatter on breath noise while closing cleanly on pauses
     if (this.targetVoiced) {
       this.targetVoiced = frame.voiced || open >= 0.055 || rms >= 0.035;
@@ -351,7 +361,28 @@ export class LoopPackLipSyncCompositor {
       return;
     }
 
-    this.targetViseme = frame.viseme;
+    let resolvedViseme: Exclude<LipSyncViseme, "sil"> = frame.viseme;
+    if (frame.visemeWeights && resolvedViseme !== "fv") {
+      const w = frame.visemeWeights;
+      const candidates: Array<[Exclude<LipSyncViseme, "sil">, number | undefined]> = [
+        ["aa", w.aa],
+        ["ih", w.ii],
+        ["ou", w.uu],
+        ["ee", w.ee],
+        ["oh", w.oo],
+      ];
+      let bestViseme: Exclude<LipSyncViseme, "sil"> = resolvedViseme;
+      let bestWeight = 0.08;
+      for (const [vis, weight] of candidates) {
+        if (typeof weight === "number" && Number.isFinite(weight) && weight > bestWeight) {
+          bestWeight = weight;
+          bestViseme = vis;
+        }
+      }
+      resolvedViseme = bestViseme;
+    }
+
+    this.targetViseme = resolvedViseme;
     this.targetOpen = Math.max(open, rms * 0.65);
     this.targetSpread = spread;
     this.targetRound = round;
@@ -621,7 +652,15 @@ export class LoopPackLipSyncCompositor {
     //   so baked unsynchronized video mouth never leaks through pauses or mismatches speech!
     // - On naturally closed-mouth clips (nod_yes, hint_finger, react_praise, board_point, etc.):
     //   0 opacity during silence (100% untouched video!), instant smooth ramp to 1 at t=0 of speech!
-    const visibilityFactor = clamp(1 - pose.occluded, 0, 1);
+    // - On strong 3/4 head turns (|dx| / canvasW > 0.045), apply horizontal perspective foreshortening
+    //   and attenuate extreme profile turns so the feathered tile never overflows the turned jawline.
+    const canvasW = Math.max(1, this.rig.canvas.width || 576);
+    const absDxNorm = Math.abs(pose.dx) / canvasW;
+    const yawForeshortenX =
+      absDxNorm > 0.045 ? clamp(1 - (absDxNorm - 0.045) * 4.4, 0.6, 1) : 1;
+    const yawVisibility =
+      absDxNorm > 0.095 ? clamp(1 - (absDxNorm - 0.095) / 0.055, 0, 1) : 1;
+    const visibilityFactor = clamp(1 - pose.occluded, 0, 1) * (nativeMouthOpen ? 1 : yawVisibility);
     const desiredOverlayAlpha = nativeMouthOpen
       ? visibilityFactor
       : isAudiblySpeaking || this.smoothOpen >= 0.03
@@ -679,7 +718,7 @@ export class LoopPackLipSyncCompositor {
           ? 1
           : clamp(this.visemeStretchY * (0.92 + this.smoothOpen * 0.16), 0.86, 1.12);
 
-      const totalScaleX = pose.scale * dynScaleX;
+      const totalScaleX = pose.scale * dynScaleX * yawForeshortenX;
       const totalScaleY = pose.scale * dynScaleY;
 
       ctx.save();

@@ -1,24 +1,45 @@
 <#
 .SYNOPSIS
     Starts the local GPU neural TTS sidecar (Qwen3-TTS Base zero-shot voice cloning)
-    natively on Windows CUDA without Docker Desktop. All caches and venvs live on F:\.
+    natively on Windows CUDA without Docker Desktop.
+    Configure cache/venv locations via -CacheRoot, COMPANION_CACHE_ROOT, or COMPANION_TTS_VENV.
 #>
 [CmdletBinding()]
 param(
     [int]$Port = 8001,
     [string]$BindHost = "127.0.0.1",
-    [string]$CacheRoot = "F:\Gemini\caches",
+    [string]$CacheRoot = "",
     [string]$SourceModelId = "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
     [string]$PythonExe = "",
+    [switch]$CachedOnly,
     [switch]$InstallDeps
 )
 
 $ErrorActionPreference = "Stop"
+if ($CachedOnly -or $env:COMPANION_OFFLINE -match '^(?i:1|true|yes|on)$') {
+    if ($InstallDeps) { throw "Install dependencies before using cached-only startup." }
+    $env:TTS_LOCAL_FILES_ONLY = "1"
+    $env:HF_HUB_OFFLINE = "1"
+    $env:TRANSFORMERS_OFFLINE = "1"
+}
+if ($env:COMPANION_OFFLINE -match '^(?i:1|true|yes|on)$' -and $BindHost -notin @("127.0.0.1", "::1")) {
+    throw "Offline voice must bind to a loopback address."
+}
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ServiceDir = Join-Path $RepoRoot "services\tts"
 
 if (-not (Test-Path (Join-Path $ServiceDir "app.py"))) {
     throw "Cannot locate services\tts\app.py under $RepoRoot"
+}
+
+if (-not $CacheRoot) {
+    if ($env:COMPANION_CACHE_ROOT) {
+        $CacheRoot = $env:COMPANION_CACHE_ROOT
+    } elseif (Test-Path "F:\Gemini") {
+        $CacheRoot = "F:\Gemini\caches"
+    } else {
+        $CacheRoot = Join-Path $RepoRoot ".caches"
+    }
 }
 
 $HfCache = Join-Path $CacheRoot "huggingface"
@@ -39,14 +60,22 @@ $env:TEMP = $TmpCache
 $env:HF_HUB_DISABLE_SYMLINKS_WARNING = "1"
 $env:TTS_DEVICE = if ($env:TTS_DEVICE) { $env:TTS_DEVICE } else { "auto" }
 $env:TTS_SOURCE_MODEL_ID = if ($env:TTS_SOURCE_MODEL_ID) { $env:TTS_SOURCE_MODEL_ID } else { $SourceModelId }
+$env:TTS_WARMUP_VOICES = if ($env:TTS_WARMUP_VOICES) { $env:TTS_WARMUP_VOICES } else { "all" }
 
-$VenvRoot = "F:\Gemini\envs\local-tts-venv"
+$VenvRoot = if ($env:COMPANION_TTS_VENV) {
+    $env:COMPANION_TTS_VENV
+} elseif (Test-Path "F:\Gemini") {
+    "F:\Gemini\envs\local-tts-venv"
+} else {
+    Join-Path $RepoRoot ".venv-tts"
+}
 $VenvPython = Join-Path $VenvRoot "Scripts\python.exe"
 
 if (-not $PythonExe) {
     $Candidates = @(
         $env:COMPANION_TTS_PYTHON,
         $VenvPython,
+        (Join-Path $RepoRoot ".venv-tts\Scripts\python.exe"),
         (Join-Path $RepoRoot ".venv\Scripts\python.exe")
     ) | Where-Object { $_ -and (Test-Path $_) }
     $PythonExe = $Candidates | Select-Object -First 1
@@ -60,8 +89,8 @@ $UvExe = $null
 $UvCmd = Get-Command uv -ErrorAction SilentlyContinue
 if ($UvCmd) {
     $UvExe = $UvCmd.Source
-} elseif (Test-Path "E:\Codex\tools\agent-reach\uv\uv.exe") {
-    $UvExe = "E:\Codex\tools\agent-reach\uv\uv.exe"
+} elseif ($env:COMPANION_UV_EXE -and (Test-Path $env:COMPANION_UV_EXE)) {
+    $UvExe = $env:COMPANION_UV_EXE
 }
 
 Write-Host "[local-tts] Using Python: $PythonExe"
@@ -85,10 +114,10 @@ if ($Missing) {
         New-Item -ItemType Directory -Force -Path $env:UV_PYTHON_INSTALL_DIR | Out-Null
         if (-not (Test-Path $VenvPython)) {
             if ($UvExe) {
-                Write-Host "[local-tts] Creating isolated Python 3.12 venv on F:\ at $VenvRoot via uv ..."
+                Write-Host "[local-tts] Creating isolated Python 3.12 venv at $VenvRoot via uv ..."
                 & $UvExe venv --python 3.12 --python-preference only-managed $VenvRoot
             } else {
-                Write-Host "[local-tts] Creating isolated venv on F:\ at $VenvRoot ..."
+                Write-Host "[local-tts] Creating isolated venv at $VenvRoot ..."
                 & $PythonExe -m venv $VenvRoot
             }
             if ($LASTEXITCODE -ne 0) { throw "venv creation failed" }

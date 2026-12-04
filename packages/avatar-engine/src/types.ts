@@ -165,6 +165,7 @@ export interface VideoDriverCapabilities {
 
 export type VideoDriverDegradedCode =
   | "puppet_manifest_unavailable"
+  | "puppet_assets_failed"
   | "loop_pack_empty"
   | "loop_pack_playback_failed"
   | "sidecar_timeout"
@@ -174,6 +175,7 @@ export type VideoDriverDegradedCode =
   | "sidecar_unavailable"
   | "sidecar_remote_error"
   | "sidecar_heartbeat_timeout"
+  | "cloud_live_unavailable"
   | "switched_to_free";
 
 export interface VideoDriverStatusEvent {
@@ -192,6 +194,17 @@ export interface VideoDriverCostEvent {
 
 export type LipSyncViseme = "sil" | "aa" | "ih" | "ee" | "oh" | "ou" | "fv";
 
+export type Rig25DViseme = "closed" | "aa" | "ii" | "uu" | "ee" | "oo";
+
+export interface VisemeWeights {
+  closed: number;
+  aa: number;
+  ii: number;
+  uu: number;
+  ee: number;
+  oo: number;
+}
+
 export interface AudioLipSyncFrame {
   rms: number;
   open: number;
@@ -202,6 +215,41 @@ export interface AudioLipSyncFrame {
   voiced: boolean;
   emphasis: number;
   audioTimeMs: number;
+  /** Optional continuous 6-viseme spectral weights [0..1] for 2.5D layered rigs. */
+  visemeWeights?: Partial<VisemeWeights>;
+  /** Optional active playback flag (false forces immediate mouth closure on pause/stop). */
+  playing?: boolean;
+  /** Optional monotonic speech generation token for stale-frame rejection on barge-in. */
+  gen?: number;
+}
+
+export type ClassroomAvatarAction =
+  | "listening"
+  | "thinking"
+  | "explaining"
+  | "hinting"
+  | "board_glance"
+  | "board_point"
+  | "react_praise"
+  | "react_comfort";
+
+export type BoardTargetMode = "glance" | "point" | "focus";
+
+export interface BoardTargetDirective {
+  /** Whether the avatar should actively direct gaze, head, and gesture toward a board target. */
+  active: boolean;
+  /** Normalized horizontal direction from avatar center to board target in [-1, 1] (+1 = viewer's right). */
+  x: number;
+  /** Normalized vertical direction from avatar eye-line to board target in [-1, 1] (+1 = downward). */
+  y: number;
+  /** Interaction mode ("glance" | "point" | "focus"). */
+  mode?: BoardTargetMode;
+  /** Optional whiteboard line or block identifier (e.g. "b1.2"). */
+  targetId?: string;
+  /** Optional active responsive layout bucket. */
+  layout?: "split" | "board-first" | "mobile";
+  /** Optional generation token for stale-command rejection. */
+  gen?: number;
 }
 
 export interface WordTiming {
@@ -233,6 +281,10 @@ export interface SemanticCueDirective {
   preferredLoopSlot?: ClipSlot;
   /** Optional legacy instant action compatibility token. */
   instantAction?: InstantAction | null;
+  /** Optional explicit 2.5D classroom action directive. */
+  classroomAction?: ClassroomAvatarAction;
+  /** Optional whiteboard target vector for gaze/head/hand coordination. */
+  boardTarget?: BoardTargetDirective | null;
   /** Optional event sequence number for deduplication. */
   seq?: number;
 }
@@ -271,6 +323,8 @@ export interface ITutorVideoDriver {
   triggerInstantAction(action: InstantAction, gen: number): void;
   setSituation?(situation: Situation, sentenceSeq: number, gen: number): void;
   triggerOneShot?(kind: OneShotKind, gen: number): void;
+  triggerClassroomAction?(action: ClassroomAvatarAction, gen: number): void;
+  setBoardTarget?(target: BoardTargetDirective | null, gen?: number): void;
   applySemanticCue?(cue: SemanticCueDirective, gen: number): void;
   playClip?(slot: ClipSlot, gen: number): void;
   showStill?(still: StillSlot | "anchor"): void;

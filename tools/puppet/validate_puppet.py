@@ -19,6 +19,41 @@ from PIL import Image, UnidentifiedImageError
 
 VALID_LAYER_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 REQUIRED_BASE_LAYERS = ("body", "head", "eyes_open", "eyes_closed")
+REQUIRED_RIG25D_FRONT_LAYERS = (
+    "back_hair",
+    "body",
+    "collar",
+    "neck",
+    "face_base",
+    "eye_sclera_l",
+    "pupil_l",
+    "eyelid_l",
+    "eye_sclera_r",
+    "pupil_r",
+    "eyelid_r",
+    "nose",
+    "mouth",
+    "brow_l",
+    "brow_r",
+    "front_hair_l",
+    "front_hair_c",
+    "front_hair_r",
+)
+REQUIRED_RIG25D_VISEMES = ("closed", "aa", "ii", "uu", "ee", "oo")
+REQUIRED_RIG25D_EYELIDS = ("open", "half", "closed", "happy", "caring")
+REQUIRED_RIG25D_LANDMARKS = (
+    "head_pivot",
+    "neck_base",
+    "shoulder_l",
+    "shoulder_r",
+    "eye_l",
+    "eye_r",
+    "nose",
+    "mouth",
+    "chin",
+    "ear_l",
+    "ear_r",
+)
 VALID_ACTIONS = frozenset({
     "celebrate",
     "comfort",
@@ -123,6 +158,7 @@ def _inspect_image(
     require_transparency: bool,
     label: str,
     report: ValidationReport,
+    canvas_size: tuple[int, int] | None = None,
 ) -> None:
     if path.suffix.lower() not in ALLOWED_IMAGE_SUFFIXES:
         report.add_error(f"{label}: unsupported image extension '{path.suffix}' (use .webp or .png)")
@@ -132,7 +168,7 @@ def _inspect_image(
             width, height = img.size
             if (width, height) != expected_size:
                 report.add_error(
-                    f"{label}: dimensions {width}x{height} do not match canvas {expected_size[0]}x{expected_size[1]}"
+                    f"{label}: dimensions {width}x{height} do not match expected {expected_size[0]}x{expected_size[1]}"
                 )
             if require_transparency:
                 if "A" not in img.getbands():
@@ -140,8 +176,10 @@ def _inspect_image(
                     return
                 alpha = np.asarray(img.getchannel("A"), dtype=np.uint8)
                 total = alpha.size
-                transparent_ratio = float(np.count_nonzero(alpha < 16)) / max(1, total)
-                opaque_ratio = float(np.count_nonzero(alpha >= 16)) / max(1, total)
+                opaque_px = int(np.count_nonzero(alpha >= 16))
+                opaque_ratio = float(opaque_px) / max(1, total)
+                denom_total = (canvas_size[0] * canvas_size[1]) if canvas_size else total
+                transparent_ratio = float(max(0, denom_total - opaque_px)) / max(1, denom_total)
                 if transparent_ratio < 0.05:
                     report.add_error(
                         f"{label}: insufficient transparency ({transparent_ratio:.1%} transparent; expected >= 5%)"
@@ -152,6 +190,140 @@ def _inspect_image(
                     )
     except (UnidentifiedImageError, OSError) as exc:
         report.add_error(f"{label}: unreadable image ({exc})")
+
+
+def _validate_rig25d(
+    root: Path,
+    data: dict[str, Any],
+    cw: int,
+    ch: int,
+    *,
+    strict: bool,
+    report: ValidationReport,
+) -> None:
+    rig = data.get("rig_25d")
+    if not isinstance(rig, dict):
+        report.add_error("schema_version 2 requires 'rig_25d' object")
+        return
+
+    viewpoints = rig.get("viewpoints")
+    if not isinstance(viewpoints, dict) or "front" not in viewpoints:
+        report.add_error("rig_25d.viewpoints must include 'front'")
+        return
+
+    if strict:
+        for req_vp in ("front", "left", "right"):
+            if req_vp not in viewpoints:
+                report.add_error(f"Strict v2 rig requires viewpoint '{req_vp}'")
+
+    total_layer_entries = 0
+    for vp_name, vp_spec in viewpoints.items():
+        if vp_name not in ("front", "left", "right"):
+            report.add_warning(f"Unrecognized viewpoint '{vp_name}'")
+        if not isinstance(vp_spec, dict):
+            report.add_error(f"rig_25d.viewpoints.{vp_name} must be an object")
+            continue
+        yaw = vp_spec.get("yaw_deg")
+        if not isinstance(yaw, (int, float)) or not (-60 <= float(yaw) <= 60):
+            report.add_error(f"Viewpoint '{vp_name}': invalid yaw_deg {yaw!r}")
+
+        lm = vp_spec.get("landmarks")
+        if not isinstance(lm, dict):
+            report.add_error(f"Viewpoint '{vp_name}': missing 'landmarks' object")
+        else:
+            for req_lm in REQUIRED_RIG25D_LANDMARKS:
+                pt = lm.get(req_lm)
+                if (
+                    not isinstance(pt, list)
+                    or len(pt) != 2
+                    or not all(isinstance(v, (int, float)) for v in pt)
+                ):
+                    report.add_error(f"Viewpoint '{vp_name}': missing/invalid landmark '{req_lm}'")
+                elif not (0 <= float(pt[0]) <= cw and 0 <= float(pt[1]) <= ch):
+                    report.add_error(f"Viewpoint '{vp_name}': landmark '{req_lm}' {pt} out of canvas bounds")
+
+        v_layers = vp_spec.get("layers")
+        if not isinstance(v_layers, dict) or not v_layers:
+            report.add_error(f"Viewpoint '{vp_name}': 'layers' must be a non-empty object")
+            continue
+
+        if vp_name == "front":
+            for req_lid in REQUIRED_RIG25D_FRONT_LAYERS:
+                if req_lid not in v_layers:
+                    report.add_error(f"Viewpoint 'front': missing required layer '{req_lid}'")
+
+        for lid, spec in v_layers.items():
+            if not isinstance(lid, str) or not VALID_LAYER_ID_RE.match(lid):
+                report.add_error(f"Viewpoint '{vp_name}': invalid layer id {lid!r}")
+                continue
+            if not isinstance(spec, dict):
+                report.add_error(f"Viewpoint '{vp_name}' layer '{lid}' must be an object")
+                continue
+            total_layer_entries += 1
+            if not isinstance(spec.get("z"), int):
+                report.add_error(f"Viewpoint '{vp_name}' layer '{lid}': 'z' must be an integer")
+
+            bounds = spec.get("bounds")
+            expected_size = (cw, ch)
+            if bounds is not None:
+                if (
+                    not isinstance(bounds, list)
+                    or len(bounds) != 4
+                    or not all(isinstance(v, (int, float)) for v in bounds)
+                ):
+                    report.add_error(f"Viewpoint '{vp_name}' layer '{lid}': invalid bounds {bounds!r}")
+                else:
+                    bx, by, bw, bh = [int(round(v)) for v in bounds]
+                    if bx < 0 or by < 0 or bw <= 0 or bh <= 0 or bx + bw > cw or by + bh > ch:
+                        report.add_error(
+                            f"Viewpoint '{vp_name}' layer '{lid}': bounds {bounds} outside canvas {cw}x{ch}"
+                        )
+                    else:
+                        expected_size = (bw, bh)
+
+            is_bg = lid == "background"
+            src = spec.get("src")
+            target = _safe_child(root, src) if isinstance(src, str) else None
+            if target is None or not target.is_file():
+                report.add_error(f"Viewpoint '{vp_name}' layer '{lid}': missing src {src!r}")
+            else:
+                _inspect_image(
+                    target,
+                    expected_size,
+                    require_transparency=not is_bg,
+                    label=f"{vp_name}.{lid} ({src})",
+                    report=report,
+                    canvas_size=(cw, ch),
+                )
+
+            variants = spec.get("variants")
+            if variants is not None:
+                if not isinstance(variants, dict):
+                    report.add_error(f"Viewpoint '{vp_name}' layer '{lid}': 'variants' must be an object")
+                else:
+                    if lid == "mouth":
+                        for req_v in REQUIRED_RIG25D_VISEMES:
+                            if req_v not in variants:
+                                report.add_error(f"Viewpoint '{vp_name}' mouth missing required viseme '{req_v}'")
+                    if lid in ("eyelid_l", "eyelid_r"):
+                        for req_e in REQUIRED_RIG25D_EYELIDS:
+                            if req_e not in variants:
+                                report.add_error(f"Viewpoint '{vp_name}' {lid} missing required variant '{req_e}'")
+                    for vname, vrel in variants.items():
+                        vt = _safe_child(root, vrel) if isinstance(vrel, str) else None
+                        if vt is None or not vt.is_file():
+                            report.add_error(f"Viewpoint '{vp_name}' layer '{lid}' variant '{vname}': missing {vrel!r}")
+                        else:
+                            _inspect_image(
+                                vt,
+                                expected_size,
+                                require_transparency=True,
+                                label=f"{vp_name}.{lid}:{vname} ({vrel})",
+                                report=report,
+                                canvas_size=(cw, ch),
+                            )
+
+    report.layer_count = total_layer_entries
 
 
 def _check_originality_text(text: str, source_label: str, report: ValidationReport) -> None:
@@ -213,8 +385,9 @@ def validate_puppet_dir(
         report.add_error("puppet.json root must be a JSON object")
         return report
 
-    if data.get("schema_version") != 1:
-        report.add_error(f"Unsupported schema_version: {data.get('schema_version')!r} (expected 1)")
+    schema_ver = data.get("schema_version")
+    if schema_ver not in (1, 2):
+        report.add_error(f"Unsupported schema_version: {schema_ver!r} (expected 1 or 2)")
 
     # Canvas validation
     canvas = data.get("canvas")
@@ -229,6 +402,25 @@ def validate_puppet_dir(
     ratio = cw / ch
     if not (0.50 <= ratio <= 0.80):
         report.add_warning(f"Unusual portrait aspect ratio {cw}x{ch} ({ratio:.3f}); expected 9:16 or 3:4")
+
+    if schema_ver == 2:
+        _validate_rig25d(root, data, cw, ch, strict=strict, report=report)
+        # Validate motion when present
+        motion = data.get("motion")
+        if motion is not None and not isinstance(motion, dict):
+            report.add_error("'motion' must be an object when present")
+        # Count stills (allow ../stills/... for nested rig25d/ subdirectory)
+        stills = data.get("stills")
+        if isinstance(stills, dict):
+            for slot, rel in stills.items():
+                if slot not in VALID_STILL_SLOTS:
+                    report.add_error(f"Unknown still slot '{slot}' in puppet.json")
+                    continue
+                if isinstance(rel, str):
+                    candidate = (root / rel).resolve()
+                    if candidate.is_file():
+                        report.still_count += 1
+        return report
 
     # Layers validation
     layers = data.get("layers")

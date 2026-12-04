@@ -21,6 +21,11 @@ from app import (
     SOURCE_MODEL_ID,
     Runtime,
     SpeechRequest,
+    _detect_tts_language,
+    _install_fast_code_predictor,
+    _install_fast_talker,
+    _select_warmup_refs,
+    _warmup_worker_model,
     create_app,
     load_qwen_model,
     to_pcm16,
@@ -83,6 +88,21 @@ class FakeWorker:
 
 
 class SidecarTests(unittest.TestCase):
+    def test_completed_audio_is_reused_only_for_matching_voice_and_request(self) -> None:
+        model = FakeModel()
+        runtime = Runtime(loader=lambda: model)
+        first = SpeechRequest(model=MODEL_ID, input="你好", voice="Vivian")
+
+        async def replay():
+            return await asyncio.gather(runtime.synthesize(first), runtime.synthesize(first))
+
+        original, repeated = asyncio.run(replay())
+        self.assertEqual(original, repeated)
+        self.assertEqual(len(model.calls), 1)
+        asyncio.run(runtime.synthesize(first.model_copy(update={"voice": "Dylan"})))
+        asyncio.run(runtime.synthesize(first.model_copy(update={"input": "再见"})))
+        self.assertEqual(len(model.calls), 3)
+
     def test_only_public_model_slug_is_accepted(self) -> None:
         SpeechRequest(model="qwen3-tts-0.6b-customvoice", input="你好", voice="Vivian")
         with self.assertRaises(ValidationError):
@@ -1086,6 +1106,19 @@ class SidecarTests(unittest.TestCase):
         )
         self.assertNotIn("revision", calls["snapshot"])
 
+        with (
+            patch.dict(sys.modules, {
+                "torch": fake_torch,
+                "huggingface_hub": fake_huggingface_hub,
+                "qwen_tts": fake_qwen_tts,
+            }),
+            patch.dict(os.environ, {"COMPANION_OFFLINE": "1", "TTS_DEVICE": "cpu"}),
+        ):
+            load_qwen_model()
+
+        self.assertTrue(calls["snapshot"]["local_files_only"])
+        self.assertTrue(calls["from_pretrained"][1]["local_files_only"])
+
     def test_base_model_caches_voice_clone_prompt_and_handles_preset_speakers(self) -> None:
         class FakeBaseModel:
             tts_model_type = "base"
@@ -1124,6 +1157,63 @@ class SidecarTests(unittest.TestCase):
         self.assertFalse(fake.prompt_calls[0]["x_vector_only_mode"])
         self.assertEqual(len(fake.clone_calls), 3)
         self.assertIs(fake.clone_calls[0]["voice_clone_prompt"], fake.clone_calls[1]["voice_clone_prompt"])
+
+    def test_detect_tts_language_distinguishes_english_from_chinese(self) -> None:
+        self.assertEqual(_detect_tts_language("Practice makes perfect."), "English")
+        self.assertEqual(_detect_tts_language("x + y = 10"), "English")
+        self.assertEqual(_detect_tts_language("先看 x = 3.14 的结果。"), "Chinese")
+        self.assertEqual(_detect_tts_language("12345"), "Chinese")
+
+    def test_select_warmup_refs_and_warmup_worker_model_caches_studio_prompts(self) -> None:
+        from collections import OrderedDict
+
+        with patch.dict(os.environ, {"TTS_WARMUP_VOICES": "none"}, clear=False):
+            self.assertEqual(_select_warmup_refs(), [])
+
+        with patch.dict(os.environ, {"TTS_WARMUP_VOICES": "xuechuan,tangling"}, clear=False):
+            refs = _select_warmup_refs()
+        self.assertEqual(len(refs), 2)
+        self.assertTrue(refs[0][0].endswith("xuechuan-ref-24k.wav"))
+        self.assertTrue(refs[1][0].endswith("tangling-ref-24k.wav"))
+
+        class WarmupBaseModel:
+            tts_model_type = "base"
+
+            def __init__(self) -> None:
+                self.prompt_calls = []
+                self.clone_calls = []
+
+            def create_voice_clone_prompt(self, **kwargs):
+                self.prompt_calls.append(kwargs)
+                return [SimpleNamespace(ref=kwargs["ref_audio"])]
+
+            def generate_voice_clone(self, **kwargs):
+                self.clone_calls.append(kwargs)
+                return [np.array([0.0, 0.2, -0.2, 0.1], dtype=np.float32)], 24_000
+
+        cache: OrderedDict[tuple[str, str], object] = OrderedDict()
+        model = WarmupBaseModel()
+        with patch.dict(os.environ, {"TTS_WARMUP_VOICES": "xuechuan,tangling"}, clear=False):
+            _warmup_worker_model(model, cache)
+
+        self.assertEqual(len(cache), 2)
+        self.assertEqual(len(model.prompt_calls), 2)
+        self.assertEqual(len(model.clone_calls), 1)
+        self.assertEqual(model.clone_calls[0]["language"], "Chinese")
+
+    def test_cuda_graph_install_logs_warning_on_fallback_and_to_pcm16_prevents_clipping(self) -> None:
+        with self.assertLogs("app", level="WARNING") as captured:
+            _install_fast_code_predictor(object())
+            _install_fast_talker(object())
+        joined = "\n".join(captured.output)
+        self.assertIn("code_predictor", joined)
+        self.assertIn("talker", joined)
+
+        hot_speech = np.full(1024, 1.15, dtype=np.float32)
+        pcm = to_pcm16(hot_speech, 24_000, 1.0)
+        samples = np.frombuffer(pcm, dtype="<i2")
+        self.assertEqual(int(np.sum(np.abs(samples) >= 32600)), 0)
+        self.assertGreater(int(np.max(np.abs(samples))), 30000)
 
 
 if __name__ == "__main__":

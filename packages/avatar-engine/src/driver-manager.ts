@@ -1,11 +1,13 @@
 import { oneShotToInstantAction, situationToTutorPose } from "./choreographer";
 import { LoopPackVideoDriver, resolveClipUrl } from "./loop-pack-driver";
 import { PuppetVideoDriver } from "./puppet-driver";
-import type { PuppetActionName } from "./puppet-types";
+import { isPuppetManifestV2, type PuppetActionName, type PuppetManifest } from "./puppet-types";
 import { LocalSidecarVideoDriver } from "./sidecar-driver";
 import { StaticPortraitDriver } from "./static-driver";
 import type {
   AudioLipSyncFrame,
+  BoardTargetDirective,
+  ClassroomAvatarAction,
   ClipSlot,
   DecodedSpeechChunk,
   InstantAction,
@@ -24,6 +26,46 @@ import type {
   WordTiming,
 } from "./types";
 
+function inferPackBaseUrl(config: VideoAvatarRuntimeConfig): string | null {
+  if (!config.characterId) return null;
+  const candidates: string[] = [
+    ...Object.values(config.loopPack?.clips ?? {}),
+    ...Object.values(config.loopPack?.stills ?? {}),
+    config.anchorImage ?? "",
+  ].filter((u): u is string => typeof u === "string" && u.length > 0);
+
+  const staticPrefix = `/static/avatars/packs/${config.characterId}/`;
+  const apiPrefix = `/api/v2/characters/${config.characterId}/assets/`;
+  for (const url of candidates) {
+    if (url.startsWith(staticPrefix)) {
+      return `/static/avatars/packs/${config.characterId}`;
+    }
+    if (url.startsWith(apiPrefix)) {
+      return `/api/v2/characters/${config.characterId}/assets`;
+    }
+  }
+  return null;
+}
+
+async function probeRig25DManifest(
+  config: VideoAvatarRuntimeConfig,
+): Promise<{ manifest: PuppetManifest; manifestUrl: string; baseUrl: string } | null> {
+  if (typeof fetch !== "function") return null;
+  const packBase = inferPackBaseUrl(config);
+  if (!packBase) return null;
+  const manifestUrl = `${packBase}/rig25d/puppet.json`;
+  const baseUrl = `${packBase}/rig25d`;
+  try {
+    const response = await fetch(manifestUrl, { credentials: "same-origin" });
+    if (!response.ok) return null;
+    const parsed = (await response.json()) as PuppetManifest;
+    if (!isPuppetManifestV2(parsed)) return null;
+    return { manifest: parsed, manifestUrl, baseUrl };
+  } catch {
+    return null;
+  }
+}
+
 export interface DriverManagerOptions {
   sidecarConnector?: SidecarSessionConnector;
   cloudDriverFactory?: () => ITutorVideoDriver;
@@ -40,6 +82,7 @@ export class VideoDriverManager {
   private lastSituation: Situation | null = null;
   private lastSentenceSeq = 0;
   private lastEmotion: TutorEmotion = "neutral";
+  private lastBoardTarget: BoardTargetDirective | null = null;
   private lastGen = 0;
   private mountVersion = 0;
 
@@ -49,11 +92,46 @@ export class VideoDriverManager {
     return this.activeTier;
   }
 
+  get activeDriver(): ITutorVideoDriver | null {
+    return this.driver;
+  }
+
   async mount(container: HTMLElement, config: VideoAvatarRuntimeConfig): Promise<void> {
     this.container = container;
     this.config = config;
     const version = ++this.mountVersion;
-    const initialTier = this.selectStartTier(config);
+
+    let resolvedConfig = config;
+    if (
+      !config.puppet?.manifest &&
+      !config.puppet?.manifestUrl &&
+      config.preferredTier === "puppet"
+    ) {
+      const probed = await probeRig25DManifest(config);
+      if (version !== this.mountVersion) return;
+      if (probed) {
+        resolvedConfig = {
+          ...config,
+          puppet: {
+            manifest: probed.manifest,
+            manifestUrl: probed.manifestUrl,
+            baseUrl: probed.baseUrl,
+          },
+        };
+        this.config = resolvedConfig;
+      }
+    }
+
+    const initialTier = this.selectStartTier(resolvedConfig);
+    if (resolvedConfig.preferredTier === "cloud_live" && initialTier !== "cloud_live") {
+      await this.activateTier(
+        initialTier,
+        version,
+        "Cloud live driver is not configured; using local fallback.",
+        "cloud_live_unavailable",
+      );
+      return;
+    }
     await this.activateTier(initialTier, version);
   }
 
@@ -178,6 +256,30 @@ export class VideoDriverManager {
     }
   }
 
+  triggerClassroomAction(action: ClassroomAvatarAction, gen: number): void {
+    if (gen > 0 && gen < this.lastGen) return;
+    this.lastGen = Math.max(this.lastGen, gen);
+    if (this.driver?.triggerClassroomAction) {
+      this.driver.triggerClassroomAction(action, this.lastGen);
+      return;
+    }
+    if (action === "board_point") this.triggerOneShot("board_point", this.lastGen);
+    else if (action === "board_glance") this.triggerOneShot("board_glance", this.lastGen);
+    else if (action === "hinting") this.triggerOneShot("hint", this.lastGen);
+    else if (action === "react_praise") this.triggerOneShot("praise", this.lastGen);
+    else if (action === "react_comfort") this.triggerOneShot("comfort", this.lastGen);
+    else if (action === "thinking") this.setSituation("thinking", this.lastSentenceSeq, this.lastGen);
+    else if (action === "explaining") this.setSituation("speaking", this.lastSentenceSeq, this.lastGen);
+    else this.setSituation("listening", this.lastSentenceSeq, this.lastGen);
+  }
+
+  setBoardTarget(target: BoardTargetDirective | null, gen = 0): void {
+    if (gen > 0 && gen < this.lastGen) return;
+    if (gen > 0) this.lastGen = Math.max(this.lastGen, gen);
+    this.lastBoardTarget = target?.active ? target : null;
+    this.driver?.setBoardTarget?.(this.lastBoardTarget, this.lastGen);
+  }
+
   playClip(slot: ClipSlot, gen: number): void {
     if (gen > 0 && gen < this.lastGen) return;
     this.lastGen = Math.max(this.lastGen, gen);
@@ -191,6 +293,7 @@ export class VideoDriverManager {
   interrupt(gen: number): void {
     this.lastGen = Math.max(this.lastGen, gen);
     this.lastPose = "listening_empathy";
+    this.lastBoardTarget = null;
     if (this.lastSituation !== null) this.lastSituation = "listening";
     this.driver?.interrupt(this.lastGen);
   }
@@ -199,8 +302,12 @@ export class VideoDriverManager {
     return Boolean(resolveClipUrl(config.loopPack.clips, "idle_breathe"));
   }
 
+  private hasExplicitPuppetManifest(config: VideoAvatarRuntimeConfig): boolean {
+    return Boolean(config.puppet?.manifest || config.puppet?.manifestUrl);
+  }
+
   private hasPuppetRig(config: VideoAvatarRuntimeConfig): boolean {
-    return Boolean(config.puppet?.manifest || config.puppet?.manifestUrl || config.preferredTier === "puppet");
+    return Boolean(this.hasExplicitPuppetManifest(config) || config.preferredTier === "puppet");
   }
 
   private selectStartTier(config: VideoAvatarRuntimeConfig): VideoAvatarTier {
@@ -306,6 +413,9 @@ export class VideoDriverManager {
     await driver.mount(this.container, this.config);
     if (version !== this.mountVersion || this.driver !== driver) return;
     driver.setMood(this.lastEmotion, 1, this.lastGen);
+    if (this.lastBoardTarget) {
+      driver.setBoardTarget?.(this.lastBoardTarget, this.lastGen);
+    }
     if (this.lastSituation !== null) {
       if (driver.setSituation) {
         driver.setSituation(this.lastSituation, this.lastSentenceSeq, this.lastGen);

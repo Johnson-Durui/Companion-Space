@@ -173,6 +173,11 @@
   object-position: center bottom;
 }
 
+.tvb-puppet-25d-canvas {
+  object-fit: cover;
+  object-position: center 18%;
+}
+
 .tvb-puppet[data-reduced-motion="true"] .tvb-puppet-canvas {
   opacity: 0;
 }
@@ -462,6 +467,11 @@
   );
   display: grid;
   gap: 6px;
+}
+
+/* Keep classroom captions & speaker label clear of the bottom-left companion sidekick badge */
+:where(.tvb-frame[data-stage-mode="true"]) .tvb-bottom-bar {
+  padding-left: 68px;
 }
 
 .tvb-caption {
