@@ -5,10 +5,8 @@ import atexit
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 from collections import deque
 from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
@@ -17,6 +15,11 @@ from typing import Any
 
 from app.models.domain import ProviderCapability
 from app.providers.base import LLMProvider, LLMRequest, Message, StreamChunk, Usage
+from app.providers.cli_utils import (
+    build_cli_argv,
+    resolve_cli_executable,
+    resolve_cli_scratch_dir,
+)
 from app.providers.errors import (
     ProviderAuthenticationError,
     ProviderConfigurationError,
@@ -86,39 +89,25 @@ class _ProcessExitedError(RuntimeError):
         super().__init__(f"ACP process exited with code {returncode}: {stderr_tail}")
 
 
-def resolve_agy_executable() -> str:
-    env_path = os.environ.get("AGY_CLI_PATH", "").strip()
-    if env_path:
-        candidate = Path(env_path)
-        if candidate.is_file():
-            return str(candidate)
-        raise ProviderUnavailableError(
-            provider="antigravity-acp",
-            public_detail="Configured AGY_CLI_PATH executable was not found.",
-        )
-
-    found = shutil.which("agy")
-    if found:
-        return found
-
-    if sys.platform == "win32":
-        local_app_data = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-        win_candidate = Path(local_app_data) / "agy" / "bin" / "agy.exe"
-        if win_candidate.is_file():
-            return str(win_candidate)
-    else:
-        posix_candidate = Path.home() / ".local" / "bin" / "agy"
-        if posix_candidate.is_file():
-            return str(posix_candidate)
-
-    raise ProviderUnavailableError(
-        provider="antigravity-acp",
-        public_detail="Antigravity CLI (agy) is not installed on this machine.",
+def resolve_agy_executable(custom_path: str | None = None) -> str:
+    return resolve_cli_executable(
+        "antigravity",
+        custom_path=custom_path,
+        missing_detail="Antigravity CLI (agy) is not installed on this machine.",
     )
 
 
-def ensure_agy_scratch_dir(scratch_dir: Path | None = None) -> Path:
-    root = scratch_dir or (Path(tempfile.gettempdir()) / "companion-space-agy-acp")
+def ensure_agy_scratch_dir(
+    scratch_dir: Path | None = None,
+    *,
+    storage_root: Path | None = None,
+) -> Path:
+    root = resolve_cli_scratch_dir(
+        "agy-acp",
+        scratch_dir=scratch_dir,
+        storage_root=storage_root,
+        provider="antigravity-acp",
+    )
     agents_dir = root / ".agents" / "agents"
     agents_dir.mkdir(parents=True, exist_ok=True)
     agent_file = agents_dir / f"{_PURE_LLM_AGENT_NAME}.md"
@@ -487,7 +476,9 @@ class AntigravityACPProvider(LLMProvider):
         *,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
         command_override: Sequence[str] | None = None,
+        custom_cli_path: str | None = None,
         scratch_dir: Path | None = None,
+        storage_root: Path | None = None,
     ) -> None:
         if timeout <= 0:
             raise ProviderConfigurationError(
@@ -496,19 +487,23 @@ class AntigravityACPProvider(LLMProvider):
             )
         self.timeout = timeout
         self._command_override = tuple(command_override) if command_override is not None else None
+        self._custom_cli_path = custom_cli_path
         self._scratch_dir_override = scratch_dir
+        self._storage_root = storage_root
 
     def _resolve_command_and_cwd(self) -> tuple[tuple[str, ...], Path]:
-        cwd = ensure_agy_scratch_dir(self._scratch_dir_override)
+        cwd = ensure_agy_scratch_dir(self._scratch_dir_override, storage_root=self._storage_root)
         if self._command_override is not None:
             return self._command_override, cwd
-        executable = resolve_agy_executable()
-        command = (
+        executable = resolve_agy_executable(self._custom_cli_path)
+        command = build_cli_argv(
             executable,
-            "acp",
-            "--agent",
-            _PURE_LLM_AGENT_NAME,
-            "--include-default-customizations=false",
+            (
+                "acp",
+                "--agent",
+                _PURE_LLM_AGENT_NAME,
+                "--include-default-customizations=false",
+            ),
         )
         return command, cwd
 
@@ -895,8 +890,9 @@ def _looks_like_auth_error(text: str) -> bool:
         "not signed in",
         "login required",
         "sign in",
-        "oauth",
-        "credential",
+        "oauth token",
+        "invalid credential",
+        "missing credential",
         "401",
     )
     return any(marker in text for marker in markers)

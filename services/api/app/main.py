@@ -24,6 +24,7 @@ from app.core.tracing import trace_id_middleware
 from app.llm.gateway import LLMGateway
 from app.providers.antigravity_acp import aclose_all_acp_clients
 from app.providers.codex_app_server import aclose_all_codex_clients
+from app.providers.copilot_cli import aclose_all_copilot_clients
 from app.providers.errors import ProviderError, provider_error_payload, provider_error_status
 from app.services.repository import CharacterInUseError
 from app.services.vault import (
@@ -185,6 +186,7 @@ def create_app(gateway_factory: GatewayFactory | None = None, *, settings: Setti
                 await asyncio.gather(
                     aclose_all_acp_clients(current_loop_only=True),
                     aclose_all_codex_clients(current_loop_only=True),
+                    aclose_all_copilot_clients(current_loop_only=True),
                 )
 
     application = FastAPI(title="Companion Space API", version="1.0.0", lifespan=lifespan)

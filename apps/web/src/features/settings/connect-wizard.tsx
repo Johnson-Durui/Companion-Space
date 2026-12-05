@@ -5,6 +5,7 @@ import {
   api,
   bodyOf,
   connectionsKey,
+  errorCodeOf,
   publicMessage,
   rolesKey,
   voiceStatusKey,
@@ -19,8 +20,10 @@ import {
   CheckCircle2,
   Dialog,
   Field,
+  RefreshCw,
   SecretInput,
   SegmentedControl,
+  Select,
   Spinner,
   Stepper,
   TextInput,
@@ -28,6 +31,15 @@ import {
   toast,
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
+import {
+  LOCAL_CLI_ADAPTERS,
+  NO_KEY_ADAPTERS,
+  localAiCopy,
+  probeUnsavedModels,
+  type LocalRoleKey,
+  type ProbeModelsResponse,
+} from "./local-ai-copy";
+import { CliErrorFixNotice, LocalAiDetector } from "./local-ai-detector";
 import { useReadiness } from "./use-readiness";
 import { runtimeStatusKey } from "./use-runtime-status";
 
@@ -53,9 +65,14 @@ type RoleTestEntry = {
 
 const FREE_BASES = ["https://open.bigmodel.cn/", "https://api.siliconflow.cn/"];
 const FAST_BASES = ["https://api.deepseek.com", "https://dashscope.aliyuncs.com/"];
-const NO_URL_ADAPTERS = new Set(["antigravity-acp", "codex-app-server"]);
 
 function presetHasCap(preset: Preset, cap: (typeof CAP_KEYS)[number]): boolean {
+  if (!preset.models.live && preset.id !== "moonshot") {
+    // Local runtimes (Ollama / LM Studio / local-server) unlock live/analysis/checker/vision once a model is chosen
+    if (!preset.requires_api_key && preset.id !== "custom") {
+      return cap !== "stt";
+    }
+  }
   if (cap === "checker") return Boolean(preset.models.checker || preset.models.analysis);
   return Boolean(preset.models[cap]);
 }
@@ -64,14 +81,19 @@ function isLocalSubscriptionPreset(preset: Preset): boolean {
   return !preset.requires_api_key && Boolean(preset.models.live);
 }
 
+function isZeroKeyLocalRuntime(preset: Preset): boolean {
+  return !preset.requires_api_key && !preset.models.live && preset.id !== "custom";
+}
+
 function presetRequiresBaseUrl(preset: Preset): boolean {
   if (typeof preset.requires_base_url === "boolean") return preset.requires_base_url;
-  return !NO_URL_ADAPTERS.has(preset.adapter);
+  return !LOCAL_CLI_ADAPTERS.has(preset.adapter);
 }
 
 function isFreePreset(preset: Preset): boolean {
   return (
     isLocalSubscriptionPreset(preset) ||
+    isZeroKeyLocalRuntime(preset) ||
     FREE_BASES.some((prefix) => preset.base_url?.startsWith(prefix)) ||
     preset.free_tier_note.includes("免费")
   );
@@ -100,6 +122,8 @@ export function ConnectWizard({
   const [apiKey, setApiKey] = useState("");
   const [label, setLabel] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [probedData, setProbedData] = useState<ProbeModelsResponse | null>(null);
   const [testResults, setTestResults] = useState<RoleTestEntry[]>([]);
   const [testError, setTestError] = useState<unknown>(null);
   const cancelRef = useRef<AbortController | null>(null);
@@ -115,18 +139,72 @@ export function ConnectWizard({
   const chosenPreset =
     allPresets.find((entry) => entry.id === selectedId) ?? visiblePresets[0] ?? null;
 
+  const probeModels = useMutation({
+    mutationFn: async () => {
+      if (!chosenPreset) throw new Error("No provider selected");
+      const needsUrl = presetRequiresBaseUrl(chosenPreset);
+      const acceptsKey = !NO_KEY_ADAPTERS.has(chosenPreset.adapter);
+      return probeUnsavedModels({
+        preset_id: chosenPreset.id,
+        base_url: needsUrl ? baseUrl.trim() || chosenPreset.base_url || null : null,
+        api_key: acceptsKey ? apiKey.trim() : "",
+      });
+    },
+    onSuccess: (res) => {
+      setProbedData(res);
+      const best = res.recommended_models.live ?? res.models[0] ?? "";
+      if (best && !selectedModel.trim()) {
+        setSelectedModel(best);
+      }
+    },
+  });
+
   const saveAndTest = useMutation({
     mutationFn: async () => {
       if (!chosenPreset) throw new Error("No provider selected");
       const needsUrl = presetRequiresBaseUrl(chosenPreset);
+      const acceptsKey = !NO_KEY_ADAPTERS.has(chosenPreset.adapter);
+      const needsManualModel = !chosenPreset.models.live && chosenPreset.id !== "moonshot";
+
+      const roleModels: Partial<Record<LocalRoleKey, string>> = {};
+      const manualTrimmed = selectedModel.trim();
+      if (needsManualModel && manualTrimmed) {
+        roleModels.live = manualTrimmed;
+        roleModels.analysis = manualTrimmed;
+        const modelTags = probedData?.capabilities[manualTrimmed] ?? [];
+        const visionPick = modelTags.includes("vision")
+          ? manualTrimmed
+          : probedData?.recommended_models.vision;
+        if (visionPick) {
+          roleModels.vision = visionPick;
+        }
+        if (probedData?.recommended_models.checker && probedData.recommended_models.checker !== manualTrimmed) {
+          roleModels.checker = probedData.recommended_models.checker;
+        }
+        if (probedData?.recommended_models.embedding) {
+          roleModels.embedding = probedData.recommended_models.embedding;
+        }
+      } else if (!needsManualModel && manualTrimmed && manualTrimmed !== chosenPreset.models.live) {
+        roleModels.live = manualTrimmed;
+        roleModels.analysis = manualTrimmed;
+        if (chosenPreset.models.vision) {
+          roleModels.vision = manualTrimmed;
+        }
+      }
+
+      const payload: Record<string, unknown> = {
+        preset_id: chosenPreset.id,
+        label: label.trim() || chosenPreset.label,
+        base_url: needsUrl ? baseUrl.trim() || chosenPreset.base_url || null : null,
+        api_key: acceptsKey ? apiKey.trim() : "",
+      };
+      if (Object.keys(roleModels).length > 0) {
+        payload.role_models = roleModels;
+      }
+
       const created = bodyOf(
         await api.POST("/api/v2/providers/connections", {
-          body: {
-            preset_id: chosenPreset.id,
-            label: label.trim() || chosenPreset.label,
-            base_url: needsUrl ? baseUrl.trim() || chosenPreset.base_url || null : null,
-            api_key: chosenPreset.requires_api_key || needsUrl ? apiKey.trim() : "",
-          },
+          body: payload as never,
         }),
       );
       await Promise.all([
@@ -188,6 +266,10 @@ export function ConnectWizard({
     setLabel(preset.label);
     setBaseUrl(preset.base_url ?? "");
     setApiKey("");
+    setSelectedModel(preset.models.live ?? "");
+    setProbedData(null);
+    probeModels.reset();
+    saveAndTest.reset();
     setTestError(null);
     setTestResults([]);
     setStep(2);
@@ -203,12 +285,29 @@ export function ConnectWizard({
     !readiness.canAnalyze ? copy.caps.analysis : null,
   ].filter(Boolean);
 
+  const needsManualModel = Boolean(
+    chosenPreset && !chosenPreset.models.live && chosenPreset.id !== "moonshot",
+  );
+  const acceptsKey = Boolean(chosenPreset && !NO_KEY_ADAPTERS.has(chosenPreset.adapter));
+  const needsUrl = Boolean(chosenPreset && presetRequiresBaseUrl(chosenPreset));
+  const firstFailedCode =
+    testResults.find((r) => !r.ok)?.code ?? errorCodeOf(testError) ?? errorCodeOf(saveAndTest.error);
+
   return (
     <div className="grid gap-5" data-testid="connect-wizard">
       <Stepper steps={wizardSteps} currentId={String(step)} compact aria-label={copy.title} />
 
       {step === 1 ? (
         <div className="grid gap-4">
+          <LocalAiDetector
+            compact
+            onApplied={(results) => {
+              setTestResults(results);
+              setTestError(null);
+              setStep(4);
+            }}
+          />
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SegmentedControl<FilterMode>
               aria-label={copy.title}
@@ -291,9 +390,7 @@ export function ConnectWizard({
 
           <Card padding="md" data-key-guide="true" className="grid gap-3 bg-surface-sunken/50">
             <p className="text-ui font-semibold text-fg-primary">
-              {chosenPreset.requires_api_key || presetRequiresBaseUrl(chosenPreset)
-                ? copy.guideTitle
-                : copy.localGuideTitle}
+              {chosenPreset.requires_api_key ? copy.guideTitle : copy.localGuideTitle}
             </p>
             <ol className="grid gap-1.5 pl-5 text-ui text-fg-secondary list-decimal">
               {(chosenPreset.key_guide?.length
@@ -318,8 +415,8 @@ export function ConnectWizard({
             ) : null}
           </Card>
 
-          {chosenPreset.requires_api_key || presetRequiresBaseUrl(chosenPreset) ? (
-            <Field label={copy.keyLabel} required={chosenPreset.requires_api_key}>
+          {chosenPreset.requires_api_key ? (
+            <Field label={copy.keyLabel} required>
               <SecretInput
                 name="api_key"
                 value={apiKey}
@@ -327,12 +424,77 @@ export function ConnectWizard({
                 placeholder={copy.keyPlaceholder}
                 showLabel={copy.showKey}
                 hideLabel={copy.hideKey}
-                required={chosenPreset.requires_api_key}
+                required
               />
             </Field>
+          ) : needsUrl ? (
+            <div className="grid gap-3">
+              <Field label={t.settings.baseUrl} required={!chosenPreset.base_url}>
+                <TextInput
+                  name="base_url"
+                  type="url"
+                  value={baseUrl}
+                  onChange={(event) => setBaseUrl(event.target.value)}
+                  placeholder={t.settings.customUrl}
+                  required={!chosenPreset.base_url}
+                />
+              </Field>
+              <p className="text-caption text-fg-secondary">{localAiCopy.optionalKeyHint}</p>
+            </div>
           ) : (
             <p className="text-ui text-fg-secondary">{copy.noKeyNeeded}</p>
           )}
+
+          {/* Model discovery & picker for presets without fixed model (Ollama / LM Studio / local-server / OpenRouter / custom) or CLI model switcher */}
+          {needsManualModel || LOCAL_CLI_ADAPTERS.has(chosenPreset.adapter) ? (
+            <div className="grid gap-2.5 rounded-md border border-line-subtle bg-surface-card p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-ui font-medium text-fg-primary">
+                  {localAiCopy.pickModelLabel}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<RefreshCw size={14} aria-hidden="true" />}
+                  pending={probeModels.isPending}
+                  onClick={() => probeModels.mutate()}
+                  data-testid="wizard-probe-models-btn"
+                >
+                  {probeModels.isPending ? localAiCopy.probingModels : localAiCopy.probeModelsBtn}
+                </Button>
+              </div>
+
+              {probedData && probedData.models.length > 0 ? (
+                <Select
+                  aria-label={localAiCopy.pickModelLabel}
+                  value={selectedModel || probedData.models[0]}
+                  options={probedData.models.map((m) => ({ value: m, label: m }))}
+                  onValueChange={setSelectedModel}
+                />
+              ) : null}
+
+              {needsManualModel ? (
+                <TextInput
+                  name="model_id"
+                  value={selectedModel}
+                  onChange={(event) => setSelectedModel(event.target.value)}
+                  placeholder={localAiCopy.pickModelPlaceholder}
+                  required
+                />
+              ) : null}
+
+              {probeModels.isError ? (
+                <div className="grid gap-2">
+                  <Problem error={probeModels.error} />
+                  <CliErrorFixNotice
+                    adapter={chosenPreset.adapter}
+                    code={errorCodeOf(probeModels.error)}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           <details className="rounded-md border border-line-subtle bg-surface-card px-4 py-3">
             <summary className="cursor-pointer text-ui font-medium text-fg-secondary select-none">
@@ -346,7 +508,7 @@ export function ConnectWizard({
                   maxLength={120}
                 />
               </Field>
-              {presetRequiresBaseUrl(chosenPreset) ? (
+              {needsUrl && chosenPreset.requires_api_key ? (
                 <Field label={t.settings.baseUrl}>
                   <TextInput
                     type="url"
@@ -357,12 +519,32 @@ export function ConnectWizard({
                   />
                 </Field>
               ) : null}
+              {!chosenPreset.requires_api_key && acceptsKey ? (
+                <Field label={t.settings.apiKey}>
+                  <SecretInput
+                    name="api_key_optional"
+                    value={apiKey}
+                    onChange={(event) => setApiKey(event.target.value)}
+                    placeholder={copy.keyPlaceholder}
+                    showLabel={copy.showKey}
+                    hideLabel={copy.hideKey}
+                  />
+                </Field>
+              ) : null}
             </div>
           </details>
 
           <p className="text-caption text-fg-tertiary">{copy.testingNotice}</p>
 
-          {saveAndTest.isError && step === 2 ? <Problem error={saveAndTest.error} /> : null}
+          {saveAndTest.isError && step === 2 ? (
+            <div className="grid gap-2">
+              <Problem error={saveAndTest.error} />
+              <CliErrorFixNotice
+                adapter={chosenPreset.adapter}
+                code={errorCodeOf(saveAndTest.error)}
+              />
+            </div>
+          ) : null}
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 sm:gap-3">
             {onSkip ? (
@@ -375,7 +557,10 @@ export function ConnectWizard({
               variant="primary"
               className="w-full sm:w-auto min-h-11 sm:min-h-10"
               pending={saveAndTest.isPending}
-              disabled={chosenPreset.requires_api_key && !apiKey.trim()}
+              disabled={
+                (chosenPreset.requires_api_key && !apiKey.trim()) ||
+                (needsManualModel && !selectedModel.trim())
+              }
             >
               {copy.saveAndTest}
             </Button>
@@ -424,6 +609,9 @@ export function ConnectWizard({
           ) : null}
 
           {testError ? <Problem error={testError} /> : null}
+          {firstFailedCode ? (
+            <CliErrorFixNotice adapter={chosenPreset.adapter} code={firstFailedCode} />
+          ) : null}
 
           <div className="flex flex-wrap items-center justify-end gap-3">
             {saveAndTest.isPending ? (

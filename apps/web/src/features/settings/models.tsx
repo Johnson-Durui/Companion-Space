@@ -6,6 +6,7 @@ import {
   bodyOf,
   connectionsKey,
   ensureOK,
+  errorCodeOf,
   fetchConnections,
   fetchRoles,
   publicMessage,
@@ -37,6 +38,8 @@ import {
 import t from "../../locales/zh-CN.json";
 import { ConnectWizardDialog } from "./connect-wizard";
 import { DiagnosticsPanel } from "./diagnostics";
+import { LOCAL_CLI_ADAPTERS, NO_KEY_ADAPTERS } from "./local-ai-copy";
+import { CliErrorFixNotice, LocalAiDetector } from "./local-ai-detector";
 import { runtimeStatusKey, testRuntimeModels, useRuntimeStatus } from "./use-runtime-status";
 
 async function fetchPresets() {
@@ -52,8 +55,7 @@ const recommendations = {
   free: ["https://open.bigmodel.cn/", "https://api.siliconflow.cn/"],
   paid: ["https://api.deepseek.com"],
 };
-const NO_URL_ADAPTERS = new Set(["antigravity-acp", "codex-app-server"]);
-const NO_KEY_ADAPTERS = new Set(["local-neural", "antigravity-acp", "codex-app-server"]);
+const NO_URL_ADAPTERS = LOCAL_CLI_ADAPTERS;
 
 function isLocalSubscriptionPreset(preset: Preset): boolean {
   return !preset.requires_api_key && Boolean(preset.models.live);
@@ -110,6 +112,7 @@ function ConnectForm({ presets }: { presets: Preset[] }) {
             base_url: needsUrl ? (baseUrl || preset.base_url || "").trim() || null : null,
             api_key: acceptsKey ? apiKey.trim() : "",
             preset_id: preset.id,
+            overwrite_roles: false,
           },
         }),
       );
@@ -392,6 +395,16 @@ function ConnectionRow({
         </p>
       ) : null}
       {test.isError || discover.isError ? <Problem error={test.error ?? discover.error} /> : null}
+      {(test.data?.some((r) => !r.ok) || test.isError || discover.isError) ? (
+        <CliErrorFixNotice
+          adapter={connection.provider}
+          code={
+            test.data?.find((r) => !r.ok)?.code ??
+            errorCodeOf(test.error) ??
+            errorCodeOf(discover.error)
+          }
+        />
+      ) : null}
 
       <details className="rounded-md border border-line-subtle bg-surface-card px-3.5 py-2.5">
         <summary className="cursor-pointer select-none text-ui font-medium text-accent-strong">
@@ -784,6 +797,8 @@ export function ModelSettings() {
         </div>
         {hasCurrentTests && runtimeTests.isError ? <Problem error={runtimeTests.error} /> : null}
       </Card>
+
+      <LocalAiDetector />
 
       {/* Connected Services + Manual Form */}
       <Card padding="lg" className="grid gap-4">

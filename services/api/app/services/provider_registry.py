@@ -6,19 +6,27 @@ import sqlite3
 import struct
 import threading
 import zlib
+from collections.abc import Mapping
 from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from ipaddress import ip_address
 from time import monotonic
+from urllib.parse import urlsplit
 from uuid import uuid4
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter
 
 from app.core.errors import CodedValueError, ResourceNotFoundError
-from app.llm.presets import Role, RoleAssignment, get_preset
+from app.llm.presets import ProviderPreset, Role, RoleAssignment, get_preset
 from app.llm.tagged_grammar import LOCAL_TAGGED_OUTPUT_PARAM
 from app.models.domain import ModelAssignment, ProviderCapability, ProviderConnection
 from app.providers.base import LLMProvider, LLMRequest, Message, ProviderAdapter
+from app.providers.cli_utils import (
+    LOCAL_CLI_PATHS_KEY,
+    SUPPORTED_CLI_IDS,
+    validate_custom_cli_path,
+)
 from app.providers.errors import (
     MissingRoleError,
     ProviderConfigurationError,
@@ -33,8 +41,9 @@ from app.providers.factory import (
     provider_runs_locally,
     validate_offline_provider,
 )
-from app.providers.url_policy import is_local_endpoint, validate as validate_url
+from app.providers.url_policy import is_local_endpoint, is_loopback_endpoint, validate as validate_url
 from app.services.repository import SQLiteRepository
+from app.services.settings_store import get_setting, put_setting
 from app.services.vault import VaultService
 
 
@@ -53,11 +62,27 @@ _CAPABILITIES = {
     "gemini": (*_TEXT_CAPABILITIES, ProviderCapability.embedding),
     "antigravity-acp": _TEXT_CAPABILITIES,
     "codex-app-server": _TEXT_CAPABILITIES,
+    "claude-cli": _TEXT_CAPABILITIES,
+    "gemini-cli": _TEXT_CAPABILITIES,
+    "copilot-cli": _TEXT_CAPABILITIES,
     "elevenlabs": (ProviderCapability.tts,),
     "local-neural": (ProviderCapability.tts,),
 }
-_NO_KEY_PROVIDERS = {"local-neural", "antigravity-acp", "codex-app-server"}
-_NO_URL_PROVIDERS = {"antigravity-acp", "codex-app-server"}
+_NO_KEY_PROVIDERS = {
+    "local-neural",
+    "antigravity-acp",
+    "codex-app-server",
+    "claude-cli",
+    "gemini-cli",
+    "copilot-cli",
+}
+_NO_URL_PROVIDERS = {
+    "antigravity-acp",
+    "codex-app-server",
+    "claude-cli",
+    "gemini-cli",
+    "copilot-cli",
+}
 _OPTIONAL_KEY = {"ollama", "lm-studio", *_NO_KEY_PROVIDERS}
 _NATIVE_BASES = {"gemini": GEMINI_DEFAULT_BASE_URL, "elevenlabs": ELEVENLABS_DEFAULT_BASE_URL}
 _ROLE_CAPABILITIES: dict[Role, ProviderCapability] = {
@@ -94,6 +119,13 @@ class RoleTestResult(BaseModel):
     latency_ms: int
     code: str | None = None
     message: str | None = None
+
+
+class QuickConnectSlot(BaseModel):
+    preset_id: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=240)
+    base_url: str | None = Field(default=None, max_length=2048)
+    label: str | None = Field(default=None, max_length=120)
 
 
 def _read_roles(conn: sqlite3.Connection, key: str) -> dict[Role, RoleAssignment]:
@@ -144,6 +176,62 @@ def _probe_timeout_s(params: dict[str, object], *, default: float = 12.0) -> flo
     return default
 
 
+def _validate_probe_models_url(
+    normalized_url: str | None,
+    *,
+    preset: ProviderPreset | None,
+    api_key: str,
+    offline: bool,
+    server_port: int,
+    provider: str,
+) -> None:
+    if normalized_url is None:
+        return
+
+    parsed = urlsplit(normalized_url)
+    host = (parsed.hostname or "").rstrip(".").lower()
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+
+    if (is_loopback_endpoint(normalized_url) or host == "localhost") and port == server_port:
+        raise ProviderConfigurationError(
+            provider=provider,
+            public_detail="Cannot probe the Companion Space server port itself.",
+        )
+
+    if preset is not None and preset.base_url:
+        if normalized_url == validate_url(preset.base_url, provider=provider):
+            return
+
+    if is_loopback_endpoint(normalized_url) or (not offline and host == "localhost"):
+        return
+
+    if not offline and api_key and parsed.scheme == "https":
+        if "." not in host or host.endswith((".localhost", ".local", ".lan", ".internal")):
+            raise ProviderConfigurationError(
+                provider=provider,
+                public_detail="Model probing rejects private or internal hostnames.",
+            )
+        try:
+            addr = ip_address(host)
+        except ValueError:
+            return
+        if (
+            addr.is_global
+            and not addr.is_private
+            and not addr.is_loopback
+            and not addr.is_link_local
+            and not addr.is_multicast
+            and not addr.is_unspecified
+            and not addr.is_reserved
+        ):
+            return
+
+    raise ProviderConfigurationError(
+        provider=provider,
+        public_detail="Model probing only allows loopback ports, built-in presets, or HTTPS public endpoints with an API key.",
+    )
+
+
 class ProviderRegistryService:
     def __init__(self, repository: SQLiteRepository, vault: VaultService, *, offline: bool = False) -> None:
         self.repository = repository
@@ -171,6 +259,33 @@ class ProviderRegistryService:
         connection = self.repository.get_provider_connection(connection_id)
         return connection.model_dump() if connection is not None else None
 
+    def get_cli_paths(self) -> dict[str, str]:
+        raw = get_setting(self.repository, LOCAL_CLI_PATHS_KEY, {})
+        if not isinstance(raw, dict):
+            return {}
+        return {
+            str(k): str(v).strip()
+            for k, v in raw.items()
+            if k in SUPPORTED_CLI_IDS and isinstance(v, str) and v.strip()
+        }
+
+    def set_cli_paths(self, updates: Mapping[str, str | None]) -> dict[str, str]:
+        with self._write_lock:
+            current = self.get_cli_paths()
+            for cli_id, raw_val in updates.items():
+                if cli_id not in SUPPORTED_CLI_IDS:
+                    raise CodedValueError("provider_unsupported", "Select a supported local CLI.")
+                if raw_val is None or not raw_val.strip():
+                    current.pop(cli_id, None)
+                else:
+                    validated = validate_custom_cli_path(
+                        raw_val,
+                        cli_id=cli_id,  # type: ignore[arg-type]
+                    )
+                    current[cli_id] = validated
+            put_setting(self.repository, LOCAL_CLI_PATHS_KEY, current)
+            return dict(current)
+
     def save_connection(
         self,
         *,
@@ -179,6 +294,8 @@ class ProviderRegistryService:
         api_key: str = "",
         base_url: str | None = None,
         preset_id: str | None = None,
+        role_models: Mapping[Role, str] | None = None,
+        overwrite_roles: bool = False,
     ) -> dict:
         preset = get_preset(preset_id) if preset_id is not None else None
         if preset is not None:
@@ -207,6 +324,10 @@ class ProviderRegistryService:
             base_url=base_url, capabilities=list(_CAPABILITIES[provider]),
             created_at=now, updated_at=now,
         )
+        if role_models:
+            for role, model_val in role_models.items():
+                if model_val and model_val.strip():
+                    self._ensure_capability(connection, _ROLE_CAPABILITIES[role])
         with self._write_lock:
             if api_key:
                 self.vault.put_provider_secret(connection.id, api_key)
@@ -214,15 +335,28 @@ class ProviderRegistryService:
             try:
                 self.repository.upsert_provider_connection(connection)
                 saved = True
-                if preset is not None:
+                if preset is not None or role_models:
                     with self.repository.connection() as conn:
                         conn.execute("BEGIN IMMEDIATE")
                         roles = _read_roles(conn, self._role_key)
-                        for role, model in preset.models.items():
-                            if model and role not in roles:
-                                roles[role] = RoleAssignment(
-                                    connection_id=connection.id, model=model, params=preset.params.get(role, {}),
-                                )
+                        if preset is not None:
+                            for role, model in preset.models.items():
+                                if model and (overwrite_roles or role not in roles):
+                                    roles[role] = RoleAssignment(
+                                        connection_id=connection.id,
+                                        model=model,
+                                        params=preset.params.get(role, {}),
+                                    )
+                        if role_models:
+                            for role, model_val in role_models.items():
+                                cleaned_model = model_val.strip() if model_val else ""
+                                if cleaned_model and (overwrite_roles or role not in roles):
+                                    default_params = preset.params.get(role, {}) if preset is not None else {}
+                                    roles[role] = RoleAssignment(
+                                        connection_id=connection.id,
+                                        model=cleaned_model,
+                                        params=default_params,
+                                    )
                         _write_roles(conn, self._role_key, roles)
             except Exception:
                 if saved:
@@ -276,11 +410,17 @@ class ProviderRegistryService:
 
     def delete_connection(self, connection_id: str) -> bool:
         with self._write_lock:
-            if self.repository.get_provider_connection(connection_id) is None:
+            existing = self.repository.get_provider_connection(connection_id)
+            if existing is None:
                 return False
-            secret = self.vault.get_provider_secret(connection_id)
-            if secret is not None:
-                self.vault.delete_provider_secret(connection_id)
+            if existing.provider in _NO_KEY_PROVIDERS:
+                secret = None
+            elif not _requires_key(existing.provider, existing.base_url) and not self.vault.status().unlocked:
+                secret = None
+            else:
+                secret = self.vault.get_provider_secret(connection_id)
+                if secret is not None:
+                    self.vault.delete_provider_secret(connection_id)
             try:
                 with self.repository.connection() as conn:
                     conn.execute("BEGIN IMMEDIATE")
@@ -329,6 +469,149 @@ class ProviderRegistryService:
         self._ensure_capability(connection, _ROLE_CAPABILITIES[role])
         return ResolvedRole(assignment, connection, self._build_adapter(connection), using_analysis_fallback)
 
+    async def probe_unsaved_models(
+        self,
+        *,
+        preset_id: str | None = None,
+        provider: str | None = None,
+        base_url: str | None = None,
+        api_key: str = "",
+    ) -> list[str]:
+        def prepare() -> ProviderAdapter:
+            preset = get_preset(preset_id) if preset_id is not None else None
+            resolved_provider = provider
+            resolved_url = base_url
+            if preset is not None:
+                if resolved_provider is not None and resolved_provider != preset.adapter:
+                    raise CodedValueError("provider_preset_mismatch", "This preset uses a different provider adapter.")
+                resolved_provider = preset.adapter
+                resolved_url = resolved_url if resolved_url is not None else preset.base_url
+            if resolved_provider not in _CAPABILITIES:
+                raise CodedValueError("provider_unsupported", "Select a supported provider.")
+            normalized_url = _base_url(resolved_url, resolved_provider)
+            if self.offline:
+                validate_offline_provider(resolved_provider, normalized_url)
+            cleaned_key = api_key.strip()
+            if _requires_key(resolved_provider, normalized_url) and not cleaned_key:
+                raise CodedValueError("provider_api_key_required", "Enter an API key for this connection.")
+            if resolved_provider in _NO_KEY_PROVIDERS and cleaned_key:
+                raise CodedValueError(
+                    "provider_api_key_not_supported",
+                    "This local connection does not accept an API key.",
+                )
+            _validate_probe_models_url(
+                normalized_url,
+                preset=preset,
+                api_key=cleaned_key,
+                offline=self.offline,
+                server_port=self.repository.settings.server_port,
+                provider=resolved_provider,
+            )
+            now = datetime.now(timezone.utc)
+            ephemeral = ProviderConnection(
+                id="probe-unsaved",
+                provider=resolved_provider,
+                label="Probe",
+                base_url=normalized_url,
+                capabilities=list(_CAPABILITIES[resolved_provider]),
+                created_at=now,
+                updated_at=now,
+            )
+            return build_provider_adapter(
+                ephemeral,
+                api_key=cleaned_key or None,
+                offline=self.offline,
+                cli_paths=self.get_cli_paths(),
+                storage_root=self.repository.settings.storage_root,
+            )
+
+        adapter = await asyncio.to_thread(prepare)
+        return await adapter.discover_models()
+
+    async def quick_connect_local(
+        self,
+        *,
+        slots: Mapping[Role, QuickConnectSlot],
+        overwrite_roles: bool = True,
+        run_test: bool = False,
+    ) -> tuple[list[dict], dict[Role, RoleAssignment], list[RoleTestResult]]:
+        if not slots:
+            raise CodedValueError("provider_model_required", "Select at least one role to configure.")
+
+        def apply_sync() -> tuple[list[ProviderConnection], dict[Role, RoleAssignment], list[tuple[ProviderConnection, Role, RoleAssignment]]]:
+            with self._write_lock:
+                existing_list = self.repository.list_provider_connections()
+                by_signature: dict[tuple[str, str | None], ProviderConnection] = {
+                    (c.provider, c.base_url): c for c in existing_list
+                }
+                touched_connections: dict[str, ProviderConnection] = {}
+                role_updates: list[tuple[Role, ProviderConnection, str, dict]] = []
+
+                for role, slot in slots.items():
+                    preset = get_preset(slot.preset_id)
+                    provider_name = preset.adapter
+                    if _requires_key(provider_name, slot.base_url or preset.base_url):
+                        raise CodedValueError(
+                            "provider_api_key_required",
+                            "Quick local connect only supports zero-API-key local providers.",
+                        )
+                    normalized_url = _base_url(
+                        slot.base_url if slot.base_url is not None else preset.base_url,
+                        provider_name,
+                    )
+                    if self.offline:
+                        validate_offline_provider(provider_name, normalized_url)
+                    sig = (provider_name, normalized_url)
+                    conn_obj = by_signature.get(sig)
+                    if conn_obj is None:
+                        now = datetime.now(timezone.utc)
+                        conn_obj = ProviderConnection(
+                            id=str(uuid4()),
+                            provider=provider_name,
+                            label=(slot.label or preset.label).strip(),
+                            base_url=normalized_url,
+                            capabilities=list(_CAPABILITIES[provider_name]),
+                            created_at=now,
+                            updated_at=now,
+                        )
+                        self.repository.upsert_provider_connection(conn_obj)
+                        by_signature[sig] = conn_obj
+                    self._ensure_capability(conn_obj, _ROLE_CAPABILITIES[role])
+                    touched_connections[conn_obj.id] = conn_obj
+                    params = dict(preset.params.get(role, {}))
+                    if role == "checker" and not params and "analysis" in preset.params:
+                        params = {
+                            k: v
+                            for k, v in preset.params["analysis"].items()
+                            if k == "probe_timeout_s"
+                        }
+                    role_updates.append((role, conn_obj, slot.model.strip(), params))
+
+                applied_pairs: list[tuple[ProviderConnection, Role, RoleAssignment]] = []
+                with self.repository.connection() as db_conn:
+                    db_conn.execute("BEGIN IMMEDIATE")
+                    roles = _read_roles(db_conn, self._role_key)
+                    for role, conn_obj, model_name, params in role_updates:
+                        if overwrite_roles or role not in roles:
+                            assignment = RoleAssignment(
+                                connection_id=conn_obj.id,
+                                model=model_name,
+                                params=params,
+                            )
+                            roles[role] = assignment
+                            applied_pairs.append((conn_obj, role, assignment))
+                    _write_roles(db_conn, self._role_key, roles)
+                return list(touched_connections.values()), roles, applied_pairs
+
+        connections, updated_roles, applied_pairs = await asyncio.to_thread(apply_sync)
+        test_results: list[RoleTestResult] = []
+        if run_test and applied_pairs:
+            test_results = list(
+                await asyncio.gather(
+                    *(self._test_role(conn_obj, role, binding) for conn_obj, role, binding in applied_pairs)
+                )
+            )
+        return [c.model_dump() for c in connections], updated_roles, test_results
     async def discover_models(
         self, connection_id: str, capability: ProviderCapability | None = None,
     ) -> list[str]:
@@ -453,8 +736,19 @@ class ProviderRegistryService:
     def _build_adapter(self, connection: ProviderConnection) -> ProviderAdapter:
         if self.offline:
             validate_offline_provider(connection.provider, connection.base_url)
-        secret = None if connection.provider in _NO_KEY_PROVIDERS else self.vault.get_provider_secret(connection.id)
-        return build_provider_adapter(connection, api_key=secret, offline=self.offline)
+        if connection.provider in _NO_KEY_PROVIDERS:
+            secret = None
+        elif not _requires_key(connection.provider, connection.base_url) and not self.vault.status().unlocked:
+            secret = None
+        else:
+            secret = self.vault.get_provider_secret(connection.id)
+        return build_provider_adapter(
+            connection,
+            api_key=secret,
+            offline=self.offline,
+            cli_paths=self.get_cli_paths(),
+            storage_root=self.repository.settings.storage_root,
+        )
 
     def _require_connection(self, connection_id: str) -> ProviderConnection:
         connection = self.repository.get_provider_connection(connection_id)

@@ -4,14 +4,22 @@ import asyncio
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.api.deps import ServiceContainer, get_container, require_owner
+from app.api.local_session import _is_loopback_request, require_local_http
 from app.llm.presets import ProviderPreset, Role, RoleAssignment, list_presets
 from app.providers.errors import ProviderConfigurationError, ProviderError, provider_error_code
 from app.providers.factory import OFFLINE_PROVIDER_ROOTS, provider_runs_locally
-from app.services.provider_registry import RoleTestResult
+from app.services.local_ai_scanner import (
+    LocalEnvironmentScanResponse,
+    ModelTag,
+    infer_model_capabilities,
+    recommend_models_for_list,
+    scan_local_ai_environment,
+)
+from app.services.provider_registry import QuickConnectSlot, RoleTestResult
 from app.voice.sherpa import ENGINE
 from app.voice.stt import get_stt_engine
 from app.voice.tts.engines import probe_voice_engines
@@ -43,10 +51,45 @@ class ConnectionCreate(BaseModel):
     label: Label | None = None
     base_url: str | None = Field(default=None, max_length=2048)
     api_key: str = Field(default="", max_length=4096)
+    role_models: dict[Role, str] | None = None
+    overwrite_roles: bool = False
 
 
 class ModelList(BaseModel):
     models: list[str]
+
+
+class LocalCliPathsUpdate(BaseModel):
+    paths: dict[str, str | None] = Field(default_factory=dict)
+
+
+class LocalCliPathsView(BaseModel):
+    paths: dict[str, str]
+
+
+class ProbeModelsRequest(BaseModel):
+    preset_id: str | None = Field(default=None, max_length=100)
+    provider: str | None = Field(default=None, max_length=100)
+    base_url: str | None = Field(default=None, max_length=2048)
+    api_key: str = Field(default="", max_length=4096)
+
+
+class ProbeModelsResponse(BaseModel):
+    models: list[str]
+    capabilities: dict[str, list[ModelTag]] = Field(default_factory=dict)
+    recommended_models: dict[Role, str] = Field(default_factory=dict)
+
+
+class LocalQuickConnectRequest(BaseModel):
+    slots: dict[Role, QuickConnectSlot]
+    overwrite_roles: bool = True
+    run_test: bool = False
+
+
+class LocalQuickConnectResponse(BaseModel):
+    connections: list[ConnectionView]
+    roles: dict[Role, RoleAssignment]
+    test_results: list[RoleTestResult] = Field(default_factory=list)
 
 
 @router.get("/providers/presets", response_model=list[ProviderPreset])
@@ -58,6 +101,89 @@ def get_presets(container: Container) -> list[ProviderPreset]:
             preset.id == "custom" or provider_runs_locally(preset.adapter, preset.base_url)
         ))
     ]
+
+
+@router.get("/providers/local-scan", response_model=LocalEnvironmentScanResponse)
+async def scan_local_environment(
+    request: Request,
+    container: Container,
+    deep: bool = True,
+) -> LocalEnvironmentScanResponse:
+    result = await scan_local_ai_environment(
+        container.settings,
+        container.repository,
+        deep_probe=deep,
+    )
+    if not _is_loopback_request(request):
+        return result.model_copy(
+            update={
+                "cli_subscriptions": [
+                    entry.model_copy(update={"executable_path": None, "custom_path": None})
+                    for entry in result.cli_subscriptions
+                ]
+            }
+        )
+    return result
+
+
+@router.get("/providers/local-cli-paths", response_model=LocalCliPathsView)
+def get_local_cli_paths(request: Request, container: Container) -> LocalCliPathsView:
+    if not _is_loopback_request(request):
+        return LocalCliPathsView(paths={})
+    return LocalCliPathsView(paths=container.providers.get_cli_paths())
+
+
+@router.put("/providers/local-cli-paths", response_model=LocalCliPathsView)
+def put_local_cli_paths(
+    payload: LocalCliPathsUpdate,
+    request: Request,
+    container: Container,
+) -> LocalCliPathsView:
+    require_local_http(request, container)
+    try:
+        updated = container.providers.set_cli_paths(payload.paths)
+    except ProviderError as error:
+        raise HTTPException(
+            400,
+            detail={"code": provider_error_code(error), "message": error.public_detail},
+        ) from error
+    return LocalCliPathsView(paths=updated)
+
+
+@router.post("/providers/probe-models", response_model=ProbeModelsResponse)
+async def probe_unsaved_models(payload: ProbeModelsRequest, container: Container) -> ProbeModelsResponse:
+    models = await container.providers.probe_unsaved_models(
+        preset_id=payload.preset_id,
+        provider=payload.provider,
+        base_url=payload.base_url,
+        api_key=payload.api_key,
+    )
+    caps = {m: infer_model_capabilities(m) for m in models}
+    rec = recommend_models_for_list(models, capabilities_by_model=caps)
+    return ProbeModelsResponse(models=models, capabilities=caps, recommended_models=rec)
+
+
+@router.post("/providers/local-quick-connect", response_model=LocalQuickConnectResponse)
+async def quick_connect_local(
+    payload: LocalQuickConnectRequest,
+    container: Container,
+) -> LocalQuickConnectResponse:
+    try:
+        connections, roles, test_results = await container.providers.quick_connect_local(
+            slots=payload.slots,
+            overwrite_roles=payload.overwrite_roles,
+            run_test=payload.run_test,
+        )
+    except ProviderConfigurationError as error:
+        raise HTTPException(
+            400,
+            detail={"code": provider_error_code(error), "message": error.public_detail},
+        ) from error
+    return LocalQuickConnectResponse(
+        connections=connections,
+        roles=roles,
+        test_results=test_results,
+    )
 
 
 @router.get("/providers/connections", response_model=list[ConnectionView])

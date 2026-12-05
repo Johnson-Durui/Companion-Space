@@ -4,11 +4,8 @@ import asyncio
 import logging
 import atexit
 import json
-import os
-import shutil
 import subprocess
 import sys
-import tempfile
 from collections import deque
 from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
@@ -17,6 +14,11 @@ from typing import Any
 
 from app.models.domain import ProviderCapability
 from app.providers.base import LLMProvider, LLMRequest, Message, StreamChunk, Usage
+from app.providers.cli_utils import (
+    build_cli_argv,
+    resolve_cli_executable,
+    resolve_cli_scratch_dir,
+)
 from app.providers.errors import (
     ProviderAuthenticationError,
     ProviderConfigurationError,
@@ -66,51 +68,25 @@ class _ProcessExitedError(RuntimeError):
         super().__init__(f"Codex app-server exited with code {returncode}: {stderr_tail}")
 
 
-def resolve_codex_executable() -> str:
-    env_path = os.environ.get("CODEX_CLI_PATH", "").strip()
-    if env_path:
-        candidate = Path(env_path)
-        if candidate.is_file():
-            return str(candidate)
-        raise ProviderUnavailableError(
-            provider="codex-app-server",
-            public_detail="Configured CODEX_CLI_PATH executable was not found.",
-        )
-
-    found = shutil.which("codex")
-    if found:
-        return found
-
-    if sys.platform == "win32":
-        program_files = Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
-        windows_apps = program_files / "WindowsApps"
-        try:
-            matches = sorted(
-                windows_apps.glob("OpenAI.Codex_*/app/resources/codex.exe"),
-                reverse=True,
-            )
-            for match in matches:
-                if match.is_file():
-                    return str(match)
-        except OSError:
-            pass
-
-    raise ProviderUnavailableError(
-        provider="codex-app-server",
-        public_detail="Codex CLI is not installed on this machine.",
+def resolve_codex_executable(custom_path: str | None = None) -> str:
+    return resolve_cli_executable(
+        "codex",
+        custom_path=custom_path,
+        missing_detail="Codex CLI is not installed on this machine.",
     )
 
 
-def ensure_codex_scratch_dir(scratch_dir: Path | None = None) -> Path:
-    root = scratch_dir or (Path(tempfile.gettempdir()) / "companion-space-codex-scratch")
-    try:
-        root.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        raise ProviderUnavailableError(
-            provider="codex-app-server",
-            public_detail="Could not prepare the local Codex scratch directory.",
-        ) from exc
-    return root
+def ensure_codex_scratch_dir(
+    scratch_dir: Path | None = None,
+    *,
+    storage_root: Path | None = None,
+) -> Path:
+    return resolve_cli_scratch_dir(
+        "codex-scratch",
+        scratch_dir=scratch_dir,
+        storage_root=storage_root,
+        provider="codex-app-server",
+    )
 
 
 class _CodexAppServerClient:
@@ -439,7 +415,9 @@ class CodexAppServerProvider(LLMProvider):
         *,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
         command_override: Sequence[str] | None = None,
+        custom_cli_path: str | None = None,
         scratch_dir: Path | None = None,
+        storage_root: Path | None = None,
     ) -> None:
         if timeout <= 0:
             raise ProviderConfigurationError(
@@ -448,14 +426,16 @@ class CodexAppServerProvider(LLMProvider):
             )
         self.timeout = timeout
         self._command_override = tuple(command_override) if command_override is not None else None
+        self._custom_cli_path = custom_cli_path
         self._scratch_dir_override = scratch_dir
+        self._storage_root = storage_root
 
     def _resolve_command_and_cwd(self) -> tuple[tuple[str, ...], Path]:
-        cwd = ensure_codex_scratch_dir(self._scratch_dir_override)
+        cwd = ensure_codex_scratch_dir(self._scratch_dir_override, storage_root=self._storage_root)
         if self._command_override is not None:
             return self._command_override, cwd
-        executable = resolve_codex_executable()
-        return (executable, "app-server", "--stdio"), cwd
+        executable = resolve_codex_executable(self._custom_cli_path)
+        return build_cli_argv(executable, ("app-server", "--stdio")), cwd
 
     async def discover_models(self, capability: ProviderCapability | None = None) -> list[str]:
         if capability not in {None, ProviderCapability.chat_llm, ProviderCapability.analysis_llm}:
