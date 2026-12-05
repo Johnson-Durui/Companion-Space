@@ -2,9 +2,9 @@
 
 # Companion Space · 伴学空间
 
-**只需一个 API Key，或直接使用本机订阅（Antigravity / ChatGPT Codex / Ollama）一键全搞定**
+**只需一个 API Key，或直接使用本机订阅（Antigravity / Codex / Claude Code / Gemini CLI / Copilot CLI / Ollama）一键全搞定**
 
-像打视频电话一样的本地二次元 AI 1v1 专属导师 —— 放入你的教材、讲义、笔记和历年真题，在自己电脑上获得**可溯源考情课程地图、16 位内置动态导师（含 4 位 720p Flow HD 实时口型导师 + 8 位 576p 动态导师 + 4 位轻量分层木偶）、参数化交互同步白板、「问一题」独立解题工坊、沉浸式教材伴读、积木笔记、七赛道专项训练与 FSRS 科学复习闭环**。
+像打视频电话一样的本地二次元 AI 1v1 专属导师 —— 放入你的教材、PPT 课件、笔记和历年真题，在自己电脑上获得**可溯源考情课程地图、PPT 逐页智能讲授与无课件自动生成、5 类可验证课堂互动小游戏、16 位内置动态导师（含 4 位 720p Flow HD 实时口型导师 + 8 位 576p 动态导师 + 4 位轻量分层木偶）、参数化交互同步白板、「问一题」独立解题工坊、沉浸式教材伴读、积木笔记、七赛道专项训练与 FSRS 科学复习闭环**。
 
 [简体中文](README.md) · [English](README.en.md) · [🚀 40分钟机器人启蒙课在线体验](https://johnson-durui.github.io/Companion-Space/) · [一个 Key 或本机订阅](#只需一个-api-key或本机订阅开箱即用) · [16 位内置导师](#十六位内置导师4-位-720p-flow-hd--8-位-576p-动态--4-位分层木偶) · [进阶工坊](#进阶学习工坊deeptutor-参考融合--phase-14) · [手机适配版](#手机适配版同-wi-fi-扫码即用--pwa-主屏安装) · [快速开始](#快速开始) · [更新日志](CHANGELOG.md) · [安全与隐私](docs/privacy-and-data.md) · [素材授权](assets/avatars/LICENSES.md) · [参与贡献](CONTRIBUTING.md)
 
@@ -53,7 +53,7 @@
 
 | 接入方式 | 你只需要 | 立刻解锁的能力 |
 | :--- | :--- | :--- |
-| **方式 A · 本机订阅（0 API Key）** | 本机已登录的 **Antigravity 本机订阅**（`agy acp`）或 **ChatGPT / Codex 本机订阅**（`codex app-server`），或本机运行的 **Ollama / LM Studio** | **无需另买 API Key，免填地址**，直接复用本机已有订阅，一站覆盖实时讲课、教材拆解、独立复核与拍题识图。 |
+| **方式 A · 本机订阅与本地环境一键扫描（0 API Key）** | 本机已登录的 **Antigravity**（`agy`）、**ChatGPT / Codex**（`codex`）、**Claude Code**（`claude`）、**Gemini CLI**（`gemini`）、**GitHub Copilot CLI**（`copilot`），或本机运行的 **Ollama / LM Studio / 本地 OpenAI 兼容服务** | **免填 API Key、免配地址**，向导内点 **「扫描本机可用 AI」** 自动探测登录态与模型列表，智能分配跨模型家族的独立核题角色，一站覆盖实时讲课、课件与教材拆解、独立复核与识图。 |
 | **方式 B · 一个 API Key 全包圆** | 填入 **1 个** 大模型 API Key（内置 **智谱 BigModel / 硅基流动 / DeepSeek / 阿里云百炼 / 火山方舟 / Kimi / OpenRouter / Google Gemini / OpenAI / Anthropic Claude** 预设，带「先用免费的」一键筛选与三步拿密钥指引） | 一个密钥自动同时承担实时讲课、教材拆解、独立复核与识图；**内置 6 位老师互异免费 Edge 神经声线，无需再配第二个声音模型或语音 Key**。 |
 | **方式 C · 零配置 30 秒试听** | 什么都不用填，双击启动即可 | 欢迎页直接点 **「先看一节示例课（不用配置）」**，立刻体验动态老师讲课、同步公式板书、选项分支反馈与课后小结。 |
 
@@ -69,8 +69,23 @@
 | :--- | :--- | :--- |
 | **1. 读懂资料与考情** | 拖入 PDF、PPTX、DOCX、图片或 Markdown（教材 + 历年真题） | 五步准备向导自动拆解章节考点、对齐**教材原页出处**、统计真题考频与分值权重，通过 6 维轻访谈与客观题摸底生成**带大白话排课理由**的专属学习计划。 |
 | **2. 候课热身与接通** | 在「今天」点 **开始上课**（先刷最多 5 张到期闪卡热身） | 切入黑曜石专注课堂（`<StageShell>`），左侧 **9:16 竖屏 27/27 满配纯视频老师**（`<TutorVideoBox>`）双 `<video>` 180 ms 丝滑交叉切换动作，轻薄本零显卡负担。 |
-| **3. 边讲边写，随时打断** | 听老师语音讲解，随时按住说话 / 免提插嘴，拖动函数图滑块，或点某一行推导追问 | KaTeX 公式、逐行分步推导、三态重点标记、**声明式参数化交互函数图**与 Mermaid 流程图随语音同步上板；支持行级 **「从这一行开始没跟上」**、清板分页回看、一键收进笔记与内存对话记录抽屉（`Shift+T`）。 |
+| **3. 边讲边写，随时打断** | 听老师语音精讲 PPT 课件或白板推导，随时按住说话 / 免提插嘴、自由翻看幻灯片缩略图、拖动函数图滑块，或发起课堂互动小游戏 | 支持 **PPT 课件同步翻页与逐条聚光高亮（`<slide_step>`）**、KaTeX 公式、逐行推导、**声明式参数化交互函数图**、Mermaid 流程图与 **5 类确定性判分课堂小游戏**；支持行级 **「从这一行开始没跟上」**、按页点播 **「请老师讲这一页」**、一键收进笔记与内存对话记录抽屉（`Shift+T`）。 |
 | **4. 科学复习与长期记忆** | 完成随堂小题、每日到期复习卡、限时模考与课后「问一题」 | 判题后 **150 ms 内即时触发点赞 / 鼓掌 / 安抚微动作**；下课生成掌握度前后对比小结，自动排入 **FSRS 间隔记忆调度**、错题本与**可审计学习记忆**，实时追踪**预计已保住分值**与四态掌握度地图。 |
+
+---
+
+## PPT 课件一对一精讲与 5 类课堂互动小游戏
+
+无论手头有没有现成课件，老师都能把枯燥的单向讲授变成随时可打断、可动手闯关的 1v1 互动课堂：
+
+- **PPT / PDF 课件上传、无课件 AI 生成与 `.pptx` 导出**：
+  - **结构化深度解析**：支持在课程「资料」页、候课厅或课堂内随时拖入 `.pptx` 或课件 PDF，自动递归提取组合形状、层级要点、表格、内嵌配图与演讲者备注，并由本机确定性渲染 16:9 高清原页预览图（零外部办公软件依赖）。
+  - **AI 逐页备课拆解 & 无课件自动生成**：对上传课件自动拆解每页教学目标、口语化讲解脉络、核心结论、易错提醒与经独立盲解核验的随堂检查题；**没有现成 PPT 时，点「AI 生成教学课件」即可根据教材与考点自动编排 5–12 页教学幻灯片，并支持一键导出标准 `.pptx` 文件**。
+  - **1v1 课堂幻灯片同步舞台（`<SlideDeckStage>`）**：老师讲课通过 `<slide_step>` 自动翻页并逐条高亮当前要点（支持原页画面 `spotlight_bbox` 框选与要点卡片切换）；你可随时切到其他页自由预览、点 **「请老师讲这一页」** 或 **「围绕本页提问」**，也可在 **「课件精讲 / 课件+板书 / 板书推导」** 三种视图间无缝切换。
+- **5 类可验证课堂互动小游戏（零 `eval` · 纯代码确定性判分）**：
+  - 内置 **概念配对（`concept_match`）**、**步骤排序（`sequence_order`）**、**分类归仓（`bucket_sort`）**、**慧眼找茬（`spot_error`）** 与 **快问快答（`speed_blitz`）** 五大跨学科通用机制，支持鼠标点按、手机触控与全键盘快捷键（`1–9`、`A–F`、`Enter`、`Backspace`）。
+  - **题源严苛核验，绝不剧透答案**：优先从课程已核验题库（按当前知识点或当前 PPT 页码过滤）`< 10 ms` 零延迟组装并打乱顺序；题库不足时由模型生成并经独立 `checker` 双盲验算一致后才落库，前端下发规格彻底剥离参考答案。
+  - **150 ms 即时反馈与真实掌握度闭环**：每一步作答由后端纯 Python 判分，即时触发老师欢呼/点赞/鼓励微动作、连击特效与合成短音效；仅首轮无提示净对按标准权重计入 BKT 掌握度，失误自动排入 FSRS 复习闪卡并发放确定性里程碑经验。
 
 ---
 
@@ -234,7 +249,7 @@
 1. 前往 [**GitHub Releases**](https://github.com/Johnson-Durui/Companion-Space/releases) 下载 `Companion-Space-1.0.0-windows-x64.zip`（可对照同名 `.sha256` 校验完整性；或自行通过 `scripts/build-portable.ps1` / `-ExcludeVideoClips` 构建含/不含 H3 短片的版本）。
 2. 解压到任意文件夹，双击运行 **`start.bat`**，浏览器会自动打开 `http://127.0.0.1:8000/welcome`。
 3. **30 秒免配置试听**：点击右上角 **「先看一节示例课（不用配置）」**，不用填任何密钥即可完整体验动态老师讲课、同步公式板书、选项分支反馈与课后小结。
-4. **一键连上自己的模型**：在引导页或 **「设置 → AI 服务」** 打开三步连接向导 —— 直接选用已登录的 **Antigravity / ChatGPT Codex 本机订阅**（0 API Key）或 **Ollama / LM Studio**，或者任选一家服务商填入 **1 个 API Key**（带免费额度一键筛选），自动测试通过即可新建课程、拖入教材开课。
+4. **一键连上自己的模型**：在引导页或 **「设置 → AI 服务」** 打开三步连接向导 —— 点击 **「扫描本机可用 AI」** 直接复用已登录的 **Antigravity / ChatGPT Codex / Claude Code / Gemini CLI / GitHub Copilot CLI 本机订阅**（0 API Key）或 **Ollama / LM Studio**，或者任选一家服务商填入 **1 个 API Key**（带免费额度一键筛选），自动测试通过即可新建课程、拖入教材或 PPT 开课。
 
 ### 方式二：从源码一键启动（开发者 / macOS / Linux）
 
@@ -310,9 +325,9 @@ curl http://127.0.0.1:8000/healthz
 ```mermaid
 flowchart LR
   subgraph Local["本机回环 (127.0.0.1:8000)"]
-    UI["React 19 书桌与课堂舞台\n(27/27 TutorVideoBox + 参数化同步白板 + 问一题/伴读/笔记)"]
+    UI["React 19 书桌与课堂舞台\n(27/27 TutorVideoBox + PPT 课件/小游戏/参数化白板 + 问一题/伴读/笔记)"]
     API["FastAPI 单进程后端\n(树形检索 · 独立复核 · 实时课堂 WS · 三层记忆 · FSRS)"]
-    DB[("SQLite v15 + storage/\n(space_id 强隔离 + 加密 vault.json)")]
+    DB[("SQLite v16 + storage/\n(space_id 强隔离 + 加密 vault.json)")]
     UI <-->|"REST + 单次票据 WS"| API
     API <--> DB
   end
@@ -322,7 +337,7 @@ flowchart LR
     VoiceLocal["Sherpa 离线 STT /\nGPT-SoVITS 本地音色"]
   end
 
-  Providers["1 个 API Key 或本机订阅\n(Antigravity / ChatGPT Codex / Ollama / 智谱 / 硅基流动 / DeepSeek / OpenAI / Gemini / Claude)"]
+  Providers["1 个 API Key 或本机订阅\n(Antigravity / Codex / Claude Code / Gemini CLI / Copilot CLI / Ollama / LM Studio / 智谱 / 硅基流动 / DeepSeek)"]
 
   API <-->|"可选回环桥接"| Sidecar
   API <-->|"可选离线语音"| VoiceLocal
@@ -334,10 +349,10 @@ Companion-Space/
 ├── apps/web/                  # React 19 + TypeScript + Tailwind v4 前端（书桌/专注/舞台壳、问一题、伴读、笔记、七赛道专项、自习室、家长报告）
 ├── packages/
 │   ├── avatar-engine/         # <TutorVideoBox> 27 槽编排器、实时人脸追踪口型合成器、分层木偶 / 2.5D 骨骼引擎
-│   ├── board/                 # 同步教学白板（KaTeX、逐行推导、声明式参数化交互函数图、Mermaid、积木笔记复用）
+│   ├── board/                 # 同步教学白板（PPT 幻灯片卡片、5 类互动小游戏、KaTeX、逐行推导、参数化函数图、Mermaid、积木笔记复用）
 │   └── api-client/            # 基于 OpenAPI 自动生成的类型安全接口客户端
 ├── services/
-│   ├── api/                   # FastAPI 单进程后端（SQLite v15、在线/离线双档、树形检索、独立复核、实时课堂 WS、11 类专项、记忆、FSRS）
+│   ├── api/                   # FastAPI 单进程后端（SQLite v16、本机 AI 扫描、PPT 解析生成、小游戏判分、在线/离线双档、实时课堂 WS、FSRS）
 │   └── tts/                   # 本地 GPU 零样本神经语音侧车（Qwen3-TTS CUDA Graph + 24 MiB 缓存）
 ├── libs/
 │   ├── prompts/v3/            # 教学、资料分析、解题复核、记忆提炼、伴读与笔记建议提示词模板

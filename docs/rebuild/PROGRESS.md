@@ -54,6 +54,7 @@ Windows r6 完整本机版和去受限素材版均已交付，两包共有的 65
 - [ ] **UM-2 老师素材扩展（真机观感验收）**：逐段观看 6 位老内置老师 162/162 H3 短片自然度、配饰稳定性、P1/P2 轮换体感、减少动态效果实测、观感五问，并拍板 DM-3 `intro_voice` 是否启用；同步核对 6 位新内置老师动态与苏绯羽余下 18/27 槽位补齐计划。
 - [ ] **DeepTutor 融合 Phase 1–4（真实模型联调）**：连接真实 API Key 实测树形目录路由、`plot` `<board_param>` 互动、手机实拍错题转写与双轮独立验算、真题同构仿写、L2/L3 记忆提炼、PDF 扫描页伴读与 Anki 导入。
 - [ ] **手机适配版（真机同 Wi-Fi 实测与终验收口）**：用真实 iOS Safari / Android Chrome 同 Wi-Fi 扫码配对、PWA 添加主屏、后置相机拍题、HTTPS 麦克风上课，并核对全站多视口终验结果。
+- [ ] **PPT 互动讲授、课堂小游戏与本机订阅升级（所有者主观验收与其余 CLI 实测）**：本机 `Antigravity` 四角色免密钥接入、4 页 `.pptx` 上传与真实模型备课拆解/导出、1v1 课堂第 2 页点播精讲（含 `390×844` 零溢出）及 `sequence_order` 课堂小游戏完整闯关已在隔离环境实测通过；待所有者亲测无课件 AI 生成 PPT、`Claude Code` / `Gemini CLI` / `GitHub Copilot CLI` 登录态流式对话与主观视觉手感。
 
 ## M0 止血与地基 — 所有者验收通过（2026-11-17）
 
@@ -1083,3 +1084,33 @@ Windows r6 完整本机版和去受限素材版均已交付，两包共有的 65
 - 并发稳定性回归：`test_u2b_lobby_resilience.py` 连续 5×5（35/35）通过、`test_g3_supervision_rewards.py` 10/10 通过。
 - 浏览器 E2E（Edge）：`$env:PLAYWRIGHT_CHANNEL="msedge"; npm run test:e2e` **35/35 通过**（退出码 `0`，含 `tests/e2e/g-stage.spec.ts` 覆盖 8 条新路由在 1440×900 与 390×844 下零 `pageerror` / 零 `console.error` / 单一 `<h1>` / 零水平溢出）；8 张实屏截图归档至本地忽略目录 `docs/rebuild/review/G-final/`。
 - 仍未验证项（再次置顶提醒）：`.env.eval` 真实 LLM / 视觉模型评测、真机多设备局域网配对与竞赛房、真机摄像头/麦克风硬件测试、GM 真机 300ms 时延与主观打分、所有者视觉与原创检查表签字、Genie 法务条款核读与真实素材录制、以及延后至 G10 的全部未成年人年龄与合规门禁。
+
+---
+
+### PPT 互动讲授、五类课堂小游戏与本机订阅免密钥接入升级（SQLite v15 → v16） — 真实模型实测通过（2026-12-05）
+
+**待完成与待验证（坏消息在前）**
+
+- **其余三款本机订阅 CLI 登录态流式对话待宿主机账号实测**：宿主机已登录的 `Antigravity 1.5.16`（`agy`）已完成 `live` / `analysis` / `vision` / `checker` 四角色免密钥实连与课堂实测，未登录的 `Claude Code 2.1.292` 与 VS Code `copilot-shim` 垫片过滤已在真机界面核实；`Claude Code`、`Gemini CLI`、`GitHub Copilot CLI` 在已登录账号下的完整课堂流式对话与识图，以及无课件课程 AI 自动生成 PPT 的多学科真实模型效果仍待所有者实测。
+- **所有者真机主观手感与其余四类小游戏真机点按待签字**：隔离浏览器端到端已实测跑通 `sequence_order`（步骤排序）的真实模型出题、双盲核验、非泄密提示与满分结算；其余四类机制（`concept_match` / `bucket_sort` / `spot_error` / `speed_blitz`）在真实课堂中的主观交互手感及物理手机端触控体验待所有者验收签字。
+
+**真实模型与浏览器端到端实测（隔离目录 `127.0.0.1:18089`，零控制台/页面报错，零 5xx）**
+
+- **本机订阅 AI 扫描与免密钥四角色连通**：`/settings/ai` 深度扫描准确识别宿主机 `Antigravity 1.5.16`（`logged_in`）、`Claude Code 2.1.292`（`logged_out`，展示 `claude auth login` 一键复制芯片）并过滤 VS Code `copilot-shim` 空壳；点击「一键接入」零密钥自动绑定并通过四项实时连通测试（`live` 3,117 ms、`analysis` 3,089 ms、`vision` 3,695 ms、`checker` 5,005 ms）。
+- **4 页 `.pptx` 上传、真实 AI 备课拆解与 `.pptx` 往返导出**：上传含精简封面（`< 50` 字）、嵌套组合形状、多级要点、内嵌配图、对比表格与演讲者备注的 4 页 `.pptx`，经真实 `Antigravity` 执行「AI 备课拆解」进入 `status=ready`（抽取 3 个知识点、中文课程概览与经盲解核验的随堂检查题），`/export.pptx` 导出 `41,983` 字节合法 4 页 `.pptx`（含 AI 讲稿备注，`python-pptx` 往返读取校验通过）。
+- **1v1 课堂 PPT 同步精讲与手机 `390×844` 零溢出核验**：从已备课课件进入实时 1v1 课堂（`StageShell` + `TutorVideoBox` + `SlideDeckStage` + 4 页缩略图条），流式播放开场拍后点击第 2 页缩略图并点「请老师讲这一页」，真实模型即时切换讲授第 2 页、同步聚光高亮要点并衔接本页核验小题；切换 `390×844` 手机视口核验 `/settings/ai`、`/courses/:id/materials` 与 `/lessons/:id`（白板 + 悬浮小窗）均满足 `scrollWidth = 390 ≤ innerWidth = 390`（0 水平溢出）。
+- **课堂互动小游戏真实模型生成、双盲核验与闯关结算**：在第 2 页发起随堂小游戏，真实 `Antigravity` 生成并通过双盲核验产出 `sequence_order`（`verify_status=verified`，`public_spec` 零答案字段泄漏），验证一级非泄密提示（`hint_level=1`）后交互完成排序，获得 `verdict=correct`、`score=100`、`+2 XP`、导师 `celebrate` 微动作与白板 `MicroBurst` 庆祝动效。
+
+**怎么验收**
+
+1. **本机订阅免密钥扫描与一键连接**：打开欢迎向导或「设置 → AI 服务 → 添加 AI 服务」，点击「扫描本机可用 AI」，核对已安装的 Antigravity / Codex / Claude Code / Gemini CLI / Copilot CLI 或本机 Ollama / LM Studio 状态，一键自动绑定讲课、读资料与独立核题角色（未登录 CLI 查看内联终端登录命令提示；Ollama / LM Studio 验证免填 API Key 直接拉取模型列表）。
+2. **有 PPT 上传备课与无 PPT 智能生成**：进入任一课程「资料」页顶部的「互动教学课件（PPT）」卡片（或在候课厅 / 课堂顶栏点「课件」），分别测试：（a）拖入一份含层级要点、表格、图片与备注的 `.pptx` 或课件 PDF，点「AI 备课拆解」后查看原页预览与讲稿；（b）在不上传 PPT 的课程中点「AI 生成教学课件」，生成后点「导出 .pptx」核对导出的标准 16:9 幻灯片。
+3. **1v1 课堂 PPT 同步精讲与五类互动小游戏**：点击「用课件一对一开讲」进入课堂，验证老师随 `<slide_step>` 自动翻页与逐条高亮要点、学生自由点缩略图浏览其他页并点「请老师讲这一页」或「围绕本页提问」、切换「课件精讲 / 课件+板书 / 板书推导」；在课堂控制坞或课件栏点「小游戏」发起配对/排序/归仓/找茬/快问快答，验证 150 ms 内老师表扬/鼓励动作、连击提示音及答后掌握度与复习卡更新。
+
+**已落地**
+
+- 数据库与安全契约：`services/api/app/repositories/migrations.py`（`migrate_v15_to_v16`：`slide_decks`、`slide_deck_pages`、`minigame_sessions`）、`services/api/app/llm/safety.py`、`libs/prompts/v3/variables.json`、`packages/api-client/schema.d.ts`。
+- PPT 解析、课件服务与课堂同步：`services/api/app/analysis/{documents,course_data,pipeline}.py`、`services/api/app/repositories/mixins/decks.py`、`services/api/app/teaching/slide_decks.py`、`services/api/app/api/routes/{decks,lessons}.py`、`libs/prompts/v3/analysis/slide_deck_{analyze,generate}.md`、`packages/board/slide.tsx`、`apps/web/src/features/decks/`、`apps/web/src/features/classroom/slide-deck-stage.tsx`。
+- 五类课堂小游戏闭环：`services/api/app/repositories/mixins/minigames.py`、`services/api/app/teaching/minigames.py`、`services/api/app/api/routes/minigames.py`、`libs/prompts/v3/analysis/minigame_{generate,verify}.md`、`packages/board/{minigame.tsx,minigame-validation.ts,minigame.module.css}`、`apps/web/src/features/minigames/`、`apps/web/src/audio/sound-cues.ts` 及 `teaching/{validators,director,realizer,runtime,live}.py` 与 `classroom/*` 接线。
+- 本机订阅 CLI 与环境扫描：`services/api/app/providers/{cli_utils,claude_cli,gemini_cli,copilot_cli,antigravity_acp,codex_app_server,factory}.py`、`services/api/app/services/{local_ai_scanner,provider_registry}.py`、`services/api/app/api/routes/model_connections.py`、`services/api/app/llm/presets.json`、`apps/web/src/features/settings/{local-ai-copy.ts,local-ai-detector.tsx,connect-wizard.tsx,models.tsx}`。
+- 自动化门禁与测试：新增 `services/api/tests/{test_pptx_and_slide_decks,test_minigames_engine,test_provider_claude_gemini_copilot_cli,test_local_ai_scanner}.py` 与 `apps/web/tests/{slide-deck-stage,minigame-block,local-ai-wizard}.test.tsx`；完整门禁 `scripts/gate.ps1 -Frontend -Contract` 退出码 `0`（`ruff` 通过、后端 `pytest` **725 passed / 2 skipped**、`generate:api:check` 与 `check_no_fakes.py` 通过、前端 `tsc` / `eslint` 零错误、Web Vitest **41 文件 / 235 passed**、`avatar-engine` **32 passed**、`vite build` 通过）。

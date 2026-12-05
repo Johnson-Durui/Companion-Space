@@ -2,9 +2,9 @@
 
 # Companion Space
 
-**Just One API Key — or Your Local Subscription (Antigravity / ChatGPT Codex / Ollama) — Ready Out of the Box**
+**Just One API Key — or Your Local Subscription (Antigravity / Codex / Claude Code / Gemini CLI / Copilot CLI / Ollama) — Ready Out of the Box**
 
-A local-first, video-call style anime AI 1-on-1 tutor. Drop in your textbooks, slides, notes, and past exams to get a **source-linked course map, 16 built-in tutors (4 upgraded 720p Flow HD lip-synced anime tutors + 8 576p animated tutors + 4 Apache-2.0 layered puppets), an interactive parameterized blackboard, a dual-loop Solve Studio, an immersive Material Reader, block-based Notes, 7-track specialty drills, dual Online/Offline mode, and FSRS spaced review** right on your own computer.
+A local-first, video-call style anime AI 1-on-1 tutor. Drop in your textbooks, PPTX slides, notes, and past exams to get a **source-linked course map, AI slide preparation & no-PPT teaching deck generation, 5 verified interactive classroom mini-games, 16 built-in tutors (4 upgraded 720p Flow HD lip-synced anime tutors + 8 576p animated tutors + 4 Apache-2.0 layered puppets), an interactive parameterized blackboard, a dual-loop Solve Studio, an immersive Material Reader, block-based Notes, 7-track specialty drills, dual Online/Offline mode, and FSRS spaced review** right on your own computer.
 
 [简体中文](README.md) · [English](README.en.md) · [🚀 Live 40-Min Robotics Lesson Demo](https://johnson-durui.github.io/Companion-Space/) · [One Key or Local Sub](#one-api-key--or-local-subscription--ready-out-of-the-box) · [16 Built-In Tutors](#sixteen-built-in-tutors-4-flow-hd-720p--8-576p--4-layered-puppets) · [Study Studio (Phases 1–4)](#advanced-study-studio-deeptutor-inspired--phases-14) · [Mobile Edition](#mobile-edition-same-wi-fi-qr-connect--pwa-install) · [Quick Start](#quick-start) · [Changelog](CHANGELOG.md) · [Privacy & Data](docs/privacy-and-data.md) · [Asset Licenses](assets/avatars/LICENSES.md) · [Contributing](CONTRIBUTING.md)
 
@@ -53,7 +53,7 @@ No juggling separate keys for chat, analysis, verification, vision, speech, and 
 
 | Setup Path | All You Need | What Works Immediately |
 | :--- | :--- | :--- |
-| **Path A · Local Subscription (0 API Keys)** | An existing local **Antigravity subscription** (`agy acp`), **ChatGPT / Codex subscription** (`codex app-server`), or local **Ollama / LM Studio** | **Zero extra API keys, zero base-URL setup** — reuse your existing local login or local server for live tutoring, textbook analysis, independent verification, and photo vision. |
+| **Path A · Local Subscription & Auto-Scanner (0 API Keys)** | An existing local login for **Antigravity** (`agy`), **ChatGPT / Codex** (`codex`), **Claude Code** (`claude`), **Gemini CLI** (`gemini`), **GitHub Copilot CLI** (`copilot`), or local **Ollama / LM Studio / OpenAI-compatible server** | **Zero extra API keys, zero manual base-URL setup** — click **Scan Local AI** in the wizard to auto-detect logins & model lists, bind an independent cross-family `checker` role, and run live tutoring, slide/textbook analysis, verification, and vision immediately. |
 | **Path B · One API Key Does It All** | Just **1** LLM API key (built-in presets with a one-click free-tier filter & 3-step key guides for **BigModel GLM, SiliconFlow, DeepSeek, Alibaba DashScope, Volcano Ark, Kimi, OpenRouter, Google Gemini, OpenAI, and Anthropic Claude**) | One key automatically drives live teaching, course analysis, independent answer checking, and image recognition — plus **6 distinct built-in free Edge neural voices, so no second speech model or TTS key is needed**. |
 | **Path C · 30-Second Zero-Config Trial** | Nothing at all — just launch the app | Click **Sample Lesson (No Setup Required)** right from the welcome screen to experience the animated tutor, synchronized math board, option-specific feedback, and recap immediately. |
 
@@ -69,8 +69,23 @@ Most AI study apps are just scrolling chat windows, while browser-based 3D VRM r
 | :--- | :--- | :--- |
 | **1. Grounded Course Setup** | Drop in PDFs, PPTX, DOCX, images, or Markdown (textbooks + past exams) | A 5-step setup wizard extracts chapters & concepts with **exact page citations**, computes exam frequency & score weights, runs a quick 6-topic learner interview + placement check, and builds an **explainable study plan**. |
 | **2. Warmup & Video Connect** | Click **Start Lesson** from Today (optionally flip through ≤ 5 due warmup flashcards) | Enters a zero-scroll classroom stage (`<StageShell>`) with a vertical **9:16 27/27 pure-video tutor** (`<TutorVideoBox>`) using 180 ms dual-`<video>` crossfades and zero WebGL GPU overhead. |
-| **3. Live Synchronized Blackboard** | Listen, interrupt anytime via push-to-talk / hands-free VAD, drag plot sliders, or click any derivation line | KaTeX formulas, progressive line-by-line steps, 3-style emphasis marks, **declarative interactive parameterized function plots**, and Mermaid diagrams appear in sync with speech — complete with *"lost from this line"* re-explanation, board pagination, one-click Save to Notes, and an in-memory transcript drawer (`Shift+T`). |
+| **3. Live Synchronized Stage & Slides** | Follow AI-guided PPT slides or blackboard derivations, interrupt anytime via push-to-talk / VAD, browse slide thumbnails freely, drag plot sliders, or launch a classroom mini-game | Live **PPT slide stepping & bullet spotlighting (`<slide_step>`)**, KaTeX formulas, progressive steps, **declarative parameterized function plots**, Mermaid diagrams, and **5 deterministically graded mini-games** — complete with *"Explain this slide"*, *"lost from this line"*, one-click Save to Notes, and an in-memory transcript drawer (`Shift+T`). |
 | **4. Spaced Retention & Memory** | Complete inline checks, daily reviews, timed practice, and Solve Studio questions | Triggers **150 ms micro-reactions** (praise / clap / comfort) on grading, summarizes pre→post mastery gains on recap, schedules **FSRS review cards** & mistake drills, and updates **auditable learning memories** alongside your **projected score** grid. |
+
+---
+
+## PPT Slide Lecturing & 5 Verified Classroom Mini-Games
+
+Turn passive slides or raw textbook chapters into an interruptible, hands-on 1-on-1 classroom:
+
+- **PPTX / Slide-PDF Upload, No-PPT AI Deck Synthesis & `.pptx` Export**:
+  - **Structured Slide Ingestion**: Upload `.pptx` or slide PDFs in Course Materials, the Lesson Lobby, or live inside the classroom. Extracts nested group shapes, bullet hierarchies, tables, embedded figures, and speaker notes while rendering deterministic 16:9 `1280px` page previews locally with Pillow (zero LibreOffice / COM dependencies).
+  - **AI Slide Preparation & No-PPT Deck Generation**: Analyzes uploaded decks into per-slide teaching scripts, takeaways, misconception callouts, and `ItemVerifier`-checked questions — or, **when you have no PPT at all, synthesizes a grounded 5–12 slide teaching deck directly from your course materials and exports standard 16:9 `.pptx` files in one click**.
+  - **Live Synchronized `<SlideDeckStage>`**: The tutor advances slides and spotlights individual bullets or regions in real time via `<slide_step>` tags while speaking. Learners can freely browse thumbnails, click **Explain This Slide** or **Ask on This Slide**, toggle card vs. original-page image views, and switch seamlessly between **Slide Focus / Slide + Board / Derivation Board** modes.
+- **5 Deterministically Graded Classroom Mini-Games (Zero `eval` · Zero Answer Leakage)**:
+  - Ships five subject-agnostic mechanics — **Concept Match (`concept_match`)**, **Sequence Order (`sequence_order`)**, **Bucket Sort (`bucket_sort`)**, **Spot the Error (`spot_error`)**, and **Speed Blitz (`speed_blitz`)** — with full touch and keyboard controls (`1–9`, `A–F`, `Enter`, `Backspace`).
+  - **Verified Sources Only**: Assembles games in `< 10 ms` with zero LLM calls from verified `item_bank` items (scoped to the active KP or `(deck_id, slide_no)` with non-identity shuffling), or runs 2-pass blind `MinigameVerifier` checks when generating new candidates; reference answers never enter `public_spec`.
+  - **150 ms Embodied Feedback & Honest BKT/FSRS Loop**: Pure-Python `grade_minigame` scoring triggers instant tutor reactions, combo bursts, and WebAudio cues while recording clean first-attempt BKT mastery evidence, FSRS `review_cards`, and deterministic milestone XP.
 
 ---
 
@@ -230,7 +245,7 @@ No Python, Node.js, or terminal required:
 1. Download `Companion-Space-1.0.0-windows-x64.zip` from [**GitHub Releases**](https://github.com/Johnson-Durui/Companion-Space/releases) (an accompanying `.sha256` checksum is provided; you can also build with `scripts/build-portable.ps1` or `-ExcludeVideoClips` for a purely Apache-2.0 static-portrait build).
 2. Extract the folder anywhere and double-click **`start.bat`**. Your browser opens `http://127.0.0.1:8000/welcome`.
 3. **Zero-Key 30-Second Trial**: Click **Sample Lesson (No Setup Required)** in the top-right corner to experience the animated tutor, synchronized math board, option-specific feedback, and recap right away.
-4. **Connect in One Step**: Open the 3-step **Connect Wizard** in onboarding or **Settings → AI Services** — choose your existing **Antigravity / ChatGPT Codex local subscription** (0 API keys) or **Ollama / LM Studio**, or paste **1 API key** from any built-in preset (with one-click free-tier filtering), verify with **Test Chat**, and import your study files.
+4. **Connect in One Step**: Open the 3-step **Connect Wizard** in onboarding or **Settings → AI Services** — click **Scan Local AI** to reuse your existing **Antigravity / ChatGPT Codex / Claude Code / Gemini CLI / GitHub Copilot CLI local subscription** (0 API keys) or **Ollama / LM Studio**, or paste **1 API key** from any built-in preset (with one-click free-tier filtering), verify with **Test Chat**, and import your study files or PPT slides.
 
 ### Option 2: Run from Source (Developers / macOS / Linux)
 
@@ -306,9 +321,9 @@ Scales smoothly from an everyday ultrabook to a local GPU desktop with **zero pe
 ```mermaid
 flowchart LR
   subgraph Local["Loopback Host (127.0.0.1:8000)"]
-    UI["React 19 Study Desk & Stage\n(27/27 TutorVideoBox + Parameterized Board + Solve/Reader/Notes)"]
+    UI["React 19 Study Desk & Stage\n(27/27 TutorVideoBox + Slide Deck/Mini-Games/Parameterized Board + Solve/Reader/Notes)"]
     API["Single-Process FastAPI\n(Tree Retrieval · Verification · Live WS · Auditable Memory · FSRS)"]
-    DB[("SQLite v15 + storage/\n(space_id Isolation + Encrypted vault.json)")]
+    DB[("SQLite v16 + storage/\n(space_id Isolation + Encrypted vault.json)")]
     UI <-->|"REST + Single-Use WS Ticket"| API
     API <--> DB
   end
@@ -318,7 +333,7 @@ flowchart LR
     VoiceLocal["Offline Sherpa STT /\nLocal GPT-SoVITS"]
   end
 
-  Providers["1 API Key or Local Subscription\n(Antigravity / ChatGPT Codex / Ollama / BigModel / SiliconFlow / DeepSeek / OpenAI / Gemini / Claude)"]
+  Providers["1 API Key or Local Subscription\n(Antigravity / Codex / Claude Code / Gemini CLI / Copilot CLI / Ollama / LM Studio / BigModel / SiliconFlow / DeepSeek)"]
 
   API <-->|"Optional Loopback Bridge"| Sidecar
   API <-->|"Optional Offline Speech"| VoiceLocal
@@ -330,10 +345,10 @@ Companion-Space/
 ├── apps/web/                  # React 19 + TypeScript + Tailwind v4 web app (Desk/Focus/Stage shells, Solve, Reader, Notes, Specialties, Study Room, Parent Reports)
 ├── packages/
 │   ├── avatar-engine/         # <TutorVideoBox> 27-slot choreographer, face-tracked lip-sync compositor, puppet & 2.5D rig engines
-│   ├── board/                 # Synchronized blackboard (KaTeX, progressive steps, parameterized interactive plots, Mermaid, notes reuse)
+│   ├── board/                 # Synchronized blackboard (PPT slide cards, 5 mini-game mechanics, KaTeX, steps, parameterized plots, Mermaid, notes reuse)
 │   └── api-client/            # OpenAPI-generated typed client
 ├── services/
-│   ├── api/                   # FastAPI backend (SQLite v15, Online/Offline profiles, tree retrieval, verification, live WS, 11 specialties, memory, FSRS)
+│   ├── api/                   # FastAPI backend (SQLite v16, Local AI Scanner, PPT decks, Mini-Games, Online/Offline profiles, live WS, FSRS)
 │   └── tts/                   # Local GPU zero-shot Qwen3-TTS CUDA sidecar with 24 MiB reuse cache
 ├── libs/
 │   ├── prompts/v3/            # Prompts for teaching, analysis, verification, solve studio, memory distillation, reader & notes
