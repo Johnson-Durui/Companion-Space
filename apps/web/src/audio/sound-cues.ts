@@ -4,6 +4,8 @@ export type SoundCueName =
   | "rec_start"
   | "rec_end"
   | "correct"
+  | "combo"
+  | "fanfare"
   | "retry"
   | "lesson_end";
 
@@ -41,6 +43,17 @@ const CUE_RECIPES: Record<SoundCueName, readonly ToneStep[]> = {
   correct: [
     { freq: 784, duration: 0.09, delay: 0, type: "sine", gainScale: 0.9 },
     { freq: 1175, duration: 0.14, delay: 0.08, type: "sine", gainScale: 0.95 },
+  ],
+  combo: [
+    { freq: 880, duration: 0.06, delay: 0, type: "sine", gainScale: 0.85 },
+    { freq: 1108, duration: 0.07, delay: 0.055, type: "sine", gainScale: 0.9 },
+    { freq: 1318, duration: 0.11, delay: 0.115, type: "sine", gainScale: 0.95 },
+  ],
+  fanfare: [
+    { freq: 784, duration: 0.065, delay: 0, type: "sine", gainScale: 0.85 },
+    { freq: 988, duration: 0.065, delay: 0.06, type: "sine", gainScale: 0.9 },
+    { freq: 1175, duration: 0.07, delay: 0.12, type: "sine", gainScale: 0.95 },
+    { freq: 1568, duration: 0.11, delay: 0.18, type: "sine", gainScale: 1 },
   ],
   retry: [
     { freq: 660, duration: 0.09, delay: 0, type: "triangle", gainScale: 0.6 },
