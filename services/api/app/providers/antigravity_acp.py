@@ -170,8 +170,14 @@ class _ACPProcessClient:
             if self.is_alive():
                 return
             await self._reset_process()
+            child_env = {
+                **os.environ,
+                "PYTHONUTF8": "1",
+                "PYTHONIOENCODING": "utf-8",
+            }
             kwargs: dict[str, Any] = {
                 "cwd": str(self.cwd),
+                "env": child_env,
                 "stdin": asyncio.subprocess.PIPE,
                 "stdout": asyncio.subprocess.PIPE,
                 "stderr": asyncio.subprocess.PIPE,
@@ -681,18 +687,19 @@ class AntigravityACPProvider(LLMProvider):
                     await get_task
                 except (asyncio.CancelledError, Exception):
                     pass
-            if prompt_task is not None and not prompt_task.done():
-                if session_id is not None:
-                    try:
-                        await asyncio.shield(
-                            asyncio.wait_for(
-                                client.notify("session/cancel", {"sessionId": session_id}),
-                                timeout=2.0,
+            if prompt_task is not None:
+                if not prompt_task.done():
+                    if session_id is not None:
+                        try:
+                            await asyncio.shield(
+                                asyncio.wait_for(
+                                    client.notify("session/cancel", {"sessionId": session_id}),
+                                    timeout=2.0,
+                                )
                             )
-                        )
-                    except (asyncio.CancelledError, Exception):
-                        pass
-                prompt_task.cancel()
+                        except (asyncio.CancelledError, Exception):
+                            pass
+                    prompt_task.cancel()
                 try:
                     await prompt_task
                 except (asyncio.CancelledError, Exception):

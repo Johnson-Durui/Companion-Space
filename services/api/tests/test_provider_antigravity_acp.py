@@ -334,6 +334,7 @@ def test_acp_auto_denies_permission_requests_and_cancels_on_abort(tmp_path: Path
 
 def test_acp_error_mapping_and_binary_resolution(tmp_path: Path, monkeypatch) -> None:
     harness = _write_harness(tmp_path)
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
 
     async def run_with_mode(mode: str):
         monkeypatch.setenv("ACP_TEST_MODE", mode)
