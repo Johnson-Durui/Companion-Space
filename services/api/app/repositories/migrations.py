@@ -4,7 +4,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 
-CURRENT_SCHEMA_VERSION = 15
+CURRENT_SCHEMA_VERSION = 16
 
 
 @dataclass(frozen=True)
@@ -824,6 +824,65 @@ def migrate_v14_to_v15(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA user_version = 15")
 
 
+def migrate_v15_to_v16(conn: sqlite3.Connection) -> None:
+    _execute(conn, (
+        """CREATE TABLE slide_decks (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            material_id TEXT REFERENCES materials(id) ON DELETE SET NULL,
+            origin TEXT NOT NULL CHECK(origin IN ('uploaded', 'generated')),
+            title TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK(status IN ('pending', 'analyzing', 'ready', 'failed')),
+            slide_count INTEGER NOT NULL DEFAULT 0,
+            kp_ids_json TEXT NOT NULL DEFAULT '[]',
+            summary_json TEXT NOT NULL DEFAULT '{}',
+            error TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX idx_slide_decks_space ON slide_decks(space_id, updated_at)",
+        "CREATE INDEX idx_slide_decks_material ON slide_decks(space_id, material_id)",
+        """CREATE TABLE slide_deck_pages (
+            deck_id TEXT NOT NULL REFERENCES slide_decks(id) ON DELETE CASCADE,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            slide_no INTEGER NOT NULL CHECK(slide_no >= 1),
+            title TEXT NOT NULL DEFAULT '',
+            layout_kind TEXT NOT NULL DEFAULT 'bullets',
+            slide_spec_json TEXT NOT NULL DEFAULT '{}',
+            speaker_notes TEXT NOT NULL DEFAULT '',
+            ai_script_json TEXT NOT NULL DEFAULT '{}',
+            kp_ids_json TEXT NOT NULL DEFAULT '[]',
+            check_item_ids_json TEXT NOT NULL DEFAULT '[]',
+            source_ref_json TEXT NOT NULL DEFAULT '{}',
+            PRIMARY KEY(deck_id, slide_no)
+        )""",
+        "CREATE INDEX idx_slide_deck_pages_space ON slide_deck_pages(space_id, deck_id, slide_no)",
+        """CREATE TABLE minigame_sessions (
+            id TEXT PRIMARY KEY,
+            space_id TEXT NOT NULL REFERENCES study_spaces(id) ON DELETE CASCADE,
+            lesson_id TEXT REFERENCES lessons(id) ON DELETE SET NULL,
+            kp_id TEXT NOT NULL REFERENCES knowledge_points(id) ON DELETE CASCADE,
+            deck_id TEXT,
+            slide_no INTEGER,
+            mechanic TEXT NOT NULL,
+            verify_status TEXT NOT NULL CHECK(verify_status IN ('verified','unverified')),
+            public_spec_json TEXT NOT NULL,
+            private_ref_json TEXT NOT NULL,
+            state_json TEXT NOT NULL DEFAULT '{}',
+            status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed','abandoned')),
+            score INTEGER NOT NULL DEFAULT 0,
+            max_score INTEGER NOT NULL DEFAULT 100,
+            combo_max INTEGER NOT NULL DEFAULT 0,
+            verdict TEXT,
+            created_at TEXT NOT NULL,
+            completed_at TEXT
+        )""",
+        "CREATE INDEX idx_minigame_sessions_space_lesson ON minigame_sessions(space_id, lesson_id, created_at)",
+    ))
+    conn.execute("PRAGMA user_version = 16")
+
+
 MIGRATIONS = (
     Migration(1, 2, migrate_v1_to_v2),
     Migration(2, 3, migrate_v2_to_v3),
@@ -839,6 +898,7 @@ MIGRATIONS = (
     Migration(12, 13, migrate_v12_to_v13),
     Migration(13, 14, migrate_v13_to_v14),
     Migration(14, 15, migrate_v14_to_v15),
+    Migration(15, 16, migrate_v15_to_v16),
 )
 
 

@@ -1,4 +1,6 @@
+import { parseMinigameSpec } from "./minigame-validation";
 import type { Block } from "./types";
+import { parseSlideSpec } from "./validation";
 
 export function boardMarkdown(blocks: readonly Block[]): string {
   const fence = (content: string, language = "") => {
@@ -7,6 +9,25 @@ export function boardMarkdown(blocks: readonly Block[]): string {
     return `${ticks}${language}\n${content.trimEnd()}\n${ticks}`;
   };
   return blocks.map(({ type, content, title }) => {
+    if (type === "minigame") {
+      const mg = parseMinigameSpec(content);
+      if (mg) {
+        return [`### [Interactive] ${mg.title}`, mg.prompt].filter(Boolean).join("\n\n");
+      }
+    }
+    if (type === "slide") {
+      const spec = parseSlideSpec(content);
+      if (spec) {
+        const lines = [`### [${spec.slide_no}/${spec.total_slides}] ${spec.title}`];
+        if (spec.subtitle) lines.push(`_${spec.subtitle}_`);
+        for (const bullet of spec.bullets) {
+          lines.push(`${"  ".repeat(bullet.level)}- ${bullet.text}`);
+        }
+        for (const tbl of spec.tables) lines.push(tbl);
+        for (const tk of spec.takeaways) lines.push(`> **Key**: ${tk}`);
+        return lines.join("\n\n");
+      }
+    }
     const before = title ? `### ${title}\n\n` : "";
     if (["code", "plot", "image", "diagram"].includes(type)) {
       const language = type === "diagram" ? "mermaid" : ["plot", "image"].includes(type) ? "json" : "";

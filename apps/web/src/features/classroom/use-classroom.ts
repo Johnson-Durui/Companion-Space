@@ -309,6 +309,7 @@ export function useClassroom(
           setClassroom((state) => advanceClassroom(state, event));
           return;
         case "point":
+        case "slide_step":
           pendingBoardFocus = { gen: event.gen, explicit: true };
           if (audioSpeakingNow || speakingHoldNow) {
             emitCue(
@@ -647,6 +648,10 @@ export function useClassroom(
       lastInterruptedGen = -1;
       output.stop();
       output.resetGeneration(lesson.gen);
+      const lessonWithDeck = lesson as Room & {
+        deck_id?: string | null;
+        slide_no?: number | null;
+      };
       const restored = restoreClassroom(events, after, true);
       setClassroom({
         ...restored,
@@ -654,6 +659,14 @@ export function useClassroom(
         segIdx: lesson.progress?.seg_idx ?? restored.segIdx,
         kpCursor: lesson.progress?.kp_cursor ?? restored.kpCursor,
         lastStyle: restored.lastStyle ?? lesson.style_id ?? undefined,
+        deckId:
+          lessonWithDeck.deck_id !== undefined
+            ? (lessonWithDeck.deck_id ?? undefined)
+            : restored.deckId,
+        slideNo:
+          typeof lessonWithDeck.slide_no === "number" && lessonWithDeck.slide_no >= 1
+            ? lessonWithDeck.slide_no
+            : restored.slideNo,
       });
       timeline = new Timeline(after, execute, () => {
         setError(copy.actionError);
@@ -757,6 +770,7 @@ export function useClassroom(
         event.type === "mark" ||
         event.type === "board_param" ||
         event.type === "point" ||
+        event.type === "slide_step" ||
         event.type === "cue"
       ) {
         const pending = previewVisuals.get(event.gen);
@@ -810,11 +824,13 @@ export function useClassroom(
         return;
       }
       switch (event.type) {
+        case "minigame.result":
+          return;
         case "judge.preview": {
           if (cancelled.has(event.gen)) return;
           const verdict = typeof event.data.verdict === "string" ? event.data.verdict : "";
           if (verdict) {
-            if (askSeqRef.current !== undefined) {
+            if (!event.data.game_id && askSeqRef.current !== undefined) {
               setPreviewVerdict({ askSeq: askSeqRef.current, verdict });
             }
             onJudgePreviewRef.current?.(verdict, event.gen);
@@ -829,6 +845,7 @@ export function useClassroom(
             type !== "mark" &&
             type !== "board_param" &&
             type !== "point" &&
+            type !== "slide_step" &&
             type !== "cue"
           ) {
             return;

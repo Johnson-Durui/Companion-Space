@@ -5,11 +5,13 @@ from app.api.routes.analysis_g2 import router as analysis_g2_router
 from app.api.routes.avatar_drivers import router as avatar_drivers_router
 from app.api.routes.compete import router as compete_router
 from app.api.routes.courses import router as course_router
+from app.api.routes.decks import router as decks_router
 from app.api.routes.diagnostics import router as diagnostics_router
 from app.api.routes.history import router as history_router
 from app.api.routes.learner import router as learner_router
 from app.api.routes.lessons import router as lessons_router
 from app.api.routes.memory import router as memory_router
+from app.api.routes.minigames import router as minigames_router
 from app.api.routes.mobile_access import router as mobile_access_router
 from app.api.routes.notes import router as notes_router
 from app.api.routes.review import router as review_router
@@ -36,10 +38,12 @@ router.include_router(avatar_drivers_router)
 router.include_router(diagnostics_router)
 router.include_router(tracks_router)
 router.include_router(course_router)
+router.include_router(decks_router)
 router.include_router(analysis_g2_router)
 router.include_router(history_router)
 router.include_router(learner_router)
 router.include_router(lessons_router)
+router.include_router(minigames_router)
 router.include_router(review_router)
 router.include_router(practice_router)
 router.include_router(progress_router)

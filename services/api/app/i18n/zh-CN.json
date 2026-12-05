@@ -20,5 +20,17 @@
   "ics_event_summary": "{course} · 老师上课提醒",
   "ics_event_description": "与 {tutor} 进行 {minutes} 分钟一对一学习",
   "analysis_source_title": "第 {page} 页原文 {source_key}",
-  "analysis_source_excerpt": "原文摘录：\n{quote}"
+  "analysis_source_excerpt": "原文摘录：\n{quote}",
+  "deck_default_unit": "课件核心单元",
+  "deck_untitled": "未命名教学课件",
+  "deck_summary_goal": "掌握本节课件的核心要点与易错边界",
+  "minigame_blitz_title": "快问快答闯关",
+  "minigame_blitz_prompt": "在规定时间内选出每一题的正确答案。",
+  "minigame_match_title": "概念配对闯关",
+  "minigame_match_prompt": "将左侧词条与右侧对应的定义或结论一一配对。",
+  "minigame_ack_hint": "看清高亮提示的位置，咱们顺着条件再试一步！",
+  "minigame_ack_celebrate": "全连全对通关！反应超稳！",
+  "minigame_ack_praise": "闯关成功，掌握得很扎实！",
+  "minigame_ack_partial": "已经对了一大半，再核对一下细节！",
+  "minigame_ack_retry": "没关系，看清提示咱们再来一局！"
 }

@@ -54,6 +54,56 @@ export function applyVisibleBoardEvent(blocks: readonly Block[], event: BoardEve
         }
       : block);
   }
+  if (event.type === "slide_step") {
+    const slideNo = typeof data.slide === "number" ? data.slide : Number(data.slide);
+    if (!Number.isInteger(slideNo) || slideNo < 1) return blocks;
+    const bullet = typeof data.bullet === "number" && Number.isInteger(data.bullet) && data.bullet >= 1
+      ? data.bullet
+      : undefined;
+    const rawBbox = Array.isArray(data.bbox) && data.bbox.length === 4 ? data.bbox.map(Number) : undefined;
+    const bbox = rawBbox && rawBbox.every((v) => Number.isFinite(v)) ? rawBbox : undefined;
+    const requestedTarget = typeof data.target === "string" && data.target ? target(data.target).blockId : "";
+    let targetBlockId = requestedTarget;
+    if (!targetBlockId || !blocks.some((b) => b.id === targetBlockId && b.type === "slide")) {
+      for (let i = blocks.length - 1; i >= 0; i -= 1) {
+        if (blocks[i]!.type === "slide") {
+          targetBlockId = blocks[i]!.id;
+          break;
+        }
+      }
+    }
+    if (!targetBlockId) return blocks;
+    return blocks.map((block) => {
+      if (block.id !== targetBlockId) {
+        if (block.point !== undefined || block.pointLine !== undefined) {
+          return { ...block, point: undefined, pointLine: undefined, pointSeq: undefined };
+        }
+        return block;
+      }
+      let nextContent = block.content;
+      try {
+        const parsed = JSON.parse(block.content) as Record<string, unknown>;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          parsed.slide_no = slideNo;
+          if (bullet !== undefined) parsed.active_bullet = bullet;
+          else delete parsed.active_bullet;
+          if (bbox !== undefined) parsed.spotlight_bbox = bbox;
+          else delete parsed.spotlight_bbox;
+          nextContent = JSON.stringify(parsed);
+        }
+      } catch {
+        // Keep existing content when unparseable
+      }
+      return {
+        ...block,
+        content: nextContent,
+        point: event.seq ?? `${targetBlockId}.${bullet ?? 1}`,
+        pointLine: bullet,
+        pointSeq: event.seq,
+        ...(event.seq !== undefined ? { updatedSeq: event.seq } : {}),
+      };
+    });
+  }
   if (event.type !== "board") return blocks;
   if (data.op === "clear") return [];
   const content = typeof data.content === "string" ? data.content : "";
@@ -73,6 +123,7 @@ export function applyVisibleBoardEvent(blocks: readonly Block[], event: BoardEve
   return blocks.map((block) => block.id !== data.target ? block : {
     ...block,
     content: data.op === "append" ? `${block.content}\n${content}` : content,
+    ...(typeof data.title === "string" ? { title: data.title } : {}),
     ...(event.seq !== undefined ? { updatedSeq: event.seq } : {}),
   });
 }

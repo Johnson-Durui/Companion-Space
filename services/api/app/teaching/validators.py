@@ -18,8 +18,11 @@ _WORD_EDGES = r"(?<![a-z0-9_]){}(?![a-z0-9_])"
 _BLOCK_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 _PARAM_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,15}")
 _BLOCK_TYPES = {
-    "title", "text", "math", "list", "table", "code", "callout", "steps", "diagram", "plot", "image",
+    "title", "text", "math", "list", "table", "code", "callout", "steps", "diagram", "plot", "image", "slide", "minigame",
 }
+_MINIGAME_MECHANICS = frozenset({
+    "concept_match", "sequence_order", "bucket_sort", "spot_error", "speed_blitz",
+})
 
 
 def _normalize(value: object) -> str:
@@ -97,7 +100,51 @@ def answer_leaks(text: str, forbidden: dict, *, visible_text: str = "") -> bool:
 def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
     """Validate against and advance a copy of the visible board for this generation."""
     data = event.data
-    if event.type not in {"board", "mark", "point", "board_param"}:
+    if event.type not in {"board", "mark", "point", "board_param", "slide_step"}:
+        return True
+    if event.type == "slide_step":
+        if data.get("_invalid"):
+            return False
+        slide_no = data.get("slide")
+        if type(slide_no) is not int or not (1 <= slide_no <= 500):
+            return False
+        bullet = data.get("bullet")
+        if bullet is not None and (type(bullet) is not int or not (1 <= bullet <= 20)):
+            return False
+        bbox = data.get("bbox")
+        if bbox is not None:
+            if (
+                not isinstance(bbox, list)
+                or len(bbox) != 4
+                or not all(type(v) in (int, float) and math.isfinite(v) for v in bbox)
+                or not (0.0 <= bbox[0] < bbox[2] <= 1.0 and 0.0 <= bbox[1] < bbox[3] <= 1.0)
+            ):
+                return False
+        target_id = data.get("target")
+        slide_block = (
+            blocks.get(target_id)
+            if isinstance(target_id, str) and target_id in blocks
+            else next(
+                (blk for blk in reversed(list(blocks.values())) if blk.get("type") == "slide"),
+                None,
+            )
+        )
+        if slide_block is not None and slide_block.get("type") == "slide":
+            try:
+                spec = json.loads(slide_block.get("content", "{}"))
+            except (TypeError, ValueError):
+                spec = {}
+            if isinstance(spec, dict):
+                spec["slide_no"] = slide_no
+                if bullet is not None:
+                    spec["active_bullet"] = bullet
+                else:
+                    spec.pop("active_bullet", None)
+                if bbox is not None:
+                    spec["spotlight_bbox"] = bbox
+                else:
+                    spec.pop("spotlight_bbox", None)
+                slide_block["content"] = json.dumps(spec, ensure_ascii=False)
         return True
     if event.type == "board_param":
         target = data.get("target")
@@ -149,13 +196,25 @@ def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
             block_id, kind = data["id"], data["type"]
             if not _BLOCK_ID.fullmatch(block_id) or block_id in blocks or kind not in _BLOCK_TYPES:
                 return False
-            if kind in {"plot", "image"}:
+            if kind in {"plot", "image", "slide", "minigame"}:
                 try:
                     spec = json.loads(data["content"])
                 except ValueError:
                     return False
                 if not isinstance(spec, dict):
                     return False
+                if kind == "slide":
+                    s_no = spec.get("slide_no")
+                    if type(s_no) is not int or s_no < 1 or not isinstance(spec.get("title"), str):
+                        return False
+                if kind == "minigame":
+                    if (
+                        spec.get("mechanic") not in _MINIGAME_MECHANICS
+                        or not isinstance(spec.get("prompt"), str)
+                        or not spec["prompt"].strip()
+                        or any(k in spec for k in ("reference", "private_ref", "answers"))
+                    ):
+                        return False
             blocks[block_id] = dict(data)
             return True
         target = data.get("target")
@@ -173,4 +232,16 @@ def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
         return False
     if not line:
         return "." not in data.get("target", "")
-    return line.isascii() and line.isdecimal() and len(line) < 8 and 1 <= int(line) <= len(block["content"].splitlines())
+    if not (line.isascii() and line.isdecimal() and len(line) < 8):
+        return False
+    line_num = int(line)
+    if block.get("type") == "slide":
+        try:
+            spec = json.loads(block.get("content", "{}"))
+            bullet_count = len(spec.get("bullets") or ()) if isinstance(spec, dict) else 0
+        except (TypeError, ValueError):
+            bullet_count = 0
+        return 1 <= line_num <= max(1, bullet_count)
+    if block.get("type") == "minigame":
+        return 1 <= line_num <= 16
+    return 1 <= line_num <= len(block["content"].splitlines())

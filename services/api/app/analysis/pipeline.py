@@ -9,7 +9,13 @@ from pathlib import Path
 import numpy as np
 
 from app.analysis.course_data import CourseData
-from app.analysis.documents import DocumentBookmark, DocumentParser, ParsedPage
+from app.analysis.documents import (
+    DocumentBookmark,
+    DocumentParser,
+    ParsedPage,
+    extract_slides_from_pages,
+    parsed_slide_to_dict,
+)
 from app.analysis.indexing import INDEX_LAYOUT_VERSION, chunk_document
 from app.analysis.structure import build_sections, heading_entries, infer_headings
 from app.llm.gateway import LLMGateway, usage_observer
@@ -111,6 +117,7 @@ class AnalysisPipeline:
                 await asyncio.gather(*tasks, return_exceptions=True)
                 raise
             bookmarks = [asdict(bookmark) for bookmark in doc.bookmarks]
+            raw_slides = [parsed_slide_to_dict(slide) for slide in doc.slides] if doc.slides else None
         except (OSError, ValueError, RuntimeError) as error:
             if isinstance(error, ProviderError):
                 await asyncio.to_thread(
@@ -128,10 +135,28 @@ class AnalysisPipeline:
             }
             for page in pages
         ]
+        if raw_slides is not None:
+            by_no = {entry["page_no"]: entry for entry in serialized}
+            for slide_entry in raw_slides:
+                matched_page = by_no.get(slide_entry["slide_no"])
+                if matched_page and matched_page.get("source") == "vision" and not slide_entry.get("bullets"):
+                    derived = extract_slides_from_pages([matched_page])
+                    if derived:
+                        slide_entry["title"] = derived[0]["title"]
+                        slide_entry["bullets"] = derived[0]["bullets"]
+                slide_entry.pop("preview_image_path", None)
+                slide_entry["has_page_image"] = bool(matched_page and matched_page.get("image_path"))
+        elif material.get("role") == "slides":
+            raw_slides = extract_slides_from_pages(serialized)
         await asyncio.to_thread(
             self.data.save_pages, material, serialized, bookmarks,
             error=_SCAN_NOTICE if any(page.quality == 0 for page in pages) else None,
+            slides_meta=raw_slides,
         )
+        if raw_slides:
+            from app.teaching.slide_decks import sync_material_slide_deck
+
+            await asyncio.to_thread(sync_material_slide_deck, self.data, material, raw_slides)
 
     async def _transcribe(self, page: ParsedPage) -> ParsedPage:
         if page.quality or page.image_path is None:

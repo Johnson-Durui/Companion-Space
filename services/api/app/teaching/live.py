@@ -22,8 +22,9 @@ from app.supervision.focus import (
     resolve_course_experience,
 )
 from app.supervision.reports import get_parent_settings
-from app.teaching.director import VALID_STYLES
+from app.teaching.director import VALID_MINIGAME_MECHANICS, VALID_STYLES
 from app.teaching.lsp_parser import CANONICAL_CUE_GESTURES, LspEvent, normalize_cue_data, normalize_emotion
+from app.teaching.minigames import MinigameEngine, MinigameSubmitRequest
 from app.teaching.realizer import Realizer
 from app.teaching.runtime import LessonRuntime, PreparedBeat
 from app.teaching.timers import FocusTimerTracker, lesson_time_limit_ms, silence_delay_ms
@@ -36,7 +37,7 @@ if TYPE_CHECKING:
     from app.api.deps import ServiceContainer
 
 logger = logging.getLogger(__name__)
-_QUICK = {"confused", "example", "hint", "show_answer", "repeat", "skip", "slower", "faster", "break", "continue"}
+_QUICK = {"confused", "example", "hint", "show_answer", "repeat", "skip", "slower", "faster", "break", "continue", "minigame"}
 _MAX_AWAY_MS = 86_400_000
 _AVATAR_ACTIONS = frozenset({
     "greet",
@@ -121,6 +122,9 @@ def _with_avatar_action(payload: dict, data: dict) -> dict:
     selected = _normalize_selected_target(data.get("selected_target"))
     if selected is not None:
         enriched["selected_target"] = selected
+    raw_slide = data.get("slide_no")
+    if type(raw_slide) is int and 1 <= raw_slide <= 500:
+        enriched["slide_no"] = raw_slide
     return enriched
 
 
@@ -264,8 +268,19 @@ def _student_event(command: str, data: dict) -> dict:
         case "student.quick":
             action = data.get("kind")
             if isinstance(action, str) and (
-                action in _QUICK or action.removeprefix("style:") in VALID_STYLES and action.startswith("style:")
+                action in _QUICK
+                or action.removeprefix("style:") in VALID_STYLES and action.startswith("style:")
                 or action.startswith("locate:") and 0 < len(action.removeprefix("locate:")) <= 128
+                or (
+                    action.startswith("slide_explain:")
+                    and action.removeprefix("slide_explain:").isascii()
+                    and action.removeprefix("slide_explain:").isdecimal()
+                    and 1 <= int(action.removeprefix("slide_explain:")) <= 500
+                )
+                or (
+                    action.startswith("minigame:")
+                    and action.removeprefix("minigame:") in VALID_MINIGAME_MECHANICS
+                )
             ):
                 return _with_avatar_action({"type": "quick_action", "kind": action}, data)
         case "lesson.control":
@@ -1003,6 +1018,58 @@ class LiveLesson:
                     if kind == "student.activity":
                         if self.next_event == "silence" and self.deadline is not None:
                             await self._waiting_for_student()
+                        continue
+                    if kind == "student.minigame_submit":
+                        game_id = data.get("game_id")
+                        submission = data.get("submission")
+                        round_index = data.get("round_index")
+                        if (
+                            not isinstance(game_id, str)
+                            or not (0 < len(game_id) <= 128)
+                            or not isinstance(submission, dict)
+                            or (round_index is not None and type(round_index) is not int)
+                        ):
+                            await self._send("error", {"code": "invalid_minigame_submission", "recoverable": True})
+                            continue
+                        try:
+                            req = MinigameSubmitRequest(
+                                submission=submission,
+                                round_index=round_index,
+                                hint_request=data.get("hint_request") is True,
+                                dont_know=data.get("dont_know") is True,
+                                finalize=data.get("finalize") is True,
+                            )
+                            mg_engine = MinigameEngine(self.repository, self.container.gateway)
+                            result = await asyncio.to_thread(
+                                mg_engine.submit,
+                                game_id,
+                                req,
+                                expected_space_id=self.space_id,
+                                expected_lesson_id=self.id,
+                            )
+                        except CodedValueError as exc:
+                            await self._send("error", {"code": exc.code, "recoverable": True})
+                            continue
+                        await self._send("minigame.result", result.model_dump(mode="json"))
+                        await self._send(
+                            "judge.preview",
+                            {
+                                "verdict": result.verdict,
+                                "game_id": game_id,
+                                "avatar_oneshot": result.avatar_oneshot,
+                                "streak": result.streak,
+                                "score": result.score,
+                                "xp_awarded": result.xp_awarded,
+                            },
+                        )
+                        if (
+                            result.status == "completed"
+                            and work is None
+                            and ((self.lesson.get("state") or {}).get("active_ask") or {}).get("purpose") == "minigame"
+                        ):
+                            work = asyncio.create_task(
+                                self._step({"type": "ask_reply", "purpose": "minigame", "value": result.verdict}),
+                            )
                         continue
                     if kind == "student.plot_parameter":
                         if work is not None:

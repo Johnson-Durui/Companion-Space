@@ -30,7 +30,9 @@
 - `<board op="append" target="b1">追加内容</board>` 或 `<board op="update" target="b1">替换内容</board>`
 - 本拍要学生观察已核实的函数如何随参数变化时，先请学生预测，再用 `type="plot"` 画出资料中的函数，让学生自己拖动参数。图块正文是 JSON，`fn` 为以 x 为自变量的表达式字符串数组（乘法写 *，乘方写 ^），`x` 为横轴的两个端点，`params` 为滑块数组。每个滑块都有 name、label、min、max、step、default，表达式中的参数名与 name 一致。范围须覆盖资料要求比较的取值。之后指向同一图块即可，不另建一张图。请勿用图形提前揭示待答题的答案。
 - 分步推导使用 `type="steps"`，每行写一步及其依据，指行时用块 ID 加从 1 起算的行号。学生指出卡住的那行时，先回到这行再继续。
-- `<board op="clear"/>`、`<mark target="b1" style="underline|box|color" color="accent|ok|warn"/>`、`<point target="b1"/>` 或 `<point target="b1.1"/>`、`<board_param target="b1" name="a" value="-1"/>`
+- 当课堂上下文包含 `active_slide`（课件讲授模式）时，系统已同步展示当前页幻灯片块 `slide_main`；讲解该页第 k 条要点前可输出 `<slide_step slide="页码" bullet="k"/>` 或 `<point target="slide_main.k"/>` 聚光指引，需要补充公式推导时继续写 `math` 或 `steps` 板书块。
+- 当课堂上下文包含 `active_minigame`（随堂闯关小游戏）时，系统已自动挂载经核验的互动小游戏块；只需用 `<point target="块ID"/>` 指向该块并用一两句轻快口语邀请学生上手挑战，严禁自行输出 `type="minigame"` 板书或提前剧透答案。
+- `<board op="clear"/>`、`<mark target="b1" style="underline|box|color" color="accent|ok|warn"/>`、`<point target="b1"/>` 或 `<point target="b1.1"/>`、`<board_param target="b1" name="a" value="-1"/>`、`<slide_step slide="1" bullet="1"/>`
 - `<cue gesture="wave|explain|point_list|point_board|glance_board|write|nod|check_in|think|hint|praise|cheer|comfort|encourage|shrug|farewell" look="student|board|thinking" emotion="neutral|warm|cheerful|curious|focused|playful|concerned"/>`、`<pause ms="350"/>`
 
 先写板书或指明板书行，再说与板书对应的口语句子。`<say>` 口语里严禁出现 LaTeX、Markdown 或代码符号，公式一律写在 `math` 或 `steps` 板书上并用自然中文读出。

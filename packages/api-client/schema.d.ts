@@ -585,6 +585,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/courses/{course_id}/decks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Course Decks */
+        get: operations["list_course_decks_api_v2_courses__course_id__decks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/decks/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Course Deck */
+        post: operations["generate_course_deck_api_v2_courses__course_id__decks_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/decks/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Course Deck */
+        post: operations["upload_course_deck_api_v2_courses__course_id__decks_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/decks/{deck_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Course Deck */
+        get: operations["get_course_deck_api_v2_courses__course_id__decks__deck_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Course Deck */
+        delete: operations["delete_course_deck_api_v2_courses__course_id__decks__deck_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/decks/{deck_id}/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Analyze Course Deck */
+        post: operations["analyze_course_deck_api_v2_courses__course_id__decks__deck_id__analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/decks/{deck_id}/export.pptx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Course Deck Pptx */
+        get: operations["export_course_deck_pptx_api_v2_courses__course_id__decks__deck_id__export_pptx_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/decks/{deck_id}/lesson": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Course Deck Lesson */
+        post: operations["open_course_deck_lesson_api_v2_courses__course_id__decks__deck_id__lesson_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/courses/{course_id}/enrollment": {
         parameters: {
             query?: never;
@@ -995,6 +1115,23 @@ export interface paths {
         head?: never;
         /** Patch Course Memory */
         patch: operations["patch_course_memory_api_v2_courses__course_id__memories__memory_id__patch"];
+        trace?: never;
+    };
+    "/api/v2/courses/{course_id}/minigames/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Launch Course Minigame */
+        post: operations["launch_course_minigame_api_v2_courses__course_id__minigames_launch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v2/courses/{course_id}/mistakes": {
@@ -2187,6 +2324,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/lessons/{lesson_id}/deck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach Deck To Live Lesson */
+        post: operations["attach_deck_to_live_lesson_api_v2_lessons__lesson_id__deck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/lessons/{lesson_id}/events": {
         parameters: {
             query?: never;
@@ -2215,6 +2369,40 @@ export interface paths {
         get: operations["read_lesson_feedback_card_api_v2_lessons__lesson_id__feedback_card_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/lessons/{lesson_id}/minigames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Lesson Minigames Route */
+        get: operations["list_lesson_minigames_route_api_v2_lessons__lesson_id__minigames_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/lessons/{lesson_id}/minigames/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Launch Lesson Minigame */
+        post: operations["launch_lesson_minigame_api_v2_lessons__lesson_id__minigames_launch_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2300,6 +2488,40 @@ export interface paths {
         get: operations["page_image_api_v2_materials__material_id__pages__number__image_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/minigames/{game_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Minigame */
+        get: operations["get_minigame_api_v2_minigames__game_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/minigames/{game_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Minigame */
+        post: operations["submit_minigame_api_v2_minigames__game_id__submit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2632,6 +2854,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/providers/local-cli-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Local Cli Paths */
+        get: operations["get_local_cli_paths_api_v2_providers_local_cli_paths_get"];
+        /** Put Local Cli Paths */
+        put: operations["put_local_cli_paths_api_v2_providers_local_cli_paths_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/providers/local-quick-connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quick Connect Local */
+        post: operations["quick_connect_local_api_v2_providers_local_quick_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/providers/local-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scan Local Environment */
+        get: operations["scan_local_environment_api_v2_providers_local_scan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/providers/presets": {
         parameters: {
             query?: never;
@@ -2643,6 +2917,23 @@ export interface paths {
         get: operations["get_presets_api_v2_providers_presets_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/providers/probe-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Probe Unsaved Models */
+        post: operations["probe_unsaved_models_api_v2_providers_probe_models_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3614,6 +3905,14 @@ export interface components {
             /** Requires Confirmation */
             requires_confirmation: boolean;
         };
+        /** AnalyzeDeckRequest */
+        AnalyzeDeckRequest: {
+            /**
+             * Background
+             * @default false
+             */
+            background: boolean;
+        };
         /** AnswerRequest */
         AnswerRequest: {
             /** Answer */
@@ -3645,6 +3944,16 @@ export interface components {
         };
         /** @enum {string} */
         Approach: "example" | "intuition" | "visual" | "formal" | "analogy" | "contrast";
+        /** AttachLessonDeckRequest */
+        AttachLessonDeckRequest: {
+            /** Deck Id */
+            deck_id?: string | null;
+            /**
+             * Slide No
+             * @default 1
+             */
+            slide_no: number;
+        };
         /** AvatarDriverSettings */
         AvatarDriverSettings: {
             cloud_live?: components["schemas"]["CloudLiveSettings"];
@@ -4041,10 +4350,19 @@ export interface components {
             base_url?: string | null;
             /** Label */
             label?: string | null;
+            /**
+             * Overwrite Roles
+             * @default false
+             */
+            overwrite_roles: boolean;
             /** Preset Id */
             preset_id?: string | null;
             /** Provider */
             provider?: string | null;
+            /** Role Models */
+            role_models?: {
+                [key: string]: string;
+            } | null;
         };
         /** ConnectionPatch */
         ConnectionPatch: {
@@ -4890,6 +5208,20 @@ export interface components {
             /** Source Id */
             source_id: string;
         };
+        /** GenerateDeckRequest */
+        GenerateDeckRequest: {
+            /** Kp Ids */
+            kp_ids?: string[] | null;
+            /** Plan Item Id */
+            plan_item_id?: string | null;
+            /**
+             * Target Slides
+             * @default 8
+             */
+            target_slides: number;
+            /** Title */
+            title?: string | null;
+        };
         /** GhostReplay */
         GhostReplay: {
             /** Correct Count */
@@ -5210,7 +5542,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "parse" | "structure" | "index" | "kp_extract" | "kp_reduce" | "exam_extract" | "item_verify" | "exam_stats" | "diag_pool" | "brief" | "lesson_prepare" | "more_items" | "recap" | "replan";
+            kind: "parse" | "structure" | "index" | "kp_extract" | "kp_reduce" | "exam_extract" | "item_verify" | "exam_stats" | "diag_pool" | "brief" | "lesson_prepare" | "more_items" | "recap" | "replan" | "deck_analyze" | "deck_generate";
             /** Material Id */
             material_id: string | null;
             /** Payload */
@@ -5625,10 +5957,32 @@ export interface components {
              */
             updated_at: string;
         };
+        /** LessonMinigameLaunchRequest */
+        LessonMinigameLaunchRequest: {
+            /** Deck Id */
+            deck_id?: string | null;
+            /**
+             * Emit To Board
+             * @default true
+             */
+            emit_to_board: boolean;
+            /** Kp Id */
+            kp_id?: string | null;
+            /**
+             * Mechanic
+             * @default auto
+             * @enum {string}
+             */
+            mechanic: "auto" | "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz";
+            /** Slide No */
+            slide_no?: number | null;
+        };
         /** LessonPrepareStatus */
         LessonPrepareStatus: {
             /** Course Id */
             course_id?: string | null;
+            /** Deck Id */
+            deck_id?: string | null;
             /** Error Code */
             error_code?: string | null;
             /** Est Minutes */
@@ -5695,6 +6049,8 @@ export interface components {
             active_ms: number;
             /** Course Id */
             course_id: string;
+            /** Deck Id */
+            deck_id?: string | null;
             /** Est Minutes */
             est_minutes?: number | null;
             /** Gen */
@@ -5712,6 +6068,8 @@ export interface components {
             } | null;
             /** Seq */
             seq: number;
+            /** Slide No */
+            slide_no?: number | null;
             /**
              * Status
              * @enum {string}
@@ -5798,6 +6156,147 @@ export interface components {
             expires_at: string;
             /** Ticket */
             ticket: string;
+        };
+        /** LocalCliDiagnostic */
+        LocalCliDiagnostic: {
+            /** Adapter */
+            adapter: string;
+            /**
+             * Auth State
+             * @enum {string}
+             */
+            auth_state: "logged_in" | "logged_out" | "unknown" | "not_installed";
+            /**
+             * Available In Current Mode
+             * @default true
+             */
+            available_in_current_mode: boolean;
+            /**
+             * Cli Id
+             * @enum {string}
+             */
+            cli_id: "antigravity" | "codex" | "claude-code" | "gemini-cli" | "copilot-cli";
+            /** Custom Path */
+            custom_path?: string | null;
+            /** Env Var */
+            env_var: string;
+            /** Executable Path */
+            executable_path?: string | null;
+            /** Install Command */
+            install_command: string;
+            /** Install Url */
+            install_url: string;
+            /** Installed */
+            installed: boolean;
+            /** Label */
+            label: string;
+            /** Login Command */
+            login_command: string;
+            /** Models */
+            models?: string[];
+            /** Preset Id */
+            preset_id: string;
+            /** Recommended Models */
+            recommended_models?: {
+                [key: string]: string;
+            };
+            /**
+             * Status Code
+             * @enum {string}
+             */
+            status_code: "ready" | "cli_not_logged_in" | "cli_not_installed" | "vscode_shim_only" | "offline_mode_blocked" | "binary_check_failed";
+            /** Version */
+            version?: string | null;
+        };
+        /** LocalCliPathsUpdate */
+        LocalCliPathsUpdate: {
+            /** Paths */
+            paths?: {
+                [key: string]: string | null;
+            };
+        };
+        /** LocalCliPathsView */
+        LocalCliPathsView: {
+            /** Paths */
+            paths: {
+                [key: string]: string;
+            };
+        };
+        /** LocalEnvironmentScanResponse */
+        LocalEnvironmentScanResponse: {
+            /** Cli Subscriptions */
+            cli_subscriptions: components["schemas"]["LocalCliDiagnostic"][];
+            /**
+             * Independent Checker Ready
+             * @default false
+             */
+            independent_checker_ready: boolean;
+            /** Local Runtimes */
+            local_runtimes: components["schemas"]["LocalRuntimeDiagnostic"][];
+            /** Offline Mode */
+            offline_mode: boolean;
+            /** Recommended Plan */
+            recommended_plan?: {
+                [key: string]: components["schemas"]["RecommendedRoleSlot"];
+            };
+        };
+        /** LocalQuickConnectRequest */
+        LocalQuickConnectRequest: {
+            /**
+             * Overwrite Roles
+             * @default true
+             */
+            overwrite_roles: boolean;
+            /**
+             * Run Test
+             * @default false
+             */
+            run_test: boolean;
+            /** Slots */
+            slots: {
+                [key: string]: components["schemas"]["QuickConnectSlot"];
+            };
+        };
+        /** LocalQuickConnectResponse */
+        LocalQuickConnectResponse: {
+            /** Connections */
+            connections: components["schemas"]["ConnectionView"][];
+            /** Roles */
+            roles: {
+                [key: string]: components["schemas"]["RoleAssignment"];
+            };
+            /** Test Results */
+            test_results?: components["schemas"]["RoleTestResult"][];
+        };
+        /** LocalRuntimeDiagnostic */
+        LocalRuntimeDiagnostic: {
+            /** Adapter */
+            adapter: string;
+            /** Base Url */
+            base_url: string;
+            /** Install Url */
+            install_url?: string | null;
+            /** Label */
+            label: string;
+            /** Models */
+            models?: components["schemas"]["LocalRuntimeModelInfo"][];
+            /** Preset Id */
+            preset_id: string;
+            /** Reachable */
+            reachable: boolean;
+            /** Recommended Models */
+            recommended_models?: {
+                [key: string]: string;
+            };
+            /** Runtime Id */
+            runtime_id: string;
+        };
+        /** LocalRuntimeModelInfo */
+        LocalRuntimeModelInfo: {
+            /** Capabilities */
+            capabilities?: ("chat" | "vision" | "embedding")[];
+            /** Id */
+            id: string;
         };
         /** LocalSessionStatus */
         LocalSessionStatus: {
@@ -5893,6 +6392,17 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** MasteryDeltaView */
+        MasteryDeltaView: {
+            /** Kp Id */
+            kp_id: string;
+            /** P After */
+            p_after: number;
+            /** P Before */
+            p_before: number;
+            /** Status */
+            status: string;
+        };
         /** MaterialMetadata */
         MaterialMetadata: {
             /** Exam Name */
@@ -5975,6 +6485,239 @@ export interface components {
              * @default 1
              */
             count: number;
+        };
+        /** MinigameGradeResult */
+        MinigameGradeResult: {
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            /**
+             * Avatar Oneshot
+             * @enum {string}
+             */
+            avatar_oneshot: "praise" | "surprise" | "celebrate" | "comfort" | "encourage" | "hint";
+            /**
+             * Combo Max
+             * @default 0
+             */
+            combo_max: number;
+            /**
+             * Current Round
+             * @default 0
+             */
+            current_round: number;
+            /** Explanation */
+            explanation?: string | null;
+            /** Game Id */
+            game_id: string;
+            /**
+             * Hint Level
+             * @default 0
+             */
+            hint_level: number;
+            /** Hint Target Id */
+            hint_target_id?: string | null;
+            /**
+             * Hits
+             * @default 0
+             */
+            hits: number;
+            /**
+             * Instant Ack Text
+             * @default
+             */
+            instant_ack_text: string;
+            mastery_delta?: components["schemas"]["MasteryDeltaView"] | null;
+            /**
+             * Max Score
+             * @default 100
+             */
+            max_score: number;
+            /**
+             * Mechanic
+             * @enum {string}
+             */
+            mechanic: "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz";
+            /** Part Outcomes */
+            part_outcomes?: {
+                [key: string]: "correct" | "incorrect";
+            };
+            /** Revealed Solution */
+            revealed_solution?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "completed" | "abandoned";
+            /**
+             * Streak
+             * @default 0
+             */
+            streak: number;
+            /**
+             * Total
+             * @default 1
+             */
+            total: number;
+            /**
+             * Total Rounds
+             * @default 1
+             */
+            total_rounds: number;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "correct" | "partial" | "incorrect" | "dont_know" | "hint";
+            /**
+             * Xp Awarded
+             * @default 0
+             */
+            xp_awarded: number;
+        };
+        /** MinigameLaunchRequest */
+        MinigameLaunchRequest: {
+            /** Deck Id */
+            deck_id?: string | null;
+            /**
+             * Emit To Board
+             * @default true
+             */
+            emit_to_board: boolean;
+            /** Kp Id */
+            kp_id?: string | null;
+            /** Lesson Id */
+            lesson_id?: string | null;
+            /**
+             * Mechanic
+             * @default auto
+             * @enum {string}
+             */
+            mechanic: "auto" | "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz";
+            /** Slide No */
+            slide_no?: number | null;
+        };
+        /** MinigameSessionView */
+        MinigameSessionView: {
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            /** Board Event Seq */
+            board_event_seq?: number | null;
+            /**
+             * Combo Max
+             * @default 0
+             */
+            combo_max: number;
+            /** Course Id */
+            course_id: string;
+            /**
+             * Current Round
+             * @default 0
+             */
+            current_round: number;
+            /** Deck Id */
+            deck_id?: string | null;
+            /** Explanation */
+            explanation?: string | null;
+            /**
+             * Hint Level
+             * @default 0
+             */
+            hint_level: number;
+            /** Id */
+            id: string;
+            /** Kp Id */
+            kp_id: string;
+            /**
+             * Kp Name
+             * @default
+             */
+            kp_name: string;
+            /** Lesson Id */
+            lesson_id?: string | null;
+            /**
+             * Max Score
+             * @default 100
+             */
+            max_score: number;
+            /**
+             * Mechanic
+             * @enum {string}
+             */
+            mechanic: "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz";
+            /** Public Spec */
+            public_spec: {
+                [key: string]: unknown;
+            };
+            /** Revealed Solution */
+            revealed_solution?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number;
+            /** Slide No */
+            slide_no?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "completed" | "abandoned";
+            /**
+             * Streak
+             * @default 0
+             */
+            streak: number;
+            /**
+             * Total Rounds
+             * @default 1
+             */
+            total_rounds: number;
+            /** Verdict */
+            verdict?: string | null;
+            /**
+             * Verify Status
+             * @enum {string}
+             */
+            verify_status: "verified" | "unverified";
+        };
+        /** MinigameSubmitRequest */
+        MinigameSubmitRequest: {
+            /**
+             * Dont Know
+             * @default false
+             */
+            dont_know: boolean;
+            /**
+             * Finalize
+             * @default false
+             */
+            finalize: boolean;
+            /**
+             * Hint Request
+             * @default false
+             */
+            hint_request: boolean;
+            /** Round Index */
+            round_index?: number | null;
+            /** Submission */
+            submission?: {
+                [key: string]: unknown;
+            };
         };
         /** MobileAccessStatus */
         MobileAccessStatus: {
@@ -6128,6 +6871,20 @@ export interface components {
             novel_types: string[];
             /** Weight */
             weight: number;
+        };
+        /** OpenDeckLessonRequest */
+        OpenDeckLessonRequest: {
+            /**
+             * Auto Analyze
+             * @default true
+             */
+            auto_analyze: boolean;
+        };
+        /** OpenDeckLessonResponse */
+        OpenDeckLessonResponse: {
+            lesson: components["schemas"]["LessonView"];
+            /** Plan Item Id */
+            plan_item_id: string;
         };
         /** OralBankImportRequest */
         OralBankImportRequest: {
@@ -6714,6 +7471,33 @@ export interface components {
             /** Warning */
             warning?: string | null;
         };
+        /** ProbeModelsRequest */
+        ProbeModelsRequest: {
+            /**
+             * Api Key
+             * @default
+             */
+            api_key: string;
+            /** Base Url */
+            base_url?: string | null;
+            /** Preset Id */
+            preset_id?: string | null;
+            /** Provider */
+            provider?: string | null;
+        };
+        /** ProbeModelsResponse */
+        ProbeModelsResponse: {
+            /** Capabilities */
+            capabilities?: {
+                [key: string]: ("chat" | "vision" | "embedding")[];
+            };
+            /** Models */
+            models: string[];
+            /** Recommended Models */
+            recommended_models?: {
+                [key: string]: string;
+            };
+        };
         /** ProviderPreset */
         ProviderPreset: {
             /** Adapter */
@@ -6767,6 +7551,17 @@ export interface components {
         PuppetAvatarConfig: {
             /** Manifest Url */
             manifest_url?: string | null;
+        };
+        /** QuickConnectSlot */
+        QuickConnectSlot: {
+            /** Base Url */
+            base_url?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Model */
+            model: string;
+            /** Preset Id */
+            preset_id: string;
         };
         /** RatingRequest */
         RatingRequest: {
@@ -7118,6 +7913,24 @@ export interface components {
              * @default
              */
             text: string;
+        };
+        /** RecommendedRoleSlot */
+        RecommendedRoleSlot: {
+            /** Adapter */
+            adapter: string;
+            /** Base Url */
+            base_url?: string | null;
+            /** Label */
+            label: string;
+            /** Model */
+            model: string;
+            /** Preset Id */
+            preset_id: string;
+            /**
+             * Source Kind
+             * @enum {string}
+             */
+            source_kind: "cli" | "runtime";
         };
         /** RegionMatchModuleParams */
         RegionMatchModuleParams: {
@@ -7769,6 +8582,114 @@ export interface components {
             answers?: {
                 [key: string]: string | string[] | number;
             } | null;
+        };
+        /** SlideDeckDetailView */
+        SlideDeckDetailView: {
+            /** Course Id */
+            course_id: string;
+            /** Created At */
+            created_at: string;
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            /** Kp Ids */
+            kp_ids?: string[];
+            /** Material Id */
+            material_id?: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "uploaded" | "generated";
+            /** Slide Count */
+            slide_count: number;
+            /** Slides */
+            slides?: components["schemas"]["SlidePageView"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "analyzing" | "ready" | "failed";
+            /** Summary */
+            summary?: {
+                [key: string]: unknown;
+            };
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** SlideDeckSummaryView */
+        SlideDeckSummaryView: {
+            /** Course Id */
+            course_id: string;
+            /** Created At */
+            created_at: string;
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            /** Kp Ids */
+            kp_ids?: string[];
+            /** Material Id */
+            material_id?: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "uploaded" | "generated";
+            /** Slide Count */
+            slide_count: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "analyzing" | "ready" | "failed";
+            /** Summary */
+            summary?: {
+                [key: string]: unknown;
+            };
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** SlidePageView */
+        SlidePageView: {
+            /** Ai Script */
+            ai_script?: {
+                [key: string]: unknown;
+            };
+            /** Check Item Ids */
+            check_item_ids?: string[];
+            /** Image Url */
+            image_url?: string | null;
+            /** Kp Ids */
+            kp_ids?: string[];
+            /** Layout Kind */
+            layout_kind: string;
+            /** Slide Block Spec */
+            slide_block_spec: {
+                [key: string]: unknown;
+            };
+            /** Slide No */
+            slide_no: number;
+            /** Slide Spec */
+            slide_spec: {
+                [key: string]: unknown;
+            };
+            /** Source Ref */
+            source_ref?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Speaker Notes
+             * @default
+             */
+            speaker_notes: string;
+            /** Title */
+            title: string;
         };
         /** SolveActionRequest */
         SolveActionRequest: {
@@ -10323,6 +11244,303 @@ export interface operations {
             };
         };
     };
+    list_course_decks_api_v2_courses__course_id__decks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlideDeckSummaryView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_course_deck_api_v2_courses__course_id__decks_generate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateDeckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlideDeckDetailView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_course_deck_api_v2_courses__course_id__decks_upload_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    auto_analyze?: string;
+                    /** Format: binary */
+                    file: string;
+                    title?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlideDeckDetailView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_course_deck_api_v2_courses__course_id__decks__deck_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                deck_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlideDeckDetailView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_course_deck_api_v2_courses__course_id__decks__deck_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                deck_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyze_course_deck_api_v2_courses__course_id__decks__deck_id__analyze_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                deck_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyzeDeckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlideDeckDetailView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_course_deck_pptx_api_v2_courses__course_id__decks__deck_id__export_pptx_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                deck_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_course_deck_lesson_api_v2_courses__course_id__decks__deck_id__lesson_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                deck_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenDeckLessonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenDeckLessonResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_course_enrollment_api_v2_courses__course_id__enrollment_get: {
         parameters: {
             query?: never;
@@ -11340,6 +12558,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourseMemoryFact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    launch_course_minigame_api_v2_courses__course_id__minigames_launch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MinigameLaunchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinigameSessionView"];
                 };
             };
             /** @description Validation Error */
@@ -14611,6 +15867,44 @@ export interface operations {
             };
         };
     };
+    attach_deck_to_live_lesson_api_v2_lessons__lesson_id__deck_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachLessonDeckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_events_api_v2_lessons__lesson_id__events_get: {
         parameters: {
             query?: {
@@ -14670,6 +15964,78 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_lesson_minigames_route_api_v2_lessons__lesson_id__minigames_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinigameSessionView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    launch_lesson_minigame_api_v2_lessons__lesson_id__minigames_launch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonMinigameLaunchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinigameSessionView"];
                 };
             };
             /** @description Validation Error */
@@ -14841,6 +16207,78 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_minigame_api_v2_minigames__game_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinigameSessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_minigame_api_v2_minigames__game_id__submit_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MinigameSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinigameGradeResult"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -15646,6 +17084,144 @@ export interface operations {
             };
         };
     };
+    get_local_cli_paths_api_v2_providers_local_cli_paths_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalCliPathsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_local_cli_paths_api_v2_providers_local_cli_paths_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalCliPathsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalCliPathsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quick_connect_local_api_v2_providers_local_quick_connect_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalQuickConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalQuickConnectResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_local_environment_api_v2_providers_local_scan_get: {
+        parameters: {
+            query?: {
+                deep?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalEnvironmentScanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_presets_api_v2_providers_presets_get: {
         parameters: {
             query?: never;
@@ -15665,6 +17241,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderPreset"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    probe_unsaved_models_api_v2_providers_probe_models_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeModelsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeModelsResponse"];
                 };
             };
             /** @description Validation Error */

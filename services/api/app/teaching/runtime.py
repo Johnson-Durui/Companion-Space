@@ -8,9 +8,11 @@ from datetime import date
 from time import time_ns
 
 from app.analysis.retrieval import retrieve_for_kp, retrieve_with_structure
+from app.core.errors import CodedValueError
 from app.learning.memory import build_compact_memory_summary
 from app.learning.replanning import rebuild_course_plan
 from app.llm.gateway import LLMGateway
+from app.providers.errors import ProviderError
 from app.services.jobs import JobRunner
 from app.services.repository import SQLiteRepository
 from app.services.tutor_catalog import TutorCatalog
@@ -25,9 +27,11 @@ from app.teaching.director import Director
 from app.teaching.evidence import OBJECTIVE_TYPES
 from app.teaching.finish import finish_lesson
 from app.teaching.lsp_parser import LspEvent
+from app.teaching.minigames import MinigameEngine
 from app.teaching.preparation import prepare_upcoming_lessons, queue_upcoming_lessons
 from app.teaching.realizer import Realizer
 from app.teaching.speech_text import clean_speech
+from app.teaching.slide_decks import build_slide_block_spec
 from app.teaching.understanding import InvalidAnswer, canonical_item_type, grade_objective, understand
 from app.teaching.validators import build_forbidden, validate_board
 
@@ -91,6 +95,17 @@ def _resolve_selected_step(
         return None
     content = str(block.get("content") or "")
     lines = content.splitlines()
+    if block.get("type") == "slide":
+        try:
+            spec = json.loads(content)
+            if isinstance(spec, dict) and isinstance(spec.get("bullets"), list):
+                lines = [
+                    str(entry.get("text") or "")
+                    for entry in spec["bullets"]
+                    if isinstance(entry, dict) and str(entry.get("text") or "").strip()
+                ]
+        except ValueError:
+            pass
     payload = {
         "target": clean_target,
         "block_id": block_id,
@@ -280,7 +295,7 @@ class LessonRuntime:
             board = {}
             for row in history:
                 student_selection = row["type"] == "board_param" and row["data"].get("source") == "student"
-                if row["type"] in {"board", "board_param"} and (
+                if row["type"] in {"board", "board_param", "slide_step"} and (
                     student_selection or row["seq"] <= heard.get(row["gen"], lesson["seq"])
                 ):
                     validate_board(LspEvent(row["type"], row["data"]), board)
@@ -393,6 +408,45 @@ class LessonRuntime:
             await on_judge(preview_verdict)
 
         delivered_praise_ids: list[str] = []
+        launched_minigame: dict | None = None
+        if decision.move == "MINIGAME":
+            segments = plan.get("segments") or []
+            seg_idx = next_state.get("seg_idx", 0)
+            active_kp_id = segments[seg_idx]["kp_id"] if seg_idx < len(segments) else None
+            mg_deck_id = next_state.get("deck_id") or plan.get("deck_id")
+            mg_slide_no = (
+                int(decision.args["slide_no"])
+                if isinstance(decision.args.get("slide_no"), int)
+                else (
+                    int(event["slide_no"])
+                    if isinstance(event.get("slide_no"), int)
+                    else (int(next_state["slide_no"]) if isinstance(next_state.get("slide_no"), int) else None)
+                )
+            )
+            mg_engine = MinigameEngine(self.repository, self.gateway)
+            try:
+                mg_view = await mg_engine.launch(
+                    self.space_id,
+                    kp_id=active_kp_id,
+                    mechanic=decision.args.get("mechanic") or "auto",
+                    lesson_id=self.lesson_id,
+                    deck_id=mg_deck_id if isinstance(mg_deck_id, str) and mg_deck_id else None,
+                    slide_no=mg_slide_no,
+                )
+                launched_minigame = {
+                    "view": mg_view,
+                    "block_id": f"mg_{mg_view.id[-8:]}",
+                }
+            except (CodedValueError, ProviderError):
+                if event.get("type") == "beat_done":
+                    next_state["active_ask"] = None
+                    decision = Director.decide(next_state, {"type": "beat_done"}, learner, plan)
+                    next_state = {**next_state, **decision.state_patch}
+                    status = next_state.pop("status", "active")
+                    gen = lesson["gen"] + int(bool(decision.move))
+                else:
+                    raise
+
         feedback_move = decision.move in {"HINT", "FEEDBACK_CORRECT", "FEEDBACK_PARTIAL", "PROBE"}
         decision_item_id = decision.args.get("item_id")
         if feedback_move and not decision_item_id:
@@ -417,7 +471,50 @@ class LessonRuntime:
                 decision.args,
                 recent_avatar_action=recent_action,
                 move=decision.move,
+                student_slide_no=event.get("slide_no") if isinstance(event.get("slide_no"), int) else None,
             )
+            active_slide_ctx = context.get("active_slide")
+            if (
+                isinstance(active_slide_ctx, dict)
+                and isinstance(active_slide_ctx.get("slide_block_spec"), dict)
+                and decision.move in {"OPEN", "EXPLAIN", "EXPLAIN_SLIDE", "REEXPLAIN", "ANSWER_QUESTION"}
+            ):
+                spec_obj = dict(active_slide_ctx["slide_block_spec"])
+                if spec_obj.get("bullets") and "active_bullet" not in spec_obj:
+                    spec_obj["active_bullet"] = 1
+                spec_json = json.dumps(spec_obj, ensure_ascii=False)
+                existing_slide = board.get("slide_main")
+                cur_slide_no = None
+                if isinstance(existing_slide, dict) and existing_slide.get("type") == "slide":
+                    try:
+                        cur_slide_no = json.loads(existing_slide.get("content", "{}")).get("slide_no")
+                    except ValueError:
+                        cur_slide_no = None
+                if existing_slide is None:
+                    board_ev = LspEvent("board", {
+                        "op": "add", "id": "slide_main", "type": "slide",
+                        "title": str(spec_obj.get("title") or ""), "content": spec_json,
+                    })
+                    if validate_board(board_ev, board):
+                        add("board", board_ev.data)
+                        if on_visual is not None:
+                            await on_visual(board_ev)
+                elif cur_slide_no != spec_obj.get("slide_no"):
+                    board_ev = LspEvent("board", {
+                        "op": "update", "target": "slide_main", "content": spec_json,
+                    })
+                    if validate_board(board_ev, board):
+                        add("board", board_ev.data)
+                        if on_visual is not None:
+                            await on_visual(board_ev)
+                    step_ev = LspEvent("slide_step", {
+                        "target": "slide_main", "slide": int(spec_obj["slide_no"]),
+                        **({"bullet": 1} if spec_obj.get("bullets") else {}),
+                    })
+                    if validate_board(step_ev, board):
+                        add("slide_step", step_ev.data)
+                        if on_visual is not None:
+                            await on_visual(step_ev)
             target = decision.args.get("target")
             if decision.move == "REEXPLAIN" and isinstance(target, str):
                 point = LspEvent("point", {"target": target})
@@ -454,6 +551,27 @@ class LessonRuntime:
                         "explanation": str(event.get("value", ""))[:600],
                         "reason_verdict": event.get("reason_verdict"),
                     }
+            if decision.move == "MINIGAME" and launched_minigame is not None:
+                mg_view = launched_minigame["view"]
+                mg_block_id = launched_minigame["block_id"]
+                mg_ev = LspEvent("board", {
+                    "op": "add",
+                    "id": mg_block_id,
+                    "type": "minigame",
+                    "title": str(mg_view.public_spec.get("title") or mg_view.kp_name),
+                    "content": json.dumps(mg_view.public_spec, ensure_ascii=False),
+                })
+                if validate_board(mg_ev, board):
+                    add("board", mg_ev.data)
+                    if on_visual is not None:
+                        await on_visual(mg_ev)
+                context["active_minigame"] = {
+                    "game_id": mg_view.id,
+                    "block_id": mg_block_id,
+                    "mechanic": mg_view.mechanic,
+                    "title": mg_view.public_spec.get("title"),
+                    "prompt": mg_view.public_spec.get("prompt"),
+                }
             if decision.move == "OPEN":
                 praise_items = context.get("parent_praise")
                 if isinstance(praise_items, list):
@@ -519,7 +637,7 @@ class LessonRuntime:
                     await say(generated.data)
                 elif validate_board(generated, board):
                     add(generated.type, generated.data)
-                    if on_visual is not None and generated.type in {"board", "mark", "board_param"}:
+                    if on_visual is not None and generated.type in {"board", "mark", "board_param", "slide_step"}:
                         await on_visual(generated)
             if not spoken:
                 raise ValueError("The live model returned no usable classroom explanation")
@@ -621,7 +739,7 @@ class LessonRuntime:
         plan = saved["plan"]
         state = lesson["state"]
         decision = Director.decide(state, {"type": "beat_done"}, await asyncio.to_thread(self._learner), plan)
-        if not decision.move:
+        if not decision.move or decision.move == "MINIGAME":
             return None
         decision_item = plan["items"].get(decision.args.get("item_id"))
         outbound_item = _item_for_ask(decision.ask, plan)
@@ -650,6 +768,8 @@ class LessonRuntime:
                 "kp_cursor": state.get("kp_cursor", 0),
                 "style_id": state.get("style_id"),
                 "paused": status == "paused",
+                **({"deck_id": state["deck_id"]} if isinstance(state.get("deck_id"), str) and state["deck_id"] else {}),
+                **({"slide_no": state["slide_no"]} if isinstance(state.get("slide_no"), int) else {}),
             },
             "t_ms": time_ns() // 1_000_000,
         })
@@ -728,6 +848,7 @@ class LessonRuntime:
         *,
         recent_avatar_action: str | None = None,
         move: str | None = None,
+        student_slide_no: int | None = None,
     ) -> dict:
         context = {
             "title": plan["title"], "objectives": plan.get("objectives", []),
@@ -778,12 +899,49 @@ class LessonRuntime:
                     for part in excerpts
                 ]
         active_kp_id = segments[idx]["kp_id"] if idx < len(segments) else None
+        deck_id = state.get("deck_id") or plan.get("deck_id")
+        if isinstance(deck_id, str) and deck_id:
+            target_slide_no = (
+                int(args["slide_no"])
+                if isinstance(args.get("slide_no"), int)
+                else (
+                    student_slide_no
+                    if isinstance(student_slide_no, int) and student_slide_no >= 1
+                    else int(state.get("slide_no") or 1)
+                )
+            )
+            slide_info = self._load_slide_context(deck_id, plan, target_slide_no)
+            if slide_info is not None:
+                context["active_slide"] = slide_info
         memories = build_compact_memory_summary(
             self.repository, space_id=self.space_id, kp_id=active_kp_id, max_chars=150,
         )
         if memories:
             context["learner_memories"] = memories
         return context
+
+    def _load_slide_context(self, deck_id: str, plan: dict, slide_no: int) -> dict | None:
+        plan_slides = plan.get("deck_slides")
+        if isinstance(plan_slides, dict) and str(slide_no) in plan_slides:
+            cached = plan_slides[str(slide_no)]
+            if isinstance(cached, dict):
+                return cached
+        deck = self.repository.get_slide_deck(self.space_id, deck_id)
+        if deck is None:
+            return None
+        slides = deck.get("slides") or []
+        if not slides:
+            return None
+        matched = next((s for s in slides if int(s["slide_no"]) == slide_no), slides[0])
+        return {
+            "slide_no": int(matched["slide_no"]),
+            "title": str(matched.get("title") or ""),
+            "layout_kind": str(matched.get("layout_kind") or "bullets"),
+            "slide_block_spec": build_slide_block_spec(deck, matched),
+            "speaker_notes": str(matched.get("speaker_notes") or "")[:1500],
+            "ai_script": matched.get("ai_script") or {},
+            "kp_ids": matched.get("kp_ids") or [],
+        }
 
     def _wrap_sources(self, segments: list[dict], index: int, taught_count: int) -> dict:
         covered = [(segment, segment.get("keypoints", [])) for segment in segments[:index]]

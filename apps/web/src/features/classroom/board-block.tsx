@@ -1,4 +1,8 @@
-import { BoardBlock as SharedBoardBlock } from "@companion-space/board";
+import {
+  BoardBlock as SharedBoardBlock,
+  type MinigameClientSubmitPayload,
+  type MinigameGradeOutcome,
+} from "@companion-space/board";
 import t from "../../locales/zh-CN.json";
 import type { Block } from "./board";
 
@@ -15,6 +19,9 @@ export interface ClassroomBoardBlockProps {
   onZoom?: (block: Block) => void;
   onSaveToNote?: (block: Block) => void;
   onSavePlotParam?: (name: string, value: number) => void;
+  onSubmitMinigame?: (
+    payload: MinigameClientSubmitPayload,
+  ) => Promise<MinigameGradeOutcome | void> | MinigameGradeOutcome | void;
 }
 
 export function BoardBlock({
@@ -30,6 +37,7 @@ export function BoardBlock({
   onZoom,
   onSaveToNote,
   onSavePlotParam,
+  onSubmitMinigame,
 }: ClassroomBoardBlockProps) {
   return (
     <SharedBoardBlock
@@ -42,9 +50,11 @@ export function BoardBlock({
       showTools={showTools}
       lineStart={lineStart}
       compact={compact}
+      minigameLabels={t.minigame}
       onZoom={onZoom}
       onSaveToNote={onSaveToNote}
       onSavePlotParam={onSavePlotParam}
+      onSubmitMinigame={onSubmitMinigame}
       labels={{
         locate: t.classroom.locate,
         renderError: t.classroom.boardRenderError,
@@ -59,6 +69,11 @@ export function BoardBlock({
         plotPlay: t.classroom.boardPlotPlay,
         plotPause: t.classroom.boardPlotPause,
         plotSaveParam: t.classroom.boardPlotSaveParam,
+        slideBadge: t.classroom.boardSlideBadge,
+        slideTakeaway: t.classroom.boardSlideTakeaway,
+        slidePitfall: t.classroom.boardSlidePitfall,
+        slidePreviewImage: t.classroom.boardSlidePreviewImage,
+        slideCardView: t.classroom.boardSlideCardView,
       }}
     />
   );

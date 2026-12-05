@@ -79,6 +79,7 @@ import {
 } from "./api";
 import { formatFileSize } from "./analysis-stages";
 import { CourseSettingsDialog } from "./course-settings-dialog";
+import { CourseDeckManager } from "../decks/deck-manager";
 import { resolveCoursePrimaryAction } from "./journey-helpers";
 import { inferMaterial } from "./materials";
 import type { ExamItem, KnowledgePoint, Material, MaterialRole } from "./types";
@@ -1497,6 +1498,8 @@ export function CourseMaterialsTab() {
 
   return (
     <div className="grid gap-5" data-testid="course-materials-tab">
+      <CourseDeckManager courseId={courseId} />
+
       <Card padding="lg" className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-title font-semibold text-fg-primary">{t.courses.importHeading}</h2>

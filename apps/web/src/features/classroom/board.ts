@@ -181,6 +181,10 @@ export function estimateDeckItemHeight(item: DeckItem, containerWidth = 680): nu
       return chrome + 128;
     case "image":
       return chrome + 164;
+    case "slide":
+      return chrome + 220;
+    case "minigame":
+      return chrome + 260;
     default: {
       const wrapped = estimateWrappedLineCount(block.content, charsPerLine);
       return chrome + wrapped * 22;

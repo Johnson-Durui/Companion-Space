@@ -11,6 +11,7 @@ import {
   Badge,
   Button,
   ErrorState,
+  Layers,
   Mic,
   RefreshCw,
   Spinner,
@@ -20,6 +21,8 @@ import {
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
 import { toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
+import { attachDeckToLesson, deckKeys, listCourseDecks } from "../decks/api";
+import { ClassroomDeckDrawer } from "../decks/deck-drawer";
 import { VoicePreview } from "../onboarding/voice-preview";
 import { getReview } from "../review/api";
 import { ReviewCardRunner } from "../review/review-card-runner";
@@ -105,6 +108,8 @@ export default function LessonLobby() {
   const [connecting, setConnecting] = useState(false);
   const [openError, setOpenError] = useState("");
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [deckDrawerOpen, setDeckDrawerOpen] = useState(false);
+  const [selectedDeckId, setSelectedDeckId] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     mountedAtRef.current = Date.now();
@@ -188,6 +193,19 @@ export default function LessonLobby() {
 
   const existingLessonId = data?.lesson_id ?? null;
   const teacher = data?.teacher ?? null;
+  const serverDeckId =
+    (data as (typeof data & { deck_id?: string | null }) | undefined)?.deck_id ?? null;
+  const effectiveDeckId = selectedDeckId !== undefined ? selectedDeckId : serverDeckId;
+
+  const decksQuery = useQuery({
+    queryKey: deckKeys.all(data?.course_id ?? ""),
+    queryFn: () => listCourseDecks(data!.course_id!),
+    enabled: Boolean(data?.course_id),
+  });
+  const attachedDeck = useMemo(
+    () => (decksQuery.data ?? []).find((d) => d.id === effectiveDeckId) ?? null,
+    [decksQuery.data, effectiveDeckId],
+  );
 
   const handleStart = useCallback(
     async (withAudio: boolean) => {
@@ -199,6 +217,9 @@ export default function LessonLobby() {
         if (!lessonId) {
           const opened = await openPlanItemLesson(itemId);
           lessonId = opened.id;
+          if (selectedDeckId !== undefined && selectedDeckId !== serverDeckId) {
+            await attachDeckToLesson(lessonId, selectedDeckId, 1);
+          }
         }
         // Brief connect transition before entering classroom stage (340ms)
         if (!reducedMotion) {
@@ -217,7 +238,7 @@ export default function LessonLobby() {
         setOpenError(classroomErrorMessage(err, copy.actionError));
       }
     },
-    [connecting, existingLessonId, isReady, itemId, navigate, queries, reducedMotion],
+    [connecting, existingLessonId, isReady, itemId, navigate, queries, reducedMotion, selectedDeckId, serverDeckId],
   );
 
   // Enter triggers primary start button once ready (§5.6.3)
@@ -413,6 +434,24 @@ export default function LessonLobby() {
                     </div>
                   ) : null}
 
+                  {/* Optional PPT slide deck attachment before entering classroom */}
+                  {data?.course_id ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant={effectiveDeckId ? "secondary" : "ghost"}
+                        size="sm"
+                        leftIcon={<Layers size={15} aria-hidden="true" />}
+                        data-testid="lobby-deck-btn"
+                        onClick={() => setDeckDrawerOpen(true)}
+                      >
+                        {attachedDeck
+                          ? copy.slideLobbyAttached.replace("{title}", attachedDeck.title)
+                          : copy.slideLobbyAttach}
+                      </Button>
+                    </div>
+                  ) : null}
+
                   {/* Voice preview & STT availability hint */}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-3 sm:pt-4">
                     {data?.teacher ? <VoicePreview id={data.teacher.id} /> : <span />}
@@ -473,6 +512,20 @@ export default function LessonLobby() {
           )}
         </main>
       </div>
+      {data?.course_id ? (
+        <ClassroomDeckDrawer
+          open={deckDrawerOpen}
+          onOpenChange={setDeckDrawerOpen}
+          courseId={data.course_id}
+          lessonId={existingLessonId}
+          planItemId={itemId}
+          activeDeckId={effectiveDeckId}
+          onSelectDeck={(nextId) => {
+            setSelectedDeckId(nextId);
+            void queries.invalidateQueries({ queryKey: ["plan-item-prepare-status", itemId] });
+          }}
+        />
+      ) : null}
       <Toaster />
     </TooltipProvider>
   );

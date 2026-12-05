@@ -50,8 +50,8 @@ _PRIVATE = {"HINT", "FEEDBACK_CORRECT", "FEEDBACK_PARTIAL", "SHOW_SOLUTION", "PR
 # so blocking the already-chosen option text causes false-positive retries and full-beat buffering.
 _PROTECTED = {"HINT", "FEEDBACK_PARTIAL", "NUDGE", "RESUME", "CLARIFY"}
 _ITEM_INTRO = {"CHECK", "PRACTICE_ITEM", "VERIFY_SKIP"}
-_TEACH_MOVES = {"EXPLAIN", "EXAMPLE", "REEXPLAIN", "REPEAT", "SHOW_SOLUTION", "BACKFILL", "ANSWER_QUESTION"}
-_ASKING_MOVES = {"PREDICT", "PROBE", "HINT", "FEEDBACK_PARTIAL", "STUDENT_SUMMARY", "CLARIFY", "NUDGE", "CALL_NAME", "MICRO_RECAP"}
+_TEACH_MOVES = {"EXPLAIN", "EXPLAIN_SLIDE", "EXAMPLE", "REEXPLAIN", "REPEAT", "SHOW_SOLUTION", "BACKFILL", "ANSWER_QUESTION"}
+_ASKING_MOVES = {"PREDICT", "PROBE", "HINT", "FEEDBACK_PARTIAL", "STUDENT_SUMMARY", "CLARIFY", "NUDGE", "CALL_NAME", "MICRO_RECAP", "MINIGAME"}
 
 _STYLE = {
     "guided": (
@@ -116,6 +116,16 @@ _INSTRUCTIONS = {
     ),
     "PREDICT": "Ask for a quick intuitive prediction in one lively spoken turn without giving away its result.",
     "EXPLAIN": "Explain the current keypoint using the selected approach with short spoken clauses.",
+    "EXPLAIN_SLIDE": (
+        "Walk through the requested slide in active_slide clearly in character. Spotlight key bullets in order "
+        "using <slide_step slide=\"...\" bullet=\"...\"/> or <point target=\"slide_main.1\"/>, highlight "
+        "key_takeaways and misconception_callouts naturally, and check in warmly without inventing graded questions."
+    ),
+    "MINIGAME": (
+        "Invite the learner into the verified interactive mini-game already placed on the board in one or two "
+        "upbeat spoken clauses in character. Point to active_minigame.block_id and mention its goal warmly "
+        "without reading every option or revealing any pairing, order, bucket, or answer."
+    ),
     "EXAMPLE": "Walk through the supplied verified example step by step without adding another example.",
     "REEXPLAIN": "Switch cleanly to the selected new approach and break the keypoint into smaller, clearer steps.",
     "REPEAT": "Walk through the current explanation again more slowly, pointing back to existing board lines.",
@@ -196,6 +206,8 @@ def _opening_cue_spec(move: str, *, saw_board: bool, recent_action: str | None) 
         return {"gesture": "check_in", "look": "student", "emotion": "warm"}
     if move == "HINT":
         return {"gesture": "hint", "look": "student", "emotion": "playful"}
+    if move == "MINIGAME":
+        return {"gesture": "encourage", "look": "board", "emotion": "playful"}
     if move in _ASKING_MOVES:
         return {"gesture": "check_in", "look": "student", "emotion": "curious"}
     if move in _TEACH_MOVES:
@@ -542,6 +554,15 @@ class Realizer:
                     "Respond directly to what the learner actually wrote, confirming valid reasoning or gently "
                     "correcting any specific gap without revealing protected answers or inventing new exercises."
                 )
+            if context.get("active_slide") and move in {
+                "OPEN", "EXPLAIN", "EXPLAIN_SLIDE", "REEXPLAIN", "REPEAT", "ANSWER_QUESTION",
+            }:
+                instruction_parts.append(
+                    "Ground your spoken explanation in active_slide (title, bullets, key_takeaways, "
+                    "misconception_callouts, and speaker_notes). Emit <slide_step slide=\"N\" bullet=\"K\"/> "
+                    "or <point target=\"slide_main.K\"/> right before explaining bullet K so the slide spotlight "
+                    "moves in sync with your voice."
+                )
             if context.get("student_plot_state") and move in {
                 "EXPLAIN", "PREDICT", "REEXPLAIN", "CHECK", "FEEDBACK_CORRECT", "FEEDBACK_PARTIAL", "PROBE",
             }:
@@ -707,9 +728,9 @@ class Realizer:
                         continue
                     yield event
                 elif validate_board(event, blocks):
-                    if event.type in {"board", "mark", "board_param"}:
+                    if event.type in {"board", "mark", "board_param", "slide_step"}:
                         saw_board_in_beat = True
-                    if event.type == "point":
+                    if event.type in {"point", "slide_step"}:
                         has_gesture_since_last_say = True
                         last_gesture = "point_board"
                     yield event

@@ -15,6 +15,7 @@ import {
   CaptionsOff,
   Hand,
   Headphones,
+  Layers,
   Menu,
   MessageSquareText,
   Mic,
@@ -31,6 +32,7 @@ import {
   Volume1,
   Volume2,
   VolumeX,
+  Zap,
 } from "../../ui";
 
 const copy = t.classroom;
@@ -73,6 +75,9 @@ export interface ControlDockProps {
   onStyleChange: (style: string) => void;
   onPause: () => void;
   onRequestEnd: () => void;
+  hasDeck?: boolean;
+  onOpenDeckDrawer?: () => void;
+  onOpenMinigame?: () => void;
 }
 
 const STYLE_OPTIONS = Object.entries(copy.styles).map(([value, label]) => ({ value, label }));
@@ -115,6 +120,9 @@ export function ControlDock({
   onStyleChange,
   onPause,
   onRequestEnd,
+  hasDeck = false,
+  onOpenDeckDrawer,
+  onOpenMinigame,
 }: ControlDockProps) {
   const [recentChip, setRecentChip] = useState<string | null>(null);
   const micEnabled = ready && sttConfigured && !micInsecure;
@@ -138,6 +146,11 @@ export function ControlDock({
     { id: "repeat", label: copy.quick.repeat, onSelect: () => fireQuick("repeat") },
     { id: "skip", label: copy.quick.skip, onSelect: () => fireQuick("skip") },
     { id: "break", label: copy.quick.break, onSelect: () => fireQuick("break") },
+    {
+      id: "minigame",
+      label: copy.quick.minigame,
+      onSelect: () => (onOpenMinigame ? onOpenMinigame() : fireQuick("minigame")),
+    },
   ];
 
   const dockBtnBase =
@@ -306,6 +319,23 @@ export function ControlDock({
         >
           <span>{recentChip === "example" ? copy.sentTag : copy.quick.example}</span>
         </button>
+        {onOpenMinigame ? (
+          <button
+            type="button"
+            disabled={!ready}
+            data-testid="dock-minigame-button"
+            aria-label={copy.minigameBtn}
+            title={copy.minigameBtn}
+            onClick={onOpenMinigame}
+            className={clsx(
+              dockBtnBase,
+              "cs-dock-chip-inline inline-flex border-accent/40 bg-accent-soft px-3 text-accent-strong",
+            )}
+          >
+            <Zap size={15} aria-hidden="true" />
+            <span>{copy.minigameBtn}</span>
+          </button>
+        ) : null}
 
         {/* More quick actions menu */}
         <Menu
@@ -383,6 +413,25 @@ export function ControlDock({
               </Button>
             </div>
           </Popover>
+        ) : null}
+
+        {onOpenDeckDrawer ? (
+          <button
+            type="button"
+            data-testid="dock-slide-deck-toggle"
+            aria-label={copy.slideModeBtn}
+            aria-pressed={hasDeck || undefined}
+            title={copy.slideModeBtn}
+            onClick={onOpenDeckDrawer}
+            className={clsx(
+              dockBtnBase,
+              "hidden px-2.5 sm:inline-flex",
+              hasDeck && "border-accent bg-accent-soft text-accent-strong",
+            )}
+          >
+            <Layers size={17} aria-hidden="true" />
+            <span className="hidden xl:inline">{copy.slideModeBtn}</span>
+          </button>
         ) : null}
 
         <button
@@ -495,6 +544,11 @@ export function ControlDock({
             </div>
             {/* Mobile quick access to transcript / pause / captions / end inside settings popover */}
             <div className="grid grid-cols-2 gap-2 border-t border-line-subtle pt-2 sm:hidden">
+              {onOpenDeckDrawer ? (
+                <Button variant="secondary" size="sm" onClick={onOpenDeckDrawer}>
+                  {copy.slideModeBtn}
+                </Button>
+              ) : null}
               <Button variant="secondary" size="sm" onClick={onToggleTranscript}>
                 {copy.transcriptTitle}
               </Button>

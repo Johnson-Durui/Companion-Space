@@ -442,6 +442,47 @@ _REGISTERED_ENTRYPOINTS: tuple[LLMEntrypoint, ...] = (
         purpose="Summarize code-computed syllabus diffs into actionable study guidance",
         safety_policy="analysis",
     ),
+    # Slide deck AI analysis, generation & vision transcription
+    LLMEntrypoint(
+        id="analysis/slide_deck_analyze",
+        module="app.teaching.slide_decks",
+        method="complete_tagged",
+        prompt_name="analysis/slide_deck_analyze",
+        purpose="Analyze uploaded slide pages into structured teaching scripts, takeaways, pitfalls, and spotlight cues",
+        safety_policy="analysis",
+    ),
+    LLMEntrypoint(
+        id="analysis/slide_deck_generate",
+        module="app.teaching.slide_decks",
+        method="complete_tagged",
+        prompt_name="analysis/slide_deck_generate",
+        purpose="Synthesize a source-grounded teaching slide deck with scripts and spotlight cues from course materials",
+        safety_policy="analysis",
+    ),
+    LLMEntrypoint(
+        id="slide_decks.transcribe_page",
+        module="app.teaching.slide_decks",
+        method="transcribe_page",
+        purpose="Transcribe visual-only presentation slides via vision model",
+        safety_policy="vision",
+    ),
+    # Interactive classroom mini-games generation & blind independent verification
+    LLMEntrypoint(
+        id="analysis/minigame_generate",
+        module="app.teaching.minigames",
+        method="complete_tagged",
+        prompt_name="analysis/minigame_generate",
+        purpose="Generate candidate interactive classroom mini-game specifications from verified course sources",
+        safety_policy="analysis",
+    ),
+    LLMEntrypoint(
+        id="analysis/minigame_verify",
+        module="app.teaching.minigames",
+        method="complete_tagged",
+        prompt_name="analysis/minigame_verify",
+        purpose="Independently solve and verify candidate classroom mini-game answers without reference solutions",
+        safety_policy="analysis",
+    ),
 )
 
 LLM_ENTRYPOINTS: dict[str, LLMEntrypoint] = {entry.id: entry for entry in _REGISTERED_ENTRYPOINTS}

@@ -26,6 +26,31 @@ export type PlotSpec = {
 };
 export type ImageSpec = { material_id: string; page: number; bbox?: [number, number, number, number] };
 
+export type SlideBulletSpec = {
+  level: number;
+  text: string;
+  bbox?: [number, number, number, number];
+};
+
+export type SlideBlockSpec = {
+  deck_id?: string;
+  deck_title?: string;
+  slide_no: number;
+  total_slides: number;
+  title: string;
+  subtitle?: string;
+  layout_kind?: string;
+  bullets: SlideBulletSpec[];
+  tables: string[];
+  takeaways: string[];
+  misconceptions: string[];
+  material_id?: string;
+  page_no?: number;
+  has_image?: boolean;
+  active_bullet?: number;
+  spotlight_bbox?: [number, number, number, number];
+};
+
 const functions = new Set(["abs", "acos", "asin", "atan", "ceil", "cos", "exp", "floor", "log", "max", "min", "pow", "round", "sin", "sqrt", "tan"]);
 const reservedSymbols = new Set(["x", "e", "pi", ...functions]);
 const operators = new Set(["+", "-", "*", "/", "^", "%"]);
@@ -180,4 +205,92 @@ export function parseImageSpec(source: string): ImageSpec | null {
     return { material_id: value.material_id, page: value.page as number, bbox: value.bbox as ImageSpec["bbox"] };
   } catch { return null; }
 }
+
+function parseNormalizedBbox(raw: unknown): [number, number, number, number] | undefined {
+  if (!Array.isArray(raw) || raw.length !== 4 || !raw.every(finite)) return undefined;
+  const [x0, y0, x1, y1] = raw as [number, number, number, number];
+  if (x0 < 0 || y0 < 0 || x1 > 1 || y1 > 1 || x0 >= x1 || y0 >= y1) return undefined;
+  return [x0, y0, x1, y1];
+}
+
+export function parseSlideSpec(source: string): SlideBlockSpec | null {
+  try {
+    const raw: unknown = JSON.parse(source);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const value = raw as Record<string, unknown>;
+    const slideNo = typeof value.slide_no === "number" ? value.slide_no : Number(value.slide_no);
+    if (!Number.isInteger(slideNo) || slideNo < 1 || slideNo > 500) return null;
+    if (typeof value.title !== "string" || !value.title.trim()) return null;
+    const rawTotal = typeof value.total_slides === "number" ? value.total_slides : Number(value.total_slides ?? slideNo);
+    const totalSlides = Number.isInteger(rawTotal) && rawTotal >= slideNo ? rawTotal : slideNo;
+
+    const bullets: SlideBulletSpec[] = [];
+    if (Array.isArray(value.bullets)) {
+      for (const item of value.bullets.slice(0, 16)) {
+        if (typeof item === "string" && item.trim()) {
+          bullets.push({ level: 0, text: item.trim().slice(0, 400) });
+        } else if (item && typeof item === "object" && !Array.isArray(item)) {
+          const obj = item as Record<string, unknown>;
+          if (typeof obj.text === "string" && obj.text.trim()) {
+            const lvl = typeof obj.level === "number" && Number.isFinite(obj.level)
+              ? Math.max(0, Math.min(4, Math.floor(obj.level)))
+              : 0;
+            const bbox = parseNormalizedBbox(obj.bbox);
+            bullets.push({ level: lvl, text: obj.text.trim().slice(0, 400), ...(bbox ? { bbox } : {}) });
+          }
+        }
+      }
+    }
+
+    const stringList = (input: unknown, limit: number, maxLen: number): string[] => {
+      if (!Array.isArray(input)) return [];
+      return input
+        .filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
+        .slice(0, limit)
+        .map((entry) => entry.trim().slice(0, maxLen));
+    };
+
+    const materialId =
+      typeof value.material_id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value.material_id)
+        ? value.material_id
+        : undefined;
+    const pageNo =
+      typeof value.page_no === "number" && Number.isInteger(value.page_no) && value.page_no >= 1
+        ? value.page_no
+        : undefined;
+    const activeBullet =
+      typeof value.active_bullet === "number" && Number.isInteger(value.active_bullet) && value.active_bullet >= 1
+        ? value.active_bullet
+        : undefined;
+    const spotlightBbox = parseNormalizedBbox(value.spotlight_bbox);
+
+    return {
+      ...(typeof value.deck_id === "string" && value.deck_id ? { deck_id: value.deck_id.slice(0, 128) } : {}),
+      ...(typeof value.deck_title === "string" && value.deck_title ? { deck_title: value.deck_title.slice(0, 160) } : {}),
+      slide_no: slideNo,
+      total_slides: totalSlides,
+      title: value.title.trim().slice(0, 200),
+      ...(typeof value.subtitle === "string" && value.subtitle.trim() ? { subtitle: value.subtitle.trim().slice(0, 240) } : {}),
+      layout_kind: typeof value.layout_kind === "string" ? value.layout_kind : "bullets",
+      bullets,
+      tables: stringList(value.tables, 3, 2400),
+      takeaways: stringList(value.takeaways, 4, 320),
+      misconceptions: stringList(value.misconceptions, 3, 320),
+      ...(materialId ? { material_id: materialId } : {}),
+      ...(pageNo ? { page_no: pageNo } : {}),
+      has_image: Boolean(value.has_image && materialId && pageNo),
+      ...(activeBullet ? { active_bullet: activeBullet } : {}),
+      ...(spotlightBbox ? { spotlight_bbox: spotlightBbox } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export {
+  parseMinigameSpec,
+  validateMinigameObject,
+  type MinigameMechanic,
+  type MinigamePublicSpec,
+} from "./minigame-validation";
 

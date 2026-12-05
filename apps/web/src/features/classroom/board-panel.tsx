@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import clsx from "clsx";
-import { LessonText } from "@companion-space/board";
+import {
+  LessonText,
+  type MinigameClientSubmitPayload,
+  type MinigameGradeOutcome,
+} from "@companion-space/board";
 import t from "../../locales/zh-CN.json";
 import {
   Badge,
@@ -84,12 +88,18 @@ export interface BoardPanelProps {
   progressiveSteps?: boolean;
   showTools?: boolean;
   topBanner?: ReactNode;
+  deckStage?: ReactNode;
+  hideBoardStack?: boolean;
   onLocate: (target: string) => void;
   onSelectLine?: (target: string) => void;
   onClearSelectedLine?: () => void;
   onAskSelectedLine?: (selected: SelectedBoardLine) => void;
   onSaveToNote?: (block: Block) => void;
   onSavePlotParam?: (target: string, name: string, value: number) => void;
+  onSubmitMinigame?: (
+    block: Block,
+    payload: MinigameClientSubmitPayload,
+  ) => Promise<MinigameGradeOutcome | void> | MinigameGradeOutcome | void;
 }
 
 function readObservedHeight(entry: ResizeObserverEntry | undefined, el: HTMLElement): number {
@@ -146,12 +156,15 @@ export function BoardPanel({
   progressiveSteps = true,
   showTools = true,
   topBanner,
+  deckStage,
+  hideBoardStack = false,
   onLocate,
   onSelectLine,
   onClearSelectedLine,
   onAskSelectedLine,
   onSaveToNote,
   onSavePlotParam,
+  onSubmitMinigame,
 }: BoardPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -448,7 +461,7 @@ export function BoardPanel({
 
   // Keyboard slide navigation (ArrowLeft / ArrowRight / PageUp / PageDown) whenever deck has >= 2 slides
   useEffect(() => {
-    if (slides.length < 2 || zoomBlock) return;
+    if (hideBoardStack || slides.length < 2 || zoomBlock) return;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (
         event.defaultPrevented ||
@@ -476,7 +489,7 @@ export function BoardPanel({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeSlideIndex, goSlide, latestSlideIndex, slides.length, zoomBlock]);
+  }, [activeSlideIndex, goSlide, hideBoardStack, latestSlideIndex, slides.length, zoomBlock]);
 
   const handleScroll = useCallback(() => {
     const container = scrollRef.current;
@@ -527,7 +540,7 @@ export function BoardPanel({
   }, [activeSlideIndex, goSlide, slides.length, totalDeckItems]);
 
   const showOpeningCover =
-    slides.length === 1 && activeSlide.items.length === 0 && normalizedPages.length === 1;
+    !deckStage && slides.length === 1 && activeSlide.items.length === 0 && normalizedPages.length === 1;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -598,7 +611,7 @@ export function BoardPanel({
                     </span>
                   ) : null}
                 </div>
-                {slides.length > 1 ? (
+                {!hideBoardStack && slides.length > 1 ? (
                   <nav
                     aria-label={copy.board}
                     data-testid="board-pagination"
@@ -632,6 +645,8 @@ export function BoardPanel({
               </>
             )}
           </header>
+
+          {deckStage}
 
           {/* Selected board line context pill (DeepTutor-style line grounding) */}
           {selectedLine ? (
@@ -678,6 +693,7 @@ export function BoardPanel({
           ) : null}
 
           {/* Active single-screen slide items */}
+          {!hideBoardStack ? (
           <div
             ref={slideStackRef}
             onClick={handleStackClick}
@@ -758,16 +774,20 @@ export function BoardPanel({
                     onSavePlotParam={ready && isLatestLogicalPage && onSavePlotParam
                       ? (name, value) => onSavePlotParam(item.sourceBlock.id, name, value)
                       : undefined}
+                    onSubmitMinigame={ready && isLatestLogicalPage && onSubmitMinigame
+                      ? (payload) => onSubmitMinigame(item.sourceBlock, payload)
+                      : undefined}
                   />
                 </div>
               );
             })}
           </div>
+          ) : null}
         </div>
       </div>
 
       {/* Floating "Jump to latest page" (prior cleared page) or "Back to latest" (earlier virtual slide / scrolled up) pill */}
-      {isHistoricalSlide && !isLatestLogicalPage ? (
+      {!hideBoardStack && isHistoricalSlide && !isLatestLogicalPage ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-sticky flex justify-end px-4">
           <Button
             variant="primary"
@@ -780,7 +800,7 @@ export function BoardPanel({
             {copy.boardJumpLatestPage}
           </Button>
         </div>
-      ) : isHistoricalSlide || !effectiveFollow.autoFollow ? (
+      ) : !hideBoardStack && (isHistoricalSlide || !effectiveFollow.autoFollow) ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-sticky flex justify-end px-4">
           <Button
             variant="primary"

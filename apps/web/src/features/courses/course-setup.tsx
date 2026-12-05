@@ -510,7 +510,12 @@ export default function CourseSetupPage() {
 
             {uploadedCount > 0 ? (
               <div className="grid gap-2">
-                <p className="text-caption font-medium text-fg-tertiary">{t.courseHub.materialsCard}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-caption font-medium text-fg-tertiary">{t.courseHub.materialsCard}</p>
+                  {(materials.data ?? []).some((m) => m.role === "slides") ? (
+                    <Badge tone="accent">{t.decks.setupHint}</Badge>
+                  ) : null}
+                </div>
                 <ul className="grid gap-1.5">
                   {materials.data!.map((m) => (
                     <li

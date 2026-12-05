@@ -31,6 +31,7 @@ from app.services.tutor_catalog import TutorCatalog
 from app.services.vault import OwnerTokenState, VaultService
 from app.voice.sherpa import LocalSpeechRecognizer
 from app.teaching.preparation import register_preparation_jobs
+from app.teaching.slide_decks import register_deck_jobs
 
 OWNER_SESSION_REQUIRED = "Owner session required"
 OWNER_SESSION_INVALID = "Invalid owner session"
@@ -92,12 +93,14 @@ def build_container(settings: Settings, gateway_factory: GatewayFactory = LLMGat
     jobs = JobRunner(repository, concurrency=get_setting(repository, "analysis_concurrency", 4))
     gateway = gateway_factory(providers)
     preparing_lessons: set[str] = set()
+    course_data = CourseData(repository)
     register_preparation_jobs(jobs, repository, gateway, preparing_lessons)
+    register_deck_jobs(jobs, repository, gateway, course_data)
     return ServiceContainer(
         settings=settings,
         repository=repository,
         vault=vault,
-        analysis=AnalysisPipeline(CourseData(repository), jobs, gateway),
+        analysis=AnalysisPipeline(course_data, jobs, gateway),
         characters=CharacterService(repository),
         tutors=tutors,
         providers=providers,

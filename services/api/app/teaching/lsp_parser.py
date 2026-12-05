@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 from xml.sax.saxutils import unescape
 
-_NAME = r"say|board_param|board|mark|point|cue|pause|ask"
+_NAME = r"say|board_param|slide_step|board|mark|point|cue|pause|ask"
 _TAG_START = re.compile(rf"</?(?:{_NAME})(?=[\s/>])")
 _TAG = re.compile(
     rf"""<(?P<end>/)?(?P<name>{_NAME})(?=[\s/>])(?P<attrs>(?:[^<>"'“‘]|"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’)*)>"""
@@ -302,6 +302,39 @@ def normalize_pause_data(attrs: Mapping[str, Any]) -> dict[str, int] | None:
     return {"ms": max(80, min(2000, ms))}
 
 
+def normalize_slide_step_data(attrs: Mapping[str, Any]) -> dict[str, Any] | None:
+    raw_slide = attrs.get("slide") or attrs.get("slide_no") or attrs.get("page")
+    try:
+        slide_no = int(str(raw_slide).strip()) if raw_slide is not None else 0
+    except (TypeError, ValueError):
+        return None
+    if not (1 <= slide_no <= 500):
+        return None
+    result: dict[str, Any] = {"slide": slide_no}
+    raw_bullet = attrs.get("bullet") or attrs.get("line")
+    if raw_bullet is not None and str(raw_bullet).strip():
+        try:
+            bullet_idx = int(str(raw_bullet).strip())
+            if 1 <= bullet_idx <= 20:
+                result["bullet"] = bullet_idx
+        except (TypeError, ValueError):
+            pass
+    raw_bbox = attrs.get("bbox")
+    if isinstance(raw_bbox, str) and raw_bbox.strip():
+        parts = [p.strip() for p in raw_bbox.split(",")]
+        if len(parts) == 4:
+            try:
+                coords = [round(float(p), 4) for p in parts]
+                if 0.0 <= coords[0] < coords[2] <= 1.0 and 0.0 <= coords[1] < coords[3] <= 1.0:
+                    result["bbox"] = coords
+            except ValueError:
+                pass
+    raw_target = attrs.get("target")
+    if isinstance(raw_target, str) and raw_target.strip():
+        result["target"] = raw_target.strip()
+    return result
+
+
 def split_speech(content: str) -> Iterator[str]:
     for sentence in _SENTENCES.split(content.strip()):
         if not sentence or not sentence.strip():
@@ -426,6 +459,16 @@ class LspParser:
                 yield LspEvent("pause", {"_invalid": True})
                 return
             yield LspEvent("pause", pause_data)
+            return
+
+        if name == "slide_step":
+            step_data = normalize_slide_step_data(attrs)
+            if step_data is None:
+                yield LspEvent("slide_step", {"_invalid": True})
+                return
+            if "target" in step_data:
+                step_data["target"] = self._resolve_target(str(step_data["target"]))
+            yield LspEvent("slide_step", step_data)
             return
 
         data = dict(attrs)

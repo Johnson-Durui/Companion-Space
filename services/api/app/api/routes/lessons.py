@@ -63,6 +63,8 @@ class LessonView(BaseModel):
     progress: LessonProgress | None = None
     style_id: str | None = None
     active_ms: int = 0
+    deck_id: str | None = None
+    slide_no: int | None = None
 
 
 class LessonPrepareStatus(BaseModel):
@@ -75,6 +77,7 @@ class LessonPrepareStatus(BaseModel):
     started_at: str | None = None
     outline: list[OutlinePoint] = Field(default_factory=list)
     teacher: Character | None = None
+    deck_id: str | None = None
 
 
 class LessonEvent(BaseModel):
@@ -218,6 +221,15 @@ def _view(container: ServiceContainer, space_id: str, lesson: dict) -> LessonVie
     est_minutes = item["est_minutes"] if item and isinstance(item.get("est_minutes"), int) else (
         saved_plan["plan"].get("est_minutes") if saved_plan and isinstance(saved_plan.get("plan"), dict) else None
     )
+    plan_deck_id = (
+        saved_plan["plan"].get("deck_id")
+        if saved_plan and isinstance(saved_plan.get("plan"), dict)
+        else None
+    )
+    raw_deck_id = state.get("deck_id") or plan_deck_id
+    deck_id = raw_deck_id if isinstance(raw_deck_id, str) and raw_deck_id else None
+    raw_slide_no = state.get("slide_no")
+    slide_no = int(raw_slide_no) if isinstance(raw_slide_no, int) and raw_slide_no >= 1 else (1 if deck_id else None)
     return LessonView(
         id=lesson["id"],
         course_id=space_id,
@@ -233,6 +245,8 @@ def _view(container: ServiceContainer, space_id: str, lesson: dict) -> LessonVie
         progress=progress,
         style_id=style_id,
         active_ms=int(state.get("active_ms", 0) or 0),
+        deck_id=deck_id,
+        slide_no=slide_no,
     )
 
 
@@ -248,6 +262,10 @@ def _prepare_status_sync(container: ServiceContainer, plan_item_id: str) -> Less
         saved_plan = container.repository.get_lesson_plan(
             space_id, plan_item_id, lesson_plan_id=lesson.get("lesson_plan_id"),
         )
+        l_state = lesson.get("state") or {}
+        l_deck = l_state.get("deck_id") or (
+            saved_plan["plan"].get("deck_id") if saved_plan and isinstance(saved_plan.get("plan"), dict) else None
+        )
         return LessonPrepareStatus(
             status="has_lesson",
             course_id=space_id,
@@ -256,10 +274,12 @@ def _prepare_status_sync(container: ServiceContainer, plan_item_id: str) -> Less
             lesson_id=lesson["id"],
             outline=_build_outline(container, space_id, saved_plan),
             teacher=_default_teacher(container, lesson.get("character_id")),
+            deck_id=l_deck if isinstance(l_deck, str) else None,
         )
     saved_plan = container.repository.get_lesson_plan(space_id, plan_item_id)
     teacher = _default_teacher(container)
     if saved_plan is not None:
+        p_deck = saved_plan["plan"].get("deck_id") if isinstance(saved_plan.get("plan"), dict) else None
         return LessonPrepareStatus(
             status="ready",
             course_id=space_id,
@@ -267,6 +287,7 @@ def _prepare_status_sync(container: ServiceContainer, plan_item_id: str) -> Less
             est_minutes=est_minutes,
             outline=_build_outline(container, space_id, saved_plan),
             teacher=teacher,
+            deck_id=p_deck if isinstance(p_deck, str) else None,
         )
     job = container.repository.latest_lesson_prepare_job(space_id, plan_item_id)
     if plan_item_id in container.preparing_lessons or (job and job["status"] in {"queued", "running"}):

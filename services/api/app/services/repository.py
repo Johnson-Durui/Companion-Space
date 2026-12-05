@@ -25,6 +25,8 @@ from app.repositories.mixins.memory import MemoryMixin
 from app.repositories.mixins.learning import LearningMixin
 from app.repositories.mixins.review import ReviewMixin
 from app.repositories.mixins.teaching import TeachingMixin
+from app.repositories.mixins.decks import DecksMixin
+from app.repositories.mixins.minigames import MinigamesMixin
 from app.repositories.mixins.rows import RowMixin
 
 
@@ -42,6 +44,8 @@ class SQLiteRepository(
     LearningMixin,
     ReviewMixin,
     TeachingMixin,
+    DecksMixin,
+    MinigamesMixin,
     RowMixin,
 ):
     """Compatibility façade composed from bounded domain repository mixins."""

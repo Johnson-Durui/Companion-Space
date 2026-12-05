@@ -509,6 +509,16 @@ class CourseData:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def slides_meta(self, space_id: str, material_id: str) -> list[dict[str, Any]] | None:
+        slides_file = self.images_dir(space_id, material_id) / "slides.json"
+        if not slides_file.is_file():
+            return None
+        try:
+            loaded = json.loads(slides_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return loaded if isinstance(loaded, list) else None
+
     def sections(self, space_id: str, material_id: str) -> list[dict]:
         with self.repository.connection() as conn:
             rows = conn.execute(
@@ -537,7 +547,15 @@ class CourseData:
             (status, dumps(meta), material["id"], material["space_id"]),
         )
 
-    def save_pages(self, material: dict, pages: list[dict], bookmarks: list, *, error: str | None = None) -> None:
+    def save_pages(
+        self,
+        material: dict,
+        pages: list[dict],
+        bookmarks: list,
+        *,
+        error: str | None = None,
+        slides_meta: list[dict[str, Any]] | None = None,
+    ) -> None:
         material_id, space_id = material["id"], material["space_id"]
         scanned = sum(page["quality"] == 0 for page in pages)
         readable_pages = [page for page in pages if page["quality"] > 0 and str(page.get("markdown", "")).strip()]
@@ -548,6 +566,11 @@ class CourseData:
             "error": error,
             "indexed": False,
         }
+        if slides_meta is not None:
+            img_dir = self.images_dir(space_id, material_id)
+            img_dir.mkdir(parents=True, exist_ok=True)
+            (img_dir / "slides.json").write_text(dumps(slides_meta), encoding="utf-8")
+            changes["has_structured_slides"] = True
         if readable_pages:
             changes["content_hash"] = compute_content_hash(readable_pages)
         with self.repository.connection() as conn:

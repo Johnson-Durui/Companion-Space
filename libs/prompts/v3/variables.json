@@ -34,5 +34,9 @@
   "practice_stats": "Deterministic practice material coverage, type, difficulty, and accuracy statistics supplied as an untrusted data block.",
   "practice_items": "Practice question items with identifiers and stems supplied as an untrusted data block.",
   "paper_content": "Transcribed or supplied graded exam paper content supplied as an untrusted data block.",
-  "rule_version_table": "Track-configured rule version catalog entries supplied as a structured data block."
+  "rule_version_table": "Track-configured rule version catalog entries supplied as a structured data block.",
+  "slide_deck_context": "Slide deck metadata, extracted slide pages, and course knowledge points supplied as an untrusted data block.",
+  "slide_target_count": "Requested number of slides to synthesize for a teaching slide deck.",
+  "minigame_context": "Knowledge point, source excerpts, and optional slide context supplied as an untrusted data block.",
+  "minigame_candidate": "Candidate mini-game public specification supplied as an untrusted data block for blind verification."
 }

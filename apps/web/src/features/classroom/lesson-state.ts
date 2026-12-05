@@ -75,6 +75,8 @@ export type ClassroomState = {
   paused: boolean;
   lastMove?: string;
   lastStyle?: string;
+  deckId?: string;
+  slideNo?: number;
   activeBlockId?: string;
   activePoint?: BoardPointTarget;
   latestMarkSeq?: number;
@@ -117,6 +119,20 @@ function parseTarget(value: unknown): { blockId: string; line?: number } {
   const [blockId, rawLine] = value.split(".", 2);
   const line = rawLine && /^\d+$/.test(rawLine) ? Number(rawLine) : undefined;
   return { blockId, line };
+}
+
+function extractSlideMeta(rawContent: unknown): { deckId?: string; slideNo?: number } {
+  if (typeof rawContent !== "string" || !rawContent.trim().startsWith("{")) return {};
+  try {
+    const parsed = JSON.parse(rawContent) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const deckId = typeof parsed.deck_id === "string" && parsed.deck_id.trim() ? parsed.deck_id.trim() : undefined;
+    const rawNo = typeof parsed.slide_no === "number" ? parsed.slide_no : Number(parsed.slide_no);
+    const slideNo = Number.isInteger(rawNo) && rawNo >= 1 ? rawNo : undefined;
+    return { deckId, slideNo };
+  } catch {
+    return {};
+  }
 }
 
 function appendSpoken(log: readonly SpokenEntry[], entry: SpokenEntry): readonly SpokenEntry[] {
@@ -176,10 +192,16 @@ export function advanceClassroom(state: ClassroomState, event: LessonEvent): Cla
             ? undefined
             : state.activePoint;
       const nextLatestMarkSeq = event.type === "mark" ? event.seq : state.latestMarkSeq;
+      const slideMeta =
+        event.type === "board" && (data.type === "slide" || targetId === "slide_main")
+          ? extractSlideMeta(data.content)
+          : {};
       return {
         ...state,
         boardPages: nextPages,
         board: nextBoard,
+        deckId: slideMeta.deckId ?? state.deckId,
+        slideNo: slideMeta.slideNo ?? state.slideNo,
         activeBlockId: targetId ?? (data.op === "clear" ? undefined : state.activeBlockId),
         activePoint: nextPoint,
         latestMarkSeq: nextLatestMarkSeq,
@@ -229,6 +251,35 @@ export function advanceClassroom(state: ClassroomState, event: LessonEvent): Cla
         activePoint: parsed.blockId
           ? { blockId: parsed.blockId, line: parsed.line, seq: event.seq }
           : state.activePoint,
+        avatar: {
+          ...state.avatar,
+          gen,
+          pose: "board_guiding",
+          emotion: "focused",
+          gaze: { active: true, x: 0.72, y: 0.05 },
+          gestureSequence: event.seq,
+          instantAction: "board_point",
+        },
+      };
+    }
+    case "slide_step": {
+      const nextPages = applyBoardPagesEvent(state.boardPages, event);
+      const nextBoard = nextPages[nextPages.length - 1]?.blocks ?? [];
+      const rawSlide = typeof data.slide === "number" ? data.slide : Number(data.slide);
+      const nextSlideNo = Number.isInteger(rawSlide) && rawSlide >= 1 ? rawSlide : state.slideNo;
+      const bullet =
+        typeof data.bullet === "number" && Number.isInteger(data.bullet) && data.bullet >= 1
+          ? data.bullet
+          : undefined;
+      const parsed = parseTarget(data.target);
+      const targetId = parsed.blockId || "slide_main";
+      return {
+        ...state,
+        boardPages: nextPages,
+        board: nextBoard,
+        slideNo: nextSlideNo,
+        activeBlockId: targetId,
+        activePoint: { blockId: targetId, line: bullet, seq: event.seq },
         avatar: {
           ...state.avatar,
           gen,
@@ -383,6 +434,16 @@ export function advanceClassroom(state: ClassroomState, event: LessonEvent): Cla
       const nextStyle = typeof data.style_id === "string" ? data.style_id : state.lastStyle;
       const nextSegIdx = typeof data.seg_idx === "number" ? data.seg_idx : state.segIdx;
       const nextKpCursor = typeof data.kp_cursor === "number" ? data.kp_cursor : state.kpCursor;
+      const nextDeckId =
+        data.deck_id === null
+          ? undefined
+          : typeof data.deck_id === "string"
+            ? data.deck_id || undefined
+            : state.deckId;
+      const nextSlideNo =
+        typeof data.slide_no === "number" && Number.isInteger(data.slide_no) && data.slide_no >= 1
+          ? data.slide_no
+          : state.slideNo;
       return {
         ...state,
         stage: nextStage,
@@ -390,6 +451,8 @@ export function advanceClassroom(state: ClassroomState, event: LessonEvent): Cla
         kpCursor: nextKpCursor,
         paused: data.paused === true,
         lastStyle: nextStyle,
+        deckId: nextDeckId,
+        slideNo: nextSlideNo,
         dividers,
         avatar: data.paused === true ? { ...state.avatar, gen, pose: "idle_companion" } : { ...state.avatar, gen },
       };

@@ -11,7 +11,14 @@ import { useEffect, useMemo, useState } from "react";
 import { DiagramBlock } from "./diagram";
 import { boardMarkdown } from "./markdown";
 import { LessonText, MathBlock } from "./math";
+import { MinigameBlock } from "./minigame";
+import type {
+  MinigameClientSubmitPayload,
+  MinigameGradeOutcome,
+  MinigameLabels,
+} from "./minigame-validation";
 import { PlotBlock } from "./plot";
+import { SlideBlock } from "./slide";
 import type { Block, BoardMark } from "./types";
 import { parseImageSpec } from "./validation";
 import styles from "./board.module.css";
@@ -34,6 +41,11 @@ export type BoardLabels = {
   plotPlay?: string;
   plotPause?: string;
   plotSaveParam?: string;
+  slideBadge?: string;
+  slideTakeaway?: string;
+  slidePitfall?: string;
+  slidePreviewImage?: string;
+  slideCardView?: string;
 };
 
 const defaults: Required<BoardLabels> = {
@@ -50,6 +62,11 @@ const defaults: Required<BoardLabels> = {
   plotPlay: "演示变化",
   plotPause: "暂停演示",
   plotSaveParam: "保存{name}",
+  slideBadge: "课件",
+  slideTakeaway: "重点",
+  slidePitfall: "易错",
+  slidePreviewImage: "原页",
+  slideCardView: "卡片",
 };
 
 export type NormalizedMarkStyle = "underline" | "box" | "color";
@@ -211,9 +228,13 @@ export interface BoardBlockProps {
   showTools?: boolean;
   lineStart?: number;
   compact?: boolean;
+  minigameLabels?: Partial<MinigameLabels>;
   onZoom?: (block: Block) => void;
   onSaveToNote?: (block: Block) => void;
   onSavePlotParam?: (name: string, value: number) => void;
+  onSubmitMinigame?: (
+    payload: MinigameClientSubmitPayload,
+  ) => Promise<MinigameGradeOutcome | void> | MinigameGradeOutcome | void;
 }
 
 export function BoardBlock({
@@ -227,9 +248,11 @@ export function BoardBlock({
   showTools = false,
   lineStart = 1,
   compact = false,
+  minigameLabels,
   onZoom,
   onSaveToNote,
   onSavePlotParam,
+  onSubmitMinigame,
 }: BoardBlockProps) {
   const labels: Required<BoardLabels> = { ...defaults, ...provided };
   const [copied, setCopied] = useState(false);
@@ -275,7 +298,7 @@ export function BoardBlock({
   const blockLevelMark = findLatestMark(block.marks, undefined);
   const blockLevelStale = isMarkStale(blockLevelMark, block.marks, latestMarkSeq);
   const blockPointedWhole = block.point !== undefined && block.pointLine === undefined;
-  const zoomable = block.type === "plot" || block.type === "diagram" || block.type === "image";
+  const zoomable = block.type === "plot" || block.type === "diagram" || block.type === "image" || block.type === "slide";
 
   const handleCopy = () => {
     const textToCopy = boardMarkdown([block]).trim();
@@ -350,7 +373,7 @@ export function BoardBlock({
         </div>
       ) : null}
 
-      {block.title ? (
+      {block.title && block.type !== "slide" && block.type !== "minigame" ? (
         <div className={styles.blockHeader}>
           <h3 className={styles.blockTitle}>{block.title}</h3>
         </div>
@@ -443,6 +466,36 @@ export function BoardBlock({
 
       {block.type === "image" ? <ImageBlock source={block.content} labels={labels} /> : null}
 
+      {block.type === "slide" ? (
+        <SlideBlock
+          block={block}
+          locate={locate}
+          compact={compact}
+          labels={{
+            locate: labels.locate,
+            renderError: labels.renderError,
+            viewSource: labels.viewSource,
+            imageAlt: labels.imageAlt,
+            slideBadge: labels.slideBadge,
+            slideTakeaway: labels.slideTakeaway,
+            slidePitfall: labels.slidePitfall,
+            slidePreviewImage: labels.slidePreviewImage,
+            slideCardView: labels.slideCardView,
+          }}
+        />
+      ) : null}
+
+      {block.type === "minigame" ? (
+        <MinigameBlock
+          source={block.content}
+          labels={minigameLabels}
+          reducedMotion={reducedMotion}
+          compact={compact}
+          readOnly={!onSubmitMinigame}
+          onSubmit={onSubmitMinigame}
+        />
+      ) : null}
+
       {isText
         ? lines.map((line, index) => {
             const number = lineStart + index;
@@ -483,7 +536,7 @@ export function BoardBlock({
           })
         : null}
 
-      {!isMath && !isText && !["code", "diagram", "plot", "image"].includes(block.type) ? (
+      {!isMath && !isText && !["code", "diagram", "plot", "image", "slide", "minigame"].includes(block.type) ? (
         <LessonText source={block.content} />
       ) : null}
     </article>

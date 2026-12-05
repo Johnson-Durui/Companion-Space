@@ -11,6 +11,9 @@ State = Mapping[str, Any]
 Event = Mapping[str, Any]
 LessonPlan = Mapping[str, Any]
 VALID_STYLES = frozenset({"guided", "direct", "analogy", "exam", "rigorous"})
+VALID_MINIGAME_MECHANICS = frozenset({
+    "auto", "concept_match", "sequence_order", "bucket_sort", "spot_error", "speed_blitz",
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,9 +114,29 @@ def decide(state: State, event: Event, learner: Mapping[str, Any], plan: LessonP
     if action.startswith("locate:"):
         target = action.partition(":")[2]
         return _reexplain_step(current, learner, plan, patch, target, event)
+    if action.startswith("slide_explain:"):
+        raw_slide = action.partition(":")[2].strip()
+        if raw_slide.isascii() and raw_slide.isdecimal() and 1 <= int(raw_slide) <= 500:
+            slide_no = int(raw_slide)
+            _queue_resume(patch, current)
+            patch["slide_no"] = slide_no
+            return _move("EXPLAIN_SLIDE", args={"slide_no": slide_no}, patch=patch)
+    if action == "minigame" or action.startswith("minigame:"):
+        req_mech = action.partition(":")[2].strip() if ":" in action else "auto"
+        if req_mech in VALID_MINIGAME_MECHANICS:
+            _queue_resume(patch, current)
+            mg_args: dict[str, Any] = {"mechanic": req_mech}
+            if type(event.get("slide_no")) is int and 1 <= event["slide_no"] <= 500:
+                mg_args["slide_no"] = event["slide_no"]
+            return _move(
+                "MINIGAME",
+                args=mg_args,
+                ask={"kind": "minigame", "purpose": "minigame"},
+                patch=patch,
+            )
     if action == "skip":
         return _skip(current, learner, plan, patch)
-    if action == "continue" and isinstance(active_ask, Mapping) and active_ask.get("purpose") in {"break", "focus_break"}:
+    if action == "continue" and isinstance(active_ask, Mapping) and active_ask.get("purpose") in {"break", "focus_break", "minigame"}:
         return _ask_reply(current, {"purpose": active_ask.get("purpose"), "value": "continue"}, learner, plan, patch)
 
     if event_type == "focus_event":
@@ -312,12 +335,22 @@ def _ask_reply(
             args["target"] = active["target"]
         return _move("EXPLAIN", args=args, patch=patch)
 
-    if purpose in {"micro_recap", "focus_check"}:
-        # Ungraded focus/recap reply: strictly ZERO evidence emitted (G-I5).
+    if purpose in {"micro_recap", "focus_check", "minigame"}:
+        # Ungraded focus/recap reply or self-graded minigame completion: zero duplicate director evidence.
         resumed = _pop_queued(current, patch)
         if resumed:
             return resumed
         current.update(deepcopy(patch))
+        if current.get("stage") == "opening":
+            patch["stage"] = "teaching"
+            current["stage"] = "teaching"
+        if current.get("stage") == "practice":
+            item_id = _next_practice(current, plan)
+            if item_id:
+                ask = _item_ask(item_id, "practice")
+                item = _item_state(item_id, hint_level=1)
+                return _move("PRACTICE_ITEM", args={"item_id": item_id}, ask=ask, patch={**patch, **_ask_patch(ask, item)})
+            return _move("WRAP", patch={**patch, "stage": "wrap"})
         return _teaching_next(current, learner, plan, patch)
 
     return Decision(None, {"reply_stale": True, "purpose": purpose}, None, {})
@@ -434,6 +467,11 @@ def _teaching_next(current: dict[str, Any], learner: Mapping[str, Any], plan: Le
         if current.get("style_id") == "guided" and _mastery(learner, segment.get("kp_id")) >= 0.4 and not current.get("predicted_kp"):
             return _move("PREDICT", ask={"kind": "open", "purpose": "predict"}, patch={**patch, "predicted_kp": True})
         approach = _next_approach(current, learner, plan)
+        slide_nos = segment.get("slide_nos")
+        if isinstance(slide_nos, list) and slide_nos:
+            target_slide = slide_nos[min(cursor, len(slide_nos) - 1)]
+            if isinstance(target_slide, int) and target_slide >= 1:
+                patch["slide_no"] = target_slide
         return _pending_move("EXPLAIN", current, {"keypoint": cursor, "approach": approach}, patch)
     if int(current.get("seg_clean_streak", 0)) >= 2:
         return _move("TRANSITION", patch={**patch, "seg_idx": seg_idx + 1, **_new_segment_patch()})
@@ -441,6 +479,16 @@ def _teaching_next(current: dict[str, Any], learner: Mapping[str, Any], plan: Le
     if item_id:
         ask = _item_ask(item_id, "check")
         return _move("CHECK", args={"item_id": item_id}, ask=ask, patch={**patch, **_ask_patch(ask)})
+    minigame_segs = list(current.get("minigame_segs") or [])
+    seg_mg = segment.get("minigame")
+    if seg_idx not in minigame_segs and (seg_mg or current.get("deck_id") or plan.get("deck_id")):
+        chosen_mech = seg_mg if isinstance(seg_mg, str) and seg_mg in VALID_MINIGAME_MECHANICS else "auto"
+        return _move(
+            "MINIGAME",
+            args={"mechanic": chosen_mech},
+            ask={"kind": "minigame", "purpose": "minigame"},
+            patch={**patch, "minigame_segs": [*minigame_segs, seg_idx]},
+        )
     return _move("TRANSITION", args={"needs_practice": True}, patch={**patch, "seg_idx": seg_idx + 1, **_new_segment_patch()})
 
 
@@ -578,13 +626,16 @@ def _show_solution(current: dict[str, Any], plan: LessonPlan, active_item: Mappi
 
 
 def _skip(current: dict[str, Any], learner: Mapping[str, Any], plan: LessonPlan, patch: dict[str, Any]) -> Decision:
+    active = current.get("active_ask")
+    if isinstance(active, Mapping) and active.get("purpose") == "minigame":
+        return _ask_reply(current, {"purpose": "minigame", "value": "skipped"}, learner, plan, patch)
     if current.get("stage") == "teaching" and not current.get("skip_used"):
         item_id = _select_check(current, plan, allow_all_keypoints=True, objective_only=True, highest=True)
         if item_id:
             ask = _item_ask(item_id, "verify_skip")
             return _move("VERIFY_SKIP", args={"item_id": item_id}, ask=ask, patch={**patch, **_ask_patch(ask)})
-    if current.get("stage") == "practice" and current.get("active_ask"):
-        item_id = current["active_ask"]["item_id"]
+    if current.get("stage") == "practice" and isinstance(active, Mapping) and active.get("kind") == "item":
+        item_id = active["item_id"]
         return _move(None, patch={"items_done": {**current.get("items_done", {}), item_id: "skipped"}, "active_ask": None})
     return _move("ADJUST", args={"skip_denied": True}, patch=patch)
 

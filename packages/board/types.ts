@@ -1,5 +1,5 @@
 export const blockTypes = [
-  "title", "text", "math", "list", "table", "code", "diagram", "plot", "image", "callout", "steps", "question",
+  "title", "text", "math", "list", "table", "code", "diagram", "plot", "image", "callout", "steps", "question", "slide", "minigame",
 ] as const;
 
 export type BlockType = typeof blockTypes[number];

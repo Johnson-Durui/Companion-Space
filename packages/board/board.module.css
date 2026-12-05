@@ -760,3 +760,264 @@
     animation: none;
   }
 }
+
+/* Presentation Slide Block — pure semantic design tokens */
+.slideCard {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-1);
+}
+
+.slideTopBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.slideMetaGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.slideBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.slideDeckName {
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 24ch;
+}
+
+.slideControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.slideViewSwitch {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+}
+
+.slideSwitchBtn {
+  min-height: 26px;
+  padding: 0.1rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.slideSwitchBtn[data-active="true"] {
+  background: var(--surface-card);
+  color: var(--accent-strong);
+  box-shadow: var(--shadow-1);
+}
+
+.slideCounter {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.slideProgressTrack {
+  height: 3px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.slideProgressFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width var(--dur-base) var(--ease-out);
+}
+
+.slideBodyStack {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.slideBodySplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(180px, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .slideBodySplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.slideMainCol {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.slideHeaderBlock {
+  display: grid;
+  gap: 0.18rem;
+}
+
+.slideHeading {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.slideSubtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.slideBulletList {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.slideBulletRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--radius-sm);
+  border-inline-start: 2px solid transparent;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.slideBulletRow:hover .locateBtn,
+.slideBulletRow:focus-within .locateBtn {
+  opacity: 1;
+}
+
+.slideBulletRow[data-pointed="true"] {
+  border-inline-start-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.slideBulletRow[data-marked="true"] {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.slideBulletDot {
+  flex: 0 0 auto;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+
+.slideTableWrap {
+  overflow-x: auto;
+}
+
+.slideCallouts {
+  display: grid;
+  gap: 0.35rem;
+  padding-block-start: 0.15rem;
+}
+
+.slideTakeawayBox,
+.slidePitfallBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+}
+
+.slideTakeawayBox {
+  background: var(--ok-soft);
+  border-inline-start: 3px solid var(--ok);
+}
+
+.slidePitfallBox {
+  background: var(--warn-soft);
+  border-inline-start: 3px solid var(--warn);
+}
+
+.slideCalloutTag,
+.slidePitfallTag {
+  flex: 0 0 auto;
+  padding: 0.05rem 0.38rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.slideCalloutTag {
+  background: var(--surface-card);
+  color: var(--ok-text);
+}
+
+.slidePitfallTag {
+  background: var(--surface-card);
+  color: var(--warn-text);
+}
+
+.slideVisualFigure,
+.slideSideFigure {
+  position: relative;
+  margin: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-sunken);
+}
+
+.slideVisualFigure img,
+.slideSideFigure img {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+}
+
+.slideSpotlightBox {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  pointer-events: none;
+}

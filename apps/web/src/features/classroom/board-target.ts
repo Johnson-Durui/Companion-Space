@@ -1,4 +1,5 @@
 import type { BoardTargetDirective, BoardTargetMode } from "@companion-space/avatar-engine/types";
+import { parseSlideSpec } from "@companion-space/board";
 import type { Page } from "./board";
 
 export type ResponsiveLayoutKind = "split" | "board-first" | "mobile";
@@ -66,6 +67,26 @@ export function extractSelectedBoardLine(
     for (let b = blocks.length - 1; b >= 0; b -= 1) {
       const block = blocks[b];
       if (!block || block.id !== parsed.blockId) continue;
+      if (block.type === "slide") {
+        const spec = parseSlideSpec(block.content);
+        let slideText = "";
+        if (spec) {
+          if (parsed.line !== undefined && parsed.line >= 1 && parsed.line <= spec.bullets.length) {
+            slideText = spec.bullets[parsed.line - 1]?.text ?? "";
+          } else {
+            slideText = spec.title || spec.bullets[0]?.text || "";
+          }
+        } else if (block.title) {
+          slideText = block.title.trim();
+        }
+        return {
+          target: parsed.line !== undefined ? `${parsed.blockId}.${parsed.line}` : parsed.blockId,
+          block_id: parsed.blockId,
+          line: parsed.line,
+          text: slideText.slice(0, 300),
+          source,
+        };
+      }
       const lines = block.content
         .split("\n")
         .map((line) => line.trim())
