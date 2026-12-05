@@ -276,3 +276,7 @@
   - **本地硬件与导出体积门槛**：生成端高显存需求远超普通学生端消费级核显/轻薄本配置，且单个 3D 场景/高斯泼溅导出体积动辄数百 MB，违背本仓库轻量化（木偶 `< 2 MB`、静态场景包小体积离线分发）与低硬件门槛原则。
   - **WebGL 查看器许可与维护负担**：在桌面/手机浏览器内稳定渲染大型 3D 场景需引入并逐一审查第三方 WebGL/Gaussian Splatting 查看器许可及移动端 GPU 兼容适配。
   - **拍板结论**：**暂缓实施（Deferred）**，待后续硬件分级策略、Genie/视频生成法务审查及区域许可边界明确后再单独立项评估。
+
+## CI 安全审计与跨平台稳定性修复决定（2026-12-05）
+
+- **前端传递依赖安全补丁锁定**：在根 `package.json` 的 `overrides` 中将 `dompurify` 从 `3.4.17` 升至 `3.5.1`（MPL-2.0 OR Apache-2.0，修复 GHSA-hrxw-jjj6-2g2j）、固定 `cross-spawn@7.1.2`（MIT，修复 Windows 命令/参数注入通告）与统一 `katex@0.19.1`（MIT，消除 `rehype-katex` 与 `micromark-extension-math` 嵌套旧版），同步刷新 `package-lock.json`（含 `minimatch@11.0.10`），使 `npm audit` 全级别归零。
