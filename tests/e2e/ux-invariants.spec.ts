@@ -557,6 +557,7 @@ test("I13: placement stays locked without skipping while materials unread; all 6
   await expect(stepBox).toBeVisible({ timeout: 15_000 });
 
   for (let i = 0; i < 6; i += 1) {
+    if (!(await stepBox.isVisible().catch(() => false))) break;
     const topic = await stepBox.getAttribute("data-topic");
     if (!topic) break;
     // Handle E8 known-identity confirmation if profile already has nickname
@@ -572,7 +573,15 @@ test("I13: placement stays locked without skipping while materials unread; all 6
       }
       await stepBox.getByRole("button", { name: t.onboarding.continue }).click();
     }
-    await page.waitForTimeout(300);
+    await expect
+      .poll(
+        async () => {
+          if (!(await stepBox.isVisible().catch(() => false))) return "__done__";
+          return (await stepBox.getAttribute("data-topic")) ?? "__done__";
+        },
+        { timeout: 15_000 },
+      )
+      .not.toBe(topic);
   }
 
   // After all 6 topics finish, enrollment persists interview_status=done, exam_date, weekly_days, AND placement_status != skipped!
@@ -980,6 +989,7 @@ test("I23 (UM-1 & UM-2): reduced-motion classroom switches data-still on correct
 
   await page.getByRole("button", { name: t.classroom.quick.confused }).click();
   await expect.poll(() => readSeenStills(page)).toContain("caring");
+  await expect(page.getByRole("radio", { name: "B 忽略条件" })).toBeEnabled({ timeout: 20_000 });
 
   await startStillObserver(page);
   await page.getByRole("radio", { name: "B 忽略条件" }).check();

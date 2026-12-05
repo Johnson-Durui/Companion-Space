@@ -24,6 +24,7 @@ export interface AnswerTrayProps {
   verdict?: string;
   revealedAnswer?: string;
   judgingTimedOut?: boolean;
+  pendingQuick?: boolean;
   onActivity: () => void;
   onSubmit: (value: string | string[], via: "text" | "voice" | "control", dontKnow?: boolean) => void;
   onAck: (value: "continue" | "easier" | "end") => void;
@@ -38,6 +39,7 @@ export function AnswerTray({
   verdict,
   revealedAnswer,
   judgingTimedOut = false,
+  pendingQuick = false,
   onActivity,
   onSubmit,
   onAck,
@@ -47,7 +49,7 @@ export function AnswerTray({
   const widget = ask.widget;
   const isJudging = phase === "judging";
   const isFeedback = phase === "feedback";
-  const isLocked = isJudging || isFeedback;
+  const isLocked = isJudging || isFeedback || pendingQuick;
 
   const [edited, setEdited] = useState<string | string[]>();
   const [stemExpanded, setStemExpanded] = useState(false);

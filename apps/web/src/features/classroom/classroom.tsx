@@ -263,6 +263,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const [typingRecently, setTypingRecently] = useState(false);
   const [instantOverride, setInstantOverride] = useState<{ action: InstantAction; until: number } | null>(null);
   const [pendingSubmit, setPendingSubmit] = useState<PendingSubmit | null>(null);
+  const [pendingQuick, setPendingQuick] = useState<{ askSeq: number; errorSeq: number } | null>(null);
   const [text, setText] = useState("");
   const [endOpen, setEndOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -1240,7 +1241,12 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       const quickPayload: Record<string, unknown> = { kind };
       if (instant) quickPayload.recent_avatar_action = instant;
       if (selectedTarget) quickPayload.selected_target = selectedTarget;
-      live.send("student.quick", quickPayload);
+      const askSeq = live.classroom.askSeq;
+      const errorSeq = live.errorSeq;
+      const sent = live.send("student.quick", quickPayload);
+      if (sent && askSeq !== undefined) {
+        setPendingQuick({ askSeq, errorSeq });
+      }
     },
     [currentGen, interruptAll, live, triggerFastAction, triggerFastOneShot],
   );
@@ -2418,6 +2424,12 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           revealedAnswer={classroom.revealedAnswer}
           judgingTimedOut={Boolean(
             pendingSubmit?.timedOut && pendingSubmit.askSeq === classroom.askSeq,
+          )}
+          pendingQuick={Boolean(
+            pendingQuick &&
+              classroom.askSeq !== undefined &&
+              pendingQuick.askSeq === classroom.askSeq &&
+              pendingQuick.errorSeq === live.errorSeq,
           )}
           onActivity={markLearnerActivity}
           onSubmit={(value, via, dont_know) => {
