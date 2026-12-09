@@ -1295,12 +1295,17 @@ def ingest_selected_videos(
         manifest["canvas"] = {"width": width, "height": height, "fps": fps}
         manifest["clips"] = clips_map
         manifest["clip_meta"] = dict(sorted(clip_meta.items()))
-        manifest["media"] = {
-            "generator": "OpenAI Images 2.6 + MiniMax H3-Base (FL2VA)",
-            "ai_generated": True,
-            "image_generator": "OpenAI Images 2.6",
-            "video_generator": "MiniMax H3-Base (FL2VA, local ComfyUI)",
-        }
+        existing_media = manifest.get("media") if isinstance(manifest.get("media"), dict) else {}
+        existing_gen_text = " ".join(
+            str(existing_media.get(k) or "") for k in ("generator", "image_generator", "video_generator")
+        ).lower()
+        if not any(tok in existing_gen_text for tok in ("google flow", "banana", "gemini")):
+            manifest["media"] = {
+                "generator": "OpenAI Images 2.6 + MiniMax H3-Base (FL2VA)",
+                "ai_generated": True,
+                "image_generator": "OpenAI Images 2.6",
+                "video_generator": "MiniMax H3-Base (FL2VA, local ComfyUI)",
+            }
         manifest_file.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
         total_clip_bytes = sum(
@@ -1675,21 +1680,53 @@ def generate_review_sheets(
     return outputs
 
 
+def _has_custom_provenance(media: dict[str, Any] | None) -> bool:
+    """Return True if a pack manifest records non-default provenance (e.g. Google Flow or Gemini Nano Banana 3)."""
+    if not isinstance(media, dict):
+        return False
+    combined = " ".join(
+        str(media.get(k) or "") for k in ("generator", "image_generator", "video_generator")
+    ).lower()
+    return any(tok in combined for tok in ("google flow", "banana", "gemini"))
+
+
+def _parse_existing_license_rows(licenses_path: Path) -> dict[str, str]:
+    """Read existing markdown table rows from LICENSES.md keyed by relative asset path."""
+    if not licenses_path.is_file():
+        return {}
+    rows: dict[str, str] = {}
+    for line in licenses_path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\|\s+`([^`]+)`\s+\|", line)
+        if m:
+            rows[m.group(1)] = line
+    return rows
+
+
 def sync_builtin_licenses(avatars_root: Path | None = None) -> dict[str, Any]:
-    """Update the 6 built-in pack manifests' license/media fields and regenerate assets/avatars/LICENSES.md."""
+    """Update built-in pack manifests' license/media fields (preserving Flow/Banana3 provenance) and sync LICENSES.md."""
     assets = avatars_root or (REPO_ROOT / "assets" / "avatars")
     tutors_map = {t["id"]: t for t in load_tutors_data()}
     slug_name = {t["slug"]: t["name"] for t in load_tutors_data()}
     audio_slots = {c["id"] for c in load_catalog()["clips"] if c.get("allow_audio")}
+    licenses_path = assets / "LICENSES.md"
+    existing_rows = _parse_existing_license_rows(licenses_path)
 
-    # 1. Update each built-in pack manifest's license & media fields to real provenance
+    # 1. Update built-in pack manifests ONLY when they lack custom Flow/Banana3/Gemini provenance
     packs_updated = 0
+    packs_preserved = 0
+    pack_manifests: dict[str, dict[str, Any]] = {}
     for pack_dir in sorted((assets / "packs").glob("tutor-*")):
         manifest_file = pack_dir / "manifest.json"
         if not manifest_file.is_file():
             continue
         manifest = json.loads(manifest_file.read_text(encoding="utf-8-sig"))
-        has_clips = bool(manifest.get("clips"))
+        pack_manifests[pack_dir.name] = manifest
+        clips = manifest.get("clips") or {}
+        has_mp4 = any(str(rel).lower().endswith(".mp4") for rel in clips.values())
+        if _has_custom_provenance(manifest.get("media")) or has_mp4:
+            packs_preserved += 1
+            continue
+        has_clips = bool(clips)
         manifest["media"] = {
             "generator": (
                 "OpenAI Images 2.6 + MiniMax H3-Base (FL2VA)" if has_clips else "OpenAI Images 2.6"
@@ -1737,6 +1774,14 @@ def sync_builtin_licenses(avatars_root: Path | None = None) -> dict[str, Any]:
     ]
 
     for rel in all_files:
+        # Preserve any already-registered non-default row (Google Flow, Gemini/Banana 3, Edge TTS, rig25d, etc.)
+        prev_row = existing_rows.get(rel)
+        if prev_row is not None:
+            lowered_prev = prev_row.lower()
+            if any(tok in lowered_prev for tok in ("google flow", "banana", "gemini", "edge tts", "rig25d", "video still")):
+                lines.append(prev_row)
+                continue
+
         parts = rel.split("/")
         if parts[0] == "portraits":
             slug = Path(rel).stem
@@ -1757,26 +1802,33 @@ def sync_builtin_licenses(avatars_root: Path | None = None) -> dict[str, Any]:
         elif parts[0] == "packs" and len(parts) >= 3:
             tid = parts[1]
             tinfo = tutors_map.get(tid)
-            zh = tinfo["name"] if tinfo else tid
+            zh = tinfo["name"] if tinfo else (pack_manifests.get(tid, {}).get("name") or tid)
+            p_media = (pack_manifests.get(tid) or {}).get("media") or {}
+            img_gen = str(p_media.get("image_generator") or "OpenAI Images 2.6")
             if parts[2] == "anchor.webp":
                 lines.append(
-                    f"| `{rel}` | OpenAI Images 2.6 (AI-generated) | Companion Space original anchor portrait ({zh} / {tid}). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |"
+                    f"| `{rel}` | {img_gen} (AI-generated) | Companion Space original anchor portrait ({zh} / {tid}). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |"
                 )
             elif parts[2] == "stills" and len(parts) == 4:
                 still_key = Path(parts[3]).stem
                 lines.append(
-                    f"| `{rel}` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still ({zh} / `{still_key}`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |"
+                    f"| `{rel}` | {img_gen} (AI-generated) | Companion Space expression still ({zh} / `{still_key}`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |"
                 )
             elif parts[2] == "clips" and len(parts) == 4:
                 slot = Path(parts[3]).stem
-                clip_desc = (
-                    f"Companion Space VP9+Opus motion clip ({zh} / `{slot}`)."
-                    if slot in audio_slots
-                    else f"Companion Space silent VP9 motion clip ({zh} / `{slot}`)."
-                )
-                lines.append(
-                    f"| `{rel}` | MiniMax H3-Base FL2VA (AI-generated, regional restrictions) | {clip_desc} | MiniMax H3 Community License (`allow_redistribution: false`; EU/UK/KR/US excluded). |"
-                )
+                if Path(rel).suffix.lower() == ".mp4":
+                    lines.append(
+                        f"| `{rel}` | Google Flow Omni 1.2 Flash (AI-generated, 720p Frames Loop) | Companion Space silent H.264 720p closed-mouth motion clip ({zh} / `{slot}`). | Google AI Terms (`allow_redistribution: false`; disclose AI-generated; D19-free). |"
+                    )
+                else:
+                    clip_desc = (
+                        f"Companion Space VP9+Opus motion clip ({zh} / `{slot}`)."
+                        if slot in audio_slots
+                        else f"Companion Space silent VP9 motion clip ({zh} / `{slot}`)."
+                    )
+                    lines.append(
+                        f"| `{rel}` | MiniMax H3-Base FL2VA (AI-generated, regional restrictions) | {clip_desc} | MiniMax H3 Community License (`allow_redistribution: false`; EU/UK/KR/US excluded). |"
+                    )
             else:
                 lines.append(
                     f"| `{rel}` | Companion Space | Pack asset ({zh}). | See pack manifest (`allow_redistribution: false`). |"
@@ -1786,6 +1838,10 @@ def sync_builtin_licenses(avatars_root: Path | None = None) -> dict[str, Any]:
                 f"| `{rel}` | Companion Space | Avatar asset. | See THIRD_PARTY_NOTICES.md (`allow_redistribution: false`). |"
             )
 
-    (assets / "LICENSES.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return {"packs_updated": packs_updated, "assets_registered": len(all_files)}
+    licenses_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return {
+        "packs_updated": packs_updated,
+        "packs_preserved": packs_preserved,
+        "assets_registered": len(all_files),
+    }
 
