@@ -111,16 +111,16 @@ SOFTWARE.
 - License: OpenAI's terms assign output rights to the creator; the project owner distributes these anchor portrait and OpenAI expression still images under Apache License 2.0.
 - Runtime boundary: these are 9:16 2D anime anchor portraits and expression stills (Tier 0) and base frames for `.tutorpack` loop packs (Tier 1) and optional local GPU sidecar drivers (Tier 2); they do not include Cubism Live2D runtimes.
 
-## Ten Anime Tutor 720p Flow HD Video Loop Packs & Viseme Atlases (Google Flow Omni 1.2 Flash, 2026-12-04 – 2026-12-10)
+## Eleven Anime Tutor 720p Flow HD Video Loop Packs & Viseme Atlases (Google Flow Omni 1.2 Flash, 2026-12-04 – 2026-12-10)
 
-- Files (`assets/avatars/packs/tutor-{xuechuan,shenyan,lanyue,chutang,qingheng,lanyin,lingyao,luzhixing,yuwanci,jimingge}/clips/*.mp4`, `mouth_atlas.webp`, plus compact 432×768 preview loops and atlases bundled inside `docs/demo/assets/tutors/` for the interactive demo):
-  - 270 silent H.264 `.mp4` closed-mouth motion clips (`720×1280`, 24 fps, `yuv420p`, `mouth_mode: "closed_base"`) and 10 art-matched 720p `mouth_atlas.webp` viseme strips.
-- Provenance: **AI-generated** from the ten original Companion Space anchor portraits (OpenAI Images 2.6 for tutors 01–07; Gemini Nano Banana 3 for all three Flagship V2 tutors: `tutor-luzhixing`, `tutor-yuwanci`, and `tutor-jimingge`) using **Google Flow Omni 1.2 Flash** (720p Frames Loop & viseme calibration clips).
+- Files (`assets/avatars/packs/tutor-{xuechuan,shenyan,lanyue,chutang,qingheng,lanyin,lingyao,xiaxingye,luzhixing,yuwanci,jimingge}/clips/*.mp4`, `mouth_atlas.webp`, plus compact 432×768 preview loops and atlases bundled inside `docs/demo/assets/tutors/` for the interactive demo):
+  - 297 silent H.264 `.mp4` closed-mouth motion clips (`720×1280`, 24 fps, `yuv420p`, `mouth_mode: "closed_base"`) and 11 art-matched 720p `mouth_atlas.webp` viseme strips.
+- Provenance: **AI-generated** from the eleven original Companion Space anchor portraits (OpenAI Images 2.6 for tutors 01–08; Gemini Nano Banana 3 for all three Flagship V2 tutors: `tutor-luzhixing`, `tutor-yuwanci`, and `tutor-jimingge`) using **Google Flow Omni 1.2 Flash** (720p Frames Loop & viseme calibration clips).
 - License & Restrictions: **NOT Apache-2.0**. Governed by **Google AI Terms**; marked `allow_redistribution: false` (disclose AI-generated; D19-free) in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Excluded automatically when building Apache-2.0 static-portrait portable releases with `scripts/build-portable.ps1 -ExcludeVideoClips`.
 
-## Five Anime Tutor 576p Video Loop Packs & Twelve Voice References (MiniMax H3-Base, Regional Restrictions Apply)
+## Four Anime Tutor 576p Video Loop Packs & Twelve Voice References (MiniMax H3-Base, Regional Restrictions Apply)
 
-- Files (`assets/avatars/packs/tutor-{xiaxingye,guqingyan,tangling,lumian,sufeiyu}/clips/*.webm`, and 12 normalized 24 kHz dry voice reference WAVs under `assets/avatars/voices/*-ref-24k.wav`):
+- Files (`assets/avatars/packs/tutor-{guqingyan,tangling,lumian,sufeiyu}/clips/*.webm`, and 12 normalized 24 kHz dry voice reference WAVs under `assets/avatars/voices/*-ref-24k.wav`):
   - Silent VP9 `.webm` motion clips (`576×1024`, 24 fps, single keyframe; plus optional `intro_voice` VP9+Opus clips) and 12 normalized 24 kHz dry voice reference WAVs (`assets/avatars/voices/`).
 - Provenance: **AI-generated** locally by the project owner from the original anchor portraits using locally hosted **MiniMax H3-Base** (`H3-Base-FL2VA`) open weights.
 - License & Restrictions: **NOT Apache-2.0**. Governed by the **MiniMax H3 Community License Agreement (2026-08-02)** (`https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE`):
