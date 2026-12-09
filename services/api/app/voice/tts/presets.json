@@ -56,7 +56,10 @@
       "tutor-panda": "Leda",
       "tutor-rabbit": "Zephyr",
       "tutor-hero": "Fenrir",
-      "tutor-robot": "Puck"
+      "tutor-robot": "Puck",
+      "tutor-luzhixing": "Orus",
+      "tutor-yuwanci": "Aoede",
+      "tutor-jimingge": "Zephyr"
     }
   },
   "sherpa_verbalizer": {
@@ -119,7 +122,10 @@
       "tutor-lingyao": "zm_012",
       "tutor-xiaxingye": "zm_010",
       "tutor-guqingyan": "zm_014",
-      "tutor-hero": "zm_015"
+      "tutor-hero": "zm_015",
+      "tutor-luzhixing": "zm_016",
+      "tutor-yuwanci": "zf_018",
+      "tutor-jimingge": "zf_019"
     }
   },
   "edge_anime_aliases": {
@@ -170,6 +176,20 @@
       "archetype": "anime_boy",
       "rate_mult": 1.0,
       "pitch_hz": 1,
+      "volume_pct": 0
+    },
+    "anime-girl-neo": {
+      "edge_voice": "zh-CN-XiaoyiNeural",
+      "archetype": "anime_girl",
+      "rate_mult": 0.96,
+      "pitch_hz": -1,
+      "volume_pct": 0
+    },
+    "anime-boy-scholar": {
+      "edge_voice": "zh-CN-YunyangNeural",
+      "archetype": "anime_boy",
+      "rate_mult": 0.98,
+      "pitch_hz": -1,
       "volume_pct": 0
     }
   },

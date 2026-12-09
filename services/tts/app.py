@@ -53,6 +53,9 @@ _REF_FALLBACK_SPEAKERS = {
     "tangling": "Vivian",
     "lumian": "Vivian",
     "sufeiyu": "Serena",
+    "luzhixing": "Dylan",
+    "yuwanci": "Serena",
+    "jimingge": "Vivian",
 }
 _BASE_PRESET_REF_SLUGS = {
     "Vivian": "lumian",

@@ -52,6 +52,9 @@ type TutorThemeId = Literal[
     "rabbit",
     "hero",
     "robot",
+    "luzhixing",
+    "yuwanci",
+    "jimingge",
     "neutral",
 ]
 _VALID_THEMES: frozenset[str] = frozenset({
@@ -72,6 +75,9 @@ _VALID_THEMES: frozenset[str] = frozenset({
     "rabbit",
     "hero",
     "robot",
+    "luzhixing",
+    "yuwanci",
+    "jimingge",
     "neutral",
 })
 _MANIFEST_NUM_RE = re.compile(r"^(\d+)-")
@@ -89,6 +95,9 @@ _FALLBACK_ORDER = (
     "tutor-tangling",
     "tutor-lumian",
     "tutor-sufeiyu",
+    "tutor-luzhixing",
+    "tutor-yuwanci",
+    "tutor-jimingge",
 )
 _ALLOWED_ASSET_SUFFIXES = IMAGE_SUFFIXES | VIDEO_SUFFIXES
 
