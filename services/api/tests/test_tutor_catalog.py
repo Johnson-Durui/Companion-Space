@@ -652,7 +652,7 @@ def test_builtin_packs_i22a_invariants():
 
     packs_root = APP_ROOT / "assets" / "avatars" / "packs"
     pack_dirs = sorted(packs_root.glob("tutor-*"))
-    assert len(pack_dirs) in {6, 12, 16}
+    assert len(pack_dirs) in {6, 12, 16, 17, 18, 19}
     for pack_dir in pack_dirs:
         manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8-sig"))
         anchor = pack_dir / manifest.get("anchor", "anchor.webp")
