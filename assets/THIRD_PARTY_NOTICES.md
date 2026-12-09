@@ -111,11 +111,11 @@ SOFTWARE.
 - License: OpenAI's terms assign output rights to the creator; the project owner distributes these anchor portrait and OpenAI expression still images under Apache License 2.0.
 - Runtime boundary: these are 9:16 2D anime anchor portraits and expression stills (Tier 0) and base frames for `.tutorpack` loop packs (Tier 1) and optional local GPU sidecar drivers (Tier 2); they do not include Cubism Live2D runtimes.
 
-## Eight Anime Tutor 720p Flow HD Video Loop Packs & Viseme Atlases (Google Flow Omni 1.2 Flash, 2026-12-04 – 2026-12-09)
+## Nine Anime Tutor 720p Flow HD Video Loop Packs & Viseme Atlases (Google Flow Omni 1.2 Flash, 2026-12-04 – 2026-12-09)
 
-- Files (`assets/avatars/packs/tutor-{xuechuan,shenyan,lanyue,chutang,qingheng,lanyin,luzhixing,yuwanci}/clips/*.mp4`, `mouth_atlas.webp`, plus compact 432×768 preview loops and atlases bundled inside `docs/demo/assets/tutors/` for the interactive demo):
-  - 216 silent H.264 `.mp4` closed-mouth motion clips (`720×1280`, 24 fps, `yuv420p`, `mouth_mode: "closed_base"`) and 8 art-matched 720p `mouth_atlas.webp` viseme strips.
-- Provenance: **AI-generated** from the eight original Companion Space anchor portraits (OpenAI Images 2.6 for tutors 01–06; Gemini Nano Banana 3 for Flagship V2 `tutor-luzhixing` and `tutor-yuwanci`) using **Google Flow Omni 1.2 Flash** (720p Frames Loop & viseme calibration clips).
+- Files (`assets/avatars/packs/tutor-{xuechuan,shenyan,lanyue,chutang,qingheng,lanyin,luzhixing,yuwanci,jimingge}/clips/*.mp4`, `mouth_atlas.webp`, plus compact 432×768 preview loops and atlases bundled inside `docs/demo/assets/tutors/` for the interactive demo):
+  - 243 silent H.264 `.mp4` closed-mouth motion clips (`720×1280`, 24 fps, `yuv420p`, `mouth_mode: "closed_base"`) and 9 art-matched 720p `mouth_atlas.webp` viseme strips.
+- Provenance: **AI-generated** from the nine original Companion Space anchor portraits (OpenAI Images 2.6 for tutors 01–06; Gemini Nano Banana 3 for all three Flagship V2 tutors: `tutor-luzhixing`, `tutor-yuwanci`, and `tutor-jimingge`) using **Google Flow Omni 1.2 Flash** (720p Frames Loop & viseme calibration clips).
 - License & Restrictions: **NOT Apache-2.0**. Governed by **Google AI Terms**; marked `allow_redistribution: false` (disclose AI-generated; D19-free) in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Excluded automatically when building Apache-2.0 static-portrait portable releases with `scripts/build-portable.ps1 -ExcludeVideoClips`.
 
 ## Six Anime Tutor 576p Video Loop Packs & Twelve Voice References (MiniMax H3-Base, Regional Restrictions Apply)
