@@ -49,8 +49,8 @@
             882
           ],
           "mouth": [
-            552,
-            945
+            556,
+            946
           ],
           "chin": [
             554,
@@ -74,10 +74,10 @@
           "back_hair": {
             "src": "front/back_hair.webp",
             "bounds": [
-              0,
+              158,
               248,
-              1018,
-              1136
+              734,
+              846
             ],
             "pivot": [
               552,
@@ -85,7 +85,7 @@
             ],
             "parent": "head",
             "z": 10,
-            "depth": -0.38,
+            "depth": -0.06,
             "mesh": [
               4,
               4
@@ -171,10 +171,10 @@
           "ear_l": {
             "src": "front/ear_l.webp",
             "bounds": [
-              286,
-              771,
-              85,
-              122
+              290,
+              809,
+              81,
+              81
             ],
             "pivot": [
               328,
@@ -188,9 +188,9 @@
             "src": "front/ear_r.webp",
             "bounds": [
               730,
-              746,
-              81,
-              127
+              761,
+              79,
+              109
             ],
             "pivot": [
               774,
@@ -359,14 +359,14 @@
               "oo": "front/mouth_oo.webp"
             },
             "bounds": [
-              480,
-              917,
+              484,
+              918,
               145,
               73
             ],
             "pivot": [
-              552,
-              945
+              556,
+              946
             ],
             "parent": "face_base",
             "z": 50,
@@ -410,7 +410,7 @@
               254,
               254,
               234,
-              539
+              540
             ],
             "pivot": [
               390,
@@ -430,7 +430,7 @@
               608,
               252,
               231,
-              526
+              542
             ],
             "pivot": [
               705,
@@ -506,8 +506,8 @@
             882.0
           ],
           "mouth": [
-            536.0,
-            945.0
+            540.0,
+            946.0
           ],
           "chin": [
             544.0,
@@ -526,10 +526,10 @@
           "back_hair": {
             "src": "left/back_hair.webp",
             "bounds": [
-              0,
+              158,
               248,
-              1018,
-              1136
+              735,
+              846
             ],
             "pivot": [
               547.0,
@@ -537,7 +537,7 @@
             ],
             "parent": "head",
             "z": 10,
-            "depth": -0.38,
+            "depth": -0.06,
             "mesh": [
               4,
               4
@@ -546,7 +546,7 @@
           "neck": {
             "src": "left/neck.webp",
             "bounds": [
-              423,
+              422,
               936,
               265,
               284
@@ -566,10 +566,10 @@
           "ear_l": {
             "src": "left/ear_l.webp",
             "bounds": [
-              310,
-              771,
-              61,
-              122
+              294,
+              809,
+              64,
+              81
             ],
             "pivot": [
               338.0,
@@ -582,10 +582,10 @@
           "ear_r": {
             "src": "left/ear_r.webp",
             "bounds": [
-              730,
-              746,
-              89,
-              127
+              724,
+              761,
+              83,
+              109
             ],
             "pivot": [
               778.0,
@@ -600,7 +600,7 @@
             "bounds": [
               341,
               493,
-              401,
+              405,
               564
             ],
             "pivot": [
@@ -754,14 +754,14 @@
               "oo": "left/mouth_oo.webp"
             },
             "bounds": [
-              469,
-              917,
+              473,
+              918,
               135,
               73
             ],
             "pivot": [
-              536.0,
-              945.0
+              540.0,
+              946.0
             ],
             "parent": "face_base",
             "z": 50,
@@ -804,8 +804,8 @@
             "bounds": [
               250,
               254,
-              224,
-              539
+              230,
+              540
             ],
             "pivot": [
               372,
@@ -822,10 +822,10 @@
           "front_hair_r": {
             "src": "left/front_hair_r.webp",
             "bounds": [
-              602,
+              605,
               252,
-              222,
-              526
+              226,
+              542
             ],
             "pivot": [
               687,
@@ -842,9 +842,9 @@
           "front_hair_c": {
             "src": "left/front_hair_c.webp",
             "bounds": [
-              428,
+              432,
               248,
-              210,
+              212,
               493
             ],
             "pivot": [
@@ -901,8 +901,8 @@
             882.0
           ],
           "mouth": [
-            568.0,
-            945.0
+            572.0,
+            946.0
           ],
           "chin": [
             564.0,
@@ -921,10 +921,10 @@
           "back_hair": {
             "src": "right/back_hair.webp",
             "bounds": [
-              0,
+              158,
               248,
-              1018,
-              1136
+              734,
+              846
             ],
             "pivot": [
               557.0,
@@ -932,7 +932,7 @@
             ],
             "parent": "head",
             "z": 10,
-            "depth": -0.38,
+            "depth": -0.06,
             "mesh": [
               4,
               4
@@ -941,7 +941,7 @@
           "neck": {
             "src": "right/neck.webp",
             "bounds": [
-              417,
+              418,
               936,
               265,
               284
@@ -961,10 +961,10 @@
           "ear_l": {
             "src": "right/ear_l.webp",
             "bounds": [
-              278,
-              771,
-              93,
-              122
+              294,
+              809,
+              83,
+              81
             ],
             "pivot": [
               324.0,
@@ -977,10 +977,10 @@
           "ear_r": {
             "src": "right/ear_r.webp",
             "bounds": [
-              731,
-              746,
-              58,
-              127
+              743,
+              761,
+              63,
+              109
             ],
             "pivot": [
               764.0,
@@ -993,9 +993,9 @@
           "face_base": {
             "src": "right/face_base.webp",
             "bounds": [
-              359,
+              355,
               493,
-              401,
+              405,
               564
             ],
             "pivot": [
@@ -1149,14 +1149,14 @@
               "oo": "right/mouth_oo.webp"
             },
             "bounds": [
-              501,
-              917,
+              505,
+              918,
               135,
               73
             ],
             "pivot": [
-              568.0,
-              945.0
+              572.0,
+              946.0
             ],
             "parent": "face_base",
             "z": 50,
@@ -1197,10 +1197,10 @@
           "front_hair_l": {
             "src": "right/front_hair_l.webp",
             "bounds": [
-              270,
+              262,
               254,
-              224,
-              539
+              230,
+              540
             ],
             "pivot": [
               408,
@@ -1217,10 +1217,10 @@
           "front_hair_r": {
             "src": "right/front_hair_r.webp",
             "bounds": [
-              622,
+              617,
               252,
-              222,
-              526
+              226,
+              542
             ],
             "pivot": [
               723,
@@ -1237,9 +1237,9 @@
           "front_hair_c": {
             "src": "right/front_hair_c.webp",
             "bounds": [
-              458,
+              452,
               248,
-              210,
+              212,
               493
             ],
             "pivot": [
@@ -1260,12 +1260,12 @@
     "physics": {
       "gaze_lead_ms": 115,
       "head_follow_hz": 5.5,
-      "shoulder_yaw_ratio": 0.28,
+      "shoulder_yaw_ratio": 0.0,
       "max_yaw_deg": 32,
       "max_pitch_deg": 15,
       "max_roll_deg": 10,
-      "far_eye_foreshorten": 0.74,
-      "parallax_px_per_30deg": 34,
+      "far_eye_foreshorten": 0.78,
+      "parallax_px_per_30deg": 24,
       "view_blend_range_deg": [
         14,
         20

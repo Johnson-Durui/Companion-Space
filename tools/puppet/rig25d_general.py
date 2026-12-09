@@ -157,7 +157,7 @@ def _character_specs() -> dict[str, CharacterRigSpec]:
             "eye_box_l": [126, 62],
             "eye_box_r": [128, 62],
             "nose": [550, 882],
-            "mouth": [552, 945],
+            "mouth": [556, 946],
             "chin": [554, 1044],
             "ear_l": [328, 825],
             "ear_r": [774, 808],
@@ -326,7 +326,10 @@ def extract_character_fg_and_bg(rgb: np.ndarray, spec: CharacterRigSpec) -> tupl
     for poly in spec.fg_sure_polys:
         fg_bin[_poly_mask((h, w), poly) > 0] = 255
 
-    alpha = (_soft_interior_mask(fg_bin, 2.2) * 255.0).clip(0, 255).astype(np.uint8)
+    # Pad left/right/bottom borders before distanceTransform so full-bleed coat/shoulders stay 100% opaque to canvas edge!
+    fg_pad = cv2.copyMakeBorder(fg_bin, 0, 8, 8, 8, cv2.BORDER_REPLICATE)
+    alpha_pad = (_soft_interior_mask(fg_pad, 2.2) * 255.0).clip(0, 255).astype(np.uint8)
+    alpha = alpha_pad[:h, 8 : 8 + w]
     fg_rgba = np.dstack([rgb, alpha])
 
     # Inpaint background cleanly at half-res then upscale + blend unmasked original background
@@ -342,6 +345,10 @@ def extract_character_fg_and_bg(rgb: np.ndarray, spec: CharacterRigSpec) -> tupl
         0,
         255,
     ).astype(np.uint8)
+    # Keep outer 24px below torso_top_y matched to edge clothing so slight torso parallax never reveals a contrasting border sliver
+    y_edge = max(0, spec.torso_top_y + 120)
+    bg_clean[y_edge:, :24] = rgb[y_edge:, :24]
+    bg_clean[y_edge:, -24:] = rgb[y_edge:, -24:]
     return fg_rgba, bg_clean
 
 
@@ -355,10 +362,12 @@ def extract_general_torso_collar_brooch(
     alpha = front_rgba[..., 3]
     yy, xx = np.mgrid[0:h, 0:w]
 
-    # Body region: below torso_top_y minus face/chin
+    # Body region: solid below torso_top_y minus face/chin (no holes punched into shoulder hair -> zero horizontal shear!)
     face_m = _poly_mask((h, w), spec.front_geom.face_poly)
     torso_m = ((alpha > 12) & (yy >= spec.torso_top_y) & (face_m == 0)).astype(np.uint8) * 255
-    body_a = (_soft_interior_mask(torso_m, 2.0) * (alpha.astype(np.float32) / 255.0) * 255.0).clip(0, 255).astype(np.uint8)
+    torso_pad = cv2.copyMakeBorder(torso_m, 0, 8, 8, 8, cv2.BORDER_REPLICATE)
+    body_soft = _soft_interior_mask(torso_pad, 2.0)[:h, 8 : 8 + w]
+    body_a = (body_soft * (alpha.astype(np.float32) / 255.0) * 255.0).clip(0, 255).astype(np.uint8)
     body_rgba = np.dstack([rgb, body_a])
 
     # Collar region: keep upper collar edge crisp (covers neck base cleanly with zero pale gap)
@@ -427,7 +436,34 @@ def separate_general_front_head(
     alpha = front_rgba[..., 3]
     yy, xx = np.mgrid[0:h, 0:w]
 
-    face_mask = _poly_mask((h, w), geom.face_poly)
+    # Sample skin & hair CIELAB first so face_mask and ears hug ONLY real skin (zero polygons stamped over side hair/bg!)
+    rgb_lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    cheek_skin_rgb = _sample_skin_color(rgb, geom.landmarks["mouth"][0] - 58, geom.landmarks["mouth"][1] - 42, 24)
+    cheek_skin_lab = cv2.cvtColor(np.uint8([[cheek_skin_rgb]]), cv2.COLOR_RGB2LAB)[0, 0].astype(np.float32)
+    hx0, hy0, hx1, hy1 = spec.hair_sample_box
+    hair_lab = np.median(rgb_lab[hy0:hy1, hx0:hx1].reshape(-1, 3), axis=0).astype(np.float32)
+
+    dist_skin = np.linalg.norm(rgb_lab - cheek_skin_lab[None, None, :], axis=2)
+    dist_hair = np.linalg.norm(rgb_lab - hair_lab[None, None, :], axis=2)
+
+    # Tighten lower-cheek face_mask to true skin (below eyes) so side hair locks stay seamlessly in front/back hair
+    face_mask_raw = _poly_mask((h, w), geom.face_poly)
+    eye_mid_y = int(round((geom.eye_l.cy + geom.eye_r.cy) * 0.5))
+    # Above eyes keep full forehead polygon; below eyes intersect with skin-or-feature region (not dark side hair!)
+    lower_face_keep = (
+        (yy <= eye_mid_y + 28)
+        | (dist_skin < 34.0)
+        | (dist_hair > 24.0)
+    )
+    face_mask = ((face_mask_raw > 0) & lower_face_keep).astype(np.uint8) * 255
+    # Keep largest connected component & smooth jaw contour (zero jagged teeth or holes)
+    num_f, lbl_f, st_f, _ = cv2.connectedComponentsWithStats(face_mask)
+    if num_f > 1:
+        best_f = 1 + int(np.argmax(st_f[1:, cv2.CC_STAT_AREA]))
+        face_mask = np.where(lbl_f == best_f, 255, 0).astype(np.uint8)
+    face_mask = cv2.morphologyEx(face_mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15)))
+    face_mask = cv2.bitwise_and(face_mask, face_mask_raw)
+
     neck_mask = _poly_mask((h, w), geom.neck_poly)
 
     # 1. Neck layer (solid warm shaded neck extending cleanly behind chin and collar)
@@ -435,10 +471,8 @@ def separate_general_front_head(
     ny_c = float(geom.landmarks["chin"][1]) + 24.0
     neck_skin = _sample_skin_color(rgb, nx_c, ny_c, radius=20)
     neck_rgb = rgb.copy()
-    # Fill upper chin overlap cleanly with shaded neck skin
     neck_top = (neck_mask > 0) & (yy < geom.landmarks["chin"][1] + 10)
     neck_rgb[neck_top] = np.clip(neck_skin * np.array([0.92, 0.90, 0.91]), 0, 255).astype(np.uint8)
-    # Inpaint any collar/hair edge overlapping lower neck
     lower_non_skin = (neck_mask > 0) & (
         np.linalg.norm(rgb.astype(np.float32) - neck_skin[None, None, :], axis=2) > 48.0
     )
@@ -448,33 +482,38 @@ def separate_general_front_head(
     neck_a = (_soft_interior_mask(neck_mask, 3.0) * 255.0).clip(0, 255).astype(np.uint8)
     neck_rgba = np.dstack([neck_rgb, neck_a])
 
-    # 2. Ears (left & right)
+    # 2. Ears (left & right): strictly skin pixels ONLY inside ear_poly & outside face_mask (ZERO pale wedges!)
     def cut_ear(epoly: list[tuple[float, float]] | None) -> np.ndarray:
         if epoly is None:
             return np.zeros((h, w, 4), dtype=np.uint8)
-        em = _poly_mask((h, w), epoly)
-        ea = (_soft_interior_mask(em, 2.5) * (alpha.astype(np.float32) / 255.0) * 255.0).clip(0, 255).astype(np.uint8)
+        em_poly = _poly_mask((h, w), epoly)
+        # Keep ONLY true ear-skin pixels (closer to skin than hair, within skin threshold, inside character fg)
+        ear_skin = (
+            (em_poly > 0)
+            & (alpha > 40)
+            & (dist_skin < 32.0)
+            & (dist_skin < dist_hair * 1.15)
+        ).astype(np.uint8) * 255
+        ear_skin = cv2.morphologyEx(ear_skin, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+        ear_skin = cv2.morphologyEx(ear_skin, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+        if int((ear_skin > 0).sum()) < 80:
+            # Tiny clean fallback skin spot anchored at ear center if hair mostly hides the ear
+            ys_p = [p[1] for p in epoly]
+            xs_p = [p[0] for p in epoly]
+            ecx, ecy = float(np.mean(xs_p)), float(np.mean(ys_p))
+            ear_skin = _ellipse_mask((h, w), ecx, ecy, 12, 18)
+        ea = (_soft_interior_mask(ear_skin, 4.5) * (alpha.astype(np.float32) / 255.0) * 255.0).clip(0, 255).astype(np.uint8)
         return np.dstack([rgb, ea])
 
     ear_l_rgba = cut_ear(geom.ear_l_poly)
     ear_r_rgba = cut_ear(geom.ear_r_poly)
 
     # 3. Character-adaptive CIELAB hair-over-face separation (works for blonde, ink-black, & plum-violet!)
-    # Only exclude tight inner eye sockets (NOT brow rectangles — bangs naturally pass over brows with zero box cutouts!)
     eye_l_excl = _ellipse_mask((h, w), geom.eye_l.cx, geom.eye_l.cy + 2, geom.eye_l.rx * 1.18, geom.eye_l.ry * 1.38, geom.eye_l.angle_deg)
     eye_r_excl = _ellipse_mask((h, w), geom.eye_r.cx, geom.eye_r.cy + 2, geom.eye_r.rx * 1.18, geom.eye_r.ry * 1.38, geom.eye_r.angle_deg)
     brow_l_mask = _poly_mask((h, w), geom.eye_l.brow_poly)
     brow_r_mask = _poly_mask((h, w), geom.eye_r.brow_poly)
     eyes_excl = cv2.bitwise_or(eye_l_excl, eye_r_excl)
-
-    rgb_lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
-    cheek_skin_rgb = _sample_skin_color(rgb, geom.landmarks["mouth"][0] - 58, geom.landmarks["mouth"][1] - 42, 24)
-    cheek_skin_lab = cv2.cvtColor(np.uint8([[cheek_skin_rgb]]), cv2.COLOR_RGB2LAB)[0, 0].astype(np.float32)
-    hx0, hy0, hx1, hy1 = spec.hair_sample_box
-    hair_lab = np.median(rgb_lab[hy0:hy1, hx0:hx1].reshape(-1, 3), axis=0).astype(np.float32)
-
-    dist_skin = np.linalg.norm(rgb_lab - cheek_skin_lab[None, None, :], axis=2)
-    dist_hair = np.linalg.norm(rgb_lab - hair_lab[None, None, :], axis=2)
 
     hair_over_face_raw = (
         (face_mask > 0)
@@ -487,9 +526,9 @@ def separate_general_front_head(
     hair_over_face = hair_over_face_raw.astype(np.uint8) * 255
     hair_over_face = cv2.morphologyEx(hair_over_face, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
 
-    # 4. Clean `face_base`: inpaint eyes, brows, nose, mouth, and bangs with porcelain cheek skin
+    # 4. Clean `face_base`: inpaint eyes, brows, nose, mouth (generous width -> ZERO stray mouth corner dot!), and bangs
     mx, my = float(geom.landmarks["mouth"][0]), float(geom.landmarks["mouth"][1])
-    mouth_inp = _ellipse_mask((h, w), mx, my + 2, 76, 28, geom.mouth_angle_deg)
+    mouth_inp = _ellipse_mask((h, w), mx, my + 2, 96, 36, geom.mouth_angle_deg)
     nx0, ny0, nx1, ny1 = geom.nose_box
     nose_inp = _ellipse_mask((h, w), (nx0 + nx1) * 0.5, (ny0 + ny1) * 0.5 + 2, (nx1 - nx0) * 0.48, (ny1 - ny0) * 0.48)
     eye_l_inp = _ellipse_mask((h, w), geom.eye_l.cx, geom.eye_l.cy, geom.eye_l.rx * 1.48, geom.eye_l.ry * 1.95, geom.eye_l.angle_deg)
@@ -525,11 +564,9 @@ def separate_general_front_head(
     face_base_rgba = np.dstack([face_skin_rgb, (face_alpha * 255.0).clip(0, 255).astype(np.uint8)])
 
     # 5. Front hair (left, center, right) & back hair
-    ear_l_m = _poly_mask((h, w), geom.ear_l_poly) if geom.ear_l_poly else np.zeros((h, w), np.uint8)
-    ear_r_m = _poly_mask((h, w), geom.ear_r_poly) if geom.ear_r_poly else np.zeros((h, w), np.uint8)
+    # CRITICAL: NEVER punch ear polygon holes out of back_hair (back_hair sits at z=10 behind ears & face)!
     head_fg = (alpha > 15) & (yy < spec.hair_bottom_y)
-    non_face_head = head_fg & (face_mask == 0) & (ear_l_m == 0) & (ear_r_m == 0)
-    # Exclude torso clothing below torso_top_y except long side hair locks near face sides
+    non_face_head = head_fg & (face_mask == 0)
     if spec.long_back_hair:
         non_face_head &= (yy < spec.torso_top_y + 40) | (dist_hair < 34.0)
     else:
@@ -555,22 +592,30 @@ def separate_general_front_head(
     front_hair_l = np.dstack([rgb, (fh_base * w_l * 255.0).clip(0, 255).astype(np.uint8)])
     front_hair_r = np.dstack([rgb, (fh_base * w_r * 255.0).clip(0, 255).astype(np.uint8)])
 
-    # Back hair: all hair silhouette behind head/face + hair-colored interior behind dilated face/ears (zero pale cheek sliver!)
-    back_hair_mask = (non_face_head & (yy < spec.hair_bottom_y)).astype(np.uint8) * 255
-    head_core = _ellipse_mask((h, w), bang_cx, (spec.crown_y + geom.landmarks["chin"][1]) * 0.50, 210, 275)
-    back_hair_mask = cv2.bitwise_or(back_hair_mask, head_core)
-    back_hair_rgb = rgb.copy()
+    # Back hair: 100% solid continuous head/hair silhouette behind face & ears (ZERO polygonal ear cutouts, ZERO pale wedges!)
+    back_hair_mask = (head_fg & (yy < spec.hair_bottom_y)).astype(np.uint8) * 255
+    if not spec.long_back_hair:
+        back_hair_mask[yy >= geom.head_clip_y] = 0
+    else:
+        # Keep everything above torso_top_y + 30 solid; below that only hair-colored pixels
+        below_sh = (yy >= spec.torso_top_y + 30) & (dist_hair >= 34.0)
+        back_hair_mask[below_sh] = 0
+
+    # Inpaint ONLY the inner face skin (NOT over real temple/side hair!) with real surrounding hair texture
+    face_inner = cv2.erode(face_mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+    bh_skin_hole = cv2.bitwise_and(face_inner, back_hair_mask)
     hair_fill_rgb = cv2.cvtColor(np.uint8([[np.clip(hair_lab, 0, 255).astype(np.uint8)]]), cv2.COLOR_LAB2RGB)[0, 0]
-    hair_fill_shaded = np.clip(hair_fill_rgb.astype(np.float32) * 0.84, 0, 255).astype(np.uint8)
-    face_and_ears = cv2.bitwise_or(face_mask, cv2.bitwise_or(ear_l_m, ear_r_m))
-    face_and_ears_dil = cv2.dilate(face_and_ears, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (33, 33)))
-    back_hair_rgb[face_and_ears_dil > 0] = hair_fill_shaded
-    # Also replace any stray skin-colored pixels inside back_hair around jaw with hair tone
-    stray_skin_in_bh = (back_hair_mask > 0) & (dist_skin < 20.0) & (yy < geom.head_clip_y + 20)
-    back_hair_rgb[stray_skin_in_bh] = hair_fill_shaded
-    back_hair_a = (_soft_interior_mask(back_hair_mask, 2.5) * 255.0).clip(0, 255).astype(np.uint8)
-    outside_core = (head_core == 0)
-    back_hair_a[outside_core] = np.minimum(back_hair_a[outside_core], alpha[outside_core])
+    back_hair_pre = rgb.copy()
+    back_hair_pre[bh_skin_hole > 0] = np.clip(hair_fill_rgb.astype(np.float32) * 0.96, 0, 255).astype(np.uint8)
+    back_hair_rgb = _inpaint_rgb(back_hair_pre, bh_skin_hole, radius=11)
+    # On long-hair characters, fade back_hair alpha smoothly across the torso_top_y line so zero seam shows against body
+    back_hair_a_f = _soft_interior_mask(back_hair_mask, 2.2) * (alpha.astype(np.float32) / 255.0)
+    if spec.long_back_hair:
+        y_fade_top = float(spec.torso_top_y - 10)
+        y_fade_bot = float(spec.torso_top_y + 45)
+        fade_bh = 1.0 - np.clip((yy - y_fade_top) / max(1.0, y_fade_bot - y_fade_top), 0.0, 1.0)
+        back_hair_a_f = back_hair_a_f * fade_bh
+    back_hair_a = (back_hair_a_f * 255.0).clip(0, 255).astype(np.uint8)
     back_hair_rgba = np.dstack([back_hair_rgb, back_hair_a])
 
     # 6. Nose layer (delicate artist nose shading on soft oval)
@@ -707,22 +752,23 @@ def synthesize_side_viewpoint(
     out_parts: dict[str, np.ndarray] = {}
     # Tapered back_hair shift eliminates any horizontal shoulder shear line!
     out_parts["back_hair"] = _tapered_horizontal_shift_rgba(
-        front_parts["back_hair"], dx_top=-s * 10.0, y_start_taper=float(front_geom.landmarks["chin"][1]) - 110.0, y_end_taper=float(torso_top_y)
+        front_parts["back_hair"], dx_top=-s * 6.0, y_start_taper=float(front_geom.landmarks["chin"][1]) - 140.0, y_end_taper=float(torso_top_y) - 10.0
     )
-    out_parts["neck"] = _warp_rgba(front_parts["neck"], (hx, float(front_geom.landmarks["neck_base"][1])), dx=-s * 3.0)
-    out_parts["face_base"] = _warp_rgba(front_parts["face_base"], (hx, hy - 120), dx=s * 9.0, sx=0.95)
+    out_parts["neck"] = _warp_rgba(front_parts["neck"], (hx, float(front_geom.landmarks["neck_base"][1])), dx=-s * 2.0)
+    out_parts["face_base"] = _warp_rgba(front_parts["face_base"], (hx, hy - 120), dx=s * 7.0, sx=0.96)
+    # Keep ears cleanly tucked at jaw edge with gentle foreshortening (zero smear or protruding patch!)
     out_parts["ear_l"] = _warp_rgba(
         front_parts["ear_l"], tuple(front_geom.landmarks["ear_l"]),
-        dx=-s * (12.0 if far_side == "l" else 4.0), sx=0.68 if far_side == "l" else 1.04
+        dx=s * (4.0 if far_side == "l" else 5.0), sx=0.76 if far_side == "l" else 1.02
     )
     out_parts["ear_r"] = _warp_rgba(
         front_parts["ear_r"], tuple(front_geom.landmarks["ear_r"]),
-        dx=-s * (12.0 if far_side == "r" else 4.0), sx=0.68 if far_side == "r" else 1.04
+        dx=s * (4.0 if far_side == "r" else 5.0), sx=0.76 if far_side == "r" else 1.02
     )
     if far_side == "l":
-        out_parts["ear_l"][..., 3] = (out_parts["ear_l"][..., 3].astype(np.float32) * 0.55).astype(np.uint8)
+        out_parts["ear_l"][..., 3] = (out_parts["ear_l"][..., 3].astype(np.float32) * 0.45).astype(np.uint8)
     else:
-        out_parts["ear_r"][..., 3] = (out_parts["ear_r"][..., 3].astype(np.float32) * 0.55).astype(np.uint8)
+        out_parts["ear_r"][..., 3] = (out_parts["ear_r"][..., 3].astype(np.float32) * 0.45).astype(np.uint8)
 
     for side, dx_e, sx_e, eg in (
         ("l", dx_eye_l, sx_l, front_geom.eye_l),
@@ -747,9 +793,9 @@ def synthesize_side_viewpoint(
             front_parts[f"mouth_{vname}"], tuple(front_geom.landmarks["mouth"]), dx=s * 16.0, sx=0.92
         )
 
-    out_parts["front_hair_c"] = _warp_rgba(front_parts["front_hair_c"], (hx, 500.0), dx=s * 15.0, sx=0.96)
-    out_parts["front_hair_l"] = _warp_rgba(front_parts["front_hair_l"], (hx - 140.0, 500.0), dx=s * 10.0, sx=0.95)
-    out_parts["front_hair_r"] = _warp_rgba(front_parts["front_hair_r"], (hx + 140.0, 500.0), dx=s * 10.0, sx=0.95)
+    out_parts["front_hair_c"] = _warp_rgba(front_parts["front_hair_c"], (hx, 500.0), dx=s * 10.0, sx=0.97)
+    out_parts["front_hair_l"] = _warp_rgba(front_parts["front_hair_l"], (hx - 140.0, 500.0), dx=s * 6.0, sx=0.97)
+    out_parts["front_hair_r"] = _warp_rgba(front_parts["front_hair_r"], (hx + 140.0, 500.0), dx=s * 6.0, sx=0.97)
 
     view_key = "right" if s > 0 else "left"
     side_geom = ViewGeometrySpec(
@@ -858,7 +904,7 @@ def build_character_rig25d(
             rel, b = save_l("back_hair", vp["back_hair"], q=max(60, q_val - 4))
             out_layers["back_hair"] = {
                 "src": rel, "bounds": b, "pivot": [g.landmarks["head_pivot"][0], 740],
-                "parent": "head", "z": 10, "depth": -0.38, "mesh": [4, 4],
+                "parent": "head", "z": 10, "depth": -0.06 if spec.long_back_hair else -0.22, "mesh": [4, 4],
             }
 
             if vk == "front":
@@ -1003,12 +1049,12 @@ def build_character_rig25d(
                 "physics": {
                     "gaze_lead_ms": 115,
                     "head_follow_hz": 5.5,
-                    "shoulder_yaw_ratio": 0.28,
+                    "shoulder_yaw_ratio": 0.0,
                     "max_yaw_deg": 32,
                     "max_pitch_deg": 15,
                     "max_roll_deg": 10,
-                    "far_eye_foreshorten": 0.74,
-                    "parallax_px_per_30deg": 34,
+                    "far_eye_foreshorten": 0.78,
+                    "parallax_px_per_30deg": 24,
                     "view_blend_range_deg": [14, 20],
                     "pupil_max_offset_px": [13, 8],
                     "arm_reach_x": [0.15, 1.0],

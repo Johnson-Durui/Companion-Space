@@ -85,7 +85,7 @@
             ],
             "parent": "head",
             "z": 10,
-            "depth": -0.38,
+            "depth": -0.22,
             "mesh": [
               4,
               4
@@ -171,10 +171,10 @@
           "ear_l": {
             "src": "front/ear_l.webp",
             "bounds": [
-              300,
-              721,
-              83,
-              131
+              347,
+              805,
+              33,
+              34
             ],
             "pivot": [
               342,
@@ -188,9 +188,9 @@
             "src": "front/ear_r.webp",
             "bounds": [
               710,
-              691,
+              702,
               74,
-              136
+              116
             ],
             "pivot": [
               752,
@@ -430,7 +430,7 @@
               593,
               336,
               191,
-              423
+              448
             ],
             "pivot": [
               690,
@@ -526,7 +526,7 @@
           "back_hair": {
             "src": "left/back_hair.webp",
             "bounds": [
-              230,
+              226,
               314,
               564,
               705
@@ -537,7 +537,7 @@
             ],
             "parent": "head",
             "z": 10,
-            "depth": -0.38,
+            "depth": -0.22,
             "mesh": [
               4,
               4
@@ -546,7 +546,7 @@
           "neck": {
             "src": "left/neck.webp",
             "bounds": [
-              461,
+              460,
               901,
               189,
               129
@@ -566,10 +566,10 @@
           "ear_l": {
             "src": "left/ear_l.webp",
             "bounds": [
-              324,
-              721,
-              60,
-              131
+              341,
+              805,
+              27,
+              34
             ],
             "pivot": [
               352.0,
@@ -582,10 +582,10 @@
           "ear_r": {
             "src": "left/ear_r.webp",
             "bounds": [
-              710,
-              691,
-              80,
-              136
+              704,
+              702,
+              76,
+              116
             ],
             "pivot": [
               756.0,
@@ -600,7 +600,7 @@
             "bounds": [
               350,
               449,
-              375,
+              379,
               564
             ],
             "pivot": [
@@ -804,7 +804,7 @@
             "bounds": [
               247,
               322,
-              232,
+              238,
               462
             ],
             "pivot": [
@@ -822,10 +822,10 @@
           "front_hair_r": {
             "src": "left/front_hair_r.webp",
             "bounds": [
-              588,
+              590,
               336,
-              184,
-              423
+              186,
+              448
             ],
             "pivot": [
               672,
@@ -842,9 +842,9 @@
           "front_hair_c": {
             "src": "left/front_hair_c.webp",
             "bounds": [
-              433,
+              437,
               314,
-              191,
+              193,
               445
             ],
             "pivot": [
@@ -921,7 +921,7 @@
           "back_hair": {
             "src": "right/back_hair.webp",
             "bounds": [
-              210,
+              214,
               314,
               564,
               705
@@ -932,7 +932,7 @@
             ],
             "parent": "head",
             "z": 10,
-            "depth": -0.38,
+            "depth": -0.22,
             "mesh": [
               4,
               4
@@ -941,7 +941,7 @@
           "neck": {
             "src": "right/neck.webp",
             "bounds": [
-              455,
+              456,
               901,
               189,
               129
@@ -961,10 +961,10 @@
           "ear_l": {
             "src": "right/ear_l.webp",
             "bounds": [
-              292,
-              721,
-              91,
-              131
+              352,
+              805,
+              34,
+              34
             ],
             "pivot": [
               338.0,
@@ -977,10 +977,10 @@
           "ear_r": {
             "src": "right/ear_r.webp",
             "bounds": [
-              710,
-              691,
-              53,
-              136
+              723,
+              702,
+              59,
+              116
             ],
             "pivot": [
               742.0,
@@ -993,9 +993,9 @@
           "face_base": {
             "src": "right/face_base.webp",
             "bounds": [
-              368,
+              364,
               449,
-              375,
+              379,
               564
             ],
             "pivot": [
@@ -1197,9 +1197,9 @@
           "front_hair_l": {
             "src": "right/front_hair_l.webp",
             "bounds": [
-              267,
+              259,
               322,
-              232,
+              238,
               462
             ],
             "pivot": [
@@ -1217,10 +1217,10 @@
           "front_hair_r": {
             "src": "right/front_hair_r.webp",
             "bounds": [
-              608,
+              602,
               336,
-              184,
-              423
+              186,
+              448
             ],
             "pivot": [
               708,
@@ -1237,9 +1237,9 @@
           "front_hair_c": {
             "src": "right/front_hair_c.webp",
             "bounds": [
-              463,
+              457,
               314,
-              191,
+              193,
               445
             ],
             "pivot": [
@@ -1260,12 +1260,12 @@
     "physics": {
       "gaze_lead_ms": 115,
       "head_follow_hz": 5.5,
-      "shoulder_yaw_ratio": 0.28,
+      "shoulder_yaw_ratio": 0.0,
       "max_yaw_deg": 32,
       "max_pitch_deg": 15,
       "max_roll_deg": 10,
-      "far_eye_foreshorten": 0.74,
-      "parallax_px_per_30deg": 34,
+      "far_eye_foreshorten": 0.78,
+      "parallax_px_per_30deg": 24,
       "view_blend_range_deg": [
         14,
         20
