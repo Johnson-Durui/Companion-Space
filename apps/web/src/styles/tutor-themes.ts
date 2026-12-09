@@ -16,6 +16,9 @@ export type TutorThemeId =
   | "rabbit"
   | "hero"
   | "robot"
+  | "luzhixing"
+  | "yuwanci"
+  | "jimingge"
   | "neutral";
 
 export interface TutorThemePalette {
@@ -218,6 +221,39 @@ export const TUTOR_THEMES: Record<TutorThemeId, TutorThemePalette> = {
     onAccent: "#FFFFFF",
     themeColor: "#EDF6F8",
   },
+  luzhixing: {
+    id: "luzhixing",
+    tutorId: "tutor-luzhixing",
+    label: "陆知行（博物古铜金）",
+    accent: "#5E3E00",
+    accentStrong: "#462E00",
+    accentSoft: "#F5EEE0",
+    accentOnDark: "#E6BE68",
+    onAccent: "#FFFFFF",
+    themeColor: "#FAF4E8",
+  },
+  yuwanci: {
+    id: "yuwanci",
+    tutorId: "tutor-yuwanci",
+    label: "虞晚瓷（松墨瓷青）",
+    accent: "#12543B",
+    accentStrong: "#0B3F2B",
+    accentSoft: "#E2F2EC",
+    accentOnDark: "#7ED4B2",
+    onAccent: "#FFFFFF",
+    themeColor: "#EDF7F3",
+  },
+  jimingge: {
+    id: "jimingge",
+    tutorId: "tutor-jimingge",
+    label: "纪明歌（暮莓烟紫）",
+    accent: "#732D7E",
+    accentStrong: "#592062",
+    accentSoft: "#F4E9F6",
+    accentOnDark: "#DCA0E6",
+    onAccent: "#FFFFFF",
+    themeColor: "#F8F0FA",
+  },
   neutral: {
     id: "neutral",
     tutorId: "neutral",
@@ -249,6 +285,9 @@ export const TUTOR_THEME_IDS: TutorThemeId[] = [
   "rabbit",
   "hero",
   "robot",
+  "luzhixing",
+  "yuwanci",
+  "jimingge",
   "neutral",
 ];
 
@@ -269,6 +308,9 @@ export const BUILTIN_TUTOR_THEME_IDS: TutorThemeId[] = [
   "rabbit",
   "hero",
   "robot",
+  "luzhixing",
+  "yuwanci",
+  "jimingge",
 ];
 
 export interface SurfacePalette {

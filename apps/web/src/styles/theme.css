@@ -347,6 +347,36 @@
   --on-accent: #FFFFFF;
 }
 
+:is([data-theme="luzhixing"], [data-tutor="tutor-luzhixing"]) {
+  --accent: #5E3E00;
+  --accent-strong: #462E00;
+  --accent-soft: #F5EEE0;
+  --theme-accent-strong: #462E00;
+  --theme-accent-soft: #F5EEE0;
+  --accent-on-dark: #E6BE68;
+  --on-accent: #FFFFFF;
+}
+
+:is([data-theme="yuwanci"], [data-tutor="tutor-yuwanci"]) {
+  --accent: #12543B;
+  --accent-strong: #0B3F2B;
+  --accent-soft: #E2F2EC;
+  --theme-accent-strong: #0B3F2B;
+  --theme-accent-soft: #E2F2EC;
+  --accent-on-dark: #7ED4B2;
+  --on-accent: #FFFFFF;
+}
+
+:is([data-theme="jimingge"], [data-tutor="tutor-jimingge"]) {
+  --accent: #732D7E;
+  --accent-strong: #592062;
+  --accent-soft: #F4E9F6;
+  --theme-accent-strong: #592062;
+  --theme-accent-soft: #F4E9F6;
+  --accent-on-dark: #DCA0E6;
+  --on-accent: #FFFFFF;
+}
+
 :is([data-theme="neutral"], [data-tutor="neutral"]) {
   --accent: #5B6472;
   --accent-strong: #474F5B;

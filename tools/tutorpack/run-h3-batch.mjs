@@ -62,7 +62,7 @@ const dryRun = Boolean(opts["dry-run"]);
 const pilot = Boolean(opts.pilot);
 const slots = pilot ? ["idle_breathe", "speak_calm", "greet_wave"] : (opts.slot ?? "").split(",").filter(Boolean);
 const tutors = (pilot ? "chutang" : opts.tutor ?? "").split(",").filter(Boolean);
-if (!tutors.length) fail("请用 --tutor 指定老师（xuechuan shenyan lanyue chutang qingheng lanyin lingyao xiaxingye guqingyan tangling lumian sufeiyu，可用逗号连接，或 all），或用 --pilot");
+if (!tutors.length) fail("请用 --tutor 指定老师（xuechuan shenyan lanyue chutang qingheng lanyin lingyao xiaxingye guqingyan tangling lumian sufeiyu luzhixing yuwanci jimingge，可用逗号连接，或 all），或用 --pilot");
 const batch = opts.batch ?? "";
 if (!pilot && !batch && !slots.length) fail("请用 --batch 指定批次（P0 / P1 / P2），或用 --slot 指定片段。不指定会把 27 段全跑一遍。");
 if (batch && !["P0", "P1", "P2", "all"].includes(batch)) fail("--batch 只能是 P0、P1、P2 或 all");
