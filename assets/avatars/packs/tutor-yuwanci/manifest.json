@@ -4,7 +4,35 @@
   "aspect_ratio": "9:16",
   "crossfade_ms": 180,
   "anchor": "anchor.webp",
-  "clips": {},
+  "clips": {
+    "idle_breathe": "clips/idle_breathe.mp4",
+    "idle_glance": "clips/idle_glance.mp4",
+    "idle_fidget": "clips/idle_fidget.mp4",
+    "listen_nod": "clips/listen_nod.mp4",
+    "listen_tilt": "clips/listen_tilt.mp4",
+    "wait_gentle": "clips/wait_gentle.mp4",
+    "think_gaze": "clips/think_gaze.mp4",
+    "think_chin": "clips/think_chin.mp4",
+    "read_answer": "clips/read_answer.mp4",
+    "prepare_notes": "clips/prepare_notes.mp4",
+    "speak_calm": "clips/speak_calm.mp4",
+    "speak_explain_a": "clips/speak_explain_a.mp4",
+    "speak_explain_b": "clips/speak_explain_b.mp4",
+    "speak_board": "clips/speak_board.mp4",
+    "intro_voice": "clips/intro_voice.mp4",
+    "greet_wave": "clips/greet_wave.mp4",
+    "farewell_wave": "clips/farewell_wave.mp4",
+    "board_point": "clips/board_point.mp4",
+    "board_glance": "clips/board_glance.mp4",
+    "hint_finger": "clips/hint_finger.mp4",
+    "nod_yes": "clips/nod_yes.mp4",
+    "react_praise": "clips/react_praise.mp4",
+    "react_comfort": "clips/react_comfort.mp4",
+    "react_surprise": "clips/react_surprise.mp4",
+    "react_clap": "clips/react_clap.mp4",
+    "react_encourage": "clips/react_encourage.mp4",
+    "react_celebrate": "clips/react_celebrate.mp4"
+  },
   "persona": {
     "relationship": "温润通透的新中式人文与思辨伴学少女，擅长借物喻理、去冗存精，把晦涩大段内容化成清雅好记的脉络",
     "traits": [
@@ -28,15 +56,15 @@
   "default_style_id": "analogy",
   "license": {
     "author": "Companion Space (AI-generated)",
-    "terms": "Anchor, expression stills & 2.5D rig: Gemini Nano Banana 3 (Apache-2.0, AI-generated, zero MiniMax assets)",
+    "terms": "Images: Gemini Nano Banana 3 (Apache-2.0); Video clips & viseme calibration: Google Flow Omni 1.2 Flash (Google AI Terms, AI-generated, D19-free)",
     "license_url": null,
-    "allow_redistribution": true
+    "allow_redistribution": false
   },
   "media": {
-    "generator": "Gemini Nano Banana 3",
+    "generator": "Gemini Nano Banana 3 + Google Flow Omni 1.2 Flash (720p Frames Loop)",
     "ai_generated": true,
     "image_generator": "Gemini Nano Banana 3",
-    "video_generator": null
+    "video_generator": "Google Flow Omni 1.2 Flash (720x1280 @ 24fps, silent closed-mouth base)"
   },
   "stills": {
     "caring": "stills/caring.webp",
@@ -46,5 +74,111 @@
     "playful": "stills/playful.webp",
     "praise": "stills/praise.webp",
     "thinking": "stills/thinking.webp"
+  },
+  "canvas": {
+    "width": 720,
+    "height": 1280,
+    "fps": 24
+  },
+  "clip_meta": {
+    "idle_breathe": {
+      "duration_ms": 5917
+    },
+    "idle_glance": {
+      "duration_ms": 5917
+    },
+    "idle_fidget": {
+      "duration_ms": 5917
+    },
+    "listen_nod": {
+      "duration_ms": 5000
+    },
+    "listen_tilt": {
+      "duration_ms": 5000
+    },
+    "wait_gentle": {
+      "duration_ms": 5917
+    },
+    "think_gaze": {
+      "duration_ms": 4917
+    },
+    "think_chin": {
+      "duration_ms": 5958
+    },
+    "read_answer": {
+      "duration_ms": 5000
+    },
+    "prepare_notes": {
+      "duration_ms": 5917
+    },
+    "speak_calm": {
+      "duration_ms": 5917,
+      "mouth_mode": "closed_base"
+    },
+    "speak_explain_a": {
+      "duration_ms": 5917,
+      "mouth_mode": "closed_base"
+    },
+    "speak_explain_b": {
+      "duration_ms": 5917,
+      "mouth_mode": "closed_base"
+    },
+    "speak_board": {
+      "duration_ms": 5917,
+      "mouth_mode": "closed_base"
+    },
+    "intro_voice": {
+      "duration_ms": 4917,
+      "settle_ms": 4750,
+      "mouth_mode": "closed_base"
+    },
+    "greet_wave": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "farewell_wave": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "board_point": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "board_glance": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "hint_finger": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "nod_yes": {
+      "duration_ms": 3000,
+      "settle_ms": 2833
+    },
+    "react_praise": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "react_comfort": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "react_surprise": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "react_clap": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "react_encourage": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    },
+    "react_celebrate": {
+      "duration_ms": 4000,
+      "settle_ms": 3833
+    }
   }
 }
