@@ -359,7 +359,7 @@ def test_voice_settings_default_is_optional_and_preserves_builtin_edge_voices(cl
         c for c in client.get("/api/v2/characters", headers=headers).json()
         if c.get("pack_metadata", {}).get("source_kind") == "builtin"
     ]
-    assert len(builtins) == 16
+    assert len(builtins) == 19
     target = builtins[0]
     others = builtins[1:]
 

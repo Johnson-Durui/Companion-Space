@@ -179,7 +179,7 @@ def test_edge_synthesize_passes_rate_pitch_volume_and_resolves_anime_aliases(mon
 
 def test_studio_voice_references_and_minimax_h3_wav_discovery(tmp_path: Path) -> None:
     refs = list_studio_voice_references(APP_ROOT)
-    assert len(refs) in {6, 12}
+    assert len(refs) in {6, 12, 15}
 
     for ref in refs:
         wav_path = ref.audio_path(APP_ROOT)
@@ -525,6 +525,9 @@ def test_resolve_tts_reuses_geminiflow_live_connection_with_zero_extra_tts_key(
         "tutor-tangling": "Zephyr",
         "tutor-lumian": "Leda",
         "tutor-sufeiyu": "Kore",
+        "tutor-luzhixing": "Orus",
+        "tutor-yuwanci": "Aoede",
+        "tutor-jimingge": "Zephyr",
     }
     for tutor_id, expected_voice in new_tutor_expected.items():
         resp_new = client.post(

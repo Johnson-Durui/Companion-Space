@@ -69,6 +69,9 @@ def test_sherpa_distinct_16_tutor_mapping_and_normalization() -> None:
         "tutor-xiaxingye",
         "tutor-guqingyan",
         "tutor-hero",
+        "tutor-luzhixing",
+        "tutor-yuwanci",
+        "tutor-jimingge",
     ]
     resolved_names = [resolve_sherpa_voice_name("auto", character_id=tid) for tid in tutor_ids]
     resolved_sids = [resolve_sherpa_speaker_id("auto", character_id=tid) for tid in tutor_ids]

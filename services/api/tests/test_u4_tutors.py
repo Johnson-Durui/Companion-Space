@@ -23,7 +23,7 @@ def test_builtin_tutors_have_distinct_voices_and_u4_metadata(client: TestClient,
     assert resp.status_code == 200
     characters = resp.json()
     builtins = [c for c in characters if c.get("pack_metadata", {}).get("source_kind") == "builtin"]
-    assert len(builtins) == 16
+    assert len(builtins) == 19
     assert [c["id"] for c in builtins] == [
         "tutor-xuechuan",
         "tutor-shenyan",
@@ -41,11 +41,14 @@ def test_builtin_tutors_have_distinct_voices_and_u4_metadata(client: TestClient,
         "tutor-rabbit",
         "tutor-hero",
         "tutor-robot",
+        "tutor-luzhixing",
+        "tutor-yuwanci",
+        "tutor-jimingge",
     ]
 
     # B8 requirement: assert pairwise distinctness of voices (not hardcoded voice IDs)
     voice_ids = [c["voice"]["voice_id"] for c in builtins]
-    assert len(set(voice_ids)) == len(builtins), f"Expected 16 distinct built-in voices, got: {voice_ids}"
+    assert len(set(voice_ids)) == len(builtins), f"Expected 19 distinct built-in voices, got: {voice_ids}"
 
     for c in builtins:
         assert isinstance(c.get("tagline"), str) and c["tagline"].strip()

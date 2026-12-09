@@ -450,6 +450,9 @@ def test_builtin_themes_default_merge_and_preserve_user_edits(client, owner_toke
         "tutor-rabbit": "rabbit",
         "tutor-hero": "hero",
         "tutor-robot": "robot",
+        "tutor-luzhixing": "luzhixing",
+        "tutor-yuwanci": "yuwanci",
+        "tutor-jimingge": "jimingge",
     }
 
     # Simulate an existing installation where stored built-in recipe JSON lacks "theme"
@@ -771,16 +774,19 @@ def test_builtin_anime_tutors_expose_and_serve_lipsync_rig_and_atlas(client, own
     anime_ids = (
         "tutor-chutang",
         "tutor-guqingyan",
+        "tutor-jimingge",
         "tutor-lanyin",
         "tutor-lanyue",
         "tutor-lingyao",
         "tutor-lumian",
+        "tutor-luzhixing",
         "tutor-qingheng",
         "tutor-shenyan",
         "tutor-sufeiyu",
         "tutor-tangling",
         "tutor-xiaxingye",
         "tutor-xuechuan",
+        "tutor-yuwanci",
     )
     for char_id in anime_ids:
         assert char_id in by_id, f"Missing anime tutor {char_id}"

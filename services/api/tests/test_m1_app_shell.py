@@ -35,7 +35,7 @@ def test_catalog_and_default_character_persist_across_a_fresh_app(isolated_setti
     with browser_client(isolated_settings) as browser:
         headers = authenticate(browser)
         tutors = browser.get("/api/v2/characters").json()
-        assert len(tutors) == 16
+        assert len(tutors) == 19
         assert all(tutor["schema_version"] == 3 for tutor in tutors)
         assert all(tutor["appearance"]["kind"] in {"portrait", "video_pack", "puppet"} for tutor in tutors)
         portrait = next(tutor for tutor in tutors if tutor["id"] == "tutor-chutang")

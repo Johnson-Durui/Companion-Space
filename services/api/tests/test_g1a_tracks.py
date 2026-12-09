@@ -148,9 +148,9 @@ def test_rewards_catalog_is_deterministic_and_rejects_probability_fields(tmp_pat
     assert len(catalog.levels.levels) >= 20
     assert all(lv.cumulative_xp == 100 * lv.level for lv in catalog.levels.levels)
     assert len(catalog.achievements.achievements) >= 15
-    assert len(catalog.stickers.tutors) == 16
+    assert len(catalog.stickers.tutors) == 19
     assert all(len(items) == 12 for items in catalog.stickers.tutors.values())
-    assert len(catalog.focus_growth.tutors) == 16
+    assert len(catalog.focus_growth.tutors) == 19
     assert catalog.focus_growth.grants_xp is False
     assert catalog.festivals.collectible is False
     assert catalog.festivals.grants_xp is False
