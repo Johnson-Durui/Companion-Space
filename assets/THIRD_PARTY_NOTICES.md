@@ -111,29 +111,29 @@ SOFTWARE.
 - License: OpenAI's terms assign output rights to the creator; the project owner distributes these anchor portrait and OpenAI expression still images under Apache License 2.0.
 - Runtime boundary: these are 9:16 2D anime anchor portraits and expression stills (Tier 0) and base frames for `.tutorpack` loop packs (Tier 1) and optional local GPU sidecar drivers (Tier 2); they do not include Cubism Live2D runtimes.
 
-## Six Anime Tutor 720p Flow HD Video Loop Packs & Viseme Atlases (Google Flow Omni 1.2 Flash, 2026-12-04 – 2026-12-09)
+## Seven Anime Tutor 720p Flow HD Video Loop Packs & Viseme Atlases (Google Flow Omni 1.2 Flash, 2026-12-04 – 2026-12-09)
 
-- Files (`assets/avatars/packs/tutor-{xuechuan,shenyan,lanyue,chutang,qingheng,lanyin}/clips/*.mp4`, `mouth_atlas.webp`, plus compact 432×768 preview loops and atlases bundled inside `docs/demo/assets/tutors/` for the interactive demo):
-  - 162 silent H.264 `.mp4` closed-mouth motion clips (`720×1280`, 24 fps, `yuv420p`, `mouth_mode: "closed_base"`) and 6 art-matched 720p `mouth_atlas.webp` viseme strips.
-- Provenance: **AI-generated** from the six original Companion Space anchor portraits using **Google Flow Omni 1.2 Flash** (720p Frames Loop & viseme calibration clips).
+- Files (`assets/avatars/packs/tutor-{xuechuan,shenyan,lanyue,chutang,qingheng,lanyin,luzhixing}/clips/*.mp4`, `mouth_atlas.webp`, plus compact 432×768 preview loops and atlases bundled inside `docs/demo/assets/tutors/` for the interactive demo):
+  - 189 silent H.264 `.mp4` closed-mouth motion clips (`720×1280`, 24 fps, `yuv420p`, `mouth_mode: "closed_base"`) and 7 art-matched 720p `mouth_atlas.webp` viseme strips.
+- Provenance: **AI-generated** from the seven original Companion Space anchor portraits (OpenAI Images 2.6 for tutors 01–06; Gemini Nano Banana 3 for Flagship V2 `tutor-luzhixing`) using **Google Flow Omni 1.2 Flash** (720p Frames Loop & viseme calibration clips).
 - License & Restrictions: **NOT Apache-2.0**. Governed by **Google AI Terms**; marked `allow_redistribution: false` (disclose AI-generated; D19-free) in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Excluded automatically when building Apache-2.0 static-portrait portable releases with `scripts/build-portable.ps1 -ExcludeVideoClips`.
 
 ## Six Anime Tutor 576p Video Loop Packs & Twelve Voice References (MiniMax H3-Base, Regional Restrictions Apply)
 
-- Files (`assets/avatars/packs/tutor-{lingyao,xiaxingye,guqingyan,tangling,lumian,sufeiyu}/clips/*.webm`, legacy video-derived expression stills for tutors 10–12 under `stills/*.webp`, and 12 normalized 24 kHz dry voice reference WAVs under `assets/avatars/voices/*-ref-24k.wav`):
+- Files (`assets/avatars/packs/tutor-{lingyao,xiaxingye,guqingyan,tangling,lumian,sufeiyu}/clips/*.webm`, and 12 normalized 24 kHz dry voice reference WAVs under `assets/avatars/voices/*-ref-24k.wav`):
   - Silent VP9 `.webm` motion clips (`576×1024`, 24 fps, single keyframe; plus optional `intro_voice` VP9+Opus clips) and 12 normalized 24 kHz dry voice reference WAVs (`assets/avatars/voices/`).
 - Provenance: **AI-generated** locally by the project owner from the original anchor portraits using locally hosted **MiniMax H3-Base** (`H3-Base-FL2VA`) open weights.
 - License & Restrictions: **NOT Apache-2.0**. Governed by the **MiniMax H3 Community License Agreement (2026-08-02)** (`https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE`):
   - **Regional restriction (Section V.4)**: Excluded territories include the European Union, United Kingdom, South Korea, and United States; outputs may not be used, copied, modified, distributed, or displayed outside permitted territories.
   - **No model training (Section V.3)**: Outputs (including all 12 voice reference WAVs) must **not** be used to train, fine-tune, or improve any other AI or speech model.
   - **Machine-generated disclosure (Exhibit A §12)**: Public distribution must clearly identify the media as AI/machine-generated.
-  - **Redistribution flag**: Marked `allow_redistribution: false` in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Release packaging supports `-ExcludeVideoClips` (`scripts/build-portable.ps1`) to omit all restricted video clips, voice references, and derived stills cleanly while running built-in tutors on Apache-2.0 portraits, stills, and layered puppets (plus optional local clip packs auto-discovered from `<data_dir>/avatar_packs/<tutor-id>/`).
+  - **Redistribution flag**: Marked `allow_redistribution: false` in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Release packaging supports `-ExcludeVideoClips` (`scripts/build-portable.ps1`) to omit all restricted video clips and voice references cleanly while running built-in tutors on Apache-2.0 portraits, stills, and layered puppets (plus optional local clip packs auto-discovered from `<data_dir>/avatar_packs/<tutor-id>/`).
 
 ## Gemini Nano Banana 3 Expression Stills & Flagship V2 Tutor Artwork (2026-12-09)
 
 - Files:
-  - Clean single-step expression stills (`1080×1920` WebP, registered to anchor ≤ 9 px) replacing MiniMax H3 video-frame stills for tutors 07–09: `assets/avatars/packs/tutor-{lingyao,xiaxingye,guqingyan}/stills/*.webp` (21 files).
-  - Three Flagship V2 original anime tutors (`tutor-luzhixing` 陆知行, `tutor-yuwanci` 虞晚瓷, `tutor-jimingge` 纪明歌): anchor portraits (`assets/avatars/portraits/*.webp`, `packs/tutor-*/anchor.webp`), expression stills (`stills/*.webp`), and Apache-2.0 2.5D layered depth rigs (`rig25d/`).
+  - Clean single-step expression stills (`1080×1920` WebP, registered to anchor ≤ 9 px) replacing all MiniMax H3 video-frame stills for tutors 07–12: `assets/avatars/packs/tutor-{lingyao,xiaxingye,guqingyan,tangling,lumian,sufeiyu}/stills/*.webp` (42 files; 7/7 each).
+  - Three Flagship V2 original anime tutors (`tutor-luzhixing` 陆知行, `tutor-yuwanci` 虞晚瓷, `tutor-jimingge` 纪明歌): anchor portraits (`assets/avatars/portraits/*.webp`, `packs/tutor-*/anchor.webp`), complete expression stills (`stills/*.webp`, 21 files; 7/7 each), and Apache-2.0 2.5D layered depth rigs (`rig25d/`).
 - Provenance: **AI-generated** original artwork created for Companion Space using **Gemini Nano Banana 3** (and separated into 2.5D layers via `tools/puppet/rig25d_general.py`; zero MiniMax-derived frames).
 - License: Distributed under Apache License 2.0 (`allow_redistribution: true`; disclose AI-generated).
 
