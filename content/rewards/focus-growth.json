@@ -243,6 +243,51 @@
         { "stage": 4, "min_focus_blocks": 16, "label": "全屏星海", "visual_state": "led-galaxy", "caption": "点阵星河平稳流动，滴答竖起微笑表情" },
         { "stage": 5, "min_focus_blocks": 30, "label": "黄金像素殿堂", "visual_state": "led-masterpiece", "caption": "全矩阵点亮缤纷星图，记录每次专注打卡" }
       ]
+    },
+    {
+      "tutor_id": "tutor-luzhixing",
+      "tutor_name": "陆知行",
+      "object_id": "growth-luzhixing-brass-terrarium-lantern",
+      "title": "黄铜博物温室灯",
+      "visual_kind": "brass_lantern",
+      "theme_token_ref": "luzhixing",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "玻璃标本罩", "visual_state": "lantern-jar", "caption": "黄铜底座安放好透明玻璃罩，灯芯待命" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "嫩蕨微光", "visual_state": "lantern-fern", "caption": "温室苔藓与小蕨芽在暖光里清晰舒展" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "刻度灯架", "visual_state": "lantern-dial", "caption": "黄铜观测刻度旋紧，光线沉稳而清亮" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "琥珀折射", "visual_state": "lantern-prism", "caption": "晨光穿过玻璃瓶与灯罩，映出细密金纹" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "博物长明灯", "visual_state": "lantern-radiant", "caption": "整座黄铜温室灯温暖长明，记录每次求证" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-yuwanci",
+      "tutor_name": "虞晚瓷",
+      "object_id": "growth-yuwanci-celadon-bamboo-vase",
+      "title": "青瓷插枝清供瓶",
+      "visual_kind": "celadon_bamboo_vase",
+      "theme_token_ref": "yuwanci",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "月白素瓷", "visual_state": "vase-celadon", "caption": "案头温润青瓷净瓶注满清水，静待枝影" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "初折翠竹", "visual_state": "vase-sprig", "caption": "一枝清秀小竹入瓶，墨绿竹叶舒展如画" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "松针相伴", "visual_state": "vase-pine", "caption": "添入几缕松针与白瓷茶托，气韵渐成" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "月窗疏影", "visual_state": "vase-moon", "caption": "天光透过木格月窗，把竹影轻轻映在瓶身" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "清供满案", "visual_state": "vase-full", "caption": "青瓷翠竹清雅成景，收束每一程静心专注" }
+      ]
+    },
+    {
+      "tutor_id": "tutor-jimingge",
+      "tutor_name": "纪明歌",
+      "object_id": "growth-jimingge-prism-feather-stand",
+      "title": "暮紫羽笔棱镜架",
+      "visual_kind": "prism_feather_crystal",
+      "theme_token_ref": "jimingge",
+      "stages": [
+        { "stage": 1, "min_focus_blocks": 0, "label": "黄铜羽座", "visual_state": "prism-base", "caption": "暮紫绒垫上立起一枚精致的黄铜羽笔底座" },
+        { "stage": 2, "min_focus_blocks": 3, "label": "初切棱镜", "visual_state": "prism-cut", "caption": "第一颗琥珀切割棱镜归位，折射明亮光斑" },
+        { "stage": 3, "min_focus_blocks": 8, "label": "金缎丝带", "visual_state": "prism-ribbon", "caption": "暖金丝带轻绕羽笔架，勾勒出清晰记忆锚点" },
+        { "stage": 4, "min_focus_blocks": 16, "label": "三面光柱", "visual_state": "prism-beam", "caption": "三道暮紫与金珀光线交汇，思辨框架一目了然" },
+        { "stage": 5, "min_focus_blocks": 30, "label": "明歌棱镜塔", "visual_state": "prism-radiant", "caption": "羽笔棱镜架满格闪耀，映照每次出口成章" }
+      ]
     }
   ]
 }

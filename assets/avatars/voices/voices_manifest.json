@@ -118,5 +118,35 @@
     "prompt_lang": "zh",
     "duration_sec": 3.55,
     "rms_dbfs": -15.0
+  },
+  {
+    "id": "tutor-luzhixing",
+    "slug": "luzhixing",
+    "name": "陆知行",
+    "ref_audio_24k": "assets/avatars/voices/luzhixing-ref-24k.wav",
+    "prompt_text": "我是陆知行，先提假设，再一起验证。来得正好，实验台刚收拾干净。今天我们把结论背后的为什么彻底验明白。",
+    "prompt_lang": "zh",
+    "duration_sec": 10.82,
+    "rms_dbfs": -19.1
+  },
+  {
+    "id": "tutor-yuwanci",
+    "slug": "yuwanci",
+    "name": "虞晚瓷",
+    "ref_audio_24k": "assets/avatars/voices/yuwanci-ref-24k.wav",
+    "prompt_text": "我是虞晚瓷，把繁杂理成一笔清墨。你来啦，茶温正好。今天我们慢慢把繁杂的知识点收束成几句好记的话。",
+    "prompt_lang": "zh",
+    "duration_sec": 11.62,
+    "rms_dbfs": -16.9
+  },
+  {
+    "id": "tutor-jimingge",
+    "slug": "jimingge",
+    "name": "纪明歌",
+    "ref_audio_24k": "assets/avatars/voices/jimingge-ref-24k.wav",
+    "prompt_text": "我是纪明歌，三句话帮你讲透核心！准备好开麦了吗？不管多绕的考点，我们今天用三句话直接拆到骨子里！",
+    "prompt_lang": "zh",
+    "duration_sec": 9.48,
+    "rms_dbfs": -17.0
   }
 ]
