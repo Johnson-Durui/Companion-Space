@@ -1301,7 +1301,9 @@
     "cheerful": "../stills/cheerful.webp",
     "curious": "../stills/curious.webp",
     "focused": "../stills/focused.webp",
-    "playful": "../stills/playful.webp"
+    "playful": "../stills/playful.webp",
+    "praise": "../stills/praise.webp",
+    "thinking": "../stills/thinking.webp"
   },
   "media": {
     "generator": "Gemini Nano Banana 3 + Companion Space 2.5D Rig Pipeline (Apache-2.0)",

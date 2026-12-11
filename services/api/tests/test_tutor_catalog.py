@@ -807,6 +807,52 @@ def test_builtin_anime_tutors_expose_and_serve_lipsync_rig_and_atlas(client, own
         assert atlas_res.content[:4] == b"RIFF"
 
 
+def test_data_dir_puppet_and_rig25d_json_assets_served_and_traversal_blocked(client, owner_token):
+    container = get_container()
+    auth = {"Authorization": f"Bearer {owner_token}"}
+
+    # 1. Mirror a layered puppet pack into storage/avatar_packs -> puppet.json must serve cleanly
+    panda_dir = container.settings.storage_root / "avatar_packs" / "tutor-panda"
+    (panda_dir / "layers").mkdir(parents=True, exist_ok=True)
+    (panda_dir / "anchor.webp").write_bytes(_make_png_bytes())
+    (panda_dir / "layers" / "body.webp").write_bytes(_make_png_bytes())
+    puppet_doc = {"schema_version": 1, "id": "tutor-panda", "layers": [{"id": "body", "src": "layers/body.webp"}]}
+    (panda_dir / "puppet.json").write_text(json.dumps(puppet_doc), encoding="utf-8")
+    (panda_dir / "manifest.json").write_text(
+        json.dumps({"schema_version": 1, "name": "团团", "anchor": "anchor.webp", "puppet": "puppet.json"}),
+        encoding="utf-8",
+    )
+
+    # 2. Mirror a 2.5D rig pack into storage/avatar_packs -> rig25d/puppet.json must serve cleanly
+    rig_dir = container.settings.storage_root / "avatar_packs" / "tutor-luzhixing" / "rig25d"
+    rig_dir.mkdir(parents=True, exist_ok=True)
+    rig_doc = {"schema_version": 1, "id": "tutor-luzhixing-rig25d", "layers": []}
+    (rig_dir / "puppet.json").write_text(json.dumps(rig_doc), encoding="utf-8")
+    (rig_dir.parent / "secret.json").write_text('{"secret": true}', encoding="utf-8")
+    (rig_dir.parent / "manifest.json").write_text(
+        json.dumps({"schema_version": 1, "name": "陆知行", "anchor": "anchor.webp", "rig25d": "rig25d/puppet.json"}),
+        encoding="utf-8",
+    )
+
+    puppet_res = client.get("/api/v2/characters/tutor-panda/assets/puppet.json", headers=auth)
+    assert puppet_res.status_code == 200
+    assert puppet_res.headers["content-type"].startswith("application/json")
+    assert puppet_res.json()["id"] == "tutor-panda"
+
+    rig_res = client.get("/api/v2/characters/tutor-luzhixing/assets/rig25d/puppet.json", headers=auth)
+    assert rig_res.status_code == 200
+    assert rig_res.headers["content-type"].startswith("application/json")
+    assert rig_res.json()["id"] == "tutor-luzhixing-rig25d"
+
+    # Non-allowlisted JSON files and traversal attempts MUST remain blocked (404)
+    assert client.get("/api/v2/characters/tutor-luzhixing/assets/manifest.json", headers=auth).status_code == 404
+    assert client.get("/api/v2/characters/tutor-luzhixing/assets/secret.json", headers=auth).status_code == 404
+    assert container.tutors.asset_file("tutor-luzhixing", "../tutor-panda/puppet.json") is None
+    assert container.tutors.asset_file("tutor-luzhixing", "rig25d/../manifest.json") is None
+    assert container.tutors.asset_file("tutor-luzhixing", "evil/puppet.json") is None
+
+
+
 
 
 

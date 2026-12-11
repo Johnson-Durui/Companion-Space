@@ -100,6 +100,11 @@ _FALLBACK_ORDER = (
     "tutor-jimingge",
 )
 _ALLOWED_ASSET_SUFFIXES = IMAGE_SUFFIXES | VIDEO_SUFFIXES
+_ALLOWED_ASSET_JSON_PATHS: frozenset[str] = frozenset({
+    "lipsync.json",
+    "puppet.json",
+    "rig25d/puppet.json",
+})
 
 
 class PackMetadata(BaseModel):
@@ -217,6 +222,8 @@ def _guess_asset_media_type(path: Path) -> str:
         return "video/webm"
     if suffix == ".mp4":
         return "video/mp4"
+    if suffix == ".json":
+        return "application/json"
     guessed, _ = mimetypes.guess_type(path.name)
     return guessed or "application/octet-stream"
 
@@ -667,7 +674,7 @@ class TutorCatalog:
             normalized = CharacterPathMixin._normalize_requested_asset_path(relative_path)
         except ValueError:
             return None
-        if Path(normalized).suffix.lower() not in _ALLOWED_ASSET_SUFFIXES and normalized != "lipsync.json":
+        if Path(normalized).suffix.lower() not in _ALLOWED_ASSET_SUFFIXES and normalized not in _ALLOWED_ASSET_JSON_PATHS:
             return None
         if character.pack_metadata.source_kind == "builtin":
             packs_root = self.repository.settings.storage_root / "avatar_packs"
