@@ -75,7 +75,13 @@ export function resolveReplayChoreography(params: {
     const isCurrent = i === endIndex - 1;
     if (ev.type === "state" && typeof ev.data.stage === "string") {
       stage = ev.data.stage;
-    } else if (ev.type === "board" || ev.type === "mark" || ev.type === "board_param" || ev.type === "point") {
+    } else if (
+      ev.type === "board" ||
+      ev.type === "mark" ||
+      ev.type === "board_param" ||
+      ev.type === "point" ||
+      ev.type === "slide_step"
+    ) {
       hasUnspokenBoard = ev.data.op !== "clear";
     } else if (ev.type === "cue") {
       latestExplicitCue = parseSemanticCue(ev.data, ev.seq);
@@ -128,7 +134,7 @@ export function resolveReplayChoreography(params: {
     };
   }
 
-  if (current.type === "point") {
+  if (current.type === "point" || current.type === "slide_step") {
     const cue: SemanticCueDirective = {
       look: "board",
       pose: "board_guiding",

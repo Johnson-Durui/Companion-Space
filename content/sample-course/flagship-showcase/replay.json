@@ -1,0 +1,953 @@
+{
+  "schema_version": 1,
+  "model": "Companion Space Flagship",
+  "recorded_at": "2026-12-11",
+  "title": "热力学平衡与负反馈调节",
+  "subtitle": "PPT 聚光精讲 × 互动游戏世界 × 随堂概念配对",
+  "course": "系统科学与热力学导论",
+  "chapters": [
+    {
+      "id": "ppt",
+      "label": "1. PPT 聚光精讲",
+      "event_index": 4
+    },
+    {
+      "id": "plot",
+      "label": "2. 阻尼函数白板",
+      "event_index": 26
+    },
+    {
+      "id": "world",
+      "label": "3. 互动游戏世界",
+      "event_index": 35
+    },
+    {
+      "id": "minigame",
+      "label": "4. 随堂概念配对",
+      "event_index": 44
+    },
+    {
+      "id": "check",
+      "label": "5. 随堂概念检验",
+      "event_index": 50
+    },
+    {
+      "id": "summary",
+      "label": "6. 课件总结复盘",
+      "event_index": 58
+    }
+  ],
+  "events": [
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 1,
+      "gen": 1,
+      "type": "state",
+      "t_ms": 1796800000800,
+      "data": {
+        "stage": "opening",
+        "seg_idx": 0,
+        "paused": false,
+        "deck_id": "flagship-thermo-deck",
+        "slide_no": 1
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 2,
+      "gen": 1,
+      "type": "beat.start",
+      "t_ms": 1796800001600,
+      "data": {
+        "move": "OPEN",
+        "ask_after": false,
+        "approach": "guided",
+        "item_id": null
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 3,
+      "gen": 1,
+      "type": "cue",
+      "t_ms": 1796800002400,
+      "data": {
+        "gesture": "greet",
+        "look": "student",
+        "emotion": "cheerful"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 4,
+      "gen": 1,
+      "type": "board",
+      "t_ms": 1796800003200,
+      "data": {
+        "op": "add",
+        "id": "slide_main",
+        "type": "slide",
+        "title": "什么是热力学动态平衡？",
+        "content": "{\"deck_id\": \"flagship-thermo-deck\", \"deck_title\": \"热力学平衡与负反馈调节\", \"slide_no\": 1, \"total_slides\": 5, \"title\": \"什么是热力学动态平衡？\", \"subtitle\": \"动态平衡不是静止不动，而是能量流入与流出速率精确抵消\", \"layout_kind\": \"visual\", \"bullets\": [{\"level\": 0, \"text\": \"并非绝对静止：微观热交换持续进行，只是宏观净变化为零\", \"bbox\": [0.043, 0.2306, 0.4883, 0.4014]}, {\"level\": 0, \"text\": \"通量精确抵消：流入热流 Q_in = 散热流出 Q_out，即 dT/dt = 0\", \"bbox\": [0.043, 0.4153, 0.4883, 0.5861]}, {\"level\": 0, \"text\": \"稳态可恢复性：受扰动后借由负反馈回到 [50%, 70%] 安全目标带\", \"bbox\": [0.043, 0.6, 0.4883, 0.7708]}], \"tables\": [], \"takeaways\": [\"动态平衡的核心是净通量为零（Q_in = Q_out），而非过程停止。\"], \"misconceptions\": [\"误以为平衡态就是系统完全停止变化\"], \"image_url\": \"/api/v2/sample-lesson/slides/1\", \"has_image\": true, \"active_bullet\": 1, \"spotlight_bbox\": [0.043, 0.2306, 0.4883, 0.4014]}"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 5,
+      "gen": 1,
+      "type": "slide_step",
+      "t_ms": 1796800004000,
+      "data": {
+        "slide": 1,
+        "bullet": 1,
+        "target": "slide_main",
+        "bbox": [
+          0.043,
+          0.2306,
+          0.4883,
+          0.4014
+        ]
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 6,
+      "gen": 1,
+      "type": "say",
+      "t_ms": 1796800004800,
+      "data": {
+        "text": "欢迎来到伴学空间旗舰示范课！今天我们用 PPT 聚光精讲、互动白板和可玩游戏世界，带你吃透《热力学平衡与负反馈调节》。",
+        "emotion": "cheerful",
+        "seg": 1
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 7,
+      "gen": 1,
+      "type": "slide_step",
+      "t_ms": 1796800005600,
+      "data": {
+        "slide": 1,
+        "bullet": 2,
+        "target": "slide_main",
+        "bbox": [
+          0.043,
+          0.4153,
+          0.4883,
+          0.5861
+        ]
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 8,
+      "gen": 1,
+      "type": "say",
+      "t_ms": 1796800006400,
+      "data": {
+        "text": "先看第 1 页课件：热力学动态平衡绝不是静止不动，而是能量流入速率 Q_in 与散热流出速率 Q_out 精确抵消。",
+        "emotion": "focused",
+        "seg": 2
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 9,
+      "gen": 1,
+      "type": "slide_step",
+      "t_ms": 1796800007200,
+      "data": {
+        "slide": 1,
+        "bullet": 3,
+        "target": "slide_main",
+        "bbox": [
+          0.043,
+          0.6,
+          0.4883,
+          0.7708
+        ]
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 10,
+      "gen": 1,
+      "type": "say",
+      "t_ms": 1796800008000,
+      "data": {
+        "text": "也就是说，当外界出现小幅扰动时，系统能自己回到安全目标带里。",
+        "emotion": "warm",
+        "seg": 3
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 11,
+      "gen": 1,
+      "type": "beat.end",
+      "t_ms": 1796800008800,
+      "data": {
+        "ask": false
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 12,
+      "gen": 2,
+      "type": "state",
+      "t_ms": 1796800009600,
+      "data": {
+        "stage": "teaching",
+        "seg_idx": 0,
+        "paused": false,
+        "deck_id": "flagship-thermo-deck",
+        "slide_no": 2
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 13,
+      "gen": 2,
+      "type": "beat.start",
+      "t_ms": 1796800010400,
+      "data": {
+        "move": "TEACH",
+        "ask_after": false,
+        "approach": "guided",
+        "item_id": null
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 14,
+      "gen": 2,
+      "type": "board",
+      "t_ms": 1796800011200,
+      "data": {
+        "op": "update",
+        "target": "slide_main",
+        "title": "负反馈调节的三要素闭环",
+        "content": "{\"deck_id\": \"flagship-thermo-deck\", \"deck_title\": \"热力学平衡与负反馈调节\", \"slide_no\": 2, \"total_slides\": 5, \"title\": \"负反馈调节的三要素闭环\", \"subtitle\": \"把输出重新接回输入端，用「反向纠偏」对抗外界干扰与自然漂移\", \"layout_kind\": \"visual\", \"bullets\": [{\"level\": 0, \"text\": \"感知偏差：实时测出当前值与目标值之差 e(t) = T(t) - T*\", \"bbox\": [0.043, 0.2306, 0.4727, 0.4014]}, {\"level\": 0, \"text\": \"反向控制律：u = -k·e，温度偏高就增强散热，偏低就柔和补热\", \"bbox\": [0.043, 0.4153, 0.4727, 0.5861]}, {\"level\": 0, \"text\": \"节制增益 k：动作不能过猛，避免在惯性与滞后中反冲震荡\", \"bbox\": [0.043, 0.6, 0.4727, 0.7708]}], \"tables\": [], \"takeaways\": [\"负反馈通过反向纠偏把偏离拉回目标带，正反馈则会放大偏差。\"], \"misconceptions\": [\"以为调节力度拉到最大就能最快回到稳态\"], \"image_url\": \"/api/v2/sample-lesson/slides/2\", \"has_image\": true, \"active_bullet\": 1, \"spotlight_bbox\": [0.043, 0.2306, 0.4727, 0.4014]}"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 15,
+      "gen": 2,
+      "type": "slide_step",
+      "t_ms": 1796800012000,
+      "data": {
+        "slide": 2,
+        "bullet": 1,
+        "target": "slide_main",
+        "bbox": [
+          0.043,
+          0.2306,
+          0.4727,
+          0.4014
+        ]
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 16,
+      "gen": 2,
+      "type": "say",
+      "t_ms": 1796800012800,
+      "data": {
+        "text": "翻到第 2 页：系统凭什么自动回到平衡？秘密就是负反馈三要素闭环——先测出当前温度与目标的偏差 e。",
+        "emotion": "focused",
+        "seg": 1
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 17,
+      "gen": 2,
+      "type": "slide_step",
+      "t_ms": 1796800013600,
+      "data": {
+        "slide": 2,
+        "bullet": 2,
+        "target": "slide_main",
+        "bbox": [
+          0.043,
+          0.4153,
+          0.4727,
+          0.5861
+        ]
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 18,
+      "gen": 2,
+      "type": "say",
+      "t_ms": 1796800014400,
+      "data": {
+        "text": "再按反向控制律 u 等于负 k 乘以 e 纠偏：温度偏高就加大散热，偏低就柔和补热。",
+        "emotion": "warm",
+        "seg": 2
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 19,
+      "gen": 2,
+      "type": "slide_step",
+      "t_ms": 1796800015200,
+      "data": {
+        "slide": 2,
+        "bullet": 3,
+        "target": "slide_main",
+        "bbox": [
+          0.043,
+          0.6,
+          0.4727,
+          0.7708
+        ]
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 20,
+      "gen": 2,
+      "type": "say",
+      "t_ms": 1796800016000,
+      "data": {
+        "text": "但记住第三条：纠偏力度 k 不能一味拉满，否则系统会在惯性里来回过冲。",
+        "emotion": "curious",
+        "seg": 3
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 21,
+      "gen": 2,
+      "type": "beat.end",
+      "t_ms": 1796800016800,
+      "data": {
+        "ask": false
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 22,
+      "gen": 3,
+      "type": "state",
+      "t_ms": 1796800017600,
+      "data": {
+        "stage": "teaching",
+        "seg_idx": 1,
+        "paused": false,
+        "deck_id": "flagship-thermo-deck",
+        "slide_no": 3
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 23,
+      "gen": 3,
+      "type": "beat.start",
+      "t_ms": 1796800018400,
+      "data": {
+        "move": "EXAMPLE",
+        "ask_after": false,
+        "approach": "analogy",
+        "item_id": null
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 24,
+      "gen": 3,
+      "type": "board",
+      "t_ms": 1796800019200,
+      "data": {
+        "op": "update",
+        "target": "slide_main",
+        "title": "阻尼反馈曲线与临界稳态",
+        "content": "{\"deck_id\": \"flagship-thermo-deck\", \"deck_title\": \"热力学平衡与负反馈调节\", \"slide_no\": 3, \"total_slides\": 5, \"title\": \"阻尼反馈曲线与临界稳态\", \"subtitle\": \"阻尼系数 λ 决定系统回到平衡的速度与震荡幅度\", \"layout_kind\": \"visual\", \"bullets\": [{\"level\": 0, \"text\": \"欠阻尼震荡（λ = 0.2）：反馈过弱，曲线反复过冲、久震不停\", \"bbox\": [0.043, 0.3264, 0.4414, 0.4667]}, {\"level\": 0, \"text\": \"临界稳态（λ = 0.7）：兼具速度与稳定，最快收敛且无剧烈反冲\", \"bbox\": [0.043, 0.475, 0.4414, 0.6153]}, {\"level\": 0, \"text\": \"互动验证：直接在下方交互白板拖动阻尼系数 λ 与振幅 A 实时观察\", \"bbox\": [0.043, 0.6236, 0.4414, 0.7639]}], \"tables\": [], \"takeaways\": [\"临界阻尼在收敛速度与零剧烈过冲之间取得最佳平衡。\"], \"misconceptions\": [\"忽略阻尼系数与收敛时间、震荡次数的权衡\"], \"image_url\": \"/api/v2/sample-lesson/slides/3\", \"has_image\": true, \"active_bullet\": 1, \"spotlight_bbox\": [0.043, 0.3264, 0.4414, 0.4667]}"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 25,
+      "gen": 3,
+      "type": "slide_step",
+      "t_ms": 1796800020000,
+      "data": {
+        "slide": 3,
+        "bullet": 1,
+        "target": "slide_main",
+        "bbox": [
+          0.043,
+          0.3264,
+          0.4414,
+          0.4667
+        ]
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 26,
+      "gen": 3,
+      "type": "board",
+      "t_ms": 1796800020800,
+      "data": {
+        "op": "add",
+        "id": "plot_damping",
+        "type": "plot",
+        "title": "负反馈阻尼收敛实验台",
+        "content": "{\"fn\": [\"A * exp(-lam * x) * cos(3 * x)\", \"A * exp(-lam * x)\", \"-A * exp(-lam * x)\"], \"x\": [0, 8], \"y\": [-3.2, 3.2], \"points\": [[0, 2.2], [2.094, 0.72], [4.189, 0.24]], \"holes\": [], \"labels\": [{\"at\": [0.35, 2.55], \"text\": \"初始扰动\"}, {\"at\": [2.25, 1.18], \"text\": \"衰减包络\"}, {\"at\": [5.5, 0.48], \"text\": \"趋近热平衡\"}], \"params\": [{\"name\": \"lam\", \"label\": \"阻尼系数 λ\", \"min\": 0.1, \"max\": 1.6, \"step\": 0.1, \"default\": 0.3}, {\"name\": \"A\", \"label\": \"初始扰动 A\", \"min\": 0.8, \"max\": 2.8, \"step\": 0.2, \"default\": 2.2}], \"keyframes\": [{\"label\": \"欠阻尼震荡\", \"values\": {\"lam\": 0.2, \"A\": 2.4}}, {\"label\": \"临界稳态\", \"values\": {\"lam\": 0.7, \"A\": 2.2}}, {\"label\": \"强阻尼快收\", \"values\": {\"lam\": 1.4, \"A\": 2.0}}]}"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 27,
+      "gen": 3,
+      "type": "say",
+      "t_ms": 1796800021600,
+      "data": {
+        "text": "看第 3 页课件和下方交互函数白板：阻尼 λ 只有 0.3 时，曲线会在平衡线上下剧烈震荡。",
+        "emotion": "focused",
+        "seg": 1
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 28,
+      "gen": 3,
+      "type": "board_param",
+      "t_ms": 1796800022400,
+      "data": {
+        "target": "plot_damping",
+        "name": "lam",
+        "value": 0.7,
+        "source": "teacher"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 29,
+      "gen": 3,
+      "type": "slide_step",
+      "t_ms": 1796800023200,
+      "data": {
+        "slide": 3,
+        "bullet": 2,
+        "target": "slide_main",
+        "bbox": [
+          0.043,
+          0.475,
+          0.4414,
+          0.6153
+        ]
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 30,
+      "gen": 3,
+      "type": "say",
+      "t_ms": 1796800024000,
+      "data": {
+        "text": "现在我把阻尼系数 λ 调到 0.7 临界稳态——你看，曲线立刻平稳收敛，不再反复过冲！你也可以随时拖动滑块亲自试一试。",
+        "emotion": "cheerful",
+        "seg": 2
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 31,
+      "gen": 3,
+      "type": "beat.end",
+      "t_ms": 1796800024800,
+      "data": {
+        "ask": false
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 32,
+      "gen": 4,
+      "type": "state",
+      "t_ms": 1796800025600,
+      "data": {
+        "stage": "teaching",
+        "seg_idx": 2,
+        "paused": false,
+        "deck_id": "flagship-thermo-deck",
+        "slide_no": 3
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 33,
+      "gen": 4,
+      "type": "beat.start",
+      "t_ms": 1796800026400,
+      "data": {
+        "move": "MINIGAME",
+        "ask_after": false,
+        "approach": "guided",
+        "item_id": null
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 34,
+      "gen": 4,
+      "type": "cue",
+      "t_ms": 1796800027200,
+      "data": {
+        "gesture": "encourage",
+        "look": "board",
+        "emotion": "playful"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 35,
+      "gen": 4,
+      "type": "board",
+      "t_ms": 1796800028000,
+      "data": {
+        "op": "add",
+        "id": "mg_world_thermo",
+        "type": "minigame",
+        "title": "热负荷动态平衡台",
+        "content": "{\"mechanic\": \"playable_world\", \"schema_version\": 1, \"title\": \"热负荷动态平衡台\", \"prompt\": \"在漂移干扰下,将核心热负荷、散热阻尼率与稳态保持度稳控在目标带内。\", \"tagline\": \"在漂移与耦合干扰下稳控热腔，亲手体悟负反馈法则。\", \"practitioner\": \"系统调控师\", \"core_verb\": \"精准调控变量\", \"archetype\": \"system_balancer\", \"style_pack\": \"flat-vector\", \"difficulty_tier\": 1, \"seed\": 20261211, \"inspiration\": \"热力学平衡与负反馈调节:稳住核心热负荷、散热阻尼率与稳态保持度\", \"parent_game_id\": null, \"knowledge_rules\": [{\"id\": \"K1\", \"kind\": \"skill\", \"statement\": \"核心热负荷\", \"misconception\": \"满载猛推核心热负荷导致瞬间过冲超温\", \"boundary\": \"exact\", \"visible_consequence\": \"过载冲击令核心热负荷失稳并触发安全告警\", \"kp_id\": \"kp_thermo_feedback\"}, {\"id\": \"K2\", \"kind\": \"skill\", \"statement\": \"散热阻尼率\", \"misconception\": \"忽略散热阻尼率联动漂移造成系统失衡\", \"boundary\": \"exact\", \"visible_consequence\": \"耦合变量散热阻尼率漂移越界，系统失衡中断\", \"kp_id\": \"kp_thermo_feedback\"}, {\"id\": \"K3\", \"kind\": \"fact\", \"statement\": \"稳态保持度\", \"misconception\": \"跳过稳态保持校核,瞬时擦边即停止调控\", \"boundary\": \"simplified\", \"visible_consequence\": \"违背稳态保持度约束，触发即刻拦截报错\", \"kp_id\": \"kp_thermo_feedback\"}], \"beats\": [{\"index\": 0, \"kind\": \"teach\", \"title\": \"稳住核心\", \"goal_hint\": \"将「核心热负荷」平稳调入安全目标带\", \"rules\": [\"K1\"], \"new_concepts\": [\"核心热负荷\"], \"max_steps\": 9, \"config\": {\"hold_turns\": 1, \"meters\": [{\"id\": \"m1\", \"label\": \"核心热负荷\", \"unit\": \"%\", \"min\": 0, \"max\": 100, \"start\": 30, \"target_min\": 50, \"target_max\": 70, \"danger_low\": 15, \"danger_high\": 85, \"drift\": -4}, {\"id\": \"m2\", \"label\": \"散热阻尼率\", \"unit\": \"%\", \"min\": 0, \"max\": 100, \"start\": 60, \"target_min\": 45, \"target_max\": 70, \"danger_low\": 15, \"danger_high\": 85, \"drift\": 2}], \"levers\": [{\"id\": \"lv_trim\", \"label\": \"微调核心热负荷\", \"verb\": \"adjust\", \"effects\": {\"m1\": 18, \"m2\": -4}, \"rule_id\": \"K1\", \"is_misconception\": false, \"cooldown\": 0, \"cause_on_fail\": \"核心热负荷滑出安全目标带\"}, {\"id\": \"lv_damp\", \"label\": \"阻尼散热阻尼率\", \"verb\": \"dampen\", \"effects\": {\"m1\": 6, \"m2\": -14}, \"rule_id\": \"K1\", \"is_misconception\": false, \"cooldown\": 0, \"cause_on_fail\": \"散热阻尼率跌至危险下限\"}, {\"id\": \"lv_surge\", \"label\": \"满载冲击核心热负荷\", \"verb\": \"overdrive\", \"effects\": {\"m1\": 60, \"m2\": -50}, \"rule_id\": \"K1\", \"is_misconception\": true, \"cooldown\": 0, \"cause_on_fail\": \"过载冲击令核心热负荷失稳并触发安全告警\"}]}}, {\"index\": 1, \"kind\": \"practice\", \"title\": \"耦合漂移\", \"goal_hint\": \"协同稳住「核心热负荷」与「散热阻尼率」双仪表\", \"rules\": [\"K2\"], \"new_concepts\": [\"散热阻尼率\"], \"max_steps\": 10, \"config\": {\"hold_turns\": 2, \"meters\": [{\"id\": \"m1\", \"label\": \"核心热负荷\", \"unit\": \"%\", \"min\": 0, \"max\": 100, \"start\": 76, \"target_min\": 45, \"target_max\": 65, \"danger_low\": 15, \"danger_high\": 85, \"drift\": 4}, {\"id\": \"m2\", \"label\": \"散热阻尼率\", \"unit\": \"%\", \"min\": 0, \"max\": 100, \"start\": 30, \"target_min\": 45, \"target_max\": 65, \"danger_low\": 15, \"danger_high\": 85, \"drift\": -3}], \"levers\": [{\"id\": \"lv_vent\", \"label\": \"泄压核心热负荷\", \"verb\": \"vent\", \"effects\": {\"m1\": -18, \"m2\": 16}, \"rule_id\": \"K2\", \"is_misconception\": false, \"cooldown\": 1, \"cause_on_fail\": \"核心热负荷发生剧烈跳变\"}, {\"id\": \"lv_hold\", \"label\": \"补稳散热阻尼率\", \"verb\": \"trim\", \"effects\": {\"m1\": -8, \"m2\": 12}, \"rule_id\": \"K2\", \"is_misconception\": false, \"cooldown\": 0, \"cause_on_fail\": \"散热阻尼率超出安全上限\"}, {\"id\": \"lv_push\", \"label\": \"强行拉升\", \"verb\": \"push\", \"effects\": {\"m1\": 25, \"m2\": -25}, \"rule_id\": \"K2\", \"is_misconception\": true, \"cooldown\": 0, \"cause_on_fail\": \"耦合变量散热阻尼率漂移越界，系统失衡中断\"}]}}, {\"index\": 2, \"kind\": \"test\", \"title\": \"满载稳态\", \"goal_hint\": \"三表保持在目标带内持续 2 拍\", \"rules\": [\"K1\", \"K2\", \"K3\"], \"new_concepts\": [\"稳态保持度\"], \"max_steps\": 11, \"config\": {\"hold_turns\": 2, \"meters\": [{\"id\": \"m1\", \"label\": \"核心热负荷\", \"unit\": \"%\", \"min\": 0, \"max\": 100, \"start\": 28, \"target_min\": 45, \"target_max\": 68, \"danger_low\": 15, \"danger_high\": 85, \"drift\": -4}, {\"id\": \"m2\", \"label\": \"散热阻尼率\", \"unit\": \"%\", \"min\": 0, \"max\": 100, \"start\": 74, \"target_min\": 42, \"target_max\": 65, \"danger_low\": 15, \"danger_high\": 85, \"drift\": 3}, {\"id\": \"m3\", \"label\": \"稳态保持度\", \"unit\": \"%\", \"min\": 0, \"max\": 100, \"start\": 55, \"target_min\": 40, \"target_max\": 70, \"danger_low\": 20, \"danger_high\": 82, \"drift\": -5}], \"levers\": [{\"id\": \"lv_core\", \"label\": \"抬升核心热负荷\", \"verb\": \"lift\", \"effects\": {\"m1\": 22, \"m2\": -4, \"m3\": 6}, \"rule_id\": \"K1\", \"is_misconception\": false, \"cooldown\": 1, \"cause_on_fail\": \"核心热负荷跌至危险下限\"}, {\"id\": \"lv_couple\", \"label\": \"缓降散热阻尼率\", \"verb\": \"ease\", \"effects\": {\"m1\": 2, \"m2\": -18, \"m3\": 8}, \"rule_id\": \"K2\", \"is_misconception\": false, \"cooldown\": 1, \"cause_on_fail\": \"散热阻尼率超出安全上限\"}, {\"id\": \"lv_lock\", \"label\": \"锁稳稳态保持度\", \"verb\": \"stabilize\", \"effects\": {\"m1\": 6, \"m2\": -4, \"m3\": 4}, \"rule_id\": \"K3\", \"is_misconception\": false, \"cooldown\": 0, \"cause_on_fail\": \"稳态保持度失去稳态平衡\"}, {\"id\": \"lv_bypass\", \"label\": \"跳过稳态保持度\", \"verb\": \"bypass\", \"effects\": {\"m1\": -20, \"m2\": 24, \"m3\": -38}, \"rule_id\": \"K3\", \"is_misconception\": true, \"cooldown\": 0, \"cause_on_fail\": \"违背稳态保持度约束，触发即刻拦截报错\"}]}}], \"onboarding\": {\"goal\": \"让「核心热负荷」进入绿色安全区间\", \"first_action_id\": \"lv_trim\", \"prompt\": \"先点「微调核心热负荷」，观察仪表随漂移的变化\", \"confirm\": \"仪表已平稳抬升，未触发越界告警！\"}, \"word_count\": 84, \"verification\": {\"passed\": true, \"score\": 100, \"source\": \"synthesized_verified\", \"checks\": [{\"id\": \"opens_and_plays\", \"label\": \"Opens and plays cleanly\", \"passed\": true, \"detail\": \"Initialized with 3 opening actions; informed win rate 100%.\"}, {\"id\": \"newcomer_ready\", \"label\": \"Newcomer-ready onboarding\", \"passed\": true, \"detail\": \"Beat 0 is teach with 3 opening actions and 83 words (<=140).\"}, {\"id\": \"visual_world\", \"label\": \"Visual world & physical verb\", \"passed\": true, \"detail\": \"系统调控师 (精准调控变量) rendered in system_balancer / flat-vector.\"}, {\"id\": \"fun_and_fair\", \"label\": \"Fun, fair & anti-spam\", \"passed\": true, \"detail\": \"Informed 100%, random 0%, idle 0%, mono-max 0%.\"}, {\"id\": \"rules_decide_outcome\", \"label\": \"Domain rules decide outcome\", \"passed\": true, \"detail\": \"Verified 3 rule(s); minimum informed-vs-misconception gap is 100%.\"}, {\"id\": \"reproducible\", \"label\": \"Deterministic & replayable\", \"passed\": true, \"detail\": \"Bit-for-bit replay parity confirmed (hash 4a7c5ad0).\"}], \"metrics\": {\"informed_win_rate\": 1.0, \"random_win_rate\": 0.0, \"idle_win_rate\": 0.0, \"mono_max_win_rate\": 0.0, \"min_misconception_gap\": 1.0, \"determinism_hash\": \"4a7c5ad0\"}}, \"kp_id\": \"kp_thermo_feedback\", \"kp_name\": \"热负荷负反馈平衡\", \"game_id\": \"mg_world_thermo\"}"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 36,
+      "gen": 4,
+      "type": "point",
+      "t_ms": 1796800028800,
+      "data": {
+        "target": "mg_world_thermo"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 37,
+      "gen": 4,
+      "type": "say",
+      "t_ms": 1796800029600,
+      "data": {
+        "text": "光看公式不够过瘾，我把刚才的负反馈规则变成了一座可玩画布世界《热负荷动态平衡台》！",
+        "emotion": "playful",
+        "seg": 1
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 38,
+      "gen": 4,
+      "type": "say",
+      "t_ms": 1796800030400,
+      "data": {
+        "text": "试着切换 5 套艺术画风、悬停预览因果变化，避开「满载冲击」陷阱，亲手把三项仪表稳在安全带里吧！",
+        "emotion": "warm",
+        "seg": 2
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 39,
+      "gen": 4,
+      "type": "beat.end",
+      "t_ms": 1796800031200,
+      "data": {
+        "ask": false
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 40,
+      "gen": 5,
+      "type": "state",
+      "t_ms": 1796800032000,
+      "data": {
+        "stage": "practice",
+        "seg_idx": 2,
+        "paused": false,
+        "deck_id": "flagship-thermo-deck",
+        "slide_no": 4
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 41,
+      "gen": 5,
+      "type": "beat.start",
+      "t_ms": 1796800032800,
+      "data": {
+        "move": "MINIGAME",
+        "ask_after": false,
+        "approach": "guided",
+        "item_id": null
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 42,
+      "gen": 5,
+      "type": "board",
+      "t_ms": 1796800033600,
+      "data": {
+        "op": "update",
+        "target": "slide_main",
+        "title": "系统调控中的三大认知误区",
+        "content": "{\"deck_id\": \"flagship-thermo-deck\", \"deck_title\": \"热力学平衡与负反馈调节\", \"slide_no\": 4, \"total_slides\": 5, \"title\": \"系统调控中的三大认知误区\", \"subtitle\": \"对照《热负荷动态平衡台》，逐条拆解失稳根因\", \"layout_kind\": \"two_column\", \"bullets\": [{\"level\": 0, \"text\": \"误区 K1 · 满载猛推：惯性叠加漂移会瞬间冲破 85% 警戒线\", \"bbox\": [0.0437, 0.2417, 0.3391, 0.7528]}, {\"level\": 0, \"text\": \"误区 K2 · 孤立看单表：多变量耦合联动，拉升 A 常令 B 跌落\", \"bbox\": [0.3523, 0.2417, 0.6477, 0.7528]}, {\"level\": 0, \"text\": \"误区 K3 · 瞬时达标即稳态：持续漂移会拖出绿区，必须连续稳住\", \"bbox\": [0.6609, 0.2417, 0.9563, 0.7528]}], \"tables\": [], \"takeaways\": [\"小步微调 + 多表协同 + 连续保持，是稳态调控的三条铁律。\"], \"misconceptions\": [\"把瞬时擦边达标当成真正的系统稳态\"], \"image_url\": \"/api/v2/sample-lesson/slides/4\", \"has_image\": true, \"active_bullet\": 1, \"spotlight_bbox\": [0.0437, 0.2417, 0.3391, 0.7528]}"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 43,
+      "gen": 5,
+      "type": "slide_step",
+      "t_ms": 1796800034400,
+      "data": {
+        "slide": 4,
+        "bullet": 1,
+        "target": "slide_main",
+        "bbox": [
+          0.0437,
+          0.2417,
+          0.3391,
+          0.7528
+        ]
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 44,
+      "gen": 5,
+      "type": "board",
+      "t_ms": 1796800035200,
+      "data": {
+        "op": "add",
+        "id": "mg_match_thermo",
+        "type": "minigame",
+        "title": "负反馈核心机制 · 概念配对",
+        "content": "{\"game_id\": \"mg_match_thermo\", \"mechanic\": \"concept_match\", \"title\": \"负反馈核心机制 · 概念配对\", \"prompt\": \"将左侧热力学与控制概念与右侧对应的物理本质一一连线配对（支持键盘 1–4 与 A–D 快答）。\", \"kp_id\": \"kp_thermo_feedback\", \"kp_name\": \"热力学平衡与负反馈调节\", \"left_items\": [{\"id\": \"l1\", \"text\": \"热力学动态平衡\"}, {\"id\": \"l2\", \"text\": \"负反馈调节\"}, {\"id\": \"l3\", \"text\": \"临界阻尼收敛\"}, {\"id\": \"l4\", \"text\": \"正反馈失控风险\"}], \"right_items\": [{\"id\": \"r3\", \"text\": \"最快回到平衡位置且无剧烈来回过冲\"}, {\"id\": \"r1\", \"text\": \"能量流入与流出速率相等（Q_in = Q_out）\"}, {\"id\": \"r4\", \"text\": \"满载猛推放大偏差，导致系统越界震荡\"}, {\"id\": \"r2\", \"text\": \"偏差出现时反向纠偏，将系统拉回目标带\"}]}"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 45,
+      "gen": 5,
+      "type": "say",
+      "t_ms": 1796800036000,
+      "data": {
+        "text": "结合第 4 页的三大误区，再来一关「概念配对」随堂小游戏，把四组核心机制精准连成一对！",
+        "emotion": "cheerful",
+        "seg": 1
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 46,
+      "gen": 5,
+      "type": "beat.end",
+      "t_ms": 1796800036800,
+      "data": {
+        "ask": false
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 47,
+      "gen": 6,
+      "type": "state",
+      "t_ms": 1796800037600,
+      "data": {
+        "stage": "practice",
+        "seg_idx": 3,
+        "paused": false,
+        "deck_id": "flagship-thermo-deck",
+        "slide_no": 4
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 48,
+      "gen": 6,
+      "type": "beat.start",
+      "t_ms": 1796800038400,
+      "data": {
+        "move": "CHECK",
+        "ask_after": true,
+        "approach": "guided",
+        "item_id": "q_thermo_1"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 49,
+      "gen": 6,
+      "type": "say",
+      "t_ms": 1796800039200,
+      "data": {
+        "text": "最后一道随堂概念检验：热腔当前温度略低于目标下限，如果一位同学选择直接「满载猛推」加热开关，最容易发生什么后果？",
+        "emotion": "curious",
+        "seg": 1
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 50,
+      "gen": 6,
+      "type": "ask",
+      "t_ms": 1796800040000,
+      "data": {
+        "kind": "item",
+        "purpose": "check",
+        "item_id": "q_thermo_1",
+        "widget": {
+          "type": "choice",
+          "stem": "当热腔温度低于目标带时，直接「满载猛推」加热开关最可能引发什么结果？",
+          "options": [
+            {
+              "key": "A",
+              "text": "系统瞬间静止在目标中点，且之后不再漂移"
+            },
+            {
+              "key": "B",
+              "text": "惯性与耦合漂移叠加引发剧烈过冲，冲破高温警戒线"
+            },
+            {
+              "key": "C",
+              "text": "热腔温度会立刻下降到环境温度"
+            },
+            {
+              "key": "D",
+              "text": "散热阻尼率完全不受影响，三项仪表自动锁定"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 51,
+      "gen": 6,
+      "type": "beat.end",
+      "t_ms": 1796800040800,
+      "data": {
+        "ask": true
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 52,
+      "gen": 7,
+      "type": "judge",
+      "t_ms": 1796800041600,
+      "data": {
+        "item_id": "q_thermo_1",
+        "verdict": "correct"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 53,
+      "gen": 7,
+      "type": "beat.start",
+      "t_ms": 1796800042400,
+      "data": {
+        "move": "FEEDBACK_CORRECT",
+        "ask_after": false,
+        "approach": null,
+        "item_id": null
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 54,
+      "gen": 7,
+      "type": "say",
+      "t_ms": 1796800043200,
+      "data": {
+        "text": "完全正确！满载猛推会叠加系统惯性与耦合漂移，瞬间冲破高温警戒线，所以必须用负反馈小步微调。",
+        "emotion": "cheerful",
+        "seg": 1
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 55,
+      "gen": 7,
+      "type": "beat.end",
+      "t_ms": 1796800044000,
+      "data": {
+        "ask": false
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 56,
+      "gen": 8,
+      "type": "state",
+      "t_ms": 1796800044800,
+      "data": {
+        "stage": "wrap",
+        "seg_idx": 3,
+        "paused": false,
+        "deck_id": "flagship-thermo-deck",
+        "slide_no": 5
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 57,
+      "gen": 8,
+      "type": "beat.start",
+      "t_ms": 1796800045600,
+      "data": {
+        "move": "WRAP",
+        "ask_after": false,
+        "approach": null,
+        "item_id": null
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 58,
+      "gen": 8,
+      "type": "board",
+      "t_ms": 1796800046400,
+      "data": {
+        "op": "update",
+        "target": "slide_main",
+        "title": "本节知识地图与迁移总结",
+        "content": "{\"deck_id\": \"flagship-thermo-deck\", \"deck_title\": \"热力学平衡与负反馈调节\", \"slide_no\": 5, \"total_slides\": 5, \"title\": \"本节知识地图与迁移总结\", \"subtitle\": \"从 PPT 精讲 → 交互白板 → 游戏世界 → 随堂闯关，一次打通\", \"layout_kind\": \"summary\", \"bullets\": [{\"level\": 0, \"text\": \"动态平衡条件：Q_in = Q_out，宏观净通量为零\", \"bbox\": [0.0437, 0.2306, 0.4875, 0.425]}, {\"level\": 0, \"text\": \"负反馈三要素：感受偏差、反向控制律、节制增益\", \"bbox\": [0.5125, 0.2306, 0.9563, 0.425]}, {\"level\": 0, \"text\": \"临界阻尼最优：最快收敛且避免反复剧烈过冲\", \"bbox\": [0.0437, 0.4444, 0.4875, 0.6389]}, {\"level\": 0, \"text\": \"多变量协同控稳：在漂移与耦合中持续守住安全目标带\", \"bbox\": [0.5125, 0.4444, 0.9563, 0.6389]}], \"tables\": [], \"takeaways\": [\"动态平衡看净通量为零，负反馈靠反向节制纠偏，稳态靠协同保持。\"], \"misconceptions\": [], \"image_url\": \"/api/v2/sample-lesson/slides/5\", \"has_image\": true, \"active_bullet\": 1, \"spotlight_bbox\": [0.0437, 0.2306, 0.4875, 0.425]}"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 59,
+      "gen": 8,
+      "type": "slide_step",
+      "t_ms": 1796800047200,
+      "data": {
+        "slide": 5,
+        "bullet": 1,
+        "target": "slide_main",
+        "bbox": [
+          0.0437,
+          0.2306,
+          0.4875,
+          0.425
+        ]
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 60,
+      "gen": 8,
+      "type": "board",
+      "t_ms": 1796800048000,
+      "data": {
+        "op": "add",
+        "id": "b_summary",
+        "type": "text",
+        "title": "本节稳态法则速记",
+        "content": "1. 动态平衡：Q_in = Q_out（净通量为零，而非静止）\n2. 负反馈闭环：测偏差 → 反向微调 → 避开满载过冲\n3. 临界阻尼：最快回稳且避免反复剧烈震荡"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 61,
+      "gen": 8,
+      "type": "cue",
+      "t_ms": 1796800048800,
+      "data": {
+        "gesture": "celebrate",
+        "look": "student",
+        "emotion": "cheerful"
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 62,
+      "gen": 8,
+      "type": "say",
+      "t_ms": 1796800049600,
+      "data": {
+        "text": "太出色了！这节课你完整体验了 PPT 聚光精讲、参数函数白板、Game-Anything 互动游戏世界与随堂概念配对。",
+        "emotion": "cheerful",
+        "seg": 1
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 63,
+      "gen": 8,
+      "type": "say",
+      "t_ms": 1796800050400,
+      "data": {
+        "text": "连上你的 AI 服务后，任何你自己的教材、PPT 或真题，都能立刻变成这样一堂专属 1v1 互动课！",
+        "emotion": "warm",
+        "seg": 2
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 64,
+      "gen": 8,
+      "type": "beat.end",
+      "t_ms": 1796800051200,
+      "data": {
+        "ask": false
+      }
+    },
+    {
+      "lesson_id": "flagship-thermo-showcase-v2",
+      "seq": 65,
+      "gen": 8,
+      "type": "state",
+      "t_ms": 1796800052000,
+      "data": {
+        "stage": "done",
+        "seg_idx": 3,
+        "paused": false,
+        "deck_id": "flagship-thermo-deck",
+        "slide_no": 5
+      }
+    }
+  ],
+  "branches": {
+    "50": {
+      "A": [
+        "差点掉进「平衡等于静止」的误区啦！",
+        "热腔存在自然漂移与惯性，满载猛推非但不会停在中点，反而会冲破高温警戒线。"
+      ],
+      "B": [
+        "判断非常精准！满载猛推叠加系统惯性与耦合漂移，最容易引发剧烈过冲并触发告警。",
+        "这正是我们在《热负荷动态平衡台》里用小步负反馈微调取代猛推的原因！"
+      ],
+      "C": [
+        "方向判断反了哦：满载加热会瞬间注入大量热流，让温度急速蹿升而不是下降。",
+        "负反馈要看清偏差方向，再施加适度反向控制。"
+      ],
+      "D": [
+        "别忘了我们在第 2 关体验过的「耦合联动」：",
+        "猛推核心热负荷往往会同步拉低散热阻尼率，单表硬推会打破整套系统的稳态平衡。"
+      ]
+    }
+  },
+  "recap": {
+    "items_done": {
+      "mg_world_thermo": "correct",
+      "mg_match_thermo": "correct",
+      "q_thermo_1": "correct"
+    },
+    "backfilled": [],
+    "summary": "本节旗舰示范课通过 5 页 16:9 课件精讲、参数化阻尼函数白板、6 维验算满分（100/100）的 Game-Anything《热负荷动态平衡台》互动世界以及「概念配对」随堂小游戏，系统梳理了动态平衡（Q_in = Q_out）、负反馈三要素闭环、临界阻尼收敛与三大调控误区。连接任意 AI 服务或本机订阅后，即可导入你自己的 PPT 与教材随时开课！"
+  }
+}

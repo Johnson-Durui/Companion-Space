@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
+import clsx from "clsx";
 import type { TutorVideoBoxHandle } from "@companion-space/avatar-engine/video-box";
-import { LessonText } from "@companion-space/board";
+import {
+  LessonText,
+  type MinigameClientSubmitPayload,
+  type MinigameTelemetryPayload,
+} from "@companion-space/board";
+import { SoundCuePlayer } from "../../audio";
 import {
   charactersKey,
   fetchCharacters,
@@ -13,16 +19,33 @@ import {
   type Character,
 } from "../../app/api";
 import { Loading, Problem } from "../../app/ui";
-import { ArrowLeft, Badge, Button, ChoiceCardGroup, RefreshCw } from "../../ui";
+import { ArrowLeft, Badge, Button, ChoiceCardGroup, RefreshCw, toast } from "../../ui";
 import { normalizeWordTimingStartMs } from "../characters/video-config";
+import type { Block } from "../classroom/board";
 import { restoreClassroom } from "../classroom/lesson-state";
+import { SlideDeckStage, type ClassroomDeckSurfaceMode } from "../classroom/slide-deck-stage";
 import { captionDelay } from "../classroom/timeline";
+import { MicroBurst } from "../visuals";
 import { prepareTutorSpeech, useTutorSpeech, type SpeakResult } from "../voice/use-tutor-speech";
 import t from "../../locales/zh-CN.json";
 import { ReplayStage } from "./replay-stage";
-import { fetchSample, sampleKey, type Sample } from "./sample-api";
+import { fetchSample, sampleTrackKey, type Sample } from "./sample-api";
+import {
+  buildSampleSlideDeckDetail,
+  deriveSampleWorldCoaching,
+  gradeSampleMinigameLocally,
+} from "./sample-grader";
 
 const copy = t.sample;
+
+const FEATURED_SAMPLE_TUTOR_IDS = [
+  "tutor-luzhixing",
+  "tutor-yuwanci",
+  "tutor-jimingge",
+  "tutor-chutang",
+  "tutor-xuechuan",
+  "tutor-lanyue",
+] as const;
 
 type SpeechLookahead = {
   requests: Map<number, ReturnType<typeof prepareTutorSpeech>>;
@@ -39,10 +62,18 @@ function readyLocalSpeech(result: SpeakResult) {
 function SampleRecording({
   sample,
   teacher,
+  switchableTutors,
+  onSelectTutor,
+  selectedTrack,
+  onSelectTrack,
   preferCustom,
 }: {
   sample: Sample;
   teacher?: Character | null;
+  switchableTutors: readonly Character[];
+  onSelectTutor: (characterId: string) => void;
+  selectedTrack?: string;
+  onSelectTrack: (trackId: string) => void;
   preferCustom: boolean;
 }) {
   const events = useMemo(() => [...sample.events].sort((a, b) => a.seq - b.seq), [sample.events]);
@@ -53,6 +84,13 @@ function SampleRecording({
   const [voiceDegraded, setVoiceDegraded] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [selectedCustom, setCustomVoice] = useState<boolean>();
+  const [browsedSlideNo, setBrowsedSlideNo] = useState<number | null>(null);
+  const [manualSurfaceMode, setManualSurfaceMode] = useState<ClassroomDeckSurfaceMode | null>(null);
+  const [burstSeq, setBurstSeq] = useState(0);
+  const [burstCount, setBurstCount] = useState(1);
+  const [burstVisible, setBurstVisible] = useState(false);
+  const soundCuesRef = useRef<SoundCuePlayer | null>(null);
+
   const customVoice = selectedCustom ?? preferCustom;
   const recordingAvailable = Boolean(teacher && teacher.id === sample.narration?.character_id);
   const useRecording = recordingAvailable && !customVoice;
@@ -61,6 +99,20 @@ function SampleRecording({
   const { speak, stop } = speech;
   const lookahead = useRef<SpeechLookahead | null>(null);
 
+  useEffect(() => {
+    soundCuesRef.current = new SoundCuePlayer();
+    return () => {
+      void soundCuesRef.current?.close();
+      soundCuesRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!burstVisible) return;
+    const timer = window.setTimeout(() => setBurstVisible(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [burstVisible, burstSeq]);
+
   const row = events[position - 1];
   const finished = position >= events.length;
   const question = row?.type === "ask";
@@ -68,6 +120,18 @@ function SampleRecording({
   const options = question ? sample.branches[String(row.seq)] : undefined;
   const advancing = playing && !finished && !question;
   const feedback = choice ? options?.[choice] : undefined;
+
+  const deckDetail = useMemo(
+    () => (sample.slide_deck ? buildSampleSlideDeckDetail(sample.slide_deck) : null),
+    [sample.slide_deck],
+  );
+  const teacherSlideNo = state.slideNo ?? deckDetail?.slides[0]?.slide_no ?? 1;
+  const hasInteractiveBoardBlocks = useMemo(
+    () => state.board.some((b) => b.type !== "slide"),
+    [state.board],
+  );
+  const effectiveSurfaceMode: ClassroomDeckSurfaceMode =
+    manualSurfaceMode ?? (hasInteractiveBoardBlocks ? "split" : "deck");
 
   useEffect(() => {
     const queue: SpeechLookahead = {
@@ -208,10 +272,97 @@ function SampleRecording({
     setPlaying(true);
   }
 
+  function jumpToEventIndex(nextIdx: number, autoPlay = false) {
+    const clamped = Math.max(0, Math.min(events.length, nextIdx));
+    setPlaying(autoPlay);
+    setChoice(undefined);
+    setBrowsedSlideNo(null);
+    setManualSurfaceMode(null);
+    setPosition(clamped);
+  }
+
+  function findSlideEventIndex(slideNo: number): number {
+    const exact = events.findIndex(
+      (ev) => ev.type === "slide_step" && Number(ev.data.slide_no) === slideNo,
+    );
+    if (exact >= 0) return exact + 1;
+    const boardIdx = events.findIndex((ev) => {
+      if (ev.type !== "board" || ev.data.type !== "slide" || typeof ev.data.content !== "string") {
+        return false;
+      }
+      try {
+        const parsed = JSON.parse(ev.data.content) as { slide_no?: number };
+        return Number(parsed.slide_no) === slideNo;
+      } catch {
+        return false;
+      }
+    });
+    return boardIdx >= 0 ? boardIdx + 1 : -1;
+  }
+
+  function findChapterByKind(pattern: RegExp): number {
+    const ch = sample.chapters?.find((item) => pattern.test(item.id) || pattern.test(item.label));
+    if (ch) return ch.event_index;
+    const evIdx = events.findIndex(
+      (ev) => ev.type === "board" && ev.data.type === "minigame" && typeof ev.data.content === "string" && pattern.test(ev.data.content),
+    );
+    return evIdx >= 0 ? evIdx + 1 : -1;
+  }
+
+  function handleExplainSlide(slideNo: number) {
+    const idx = findSlideEventIndex(slideNo);
+    setBrowsedSlideNo(null);
+    if (idx > 0) {
+      jumpToEventIndex(idx, true);
+    } else {
+      videoRef.current?.playClip("speak_explain_a", state.avatar.gen + 1);
+      toast.info(copy.slideExplainPrompt.replace("{no}", String(slideNo)), {
+        dedupeKey: "sample-slide-explain",
+      });
+    }
+  }
+
+  function handleSampleMinigameSubmit(block: Block, payload: MinigameClientSubmitPayload) {
+    const outcome = gradeSampleMinigameLocally(block, payload, sample.minigame_solutions);
+    const nextGen = state.avatar.gen + 1;
+    if (outcome.verdict === "correct") {
+      videoRef.current?.triggerInstantAction(
+        outcome.avatar_oneshot === "celebrate" ? "praise_clap" : "praise_thumbs_up",
+        nextGen,
+      );
+      setBurstCount(Math.max(1, outcome.streak ?? 1));
+      setBurstSeq((prev) => prev + 1);
+      setBurstVisible(true);
+      soundCuesRef.current?.play(outcome.status === "completed" ? "fanfare" : "correct");
+    } else if (outcome.verdict === "hint") {
+      videoRef.current?.triggerInstantAction("empathy_nod", nextGen);
+    } else {
+      videoRef.current?.triggerInstantAction("gentle_encourage", nextGen);
+      soundCuesRef.current?.play("retry");
+    }
+    return outcome;
+  }
+
+  function handleSampleMinigameTelemetry(
+    block: Block,
+    _gameId: string,
+    payload: MinigameTelemetryPayload,
+  ) {
+    const nudge = deriveSampleWorldCoaching(block, payload);
+    if (nudge) {
+      videoRef.current?.triggerInstantAction("gentle_encourage", state.avatar.gen + 1);
+      soundCuesRef.current?.play("retry");
+    }
+    return nudge;
+  }
+
   // Ended -> Light Focus-style Recap container locked to 100dvh (§5.8)
   if (finished) {
     return (
-      <div className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-surface-page text-fg-primary">
+      <div
+        data-theme={teacher?.theme || undefined}
+        className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-surface-page text-fg-primary"
+      >
         <header className="shrink-0 border-b border-line-subtle bg-surface-card/90 backdrop-blur-xs">
           <div className="mx-auto flex h-12 max-w-[880px] items-center justify-between gap-3 px-4">
             <Link
@@ -250,6 +401,8 @@ function SampleRecording({
               onClick={() => {
                 setPosition(0);
                 setChoice(undefined);
+                setBrowsedSlideNo(null);
+                setManualSurfaceMode(null);
                 setPlaying(true);
               }}
             >
@@ -305,6 +458,68 @@ function SampleRecording({
     </section>
   ) : null;
 
+  const chapterStrip =
+    sample.chapters && sample.chapters.length > 0 ? (
+      <div
+        role="navigation"
+        aria-label={copy.chapterJump}
+        data-testid="sample-chapter-strip"
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-2"
+      >
+        <div className="inline-flex flex-wrap items-center rounded-md border border-line-subtle bg-surface-sunken p-0.5">
+          {sample.chapters.map((ch, idx) => {
+            const nextStop = sample.chapters?.[idx + 1]?.event_index ?? events.length + 1;
+            const isActive = position >= ch.event_index && position < nextStop;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                data-testid={`sample-chapter-${ch.id}`}
+                aria-current={isActive ? "step" : undefined}
+                onClick={() => jumpToEventIndex(ch.event_index, false)}
+                className={clsx(
+                  "min-h-8 rounded-sm px-2.5 text-caption font-medium transition-colors duration-fast",
+                  isActive
+                    ? "bg-surface-card text-accent-strong shadow-1"
+                    : "text-fg-secondary hover:text-fg-primary",
+                )}
+              >
+                {ch.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    ) : undefined;
+
+  const deckStageNode = deckDetail ? (
+    <SlideDeckStage
+      deck={deckDetail}
+      teacherSlideNo={teacherSlideNo}
+      browsedSlideNo={browsedSlideNo}
+      surfaceMode={effectiveSurfaceMode}
+      activePoint={state.activePoint}
+      ready
+      onChangeBrowsedSlide={setBrowsedSlideNo}
+      onChangeSurfaceMode={setManualSurfaceMode}
+      onExplainSlide={handleExplainSlide}
+      onAskOnSlide={() => {
+        toast.info(copy.slideAskPrompt, { dedupeKey: "sample-slide-ask" });
+      }}
+      onLocateBullet={() => {
+        toast.info(copy.slideAskPrompt, { dedupeKey: "sample-slide-locate" });
+      }}
+      onLaunchSlidePlayableWorld={() => {
+        const idx = findChapterByKind(/playable_world|world|游戏世界/);
+        if (idx > 0) jumpToEventIndex(idx, false);
+      }}
+      onLaunchSlideMinigame={() => {
+        const idx = findChapterByKind(/minigame|concept_match|spot_error|小游戏|闯关/);
+        if (idx > 0) jumpToEventIndex(idx, false);
+      }}
+    />
+  ) : undefined;
+
   return (
     <ReplayStage
       title={sample.title}
@@ -316,28 +531,75 @@ function SampleRecording({
       speed={speed}
       speaking={advancing && speaking}
       teacher={teacher}
+      stageTheme={teacher?.theme || undefined}
       videoRef={videoRef}
       disablePlay={question}
+      allowMinigameInteraction
+      topBanner={chapterStrip}
+      deckStage={deckStageNode}
+      hideBoardStack={Boolean(deckDetail && effectiveSurfaceMode === "deck")}
+      onSubmitMinigame={handleSampleMinigameSubmit}
+      onMinigameTelemetry={handleSampleMinigameTelemetry}
+      burstOverlay={
+        <MicroBurst
+          key={burstSeq}
+          active={burstVisible}
+          kind={burstCount >= 2 ? "combo" : "correct"}
+          comboCount={burstCount}
+        />
+      }
       tray={tray}
       topbarBadges={
         <>
-          <Badge tone="neutral" data-testid="sample-prerecorded-badge">
-            {t.classroom.sampleBadge}
-          </Badge>
+          {sample.available_tracks && sample.available_tracks.length > 1 ? (
+            <select
+              aria-label={copy.trackSwitch}
+              data-testid="sample-track-select"
+              value={selectedTrack ?? sample.track ?? sample.available_tracks[0]!.id}
+              className="min-h-9 max-w-[118px] truncate rounded-md border border-line-subtle bg-surface-card px-1.5 text-caption text-fg-primary sm:max-w-[200px] sm:px-2 md:max-w-none"
+              onChange={(event) => onSelectTrack(event.target.value)}
+            >
+              {sample.available_tracks.map((trk) => (
+                <option key={trk.id} value={trk.id}>
+                  {trk.title}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {switchableTutors.length > 1 && teacher ? (
+            <select
+              aria-label={copy.switchTutor}
+              data-testid="sample-tutor-select"
+              value={teacher.id}
+              className="min-h-9 max-w-[78px] truncate rounded-md border border-line-subtle bg-surface-card px-1.5 text-caption font-medium text-fg-primary sm:max-w-[112px] sm:px-2 md:max-w-none"
+              onChange={(event) => onSelectTutor(event.target.value)}
+            >
+              {switchableTutors.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <span className="hidden md:inline-flex">
+            <Badge tone="neutral" data-testid="sample-prerecorded-badge">
+              {t.classroom.sampleBadge}
+            </Badge>
+          </span>
           {recordingAvailable ? (
             <select aria-label={copy.audioTrack} value={customVoice ? "custom" : "recorded"}
-              className="min-h-9 rounded-md border border-line-subtle bg-surface-card px-2 text-caption"
+              className="hidden min-h-9 rounded-md border border-line-subtle bg-surface-card px-2 text-caption sm:inline-block"
               onChange={(event) => setCustomVoice(event.target.value === "custom")}>
               <option value="recorded">{copy.originalVoice}</option>
               <option value="custom">{copy.currentVoice}</option>
             </select>
           ) : null}
-          {speech.loading && playing ? <span role="status" className="text-caption">{copy.preparingVoice}</span> : null}
+          {speech.loading && playing ? <span role="status" className="hidden text-caption md:inline">{copy.preparingVoice}</span> : null}
           {voiceDegraded || speech.unavailable ? (
             <Link
               to="/settings/tutor"
               data-testid="sample-voice-degraded-link"
-              className="inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn-soft px-2.5 py-0.5 text-caption font-medium text-warn-text hover:underline"
+              className="hidden items-center gap-1.5 rounded-full border border-warn/40 bg-warn-soft px-2.5 py-0.5 text-caption font-medium text-warn-text hover:underline md:inline-flex"
             >
               <span>{t.speech.unavailable}</span>
               <span>· {t.speech.fixVoice}</span>
@@ -357,6 +619,8 @@ function SampleRecording({
         if (finished) {
           setPosition(0);
           setChoice(undefined);
+          setBrowsedSlideNo(null);
+          setManualSurfaceMode(null);
           setPlaying(true);
         } else {
           setPlaying((prev) => !prev);
@@ -365,6 +629,7 @@ function SampleRecording({
       onSeekPosition={(nextIdx) => {
         setPlaying(false);
         setChoice(undefined);
+        setBrowsedSlideNo(null);
         setPosition(nextIdx);
       }}
       onSpeedChange={setSpeed}
@@ -373,17 +638,51 @@ function SampleRecording({
 }
 
 export default function SampleLesson() {
-  const sample = useQuery({ queryKey: sampleKey, queryFn: fetchSample, staleTime: Infinity });
+  const [selectedTrack, setSelectedTrack] = useState<string | undefined>(undefined);
+  const [overrideTutorId, setOverrideTutorId] = useState<string | undefined>(undefined);
+
+  const sample = useQuery({
+    queryKey: sampleTrackKey(selectedTrack),
+    queryFn: () => fetchSample(selectedTrack),
+    staleTime: Infinity,
+  });
   const settings = useQuery({ queryKey: settingsKey, queryFn: fetchSettings, staleTime: 60_000 });
   const roster = useQuery({ queryKey: charactersKey, queryFn: fetchCharacters, staleTime: 60_000 });
+
+  const switchableTutors = useMemo(() => {
+    const all = roster.data ?? [];
+    if (all.length === 0) return [];
+    const byId = new Map(all.map((entry) => [entry.id, entry]));
+    const picked: Character[] = [];
+    for (const id of FEATURED_SAMPLE_TUTOR_IDS) {
+      const found = byId.get(id);
+      if (found) picked.push(found);
+    }
+    const savedId = settings.data?.default_character_id;
+    if (savedId && !picked.some((entry) => entry.id === savedId)) {
+      const saved = byId.get(savedId);
+      if (saved) picked.unshift(saved);
+    }
+    return picked.length > 0 ? picked : all.slice(0, 6);
+  }, [roster.data, settings.data?.default_character_id]);
+
+  const defaultTutorId =
+    overrideTutorId ??
+    settings.data?.default_character_id ??
+    switchableTutors[0]?.id;
+
   const teacher =
-    roster.data?.find((entry) => entry.id === settings.data?.default_character_id) ??
+    roster.data?.find((entry) => entry.id === defaultTutorId) ??
+    switchableTutors[0] ??
     roster.data?.[0] ??
     null;
 
   const matchesRecording = Boolean(teacher && teacher.id === sample.data?.narration?.character_id);
   const voices = useQuery({
-    queryKey: voiceSettingsKey, queryFn: fetchVoiceSettings, enabled: matchesRecording, staleTime: 60_000,
+    queryKey: voiceSettingsKey,
+    queryFn: fetchVoiceSettings,
+    enabled: matchesRecording,
+    staleTime: 60_000,
   });
   if (sample.isPending || roster.isPending || settings.isPending || (matchesRecording && voices.isPending)) {
     return (
@@ -410,5 +709,16 @@ export default function SampleLesson() {
     );
   }
   const preferCustom = Boolean(voices.data?.default || (teacher && voices.data?.characters?.[teacher.id]));
-  return <SampleRecording sample={sample.data} teacher={teacher} preferCustom={preferCustom} />;
+  return (
+    <SampleRecording
+      key={sample.data.track ?? sample.data.title}
+      sample={sample.data}
+      teacher={teacher}
+      switchableTutors={switchableTutors}
+      onSelectTutor={setOverrideTutorId}
+      selectedTrack={selectedTrack}
+      onSelectTrack={setSelectedTrack}
+      preferCustom={preferCustom}
+    />
+  );
 }

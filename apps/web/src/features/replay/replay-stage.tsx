@@ -3,6 +3,12 @@ import { Link } from "react-router";
 import type { LessonPhase } from "@companion-space/avatar-engine/types";
 import { TutorVideoBox, type TutorVideoBoxHandle } from "@companion-space/avatar-engine/video-box";
 import "@companion-space/avatar-engine/video-box.css";
+import type {
+  MinigameClientSubmitPayload,
+  MinigameCoachingNudge,
+  MinigameGradeOutcome,
+  MinigameTelemetryPayload,
+} from "@companion-space/board";
 import type { Character } from "../../app/api";
 import { StageShell, type StageViewMode } from "../../shell/StageShell";
 import {
@@ -22,7 +28,7 @@ import {
 import t from "../../locales/zh-CN.json";
 import { createSidecarConnector } from "../characters/sidecar-connector";
 import { toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
-import { boardMarkdown } from "../classroom/board";
+import { boardMarkdown, type Block } from "../classroom/board";
 import { BoardPanel } from "../classroom/board-panel";
 import { restoreClassroom, type ClassroomState } from "../classroom/lesson-state";
 import type { LessonEvent } from "../classroom/timeline";
@@ -47,14 +53,29 @@ export interface ReplayStageProps {
   speed: number;
   speaking?: boolean;
   teacher?: Character | null;
+  stageTheme?: string;
   videoRef?: Ref<TutorVideoBoxHandle>;
   topbarBadges?: ReactNode;
+  topBanner?: ReactNode;
+  deckStage?: ReactNode;
+  hideBoardStack?: boolean;
+  allowMinigameInteraction?: boolean;
+  burstOverlay?: ReactNode;
   dockExtra?: ReactNode;
   tray?: ReactNode;
   disablePlay?: boolean;
   onTogglePlay: () => void;
   onSeekPosition: (nextIndex: number) => void;
   onSpeedChange: (nextSpeed: number) => void;
+  onSubmitMinigame?: (
+    block: Block,
+    payload: MinigameClientSubmitPayload,
+  ) => Promise<MinigameGradeOutcome | void> | MinigameGradeOutcome | void;
+  onMinigameTelemetry?: (
+    block: Block,
+    gameId: string,
+    payload: MinigameTelemetryPayload,
+  ) => Promise<MinigameCoachingNudge | null | void> | MinigameCoachingNudge | null | void;
   renderState?: (state: ClassroomState) => ReactNode;
 }
 
@@ -68,14 +89,22 @@ export function ReplayStage({
   speed,
   speaking = false,
   teacher,
+  stageTheme,
   videoRef,
   topbarBadges,
+  topBanner,
+  deckStage,
+  hideBoardStack = false,
+  allowMinigameInteraction = false,
+  burstOverlay,
   dockExtra,
   tray,
   disablePlay = false,
   onTogglePlay,
   onSeekPosition,
   onSpeedChange,
+  onSubmitMinigame,
+  onMinigameTelemetry,
 }: ReplayStageProps) {
   const internalVideoRef = useRef<TutorVideoBoxHandle | null>(null);
   const lastDispatchedChoreoRef = useRef<string>("");
@@ -226,17 +255,17 @@ export function ReplayStage({
 
   const topbar = (
     <>
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
         <Link
           to={backTo}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium text-fg-secondary hover:bg-surface-card hover:text-fg-primary"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-caption font-medium text-fg-secondary hover:bg-surface-card hover:text-fg-primary sm:px-2"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           <span className="hidden sm:inline">{backLabel}</span>
         </Link>
-        <h1 className="truncate text-ui font-semibold text-fg-primary">{title}</h1>
+        <h1 className="min-w-0 truncate text-ui font-semibold text-fg-primary">{title}</h1>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
         {topbarBadges}
         <button
           type="button"
@@ -302,7 +331,7 @@ export function ReplayStage({
   );
 
   const boardNode = (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <BoardPanel
         title={title}
         stage={state.stage}
@@ -316,10 +345,17 @@ export function ReplayStage({
         progressiveSteps={false}
         trayOpen={Boolean(tray)}
         ready={false}
+        allowMinigameInteraction={allowMinigameInteraction}
         reducedMotion={reducedMotion}
         trayKey={`${Boolean(tray)}:${position}`}
+        topBanner={topBanner}
+        deckStage={deckStage}
+        hideBoardStack={hideBoardStack}
         onLocate={() => {}}
+        onSubmitMinigame={onSubmitMinigame}
+        onMinigameTelemetry={onMinigameTelemetry}
       />
+      {burstOverlay}
       {tray}
     </div>
   );
@@ -405,14 +441,16 @@ export function ReplayStage({
   );
 
   return (
-    <StageShell
-      phase={phase}
-      viewMode={effectiveViewMode}
-      trayOpen={Boolean(tray)}
-      topbar={topbar}
-      stage={stageNode}
-      board={boardNode}
-      dock={dockNode}
-    />
+    <div className="contents" data-theme={stageTheme || teacher?.theme || undefined}>
+      <StageShell
+        phase={phase}
+        viewMode={effectiveViewMode}
+        trayOpen={Boolean(tray)}
+        topbar={topbar}
+        stage={stageNode}
+        board={boardNode}
+        dock={dockNode}
+      />
+    </div>
   );
 }

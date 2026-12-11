@@ -40,6 +40,7 @@ PUBLIC_HTTP_ALLOWLIST: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/v2/session/unlock"),
     ("POST", "/api/v2/session/skip-migration"),
     ("GET", "/api/v2/sample-lesson"),
+    ("GET", "/api/v2/sample-lesson/slides/{slide_no}"),
     ("GET", "/{path:path}"),
     ("HEAD", "/{path:path}"),
 })

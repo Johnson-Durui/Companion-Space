@@ -98,10 +98,10 @@ export class TutorStage {
     this._startLoop();
   }
 
-  async init() {
+  async init(defaultId = "luzhixing") {
     const res = await fetch("./assets/tutors-manifest.json");
     this.tutors = await res.json();
-    await this.selectTutor("chutang");
+    await this.selectTutor(defaultId);
     return this.tutors;
   }
 

@@ -1,15 +1,16 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-tutor="chutang">
+<html lang="zh-CN" data-tutor="luzhixing" data-experience="flagship">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>伴学空间 · 一年级机器人启蒙课（40分钟在线体验）</title>
-  <meta name="description" content="Companion-Space 伴学空间 × 一年级机器人启蒙课 40 分钟交互式在线课堂，支持 4 位 Flow HD 虚拟伴学老师实时口型驱动、真实语音讲解、像素涂色、网格编程与随堂快问快答。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='2' y='2' width='24' height='24' rx='8' fill='%235E3E00'/%3E%3Ccircle cx='10.5' cy='12' r='2.2' fill='%23FFFDF8'/%3E%3Ccircle cx='17.5' cy='12' r='2.2' fill='%23FFFDF8'/%3E%3Cpath d='M9.5 17.5C11 19.3 17 19.3 18.5 17.5' stroke='%23FFFDF8' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
+  <title>伴学空间 · 旗舰互动体验（PPT 精讲 × 游戏世界 × 19 位导师）</title>
+  <meta name="description" content="Companion Space 伴学空间零后端在线旗舰课堂：PPT 课件聚光精讲、参数化函数白板、Game-Anything 五画风互动游戏世界、双机制随堂小游戏、7 位 720p Flow HD 实时口型导师与 40 分钟机器人启蒙课。" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div class="classroom-shell" id="classroomShell">
-    <!-- Top Single-Line Classroom Header -->
+    <!-- Single-Line Obsidian Classroom Header -->
     <header class="topbar" role="banner">
       <div class="topbar-brand">
         <span class="brand-mark" aria-hidden="true">
@@ -21,53 +22,58 @@
           </svg>
         </span>
         <span class="brand-title">伴学空间</span>
-        <span class="brand-divider" aria-hidden="true">/</span>
-        <h1 class="lesson-heading">一年级机器人启蒙课</h1>
       </div>
 
-      <div class="mode-segmented" role="tablist" aria-label="课堂体验模式">
-        <button type="button" role="tab" class="seg-btn is-active" id="modeFullBtn" data-mode="full" aria-selected="true">
-          40分钟完整课堂
+      <!-- Primary Dual-Experience Connected Segmented Switcher -->
+      <div class="exp-segmented" role="tablist" aria-label="切换体验课程">
+        <button type="button" role="tab" class="exp-seg-btn is-active" id="expFlagshipBtn" data-exp="flagship" aria-selected="true">
+          <span class="hide-xs">旗舰互动体验：</span>PPT × 游戏世界
         </button>
-        <button type="button" role="tab" class="seg-btn" id="modeQuickBtn" data-mode="quick" aria-selected="false">
-          3分钟精华速览
+        <button type="button" role="tab" class="exp-seg-btn" id="expRoboticsBtn" data-exp="robotics" aria-selected="false">
+          40 分钟机器人<span class="hide-xs">启蒙</span>课
         </button>
       </div>
 
+      <!-- Right Controls: Contextual Robotics Tools + Sound + GitHub -->
       <div class="topbar-actions">
-        <div class="energy-meter" id="energyMeter" title="完成课堂任务为波波充满 10 格能量">
-          <span class="energy-label">波波能量</span>
-          <div class="energy-cells" id="energyCells" aria-hidden="true"></div>
-          <span class="energy-count" id="energyCount">1/10</span>
+        <div class="robotics-only-tools" id="roboticsTools" hidden>
+          <div class="mode-segmented" role="tablist" aria-label="机器人课节奏">
+            <button type="button" role="tab" class="seg-btn is-active" id="modeFullBtn" data-mode="full" aria-selected="true">完整 40m</button>
+            <button type="button" role="tab" class="seg-btn" id="modeQuickBtn" data-mode="quick" aria-selected="false">速览 3m</button>
+          </div>
+          <div class="energy-meter" id="energyMeter" title="完成课堂任务为波波充满 10 格能量">
+            <span class="energy-label">能量</span>
+            <div class="energy-cells" id="energyCells" aria-hidden="true"></div>
+            <span class="energy-count" id="energyCount">1/10</span>
+          </div>
+          <button type="button" class="tool-btn" id="chantBtn" title="课堂控场口令：小小工程师！">口令</button>
+          <button type="button" class="tool-btn" id="scriptDrawerBtn" aria-expanded="false" aria-controls="scriptDrawer">讲稿</button>
         </div>
 
-        <button type="button" class="tool-btn" id="chantBtn" title="课堂控场口令：小小工程师！">
-          课堂口令
-        </button>
-        <button type="button" class="tool-btn" id="scriptDrawerBtn" aria-expanded="false" aria-controls="scriptDrawer">
-          逐字讲稿
-        </button>
         <button type="button" class="tool-btn icon-only" id="muteBtn" aria-pressed="false" title="静音或恢复声音">
           <span id="muteIcon" aria-hidden="true">🔊</span>
           <span class="sr-only">切换声音</span>
         </button>
+        <a class="tool-btn repo-link-btn" href="https://github.com/Johnson-Durui/Companion-Space" target="_blank" rel="noopener noreferrer">
+          GitHub ↗
+        </a>
       </div>
     </header>
 
-    <!-- Main Split Classroom Stage -->
+    <!-- Main Split Classroom Stage: Obsidian Tutor Theater + Warm Paper Interactive Board -->
     <main class="classroom-main" id="mainStage">
-      <!-- Left: Live Flow HD AI Tutor Stage -->
+      <!-- Left: Live 720p Flow HD AI Tutor Stage -->
       <aside class="tutor-column" aria-label="伴学老师舞台">
         <div class="tutor-stage-frame" id="tutorStageFrame">
-          <img id="tutorPoster" class="tutor-poster" src="./assets/tutors/chutang/anchor.webp" alt="伴学老师初棠" />
+          <img id="tutorPoster" class="tutor-poster" src="./assets/tutors/luzhixing/anchor.webp" alt="伴学老师陆知行" />
           <video id="tutorVideoA" class="tutor-video is-visible" playsinline muted loop preload="auto"></video>
           <video id="tutorVideoB" class="tutor-video" playsinline muted loop preload="auto"></video>
           <canvas id="tutorMouthCanvas" class="tutor-mouth-canvas" width="720" height="1280" aria-hidden="true"></canvas>
 
           <div class="tutor-overlay-bar">
             <div class="tutor-identity">
-              <strong id="tutorName">初棠</strong>
-              <span id="tutorRole">鼓励式伴学老师</span>
+              <strong id="tutorName">陆知行</strong>
+              <span id="tutorRole">自然实验与逻辑导师</span>
             </div>
             <div class="speech-wave" id="speechWave" aria-hidden="true">
               <span></span><span></span><span></span><span></span>
@@ -75,9 +81,12 @@
           </div>
         </div>
 
-        <!-- 4 Integrated Flow HD Tutors Switcher -->
-        <div class="tutor-switcher" role="radiogroup" aria-label="切换伴学老师">
-          <button type="button" role="radio" class="tutor-opt is-active" data-tutor="chutang" aria-checked="true">初棠</button>
+        <!-- 7 Live Lip-Synced Flow HD Tutors Switcher -->
+        <div class="tutor-switcher tutor-switcher-7" role="radiogroup" aria-label="切换 7 位 720p 实时口型老师">
+          <button type="button" role="radio" class="tutor-opt is-active" data-tutor="luzhixing" aria-checked="true">陆知行</button>
+          <button type="button" role="radio" class="tutor-opt" data-tutor="yuwanci" aria-checked="false">虞晚瓷</button>
+          <button type="button" role="radio" class="tutor-opt" data-tutor="jimingge" aria-checked="false">纪明歌</button>
+          <button type="button" role="radio" class="tutor-opt" data-tutor="chutang" aria-checked="false">初棠</button>
           <button type="button" role="radio" class="tutor-opt" data-tutor="xuechuan" aria-checked="false">雪川</button>
           <button type="button" role="radio" class="tutor-opt" data-tutor="lanyue" aria-checked="false">岚玥</button>
           <button type="button" role="radio" class="tutor-opt" data-tutor="shenyan" aria-checked="false">沈砚</button>
@@ -86,30 +95,30 @@
         <!-- Live Synchronized Voice Subtitle Panel -->
         <section class="subtitle-panel" aria-live="polite" aria-label="当前语音字幕">
           <div class="subtitle-head">
-            <span class="subtitle-speaker" id="subtitleSpeaker">初棠 · 伴学引导</span>
+            <span class="subtitle-speaker" id="subtitleSpeaker">陆知行 · 自然实验与逻辑导师</span>
             <button type="button" class="replay-clip-btn" id="replayVoiceBtn" title="重听当前语音">重听</button>
           </div>
-          <p class="subtitle-text" id="subtitleText">小朋友你好呀！点击右侧「唤醒波波」，开启 40 分钟机器人科学探索！</p>
+          <p class="subtitle-text" id="subtitleText">你好，我是陆知行。今天我们用 PPT 聚光精讲、参数曲线和互动游戏世界，把负反馈稳态原理彻底验明白。</p>
         </section>
       </aside>
 
-      <!-- Right: Interactive Blackboard & Activity Stage -->
+      <!-- Right: Warm Paper Interactive Classroom Board -->
       <section class="lesson-column" aria-label="互动黑板与课堂任务">
         <div class="lesson-header-strip">
           <div class="lesson-title-group">
-            <h2 class="chapter-title" id="chapterTitle">开场 · 机器人的秘密</h2>
-            <p class="chapter-subtitle" id="chapterSubtitle">驱动大问题：造一个机器人，要学好哪些课？</p>
+            <h1 class="chapter-title" id="chapterTitle">PPT 课件同步聚光精讲</h1>
+            <p class="chapter-subtitle" id="chapterSubtitle">支持卡片精讲与 16:9 原页画质自由切换，点击缩略图随时请老师讲这一页</p>
           </div>
-          <div class="chapter-clock" id="chapterClock">00:00 – 02:00</div>
+          <div class="chapter-clock" id="chapterClock">第 1 / 6 站</div>
         </div>
 
         <div class="lesson-stage-viewport" id="lessonStage" tabindex="0">
-          <!-- Dynamically rendered interactive chapter content -->
+          <!-- Dynamically rendered flagship or robotics chapter content -->
         </div>
       </section>
     </main>
 
-    <!-- Bottom Timeline & Playback Control Bar -->
+    <!-- Bottom Timeline & Playback Control Dock -->
     <footer class="control-dock" role="contentinfo">
       <div class="dock-transport">
         <button type="button" class="play-primary-btn" id="playPauseBtn" aria-label="开始或暂停自动演示">
@@ -135,22 +144,22 @@
 
       <div class="dock-timeline">
         <div class="timeline-meta">
-          <span id="timelineNow">00:00 / 40:00</span>
-          <span id="timelineModeHint">共 15 站 · 点击节点可直达任意课堂环节</span>
+          <span id="timelineNow">第 1 站 · PPT 精讲</span>
+          <span id="timelineModeHint">共 6 站旗舰体验 · 点击进度点可直达任意模块</span>
         </div>
         <div class="timeline-track-wrap">
-          <input type="range" id="timelineScrubber" class="timeline-scrubber" min="0" max="14" step="1" value="0" aria-label="课程章节进度条" />
-          <div class="chapter-dots" id="chapterDots" role="navigation" aria-label="15个课堂节点"></div>
+          <input type="range" id="timelineScrubber" class="timeline-scrubber" min="0" max="5" step="1" value="0" aria-label="体验章节进度条" />
+          <div class="chapter-dots" id="chapterDots" role="navigation" aria-label="体验章节节点"></div>
         </div>
       </div>
 
       <div class="dock-meta">
-        <span class="chapter-index" id="chapterIndexLabel">1 / 15</span>
-        <button type="button" class="dock-map-btn" id="jumpMapBtn">任务地图</button>
+        <span class="chapter-index" id="chapterIndexLabel">1 / 6</span>
+        <button type="button" class="dock-map-btn" id="jumpMapBtn">19 位导师</button>
       </div>
     </footer>
 
-    <!-- Slide-Over Verbatim Teacher Script & Cue Card Drawer -->
+    <!-- Slide-Over Verbatim Teacher Script & Cue Card Drawer (Robotics Mode) -->
     <aside class="script-drawer" id="scriptDrawer" aria-hidden="true" aria-label="教师逐字讲稿与板书提词卡">
       <div class="drawer-head">
         <h3>逐字讲稿与板书提词卡</h3>
@@ -159,12 +168,12 @@
       <div class="drawer-body" id="scriptDrawerBody"></div>
     </aside>
 
-    <!-- Classroom Chant Modal Overlay -->
+    <!-- Classroom Chant Modal Overlay (Robotics Mode) -->
     <div class="chant-overlay" id="chantOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="chantHeading">
       <div class="chant-card">
         <h2 id="chantHeading">小小工程师！</h2>
         <p class="chant-reply">全班齐答：「嘀、嘀、嘀，坐端正！」</p>
-        <p class="chant-note">随时点击右上角「课堂口令」，3 秒收拢全班注意力。</p>
+        <p class="chant-note">随时点击右上角「口令」，3 秒收拢全班注意力。</p>
         <button type="button" class="primary-action-btn" id="closeChantBtn">坐端正啦，继续上课</button>
       </div>
     </div>

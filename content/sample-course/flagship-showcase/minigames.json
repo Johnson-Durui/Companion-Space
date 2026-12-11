@@ -1,0 +1,464 @@
+{
+  "playable_world": {
+    "mechanic": "playable_world",
+    "schema_version": 1,
+    "title": "热负荷动态平衡台",
+    "prompt": "在漂移干扰下,将核心热负荷、散热阻尼率与稳态保持度稳控在目标带内。",
+    "tagline": "在漂移与耦合干扰下稳控热腔，亲手体悟负反馈法则。",
+    "practitioner": "系统调控师",
+    "core_verb": "精准调控变量",
+    "archetype": "system_balancer",
+    "style_pack": "flat-vector",
+    "difficulty_tier": 1,
+    "seed": 20261211,
+    "inspiration": "热力学平衡与负反馈调节:稳住核心热负荷、散热阻尼率与稳态保持度",
+    "parent_game_id": null,
+    "knowledge_rules": [
+      {
+        "id": "K1",
+        "kind": "skill",
+        "statement": "核心热负荷",
+        "misconception": "满载猛推核心热负荷导致瞬间过冲超温",
+        "boundary": "exact",
+        "visible_consequence": "过载冲击令核心热负荷失稳并触发安全告警",
+        "kp_id": "kp_thermo_feedback"
+      },
+      {
+        "id": "K2",
+        "kind": "skill",
+        "statement": "散热阻尼率",
+        "misconception": "忽略散热阻尼率联动漂移造成系统失衡",
+        "boundary": "exact",
+        "visible_consequence": "耦合变量散热阻尼率漂移越界，系统失衡中断",
+        "kp_id": "kp_thermo_feedback"
+      },
+      {
+        "id": "K3",
+        "kind": "fact",
+        "statement": "稳态保持度",
+        "misconception": "跳过稳态保持校核,瞬时擦边即停止调控",
+        "boundary": "simplified",
+        "visible_consequence": "违背稳态保持度约束，触发即刻拦截报错",
+        "kp_id": "kp_thermo_feedback"
+      }
+    ],
+    "beats": [
+      {
+        "index": 0,
+        "kind": "teach",
+        "title": "稳住核心",
+        "goal_hint": "将「核心热负荷」平稳调入安全目标带",
+        "rules": [
+          "K1"
+        ],
+        "new_concepts": [
+          "核心热负荷"
+        ],
+        "max_steps": 9,
+        "config": {
+          "hold_turns": 1,
+          "meters": [
+            {
+              "id": "m1",
+              "label": "核心热负荷",
+              "unit": "%",
+              "min": 0,
+              "max": 100,
+              "start": 30,
+              "target_min": 50,
+              "target_max": 70,
+              "danger_low": 15,
+              "danger_high": 85,
+              "drift": -4
+            },
+            {
+              "id": "m2",
+              "label": "散热阻尼率",
+              "unit": "%",
+              "min": 0,
+              "max": 100,
+              "start": 60,
+              "target_min": 45,
+              "target_max": 70,
+              "danger_low": 15,
+              "danger_high": 85,
+              "drift": 2
+            }
+          ],
+          "levers": [
+            {
+              "id": "lv_trim",
+              "label": "微调核心热负荷",
+              "verb": "adjust",
+              "effects": {
+                "m1": 18,
+                "m2": -4
+              },
+              "rule_id": "K1",
+              "is_misconception": false,
+              "cooldown": 0,
+              "cause_on_fail": "核心热负荷滑出安全目标带"
+            },
+            {
+              "id": "lv_damp",
+              "label": "阻尼散热阻尼率",
+              "verb": "dampen",
+              "effects": {
+                "m1": 6,
+                "m2": -14
+              },
+              "rule_id": "K1",
+              "is_misconception": false,
+              "cooldown": 0,
+              "cause_on_fail": "散热阻尼率跌至危险下限"
+            },
+            {
+              "id": "lv_surge",
+              "label": "满载冲击核心热负荷",
+              "verb": "overdrive",
+              "effects": {
+                "m1": 60,
+                "m2": -50
+              },
+              "rule_id": "K1",
+              "is_misconception": true,
+              "cooldown": 0,
+              "cause_on_fail": "过载冲击令核心热负荷失稳并触发安全告警"
+            }
+          ]
+        }
+      },
+      {
+        "index": 1,
+        "kind": "practice",
+        "title": "耦合漂移",
+        "goal_hint": "协同稳住「核心热负荷」与「散热阻尼率」双仪表",
+        "rules": [
+          "K2"
+        ],
+        "new_concepts": [
+          "散热阻尼率"
+        ],
+        "max_steps": 10,
+        "config": {
+          "hold_turns": 2,
+          "meters": [
+            {
+              "id": "m1",
+              "label": "核心热负荷",
+              "unit": "%",
+              "min": 0,
+              "max": 100,
+              "start": 76,
+              "target_min": 45,
+              "target_max": 65,
+              "danger_low": 15,
+              "danger_high": 85,
+              "drift": 4
+            },
+            {
+              "id": "m2",
+              "label": "散热阻尼率",
+              "unit": "%",
+              "min": 0,
+              "max": 100,
+              "start": 30,
+              "target_min": 45,
+              "target_max": 65,
+              "danger_low": 15,
+              "danger_high": 85,
+              "drift": -3
+            }
+          ],
+          "levers": [
+            {
+              "id": "lv_vent",
+              "label": "泄压核心热负荷",
+              "verb": "vent",
+              "effects": {
+                "m1": -18,
+                "m2": 16
+              },
+              "rule_id": "K2",
+              "is_misconception": false,
+              "cooldown": 1,
+              "cause_on_fail": "核心热负荷发生剧烈跳变"
+            },
+            {
+              "id": "lv_hold",
+              "label": "补稳散热阻尼率",
+              "verb": "trim",
+              "effects": {
+                "m1": -8,
+                "m2": 12
+              },
+              "rule_id": "K2",
+              "is_misconception": false,
+              "cooldown": 0,
+              "cause_on_fail": "散热阻尼率超出安全上限"
+            },
+            {
+              "id": "lv_push",
+              "label": "强行拉升",
+              "verb": "push",
+              "effects": {
+                "m1": 25,
+                "m2": -25
+              },
+              "rule_id": "K2",
+              "is_misconception": true,
+              "cooldown": 0,
+              "cause_on_fail": "耦合变量散热阻尼率漂移越界，系统失衡中断"
+            }
+          ]
+        }
+      },
+      {
+        "index": 2,
+        "kind": "test",
+        "title": "满载稳态",
+        "goal_hint": "三表保持在目标带内持续 2 拍",
+        "rules": [
+          "K1",
+          "K2",
+          "K3"
+        ],
+        "new_concepts": [
+          "稳态保持度"
+        ],
+        "max_steps": 11,
+        "config": {
+          "hold_turns": 2,
+          "meters": [
+            {
+              "id": "m1",
+              "label": "核心热负荷",
+              "unit": "%",
+              "min": 0,
+              "max": 100,
+              "start": 28,
+              "target_min": 45,
+              "target_max": 68,
+              "danger_low": 15,
+              "danger_high": 85,
+              "drift": -4
+            },
+            {
+              "id": "m2",
+              "label": "散热阻尼率",
+              "unit": "%",
+              "min": 0,
+              "max": 100,
+              "start": 74,
+              "target_min": 42,
+              "target_max": 65,
+              "danger_low": 15,
+              "danger_high": 85,
+              "drift": 3
+            },
+            {
+              "id": "m3",
+              "label": "稳态保持度",
+              "unit": "%",
+              "min": 0,
+              "max": 100,
+              "start": 55,
+              "target_min": 40,
+              "target_max": 70,
+              "danger_low": 20,
+              "danger_high": 82,
+              "drift": -5
+            }
+          ],
+          "levers": [
+            {
+              "id": "lv_core",
+              "label": "抬升核心热负荷",
+              "verb": "lift",
+              "effects": {
+                "m1": 22,
+                "m2": -4,
+                "m3": 6
+              },
+              "rule_id": "K1",
+              "is_misconception": false,
+              "cooldown": 1,
+              "cause_on_fail": "核心热负荷跌至危险下限"
+            },
+            {
+              "id": "lv_couple",
+              "label": "缓降散热阻尼率",
+              "verb": "ease",
+              "effects": {
+                "m1": 2,
+                "m2": -18,
+                "m3": 8
+              },
+              "rule_id": "K2",
+              "is_misconception": false,
+              "cooldown": 1,
+              "cause_on_fail": "散热阻尼率超出安全上限"
+            },
+            {
+              "id": "lv_lock",
+              "label": "锁稳稳态保持度",
+              "verb": "stabilize",
+              "effects": {
+                "m1": 6,
+                "m2": -4,
+                "m3": 4
+              },
+              "rule_id": "K3",
+              "is_misconception": false,
+              "cooldown": 0,
+              "cause_on_fail": "稳态保持度失去稳态平衡"
+            },
+            {
+              "id": "lv_bypass",
+              "label": "跳过稳态保持度",
+              "verb": "bypass",
+              "effects": {
+                "m1": -20,
+                "m2": 24,
+                "m3": -38
+              },
+              "rule_id": "K3",
+              "is_misconception": true,
+              "cooldown": 0,
+              "cause_on_fail": "违背稳态保持度约束，触发即刻拦截报错"
+            }
+          ]
+        }
+      }
+    ],
+    "onboarding": {
+      "goal": "让「核心热负荷」进入绿色安全区间",
+      "first_action_id": "lv_trim",
+      "prompt": "先点「微调核心热负荷」，观察仪表随漂移的变化",
+      "confirm": "仪表已平稳抬升，未触发越界告警！"
+    },
+    "word_count": 84,
+    "verification": {
+      "passed": true,
+      "score": 100,
+      "source": "synthesized_verified",
+      "checks": [
+        {
+          "id": "opens_and_plays",
+          "label": "Opens and plays cleanly",
+          "passed": true,
+          "detail": "Initialized with 3 opening actions; informed win rate 100%."
+        },
+        {
+          "id": "newcomer_ready",
+          "label": "Newcomer-ready onboarding",
+          "passed": true,
+          "detail": "Beat 0 is teach with 3 opening actions and 83 words (<=140)."
+        },
+        {
+          "id": "visual_world",
+          "label": "Visual world & physical verb",
+          "passed": true,
+          "detail": "系统调控师 (精准调控变量) rendered in system_balancer / flat-vector."
+        },
+        {
+          "id": "fun_and_fair",
+          "label": "Fun, fair & anti-spam",
+          "passed": true,
+          "detail": "Informed 100%, random 0%, idle 0%, mono-max 0%."
+        },
+        {
+          "id": "rules_decide_outcome",
+          "label": "Domain rules decide outcome",
+          "passed": true,
+          "detail": "Verified 3 rule(s); minimum informed-vs-misconception gap is 100%."
+        },
+        {
+          "id": "reproducible",
+          "label": "Deterministic & replayable",
+          "passed": true,
+          "detail": "Bit-for-bit replay parity confirmed (hash 4a7c5ad0)."
+        }
+      ],
+      "metrics": {
+        "informed_win_rate": 1.0,
+        "random_win_rate": 0.0,
+        "idle_win_rate": 0.0,
+        "mono_max_win_rate": 0.0,
+        "min_misconception_gap": 1.0,
+        "determinism_hash": "4a7c5ad0"
+      }
+    },
+    "kp_id": "kp_thermo_feedback",
+    "kp_name": "热负荷负反馈平衡",
+    "game_id": "mg_world_thermo"
+  },
+  "concept_match": {
+    "game_id": "mg_match_thermo",
+    "mechanic": "concept_match",
+    "title": "负反馈核心机制 · 概念配对",
+    "prompt": "将左侧热力学与控制概念与右侧对应的物理本质一一连线配对（支持键盘 1–4 与 A–D 快答）。",
+    "kp_id": "kp_thermo_feedback",
+    "kp_name": "热力学平衡与负反馈调节",
+    "left_items": [
+      {
+        "id": "l1",
+        "text": "热力学动态平衡"
+      },
+      {
+        "id": "l2",
+        "text": "负反馈调节"
+      },
+      {
+        "id": "l3",
+        "text": "临界阻尼收敛"
+      },
+      {
+        "id": "l4",
+        "text": "正反馈失控风险"
+      }
+    ],
+    "right_items": [
+      {
+        "id": "r3",
+        "text": "最快回到平衡位置且无剧烈来回过冲"
+      },
+      {
+        "id": "r1",
+        "text": "能量流入与流出速率相等（Q_in = Q_out）"
+      },
+      {
+        "id": "r4",
+        "text": "满载猛推放大偏差，导致系统越界震荡"
+      },
+      {
+        "id": "r2",
+        "text": "偏差出现时反向纠偏，将系统拉回目标带"
+      }
+    ]
+  },
+  "minigame_solutions": {
+    "mg_world_thermo": {
+      "kind": "playable_world",
+      "game_id": "mg_world_thermo",
+      "playable_world": {
+        "seed": 20261211,
+        "total_beats": 3
+      },
+      "praise_line": "太棒了！你在漂移与耦合干扰下稳住了三项热力学指标，真正吃透了负反馈调控！",
+      "retry_hint": "观察仪表漂移方向：切忌满载冲击导致过冲，先微调核心热负荷再协同散热阻尼。"
+    },
+    "mg_match_thermo": {
+      "kind": "concept_match",
+      "game_id": "mg_match_thermo",
+      "correct_pairs": {
+        "l1": "r1",
+        "l2": "r2",
+        "l3": "r3",
+        "l4": "r4"
+      },
+      "praise_line": "四组核心机制全对！你已经能一眼分辨动态平衡、负反馈、临界阻尼与正反馈失控。",
+      "retry_hint": "再核对一下「负反馈反向纠偏」和「正反馈放大偏差」对应的描述吧！"
+    }
+  }
+}

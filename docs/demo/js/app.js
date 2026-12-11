@@ -1,4 +1,6 @@
 import { TutorStage } from "./tutor-stage.js";
+import { FlagshipController } from "./flagship-controller.js";
+import { FLAGSHIP_STATIONS } from "./flagship-data.js";
 import { renderBoboSvg, renderCustomRobotSvg, renderTrueFalseVisual } from "./bobo-svg.js";
 import {
   ALL_SEVEN_SUBJECTS,
@@ -41,6 +43,7 @@ class RoboticsDemoApp {
     });
 
     this.state = {
+      experience: "flagship", // "flagship" | "robotics"
       mode: "full", // "full" | "quick"
       chapterIdx: 0,
       visited: new Set([0]),
@@ -114,22 +117,30 @@ class RoboticsDemoApp {
 
     this.autoTimer = null;
     this.mazeTimers = [];
+    this.flagship = new FlagshipController(this);
   }
 
   async init() {
     const audioRes = await fetch("./assets/audio-manifest.json");
     this.audioMap = await audioRes.json();
-    await this.tutorStage.init();
+    await this.tutorStage.init("luzhixing");
 
     this._buildEnergyMeter();
-    this._buildTimelineDots();
     this._bindGlobalEvents();
-    this.goToChapter(0, { speak: false });
-    this._updateSubtitle("初棠 · 伴学引导", "小朋友你好呀！点击右侧「唤醒波波」或下方「开始演示」，开启 40 分钟机器人启蒙课堂！");
+    this.setExperience("flagship", { speak: false });
+    this._updateSubtitle("陆知行 · 自然实验与逻辑导师", "你好，我是陆知行。今天我们用 PPT 聚光精讲、参数曲线和互动游戏世界，把负反馈稳态原理彻底验明白。");
 
     // Expose read/control helper for visual verification & showcase recording
     window.__demoApi = {
-      goToChapter: (idx, opts) => this.goToChapter(idx, opts),
+      setExperience: (exp) => this.setExperience(exp, { speak: false }),
+      goToFlagshipStation: (idx, opts) => {
+        if (this.state.experience !== "flagship") this.setExperience("flagship", { speak: false });
+        this.flagship.goToStation(idx, opts || { speak: false });
+      },
+      goToChapter: (idx, opts) => {
+        if (this.state.experience !== "robotics") this.setExperience("robotics", { speak: false });
+        this.goToChapter(idx, opts);
+      },
       selectTutor: (id) => this.selectTutor(id),
       setMode: (mode) => this.setMode(mode),
       wakeBobo: () => this._wakeBobo(),
@@ -138,6 +149,8 @@ class RoboticsDemoApp {
       answerCurrentQuiz: (optIdx) => this._handleQuizOption(optIdx),
       chargeGraduation: () => this._chargeFullEnergy(),
       getState: () => ({
+        experience: this.state.experience,
+        flagshipStationIdx: this.flagship.state.stationIdx,
         mode: this.state.mode,
         chapterIdx: this.state.chapterIdx,
         tutor: this.tutorStage.currentTutor?.id,
@@ -145,6 +158,36 @@ class RoboticsDemoApp {
         playing: this.state.playing,
       }),
     };
+  }
+
+  setExperience(exp, { speak = false } = {}) {
+    const nextExp = exp === "robotics" ? "robotics" : "flagship";
+    this._stopAutoPlay();
+    this.flagship.cleanup();
+    this._clearMazeTimers();
+    this.tutorStage.stopSpeech(false);
+
+    // Clear any temporary non-live tutor preview theme overrides
+    document.documentElement.style.removeProperty("--accent");
+    document.documentElement.style.removeProperty("--accent-strong");
+    document.documentElement.style.removeProperty("--accent-soft");
+
+    this.state.experience = nextExp;
+    document.documentElement.setAttribute("data-experience", nextExp);
+    $("expFlagshipBtn").classList.toggle("is-active", nextExp === "flagship");
+    $("expFlagshipBtn").setAttribute("aria-selected", String(nextExp === "flagship"));
+    $("expRoboticsBtn").classList.toggle("is-active", nextExp === "robotics");
+    $("expRoboticsBtn").setAttribute("aria-selected", String(nextExp === "robotics"));
+    $("roboticsTools").hidden = nextExp !== "robotics";
+
+    this._buildTimelineDots();
+    if (nextExp === "flagship") {
+      $("jumpMapBtn").textContent = "19 位导师";
+      this.flagship.goToStation(this.flagship.state.stationIdx, { speak });
+    } else {
+      $("jumpMapBtn").textContent = "任务地图";
+      this.goToChapter(this.state.chapterIdx, { speak });
+    }
   }
 
   _buildEnergyMeter() {
@@ -178,6 +221,25 @@ class RoboticsDemoApp {
   _buildTimelineDots() {
     const wrap = $("chapterDots");
     wrap.innerHTML = "";
+    const scrubber = $("timelineScrubber");
+    if (this.state.experience === "flagship") {
+      scrubber.max = String(FLAGSHIP_STATIONS.length - 1);
+      FLAGSHIP_STATIONS.forEach((st, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chapter-dot is-labeled";
+        btn.title = `${i + 1}. ${st.title}`;
+        btn.setAttribute("aria-label", btn.title);
+        btn.addEventListener("click", () => {
+          this._stopAutoPlay();
+          this.flagship.goToStation(i, { speak: true });
+        });
+        wrap.appendChild(btn);
+      });
+      return;
+    }
+
+    scrubber.max = String(CHAPTERS.length - 1);
     CHAPTERS.forEach((ch) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -193,6 +255,26 @@ class RoboticsDemoApp {
   }
 
   _updateTimelineUI() {
+    if (this.state.experience === "flagship") {
+      const idx = this.flagship.state.stationIdx;
+      const st = FLAGSHIP_STATIONS[idx];
+      $("timelineScrubber").value = String(idx);
+      $("chapterIndexLabel").textContent = `${idx + 1} / ${FLAGSHIP_STATIONS.length}`;
+      $("prevChapterBtn").disabled = idx === 0;
+      $("nextChapterBtn").disabled = idx === FLAGSHIP_STATIONS.length - 1;
+      $("timelineNow").textContent = `第 ${idx + 1} 站 · ${st.shortLabel}`;
+      $("timelineModeHint").textContent = "共 6 站零后端旗舰体验 · 支持 PPT 聚光、游戏世界、小游戏与 19 导师试演";
+      const dots = $("chapterDots").children;
+      FLAGSHIP_STATIONS.forEach((_, i) => {
+        const dot = dots[i];
+        if (!dot) return;
+        dot.classList.toggle("is-current", i === idx);
+        dot.classList.toggle("is-visited", this.flagship.state.visitedStations.has(i));
+        dot.classList.remove("is-dimmed");
+      });
+      return;
+    }
+
     const ch = CHAPTERS[this.state.chapterIdx];
     $("timelineScrubber").value = String(this.state.chapterIdx);
     $("chapterIndexLabel").textContent = `${this.state.chapterIdx + 1} / ${CHAPTERS.length}`;
@@ -220,6 +302,8 @@ class RoboticsDemoApp {
   }
 
   _bindGlobalEvents() {
+    $("expFlagshipBtn").addEventListener("click", () => this.setExperience("flagship", { speak: false }));
+    $("expRoboticsBtn").addEventListener("click", () => this.setExperience("robotics", { speak: false }));
     $("modeFullBtn").addEventListener("click", () => this.setMode("full"));
     $("modeQuickBtn").addEventListener("click", () => this.setMode("quick"));
 
@@ -247,7 +331,9 @@ class RoboticsDemoApp {
 
     $("timelineScrubber").addEventListener("input", (e) => {
       this._stopAutoPlay();
-      this.goToChapter(Number(e.target.value), { speak: true });
+      const idx = Number(e.target.value);
+      if (this.state.experience === "flagship") this.flagship.goToStation(idx, { speak: true });
+      else this.goToChapter(idx, { speak: true });
     });
 
     $("speedSelect").addEventListener("change", (e) => {
@@ -272,7 +358,8 @@ class RoboticsDemoApp {
 
     $("jumpMapBtn").addEventListener("click", () => {
       this._stopAutoPlay();
-      this.goToChapter(1, { speak: true });
+      if (this.state.experience === "flagship") this.flagship.goToStation(4, { speak: true });
+      else this.goToChapter(1, { speak: true });
     });
 
     // Script Drawer
@@ -321,8 +408,13 @@ class RoboticsDemoApp {
   }
 
   async selectTutor(id) {
+    document.documentElement.style.removeProperty("--accent");
+    document.documentElement.style.removeProperty("--accent-strong");
+    document.documentElement.style.removeProperty("--accent-soft");
     const tutor = await this.tutorStage.selectTutor(id);
     if (!tutor) return;
+    this.flagship.state.triedTutors.add(tutor.id);
+    this.flagship.state.previewTutorId = tutor.id;
     document.querySelectorAll(".tutor-opt").forEach((btn) => {
       const active = btn.dataset.tutor === tutor.id;
       btn.classList.toggle("is-active", active);
@@ -330,6 +422,9 @@ class RoboticsDemoApp {
     });
     this.tutorStage.setClip("greet_wave", { oneShot: true });
     this._updateSubtitle(`${tutor.name} · ${tutor.title}`, tutor.greeting);
+    if (this.state.experience === "flagship" && FLAGSHIP_STATIONS[this.flagship.state.stationIdx]?.id === "roster") {
+      this.flagship._renderRosterStation($("lessonStage"));
+    }
   }
 
   setMode(mode) {
@@ -347,6 +442,11 @@ class RoboticsDemoApp {
   }
 
   _stepChapter(delta) {
+    if (this.state.experience === "flagship") {
+      const next = Math.max(0, Math.min(FLAGSHIP_STATIONS.length - 1, this.flagship.state.stationIdx + delta));
+      this.flagship.goToStation(next, { speak: true });
+      return;
+    }
     if (this.state.mode === "quick") {
       const curPos = QUICK_MODE_INDICES.indexOf(this.state.chapterIdx);
       const nextPos = Math.max(0, Math.min(QUICK_MODE_INDICES.length - 1, (curPos >= 0 ? curPos : 0) + delta));
@@ -380,6 +480,27 @@ class RoboticsDemoApp {
 
   _runGuidedBeat() {
     if (!this.state.playing) return;
+    if (this.state.experience === "flagship") {
+      const st = FLAGSHIP_STATIONS[this.flagship.state.stationIdx];
+      this.speakText(st.introSpeech, {
+        clipSlot: st.clipSlot || "speak_explain_a",
+        onEnd: () => {
+          if (!this.state.playing) return;
+          this.autoTimer = window.setTimeout(() => {
+            if (!this.state.playing) return;
+            const nextIdx = this.flagship.state.stationIdx + 1;
+            if (nextIdx >= FLAGSHIP_STATIONS.length) {
+              this._stopAutoPlay();
+            } else {
+              this.flagship.goToStation(nextIdx, { speak: false });
+              this._runGuidedBeat();
+            }
+          }, 1200);
+        },
+      });
+      return;
+    }
+
     const ch = CHAPTERS[this.state.chapterIdx];
 
     // Trigger signature visual state for hands-free showcase
@@ -466,6 +587,13 @@ class RoboticsDemoApp {
     if (speak) {
       this.speak(ch.defaultAudio, { clipSlot: ch.tutorClip });
     } else {
+      const entry = this.audioMap[ch.defaultAudio];
+      const tutorName = this.tutorStage.currentTutor?.name || "初棠";
+      if (entry?.text) {
+        this.state.lastClipKey = ch.defaultAudio;
+        this.state.lastCustomText = entry.text;
+        this._updateSubtitle(`${tutorName} × 机器人波波`, entry.text);
+      }
       this.tutorStage.setClip(ch.tutorClip === "greet_wave" ? "greet_wave" : "idle_breathe", {
         oneShot: ch.tutorClip === "greet_wave",
       });
