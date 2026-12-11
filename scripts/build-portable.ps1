@@ -163,11 +163,16 @@ Copy-Tree 'NOTICE'
 Copy-Tree 'README.md'
 Copy-Tree 'README.en.md'
 Copy-Tree 'CHANGELOG.md'
-Copy-Tree 'docs\images\six-anime-tutors.jpg'
 Copy-Tree 'docs\images\hero-demo.webp'
-Copy-Tree 'docs\images\ai-connect-showcase.png'
+Copy-Tree 'docs\images\all-19-tutors-roster.jpg'
+Copy-Tree 'docs\images\ppt-classroom-showcase.png'
+Copy-Tree 'docs\images\game-world-showcase.png'
+Copy-Tree 'docs\images\game-world-5-styles.png'
+Copy-Tree 'docs\images\minigames-showcase.png'
+Copy-Tree 'docs\images\welcome-showcase.png'
 Copy-Tree 'docs\images\characters-showcase.png'
 Copy-Tree 'docs\images\audition-27-showcase.png'
+Copy-Tree 'docs\images\ai-connect-showcase.png'
 Copy-Tree 'docs\images\today-showcase.png'
 Copy-Tree 'docs\images\course-map-showcase.png'
 Copy-Tree 'docs\images\classroom-showcase.png'
@@ -175,15 +180,14 @@ Copy-Tree 'docs\images\solve-showcase.png'
 Copy-Tree 'docs\images\notes-showcase.png'
 Copy-Tree 'docs\images\reader-showcase.png'
 Copy-Tree 'docs\images\progress-showcase.png'
-Copy-Tree 'docs\images\avatar-settings-showcase.png'
-Copy-Tree 'docs\images\welcome-showcase.png'
 Copy-Tree 'docs\images\mobile-classroom-showcase.png'
+Copy-Tree 'docs\images\mobile-connect-showcase.png'
 New-Item -ItemType Directory -Path (Join-Path $stage 'data') -Force | Out-Null
 
 $clipModeNote = if ($ExcludeVideoClips) {
-    'This build excludes MiniMax H3 clips, derived stills and mouth atlases, voice references, and sample lesson narration derived from those voices (`-ExcludeVideoClips`). Built-in tutors use their static portraits and any distributable expression stills. Optional local clip packs can be extracted into `data/avatar_packs/<tutor-id>/`.'
+    'This build excludes restricted video clips (Google Flow Omni 1.2 Flash 720p MP4s & MiniMax H3-Base 576p WebMs), non-redistributable derived stills and mouth atlases (`allow_redistribution: false` in `assets/avatars/LICENSES.md`), voice references, and sample lesson narration derived from those voices (`-ExcludeVideoClips`). Built-in tutors use their static portraits and distributable Apache-2.0 expression stills/puppets. Optional local clip packs can be extracted into `data/avatar_packs/<tutor-id>/`.'
 } else {
-    'Includes MiniMax H3-Base clips, derived stills and mouth atlases, voice references, and sample lesson narration derived from those voices for local use. See the MiniMax H3 Community License, including the regional restrictions, in `assets/THIRD_PARTY_NOTICES.md` and `assets/avatars/LICENSES.md`.'
+    'Includes local-use Google Flow Omni 1.2 Flash 720p MP4s, Nano Banana 3 derived stills, MiniMax H3-Base 576p WebMs, derived mouth atlases, voice references, and sample lesson narration derived from those voices. See per-file terms and regional/no-redistribution notices in `assets/THIRD_PARTY_NOTICES.md` and `assets/avatars/LICENSES.md`.'
 }
 @"
 # Portable asset eligibility

@@ -1,5 +1,20 @@
 # 重塑进度
 
+## 旗舰整合、视觉升级与双示例课重塑 — 已完成（2026-12-11）
+
+- **19 位内置原创老师与全量素材整合收口**：
+  - 将仓库内置老师拓展并整合至 **19 位原创老师**（`assets/avatars/LICENSES.md` 在册校验 **1,058 个** 受管媒体文件，总计 `531.96 MB`，0 个文件超过 5 MB）：新增 3 位 Nano Banana 3 Flagship V2 老师（`陆知行`、`虞晚瓷`、`纪明歌`，各自配齐 27/27 `720×1280` Google Flow HD MP4、`720p` 口型图集、`rig25d/` 轻量化 2.5D 骨骼与 7/7 表情静帧），并将 `青衡`、`澜音`、`凌曜`、`夏星野` 升级至 720p Flow HD（合计 **11 位 720p Flow HD = 297 段 MP4** + **4 套 `rig25d/`** + **4 位 576p 动态 + Banana 3 静帧** + **4 位 Apache-2.0 分层木偶** + **15 份 24 kHz 干声参考**）。
+  - 加固 `services/api/app/services/tutor_catalog.py` 对 `puppet.json` 与 `rig25d/puppet.json` 的安全资产白名单读取。
+- **Game-Anything 全中文化与界面旗舰升级**：
+  - 完成 `game_world_builder.py` 与 `packages/board/game-world/renderers-source.ts` 全套 Canvas 2D HUD、5 种原型标签与核验抽屉中文化（保持 Mulberry32 + FNV-1a 确定性内核哈希零偏移），压缩 `PlayableWorldView` 顶栏至双行并增加 `event.source` iframe 校验。
+  - 完成主应用视觉与课堂交互升级：课堂顶栏统一 `[课件 | 互动世界 | 随堂闯关]` 联动控件、`<SlideDeckStage>` 16:9 缩略图胶片条与安全同源 `image_url` 渲染、白板工具条收进块标题栏（消除曲线遮挡）、课堂 Toast 去重与避让底栏、移动端 PiP 默认右上角、以及 19 位老师画廊 5 档分层筛选（`全部 (19) | 720p 高清 (11) | 2.5D 立体 (4) | 576p 动态 (4) | 分层木偶 (4)`）与欢迎页/今日页去噪。
+- **双示例课旗舰重构（应用内置 `/sample-lesson` + GitHub Pages `docs/demo/`）**：
+  - 新增 `content/sample-course/flagship-showcase/`（*《热力学平衡与负反馈调节》*，含 5 张 16:9 超采样 WebP 幻灯片、6 幕 65 事件 `replay.json`、100/100 核验通过的全中文 `system_balancer` 互动世界与 `concept_match` 随堂闯关），支持 `?track=flagship|probability` 切换、`GET /api/v2/sample-lesson/slides/{slide_no}`、零网络前端确定性判题（严守 I11）、`≤ 150 ms` 即时反应与 6 位 720p 老师热切换。
+  - 升级零后端在线体验 `docs/index.html` 与 `docs/demo/`（182 文件、`11.35 MB`）为双模式入口：默认展示 **6 站旗舰体验课**（PPT 翻页精讲 + 互动游戏世界 + 课堂小游戏 + 7 位含 3 位 Flagship V2 的实拍口型同步老师），同时完整保留 **40 分钟《一年级机器人入门》** 标签页。
+- **对外展示素材、双语文档与便携包清单同步**：
+  - 将 `docs/images/` 全面刷新为 **19 张规范展示素材**（含 `all-19-tutors-roster.jpg` 全家福、PPT 精讲、互动游戏世界、5 风格横评、课堂小游戏、手机扫码配对、全站新截图与新版 `hero-demo.webp`，退役旧六人横幅与旧头像设置截图），同步升级 `README.md`、`README.en.md`、`CHANGELOG.md` 与 `scripts/build-portable.ps1`。
+- **本地验证**：后端 Pytest **733 通过 / 2 跳过**、Ruff clean、`generate:api:check` & `check_no_fakes.py` 通过；前端 `tsc` & `eslint` 零错误、Web Vitest **43 文件 249 项通过**、Avatar Engine Vitest **5 文件 32 项通过**、Vite 生产构建通过；`docs/demo/` 桌面（`1440×900`）与移动（`390×844`）无头浏览器实测 0 报错、0 溢出。
+
 ## 七赛道双档成品验收 — 进行中（2026-11-28 启动）
 
 11 月 29 日 03:21，在线普通课完整达标升至 **6/7**，尚缺小学。雅思普通课沿用前一场两份材料的分析副本重新备课，Astra 主讲、Sol 分析、Terra 核题及独评，241 个事件、4 对 1 错，五项为 5／4／4／5／4，1 条提示通过泄题检查。材料和 84 个受监测源文件首尾相符。已用正式备份工具把该课恢复到新目录，核对教案、原事件、判分证据和两份材料。上一场全新分析的普通小学和雅思均在备课停止，未开课。
@@ -592,7 +607,7 @@ Windows r6 完整本机版和去受限素材版均已交付，两包共有的 65
 - **键盘/减动效通查、对外文档与便携包冒烟**：
   - 核查同屏单视频协调（I16）、空闲字体预取（`prefetch-fonts.ts`）与首屏分包体积（主入口 `index-*.js` 310.94 kB / gzip 93.31 kB，课堂/设置/白板/KaTeX/Mermaid/VAD 均按需懒加载）。
   - 在 `ui-components.test.tsx` 补 `UnsavedBar` 单测；更新 `helpers.ts`、`m1.spec.ts`、`m3.spec.ts`、`m8.spec.ts` 并在 `ux-invariants.spec.ts` 补齐全部 6 个设置分区路由校验、8 条旧地址重定向 + `UnsavedBar` 用例以及纯键盘操作 + `prefers-reduced-motion` 通查用例。
-  - 刷新 `docs/images/`（`classroom-showcase.png`、`welcome-showcase.png`、`characters-showcase.png`、`avatar-settings-showcase.png`、`today-showcase.png`、`progress-showcase.png`），同步更新 `README.md`、`README.en.md`、`CHANGELOG.md`（`[Unreleased]` 小节）与 `scripts/build-portable.ps1`。
+  - 刷新 `docs/images/`（`classroom-showcase.png`、`welcome-showcase.png`、`characters-showcase.png`、旧头像设置页截图〔已于 2026-12-11 退役〕、`today-showcase.png`、`progress-showcase.png`），同步更新 `README.md`、`README.en.md`、`CHANGELOG.md`（`[Unreleased]` 小节）与 `scripts/build-portable.ps1`。
 
 **本地验证**
 
@@ -1114,3 +1129,23 @@ Windows r6 完整本机版和去受限素材版均已交付，两包共有的 65
 - 五类课堂小游戏闭环：`services/api/app/repositories/mixins/minigames.py`、`services/api/app/teaching/minigames.py`、`services/api/app/api/routes/minigames.py`、`libs/prompts/v3/analysis/minigame_{generate,verify}.md`、`packages/board/{minigame.tsx,minigame-validation.ts,minigame.module.css}`、`apps/web/src/features/minigames/`、`apps/web/src/audio/sound-cues.ts` 及 `teaching/{validators,director,realizer,runtime,live}.py` 与 `classroom/*` 接线。
 - 本机订阅 CLI 与环境扫描：`services/api/app/providers/{cli_utils,claude_cli,gemini_cli,copilot_cli,antigravity_acp,codex_app_server,factory}.py`、`services/api/app/services/{local_ai_scanner,provider_registry}.py`、`services/api/app/api/routes/model_connections.py`、`services/api/app/llm/presets.json`、`apps/web/src/features/settings/{local-ai-copy.ts,local-ai-detector.tsx,connect-wizard.tsx,models.tsx}`。
 - 自动化门禁与测试：新增 `services/api/tests/{test_pptx_and_slide_decks,test_minigames_engine,test_provider_claude_gemini_copilot_cli,test_local_ai_scanner}.py` 与 `apps/web/tests/{slide-deck-stage,minigame-block,local-ai-wizard}.test.tsx`；完整门禁 `scripts/gate.ps1 -Frontend -Contract` 退出码 `0`（`ruff` 通过、后端 `pytest` **725 passed / 2 skipped**、`generate:api:check` 与 `check_no_fakes.py` 通过、前端 `tsc` / `eslint` 零错误、Web Vitest **41 文件 / 235 passed**、`avatar-engine` **32 passed**、`vite build` 通过）。
+
+---
+
+### Game-Anything 互动游戏世界（`playable_world`）课堂升级 — 代码完成（自动化验证中）（2026-12-08）
+
+**待完成与待验证（坏消息在前）**
+
+- **真实模型多学科生成手感与手机端真机触控待所有者亲测**：离线确定性原型合成、LLM 生成+自修复闭环（含 `ScriptedProvider`）、Python↔JS 内核状态哈希一致性、6 套件自动验算、实时遥测与课内 Remix 均纳入自动化验证；真实云端/本机大模型在多学科教材/PPT 上即时搭建 `playable_world` 的创意表现、画面节奏及物理手机触控体验仍待所有者真机验收。
+
+**怎么验收**
+
+1. 进入任意课堂，在顶栏或控制坞点击「互动世界」（或打开「随堂闯关」顶部的 **Game-Anything 互动游戏世界**工坊），输入灵感提示、挑选玩法引擎（自动匹配或 5 类原型）、画风主题与难度档位，开启「放入课堂黑板」并点击「生成互动游戏世界」。
+2. 核对沙盒 `<iframe sandbox="allow-scripts">` 内的 HTML5 Canvas 2D 场景可鼠标/触控/键盘直接操控，悬停动作可见因果预览，触发易错陷阱时出现明确 `data-ga-cause` 原因提示与导师 `coaching_nudge` 引导；展开顶部「规则验算」角标查看 6 套件指标，并尝试实时切换 5 套画风与点击「改一改」（Remix）增难或专攻易错规则。
+3. 在挂载 PPT 课件的课堂中翻至任意页，点击「本页互动世界」，确认按该页标题/要点与 `slide_index` 一键生成互动世界并同步至课堂黑板，通关后确认重放判分、经验奖励与掌握度刷新生效。
+
+**已落地**
+
+- 后端内核、验算与生成管线：`services/api/app/teaching/{game_world_kernel,game_world_verifier,game_world_builder,minigames}.py`、`services/api/app/api/routes/minigames.py`（新增 `POST /minigames/{game_id}/remix` 与 `/telemetry`）、`services/api/app/teaching/{director,runtime,realizer,live,validators}.py`（支持 `minigame:playable_world` 与 WS `student.minigame_telemetry`）、`libs/prompts/v3/analysis/game_world_{generate,remix}.md` 与 `services/api/app/llm/safety.py`。
+- 前端沙盒画布与样式包：`packages/board/game-world/{types,style-packs,kernel-source,renderers-source,sandbox-html,PlayableWorldView,playable-world.module.css}` 及 `packages/board/{minigame-validation,minigame,components,index}.*`。
+- 课堂接线与交互工坊：`apps/web/src/features/minigames/{minigame-api,minigame-copy,minigame-launcher,index}.*`、`apps/web/src/features/classroom/{board,board-block,board-panel,control-dock,slide-deck-stage,use-classroom,classroom}.*` 与 `apps/web/src/locales/zh-CN.json`。
