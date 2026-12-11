@@ -2511,6 +2511,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/minigames/{game_id}/remix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remix Minigame */
+        post: operations["remix_minigame_api_v2_minigames__game_id__remix_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/minigames/{game_id}/submit": {
         parameters: {
             query?: never;
@@ -2522,6 +2539,23 @@ export interface paths {
         put?: never;
         /** Submit Minigame */
         post: operations["submit_minigame_api_v2_minigames__game_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/minigames/{game_id}/telemetry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Minigame Telemetry */
+        post: operations["record_minigame_telemetry_api_v2_minigames__game_id__telemetry_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5959,13 +5993,19 @@ export interface components {
         };
         /** LessonMinigameLaunchRequest */
         LessonMinigameLaunchRequest: {
+            /** Archetype */
+            archetype?: ("system_balancer" | "flow_router" | "conveyor_triage" | "spatial_forge" | "trajectory_lab") | null;
             /** Deck Id */
             deck_id?: string | null;
+            /** Difficulty Tier */
+            difficulty_tier?: number | null;
             /**
              * Emit To Board
              * @default true
              */
             emit_to_board: boolean;
+            /** Inspiration */
+            inspiration?: string | null;
             /** Kp Id */
             kp_id?: string | null;
             /**
@@ -5973,9 +6013,13 @@ export interface components {
              * @default auto
              * @enum {string}
              */
-            mechanic: "auto" | "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz";
+            mechanic: "auto" | "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz" | "playable_world";
+            /** Slide Index */
+            slide_index?: number | null;
             /** Slide No */
             slide_no?: number | null;
+            /** Style Pack */
+            style_pack?: ("flat-vector" | "ink-and-paper" | "neon-instrument" | "cozy-pixel" | "paper-cut-theatre") | null;
         };
         /** LessonPrepareStatus */
         LessonPrepareStatus: {
@@ -6486,6 +6530,17 @@ export interface components {
              */
             count: number;
         };
+        /** MinigameCoachingNudge */
+        MinigameCoachingNudge: {
+            /** Misconception */
+            misconception: string;
+            /** Rule Id */
+            rule_id: string;
+            /** Statement */
+            statement: string;
+            /** Visible Consequence */
+            visible_consequence: string;
+        };
         /** MinigameGradeResult */
         MinigameGradeResult: {
             /**
@@ -6539,7 +6594,7 @@ export interface components {
              * Mechanic
              * @enum {string}
              */
-            mechanic: "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz";
+            mechanic: "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz" | "playable_world";
             /** Part Outcomes */
             part_outcomes?: {
                 [key: string]: "correct" | "incorrect";
@@ -6586,13 +6641,19 @@ export interface components {
         };
         /** MinigameLaunchRequest */
         MinigameLaunchRequest: {
+            /** Archetype */
+            archetype?: ("system_balancer" | "flow_router" | "conveyor_triage" | "spatial_forge" | "trajectory_lab") | null;
             /** Deck Id */
             deck_id?: string | null;
+            /** Difficulty Tier */
+            difficulty_tier?: number | null;
             /**
              * Emit To Board
              * @default true
              */
             emit_to_board: boolean;
+            /** Inspiration */
+            inspiration?: string | null;
             /** Kp Id */
             kp_id?: string | null;
             /** Lesson Id */
@@ -6602,9 +6663,37 @@ export interface components {
              * @default auto
              * @enum {string}
              */
-            mechanic: "auto" | "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz";
+            mechanic: "auto" | "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz" | "playable_world";
+            /** Slide Index */
+            slide_index?: number | null;
             /** Slide No */
             slide_no?: number | null;
+            /** Style Pack */
+            style_pack?: ("flat-vector" | "ink-and-paper" | "neon-instrument" | "cozy-pixel" | "paper-cut-theatre") | null;
+        };
+        /** MinigameRemixRequest */
+        MinigameRemixRequest: {
+            /** Archetype */
+            archetype?: ("system_balancer" | "flow_router" | "conveyor_triage" | "spatial_forge" | "trajectory_lab") | null;
+            /**
+             * Difficulty Delta
+             * @default 0
+             */
+            difficulty_delta: number;
+            /**
+             * Emit To Board
+             * @default true
+             */
+            emit_to_board: boolean;
+            /**
+             * Focus Violated Rules
+             * @default false
+             */
+            focus_violated_rules: boolean;
+            /** Instruction */
+            instruction?: string | null;
+            /** Style Pack */
+            style_pack?: ("flat-vector" | "ink-and-paper" | "neon-instrument" | "cozy-pixel" | "paper-cut-theatre") | null;
         };
         /** MinigameSessionView */
         MinigameSessionView: {
@@ -6656,7 +6745,7 @@ export interface components {
              * Mechanic
              * @enum {string}
              */
-            mechanic: "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz";
+            mechanic: "concept_match" | "sequence_order" | "bucket_sort" | "spot_error" | "speed_blitz" | "playable_world";
             /** Public Spec */
             public_spec: {
                 [key: string]: unknown;
@@ -6702,22 +6791,86 @@ export interface components {
              * @default false
              */
             dont_know: boolean;
+            /** Duration Ms */
+            duration_ms?: number | null;
             /**
              * Finalize
              * @default false
              */
             finalize: boolean;
             /**
+             * Gave Up
+             * @default false
+             */
+            gave_up: boolean;
+            /**
              * Hint Request
              * @default false
              */
             hint_request: boolean;
+            /** Hints Used */
+            hints_used?: number | null;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
             /** Round Index */
             round_index?: number | null;
             /** Submission */
             submission?: {
                 [key: string]: unknown;
             };
+        };
+        /** MinigameTelemetryRequest */
+        MinigameTelemetryRequest: {
+            /** Action Tags */
+            action_tags?: string[];
+            /**
+             * Beat Index
+             * @default 0
+             */
+            beat_index: number;
+            /** Cause Rule Id */
+            cause_rule_id?: string | null;
+            /** Followed Rules */
+            followed_rules?: {
+                [key: string]: number;
+            };
+            /** Last Cause */
+            last_cause?: string | null;
+            /**
+             * Observe Text
+             * @default
+             */
+            observe_text: string;
+            /**
+             * Progress
+             * @default 0
+             */
+            progress: number;
+            /**
+             * Status
+             * @default playing
+             */
+            status: string;
+            /**
+             * Step
+             * @default 0
+             */
+            step: number;
+            /** Violated Rules */
+            violated_rules?: {
+                [key: string]: number;
+            };
+        };
+        /** MinigameTelemetryResponse */
+        MinigameTelemetryResponse: {
+            coaching_nudge?: components["schemas"]["MinigameCoachingNudge"] | null;
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
         };
         /** MobileAccessStatus */
         MobileAccessStatus: {
@@ -9469,7 +9622,7 @@ export interface components {
             verified?: boolean | null;
         };
         /** @enum {string} */
-        TutorThemeId: "default" | "xuechuan" | "shenyan" | "lanyue" | "chutang" | "qingheng" | "lanyin" | "lingyao" | "xiaxingye" | "guqingyan" | "tangling" | "lumian" | "sufeiyu" | "panda" | "rabbit" | "hero" | "robot" | "neutral";
+        TutorThemeId: "default" | "xuechuan" | "shenyan" | "lanyue" | "chutang" | "qingheng" | "lanyin" | "lingyao" | "xiaxingye" | "guqingyan" | "tangling" | "lumian" | "sufeiyu" | "panda" | "rabbit" | "hero" | "robot" | "luzhixing" | "yuwanci" | "jimingge" | "neutral";
         /** TutorUpdate */
         TutorUpdate: {
             /** Address User As */
@@ -16253,6 +16406,44 @@ export interface operations {
             };
         };
     };
+    remix_minigame_api_v2_minigames__game_id__remix_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MinigameRemixRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinigameSessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     submit_minigame_api_v2_minigames__game_id__submit_post: {
         parameters: {
             query?: never;
@@ -16278,6 +16469,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MinigameGradeResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_minigame_telemetry_api_v2_minigames__game_id__telemetry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MinigameTelemetryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinigameTelemetryResponse"];
                 };
             };
             /** @description Validation Error */

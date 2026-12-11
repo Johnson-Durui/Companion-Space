@@ -183,8 +183,10 @@ export function estimateDeckItemHeight(item: DeckItem, containerWidth = 680): nu
       return chrome + 164;
     case "slide":
       return chrome + 220;
-    case "minigame":
-      return chrome + 260;
+    case "minigame": {
+      const isPlayableWorld = /"mechanic"\s*:\s*"playable_world"/.test(block.content);
+      return chrome + (isPlayableWorld ? 460 : 260);
+    }
     default: {
       const wrapped = estimateWrappedLineCount(block.content, charsPerLine);
       return chrome + wrapped * 22;

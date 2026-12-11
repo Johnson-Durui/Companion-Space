@@ -21,6 +21,7 @@ import {
   Mic,
   MicOff,
   MoreHorizontal,
+  Orbit,
   Pause,
   PhoneOff,
   Popover,
@@ -78,6 +79,7 @@ export interface ControlDockProps {
   hasDeck?: boolean;
   onOpenDeckDrawer?: () => void;
   onOpenMinigame?: () => void;
+  onOpenPlayableWorld?: () => void;
 }
 
 const STYLE_OPTIONS = Object.entries(copy.styles).map(([value, label]) => ({ value, label }));
@@ -123,6 +125,7 @@ export function ControlDock({
   hasDeck = false,
   onOpenDeckDrawer,
   onOpenMinigame,
+  onOpenPlayableWorld,
 }: ControlDockProps) {
   const [recentChip, setRecentChip] = useState<string | null>(null);
   const micEnabled = ready && sttConfigured && !micInsecure;
@@ -150,6 +153,11 @@ export function ControlDock({
       id: "minigame",
       label: copy.quick.minigame,
       onSelect: () => (onOpenMinigame ? onOpenMinigame() : fireQuick("minigame")),
+    },
+    {
+      id: "minigame:playable_world",
+      label: copy.quick["minigame:playable_world"],
+      onSelect: () => fireQuick("minigame:playable_world"),
     },
   ];
 
@@ -275,8 +283,8 @@ export function ControlDock({
       </div>
 
       {/* Group 2: Write (Composer + inline quick chips + More menu) */}
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
-        <form onSubmit={onSubmitText} className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <form onSubmit={onSubmitText} className="flex min-w-[120px] flex-1 items-center gap-1.5">
           <input
             ref={composerRef}
             type="text"
@@ -287,7 +295,7 @@ export function ControlDock({
             aria-label={copy.typeHere}
             placeholder={copy.typeHere}
             onChange={(event) => onTextChange(event.target.value)}
-            className="min-h-11 min-w-0 flex-1 rounded-md border border-line-default bg-surface-card px-3 text-[16px] text-fg-primary placeholder:text-fg-tertiary focus:border-accent focus:outline-none disabled:opacity-50 sm:text-ui md:min-w-[240px]"
+            className="min-h-11 min-w-0 flex-1 rounded-md border border-line-default bg-surface-card px-3 text-[16px] text-fg-primary placeholder:text-fg-tertiary focus:border-accent focus:outline-none disabled:opacity-50 sm:text-ui"
           />
           <button
             type="submit"
@@ -307,7 +315,7 @@ export function ControlDock({
           type="button"
           disabled={!ready}
           onClick={() => fireQuick("confused")}
-          className={clsx(dockBtnBase, "cs-dock-chip-inline inline-flex px-3")}
+          className={clsx(dockBtnBase, "cs-dock-chip-inline inline-flex whitespace-nowrap px-2.5")}
         >
           <span>{recentChip === "confused" ? copy.sentTag : copy.quick.confused}</span>
         </button>
@@ -315,10 +323,27 @@ export function ControlDock({
           type="button"
           disabled={!ready}
           onClick={() => fireQuick("example")}
-          className={clsx(dockBtnBase, "cs-dock-chip-inline inline-flex px-3")}
+          className={clsx(dockBtnBase, "cs-dock-chip-inline inline-flex whitespace-nowrap px-2.5")}
         >
           <span>{recentChip === "example" ? copy.sentTag : copy.quick.example}</span>
         </button>
+        {onOpenPlayableWorld ? (
+          <button
+            type="button"
+            disabled={!ready}
+            data-testid="dock-playable-world-button"
+            aria-label={copy.playableWorldBtn}
+            title={copy.playableWorldTitle}
+            onClick={onOpenPlayableWorld}
+            className={clsx(
+              dockBtnBase,
+              "cs-dock-chip-inline inline-flex whitespace-nowrap border-accent bg-accent-soft px-2.5 text-accent-strong",
+            )}
+          >
+            <Orbit size={15} aria-hidden="true" />
+            <span>{copy.playableWorldBtn}</span>
+          </button>
+        ) : null}
         {onOpenMinigame ? (
           <button
             type="button"
@@ -329,7 +354,7 @@ export function ControlDock({
             onClick={onOpenMinigame}
             className={clsx(
               dockBtnBase,
-              "cs-dock-chip-inline inline-flex border-accent/40 bg-accent-soft px-3 text-accent-strong",
+              "hidden whitespace-nowrap border-accent/40 bg-accent-soft px-2.5 text-accent-strong 2xl:inline-flex",
             )}
           >
             <Zap size={15} aria-hidden="true" />

@@ -13,6 +13,11 @@ import { boardMarkdown } from "./markdown";
 import { LessonText, MathBlock } from "./math";
 import { MinigameBlock } from "./minigame";
 import type {
+  MinigameCoachingNudge,
+  MinigameRemixRequestPayload,
+  MinigameTelemetryPayload,
+} from "./game-world/types";
+import type {
   MinigameClientSubmitPayload,
   MinigameGradeOutcome,
   MinigameLabels,
@@ -235,6 +240,11 @@ export interface BoardBlockProps {
   onSubmitMinigame?: (
     payload: MinigameClientSubmitPayload,
   ) => Promise<MinigameGradeOutcome | void> | MinigameGradeOutcome | void;
+  onRemixMinigame?: (gameId: string, req: MinigameRemixRequestPayload) => Promise<void> | void;
+  onMinigameTelemetry?: (
+    gameId: string,
+    payload: MinigameTelemetryPayload,
+  ) => Promise<MinigameCoachingNudge | null | void> | MinigameCoachingNudge | null | void;
 }
 
 export function BoardBlock({
@@ -253,6 +263,8 @@ export function BoardBlock({
   onSaveToNote,
   onSavePlotParam,
   onSubmitMinigame,
+  onRemixMinigame,
+  onMinigameTelemetry,
 }: BoardBlockProps) {
   const labels: Required<BoardLabels> = { ...defaults, ...provided };
   const [copied, setCopied] = useState(false);
@@ -338,44 +350,47 @@ export function BoardBlock({
         <span key={String(block.point)} className={styles.blockPointer} aria-hidden="true" />
       ) : null}
 
-      {showTools ? (
-        <div className={styles.blockTools} data-testid={`block-tools-${block.id}`}>
-          <button
-            type="button"
-            className={styles.toolBtn}
-            aria-label={copied ? labels.copied : labels.copy}
-            onClick={handleCopy}
-          >
-            {copied ? labels.copied : labels.copy}
-          </button>
-          {onSaveToNote ? (
-            <button
-              type="button"
-              className={styles.toolBtn}
-              aria-label={savedToNote ? labels.savedToNote : labels.saveToNote}
-              data-testid={`save-note-block-${block.id}`}
-              onClick={handleSaveToNote}
-            >
-              {savedToNote ? labels.savedToNote : labels.saveToNote}
-            </button>
-          ) : null}
-          {zoomable && onZoom ? (
-            <button
-              type="button"
-              className={styles.toolBtn}
-              aria-label={labels.zoom}
-              data-testid={`zoom-block-${block.id}`}
-              onClick={() => onZoom(block)}
-            >
-              {labels.zoom}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {block.title && block.type !== "slide" && block.type !== "minigame" ? (
+      {(block.title && block.type !== "slide" && block.type !== "minigame") || showTools ? (
         <div className={styles.blockHeader}>
-          <h3 className={styles.blockTitle}>{block.title}</h3>
+          {block.title && block.type !== "slide" && block.type !== "minigame" ? (
+            <h3 className={styles.blockTitle}>{block.title}</h3>
+          ) : (
+            <span aria-hidden="true" />
+          )}
+          {showTools ? (
+            <div className={styles.blockTools} data-testid={`block-tools-${block.id}`}>
+              <button
+                type="button"
+                className={styles.toolBtn}
+                aria-label={copied ? labels.copied : labels.copy}
+                onClick={handleCopy}
+              >
+                {copied ? labels.copied : labels.copy}
+              </button>
+              {onSaveToNote ? (
+                <button
+                  type="button"
+                  className={styles.toolBtn}
+                  aria-label={savedToNote ? labels.savedToNote : labels.saveToNote}
+                  data-testid={`save-note-block-${block.id}`}
+                  onClick={handleSaveToNote}
+                >
+                  {savedToNote ? labels.savedToNote : labels.saveToNote}
+                </button>
+              ) : null}
+              {zoomable && onZoom ? (
+                <button
+                  type="button"
+                  className={styles.toolBtn}
+                  aria-label={labels.zoom}
+                  data-testid={`zoom-block-${block.id}`}
+                  onClick={() => onZoom(block)}
+                >
+                  {labels.zoom}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -493,6 +508,8 @@ export function BoardBlock({
           compact={compact}
           readOnly={!onSubmitMinigame}
           onSubmit={onSubmitMinigame}
+          onRemixMinigame={onRemixMinigame}
+          onMinigameTelemetry={onMinigameTelemetry}
         />
       ) : null}
 

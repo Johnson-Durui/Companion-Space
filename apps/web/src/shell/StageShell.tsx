@@ -135,7 +135,7 @@ export function StageShell({
           {dock}
         </footer>
       </div>
-      <Toaster />
+      <Toaster stageBottomOffset />
     </TooltipProvider>
   );
 }

@@ -13,6 +13,7 @@ from app.learning.memory import build_compact_memory_summary
 from app.learning.replanning import rebuild_course_plan
 from app.llm.gateway import LLMGateway
 from app.providers.errors import ProviderError
+from app.repositories.mixins.minigames import list_minigames_for_lesson
 from app.services.jobs import JobRunner
 from app.services.repository import SQLiteRepository
 from app.services.tutor_catalog import TutorCatalog
@@ -565,12 +566,20 @@ class LessonRuntime:
                     add("board", mg_ev.data)
                     if on_visual is not None:
                         await on_visual(mg_ev)
+                mg_pub = mg_view.public_spec
+                mg_verif = mg_pub.get("verification") if isinstance(mg_pub.get("verification"), dict) else {}
                 context["active_minigame"] = {
                     "game_id": mg_view.id,
                     "block_id": mg_block_id,
                     "mechanic": mg_view.mechanic,
-                    "title": mg_view.public_spec.get("title"),
-                    "prompt": mg_view.public_spec.get("prompt"),
+                    "title": mg_pub.get("title"),
+                    "prompt": mg_pub.get("prompt"),
+                    "archetype": mg_pub.get("archetype"),
+                    "style_pack": mg_pub.get("style_pack"),
+                    "verification_passed": bool(mg_verif.get("passed", mg_view.verify_status == "verified")),
+                    "violated_rules": {},
+                    "last_cause": None,
+                    "observe_text": "",
                 }
             if decision.move == "OPEN":
                 praise_items = context.get("parent_praise")
@@ -913,6 +922,38 @@ class LessonRuntime:
             slide_info = self._load_slide_context(deck_id, plan, target_slide_no)
             if slide_info is not None:
                 context["active_slide"] = slide_info
+        lesson_minigames = (
+            list_minigames_for_lesson(self.repository, self.space_id, self.lesson_id)
+            if self.repository is not None and hasattr(self.repository, "connection")
+            else []
+        )
+        if lesson_minigames:
+            active_mg_row = next(
+                (r for r in reversed(lesson_minigames) if r.get("status") == "active"),
+                lesson_minigames[-1],
+            )
+            mg_pub = active_mg_row.get("public_spec") if isinstance(active_mg_row.get("public_spec"), dict) else {}
+            mg_state = active_mg_row.get("state") if isinstance(active_mg_row.get("state"), dict) else {}
+            mg_tel = mg_state.get("telemetry") if isinstance(mg_state.get("telemetry"), dict) else {}
+            mg_verif = mg_pub.get("verification") if isinstance(mg_pub.get("verification"), dict) else {}
+            if active_mg_row.get("mechanic") == "playable_world" or mg_tel:
+                context["active_minigame"] = {
+                    "game_id": active_mg_row["id"],
+                    "block_id": f"mg_{active_mg_row['id'][-8:]}",
+                    "mechanic": active_mg_row["mechanic"],
+                    "status": active_mg_row.get("status"),
+                    "title": mg_pub.get("title"),
+                    "prompt": mg_pub.get("prompt"),
+                    "archetype": mg_pub.get("archetype"),
+                    "style_pack": mg_pub.get("style_pack"),
+                    "verification_passed": bool(mg_verif.get("passed", active_mg_row.get("verify_status") == "verified")),
+                    "violated_rules": dict(mg_tel.get("violated_rules") or mg_state.get("violated_rules") or {}),
+                    "followed_rules": dict(mg_tel.get("followed_rules") or {}),
+                    "last_cause": mg_tel.get("last_cause"),
+                    "cause_rule_id": mg_tel.get("cause_rule_id"),
+                    "observe_text": str(mg_tel.get("observe_text") or ""),
+                    "coaching_nudge": mg_tel.get("coaching_nudge"),
+                }
         memories = build_compact_memory_summary(
             self.repository, space_id=self.space_id, kp_id=active_kp_id, max_chars=150,
         )

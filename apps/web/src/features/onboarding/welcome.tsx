@@ -24,7 +24,6 @@ import {
   Field,
   Play,
   Select,
-  Sparkles,
   Stepper,
   TextInput,
   Textarea,
@@ -357,30 +356,23 @@ export default function Welcome() {
           {/* Step 1: Pick Track ("你在准备什么？") */}
           {step === 1 ? (
             <div className="grid gap-5" data-testid="welcome-step-track">
-              <div className="cs-bento-card flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-4 sm:px-6">
-                <div className="grid gap-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone="accent">
-                      <Sparkles size={12} aria-hidden="true" />
-                      <span>{t.richUi.tutorStudioKicker}</span>
-                    </Badge>
-                    {t.richUi.welcomeHighlights.map((tag) => (
-                      <span
-                        key={tag}
-                        className="hidden sm:inline-flex rounded-full border border-line-subtle bg-surface-page/80 px-2.5 py-0.5 text-caption text-fg-secondary"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                  <h1 className="text-headline font-semibold text-fg-primary">{trackCopy.title}</h1>
+              <div className="cs-bento-card flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-5 sm:px-6">
+                <div className="grid gap-1">
+                  <h1 className="text-headline font-semibold tracking-tight text-fg-primary">{trackCopy.title}</h1>
                   <p className="text-body text-fg-secondary">{trackCopy.subtitle}</p>
                 </div>
                 {sample.data ? (
-                  <Link className="button quiet w-full sm:w-auto min-h-11 shadow-1" to="/sample-lesson">
-                    <Play size={15} aria-hidden="true" />
-                    <span>{copy.trySampleNoConfig}</span>
-                  </Link>
+                  <div className="grid w-full justify-items-stretch gap-1 sm:w-auto sm:justify-items-end">
+                    <Link
+                      className="button primary w-full sm:w-auto min-h-11 shadow-1"
+                      to="/sample-lesson"
+                      data-testid="welcome-flagship-sample-link"
+                    >
+                      <Play size={15} aria-hidden="true" />
+                      <span>{copy.trySampleNoConfig}</span>
+                    </Link>
+                    <span className="text-caption text-fg-tertiary">{copy.trySampleHint}</span>
+                  </div>
                 ) : null}
               </div>
 
@@ -400,23 +392,25 @@ export default function Welcome() {
                       data-theme-band={track.theme_band}
                       onClick={() => selectTrack(track)}
                       className={clsx(
-                        "grid content-between gap-3 rounded-lg border p-4 text-left transition-colors duration-fast",
+                        "grid content-between gap-3 rounded-lg border p-4 text-left transition-[border-color,background-color,box-shadow] duration-fast ease-out",
                         isSelected
-                          ? "border-accent bg-accent-soft/40 shadow-2 ring-2 ring-accent/30"
-                          : "border-line-subtle bg-surface-card hover:border-line-default hover:bg-surface-sunken/40",
+                          ? "border-accent bg-accent-soft/45 shadow-2"
+                          : "border-line-subtle bg-surface-card hover:border-line-default hover:bg-surface-sunken/35",
                       )}
                     >
-                      <div className="grid gap-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="grid gap-1">
+                        <div className="flex items-baseline justify-between gap-2">
                           <strong className="text-title font-semibold text-fg-primary">{track.name}</strong>
-                          <Badge tone={isSelected ? "accent" : "neutral"}>{bandLabel}</Badge>
+                          <span className={clsx("shrink-0 text-caption font-medium", isSelected ? "text-accent-strong" : "text-fg-tertiary")}>
+                            {bandLabel}
+                          </span>
                         </div>
                         {track.subtitle || track.description ? (
                           <p className="text-ui text-fg-secondary">{track.subtitle ?? track.description}</p>
                         ) : null}
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-fg-tertiary">
-                        <span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle/70 pt-2.5 text-caption text-fg-tertiary">
+                        <span className="tabular-nums">
                           {trackCopy.sessionDefaultHint.replace("{min}", String(track.session_minutes_default))}
                         </span>
                         <span>{track.subjects.slice(0, 3).map((s) => s.name).join(" · ")}</span>
@@ -639,19 +633,32 @@ export default function Welcome() {
                 </div>
 
                 {suggestedTutorIds.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2" data-testid="suggested-tutors-strip">
-                    <Badge tone="accent">{trackCopy.suggestedBadge}</Badge>
-                    {orderedCharacters
-                      .filter((entry) => suggestedSet.has(entry.id))
-                      .map((entry) => (
-                        <Chip
-                          key={entry.id}
-                          selected={candidate.id === entry.id}
-                          onClick={() => handleSelectTutor(entry)}
-                        >
-                          {entry.name}
-                        </Chip>
-                      ))}
+                  <div className="flex flex-wrap items-center gap-2 text-caption text-fg-secondary" data-testid="suggested-tutors-strip">
+                    <span className="font-semibold text-accent-strong">{trackCopy.suggestedBadge}</span>
+                    <div
+                      role="group"
+                      aria-label={trackCopy.suggestedBadge}
+                      className="inline-flex flex-wrap items-center rounded-md border border-line-subtle bg-surface-sunken p-0.5"
+                    >
+                      {orderedCharacters
+                        .filter((entry) => suggestedSet.has(entry.id))
+                        .map((entry) => (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            aria-pressed={candidate.id === entry.id}
+                            onClick={() => handleSelectTutor(entry)}
+                            className={clsx(
+                              "min-h-8 rounded-sm px-3 text-caption font-medium transition-colors duration-fast",
+                              candidate.id === entry.id
+                                ? "bg-surface-card text-accent-strong shadow-1"
+                                : "text-fg-secondary hover:text-fg-primary",
+                            )}
+                          >
+                            {entry.name}
+                          </button>
+                        ))}
+                    </div>
                   </div>
                 ) : null}
 

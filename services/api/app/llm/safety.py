@@ -483,6 +483,23 @@ _REGISTERED_ENTRYPOINTS: tuple[LLMEntrypoint, ...] = (
         purpose="Independently solve and verify candidate classroom mini-game answers without reference solutions",
         safety_policy="analysis",
     ),
+    # Game-Anything playable world generation & iterative remix
+    LLMEntrypoint(
+        id="analysis/game_world_generate",
+        module="app.teaching.game_world_builder",
+        method="complete_tagged",
+        prompt_name="analysis/game_world_generate",
+        purpose="Generate activity-first deterministic playable_world simulation specifications grounded in course sources",
+        safety_policy="analysis",
+    ),
+    LLMEntrypoint(
+        id="analysis/game_world_remix",
+        module="app.teaching.game_world_builder",
+        method="complete_tagged",
+        prompt_name="analysis/game_world_remix",
+        purpose="Remix an existing playable_world simulation for difficulty, theme, or targeted misconception practice",
+        safety_policy="analysis",
+    ),
 )
 
 LLM_ENTRYPOINTS: dict[str, LLMEntrypoint] = {entry.id: entry for entry in _REGISTERED_ENTRYPOINTS}

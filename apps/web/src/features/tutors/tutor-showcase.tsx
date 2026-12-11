@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
 import { ACTIVE_CLIP_SLOTS } from "@companion-space/avatar-engine/catalog";
@@ -8,15 +8,12 @@ import { tutorVideoCoordinator, type VideoPlaybackOwner } from "@companion-space
 import type { Character } from "../../app/api";
 import {
   Award,
-  Badge,
   Button,
   Check,
-  GraduationCap,
   Heart,
   Play,
   Plus,
   Sparkles,
-  Volume2,
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
 import { TeacherPreview } from "../characters/teacher-preview";
@@ -24,6 +21,92 @@ import { normalizeWordTimingStartMs } from "../characters/video-config";
 import { useTutorSpeech } from "../voice/use-tutor-speech";
 
 const copy = t.tutorsGallery;
+const BUILTIN_RIG25D_IDS = new Set([
+  "tutor-xuechuan",
+  "tutor-luzhixing",
+  "tutor-yuwanci",
+  "tutor-jimingge",
+]);
+
+export type TutorTierFilter = "all" | "hd720" | "rig25d" | "sd576" | "puppet";
+
+interface TutorAssetTierInfo {
+  isPuppet: boolean;
+  isHd720: boolean;
+  hasRig25d: boolean;
+  isSd576: boolean;
+  shortLabel: string;
+  fullLabel: string;
+}
+
+function inspectTutorTier(character: Character): TutorAssetTierInfo {
+  const video = character.video_avatar;
+  const isPuppet = video?.preferred_tier === "puppet";
+  const clips = (video?.loop_pack?.clips ?? {}) as Record<string, string | undefined>;
+  const clipUrls = Object.values(clips).filter((u): u is string => Boolean(u));
+  const hasClips = clipUrls.length > 0;
+  const canvasWidth = video?.loop_pack?.canvas?.width ?? 0;
+  const isHd720 =
+    !isPuppet &&
+    hasClips &&
+    (canvasWidth >= 700 || clipUrls.some((url) => url.toLowerCase().endsWith(".mp4")));
+  const hasRig25d =
+    !isPuppet &&
+    (Boolean(video?.puppet?.manifest_url?.includes("rig25d")) ||
+      (character.pack_metadata?.source_kind === "builtin" &&
+        isHd720 &&
+        BUILTIN_RIG25D_IDS.has(character.id)));
+  const isSd576 = !isPuppet && hasClips && !isHd720;
+
+  if (isPuppet) {
+    return {
+      isPuppet,
+      isHd720: false,
+      hasRig25d: false,
+      isSd576: false,
+      shortLabel: t.richUi.tutorTierShortPuppet,
+      fullLabel: t.richUi.tutorTierFullPuppet,
+    };
+  }
+  if (isHd720 && hasRig25d) {
+    return {
+      isPuppet: false,
+      isHd720: true,
+      hasRig25d: true,
+      isSd576: false,
+      shortLabel: t.richUi.tutorTierShortHd25d,
+      fullLabel: t.richUi.tutorTierFullHd25d,
+    };
+  }
+  if (isHd720) {
+    return {
+      isPuppet: false,
+      isHd720: true,
+      hasRig25d: false,
+      isSd576: false,
+      shortLabel: t.richUi.tutorTierShortHd,
+      fullLabel: t.richUi.tutorTierFullHd,
+    };
+  }
+  if (isSd576) {
+    return {
+      isPuppet: false,
+      isHd720: false,
+      hasRig25d: false,
+      isSd576: true,
+      shortLabel: t.richUi.tutorTierShortSd,
+      fullLabel: t.richUi.tutorTierFullSd,
+    };
+  }
+  return {
+    isPuppet: false,
+    isHd720: false,
+    hasRig25d: false,
+    isSd576: false,
+    shortLabel: t.richUi.tutorTierShortCustom,
+    fullLabel: t.richUi.tutorTierFullCustom,
+  };
+}
 
 function prefersReducedMotion(): boolean {
   return (
@@ -98,15 +181,14 @@ export function TutorShowcase({
   const hasIntroClip = Boolean((clips as Record<string, string | undefined>).intro_voice);
   const readyClipCount = clipCount > 0 ? clipCount : hasIntroClip ? 1 : 0;
   const totalClipSlots = ACTIVE_CLIP_SLOTS.length;
-  const isPuppetTier = character.video_avatar?.preferred_tier === "puppet";
-  const motionBadgeLabel = isPuppetTier
+  const tierInfo = inspectTutorTier(character);
+  const motionBadgeLabel = tierInfo.isPuppet
     ? t.richUi.tutorPuppetReady
     : readyClipCount > 0
       ? t.richUi.tutorMotionReady
           .replace("{ready}", String(readyClipCount))
           .replace("{total}", String(totalClipSlots))
       : t.richUi.tutorCustomAvatar;
-  const traits = (character.persona.traits ?? []).slice(0, 5);
 
   // Choreographed showcase on tutor selection:
   // Keep closed-mouth attentive nod while TTS synthesizes; switch to lecturing ONLY once audio is audible!
@@ -336,13 +418,6 @@ export function TutorShowcase({
             gen={gen}
             videoRef={videoRef}
           />
-          <span
-            data-testid="tutor-motion-badge"
-            className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-scrim px-2.5 py-1 text-[11px] font-medium text-on-accent backdrop-blur-sm"
-          >
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent-on-dark" />
-            <span>{motionBadgeLabel}</span>
-          </span>
           {isSpeaking ? (
             <span
               aria-live="polite"
@@ -359,45 +434,28 @@ export function TutorShowcase({
         </div>
       </div>
 
-      {/* Info & Actions */}
+      {/* Info & Actions — clean typographic hierarchy, zero pill clutter */}
       <div className="relative z-10 grid min-w-0 content-center gap-3.5">
-        <div className="grid gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            {character.tagline ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-3 py-0.5 text-caption font-semibold text-accent-strong">
-                <Sparkles size={12} aria-hidden="true" />
-                <span>{character.tagline}</span>
-              </span>
-            ) : null}
-            {styleLabel ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-card/85 px-2.5 py-0.5 text-caption font-medium text-fg-secondary">
-                <GraduationCap size={12} aria-hidden="true" />
-                <span>{styleLabel}</span>
-              </span>
-            ) : null}
-            <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-card/85 px-2.5 py-0.5 text-caption font-medium text-fg-secondary">
-              <Volume2 size={12} aria-hidden="true" />
-              <span>{t.richUi.tutorVoiceTag}</span>
-            </span>
-          </div>
-
+        <div className="grid gap-1.5">
           <HeadingTag className="text-display font-semibold tracking-tight text-fg-primary">
             {character.name}
           </HeadingTag>
-          <p className="text-body text-fg-secondary">{character.persona.relationship}</p>
-
-          {traits.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              {traits.map((trait) => (
-                <span
-                  key={trait}
-                  className="inline-flex rounded-sm border border-line-subtle/90 bg-surface-card/75 px-2 py-0.5 text-caption text-fg-secondary"
-                >
-                  #{trait}
-                </span>
-              ))}
-            </div>
-          ) : null}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-ui text-fg-secondary">
+            {character.tagline ? (
+              <span className="font-medium text-accent-strong">{character.tagline}</span>
+            ) : null}
+            {character.tagline && styleLabel ? <span aria-hidden="true" className="text-line-default">·</span> : null}
+            {styleLabel ? <span>{styleLabel}</span> : null}
+            <span aria-hidden="true" className="text-line-default">·</span>
+            <span className="tabular-nums text-fg-tertiary">
+              {tierInfo.fullLabel}
+            </span>
+            <span aria-hidden="true" className="text-line-default">·</span>
+            <span data-testid="tutor-motion-badge" className="tabular-nums text-fg-tertiary">
+              {motionBadgeLabel}
+            </span>
+          </p>
+          <p className="max-w-[58ch] text-body text-fg-secondary">{character.persona.relationship}</p>
         </div>
 
         {/* Representative quote bubble + play */}
@@ -457,56 +515,65 @@ export function TutorShowcase({
           </div>
         ) : null}
 
-        {/* Studio Panel: How they teach + 3 pose reaction pills */}
-        <div className="grid max-w-[580px] gap-3 rounded-lg border border-line-subtle/90 bg-surface-card/82 p-3.5 shadow-1 backdrop-blur-sm">
+        {/* Teaching style note + connected reaction preview segmented control */}
+        <div className="grid max-w-[580px] gap-2.5 border-t border-line-subtle/80 pt-3">
           {styleDesc ? (
-            <div className="grid gap-0.5 text-ui text-fg-secondary">
-              <strong className="font-semibold text-fg-primary">{copy.howTeachTitle}</strong>
-              <p>{styleDesc}</p>
-            </div>
+            <p className="text-ui text-fg-secondary">
+              <strong className="mr-1.5 font-semibold text-fg-primary">{copy.howTeachTitle}</strong>
+              {styleDesc}
+            </p>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-line-subtle/80 pt-2.5 text-caption text-fg-tertiary">
+          <div className="flex flex-wrap items-center gap-2.5 text-caption text-fg-tertiary">
             <span className="font-medium text-fg-secondary">{copy.tryReaction}</span>
-            <button
-              type="button"
-              onClick={() => runDemo("speak", "lecturing", "warm")}
-              className={clsx(
-                "inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-full border px-3.5 sm:px-3 text-caption font-medium transition-colors duration-fast",
-                activeDemo === "speak"
-                  ? "border-accent bg-accent-soft text-accent-strong"
-                  : "border-line-default bg-surface-card text-fg-secondary hover:border-accent hover:text-fg-primary",
-              )}
+            <div
+              role="group"
+              aria-label={copy.tryReaction}
+              className="inline-flex items-center rounded-md border border-line-subtle bg-surface-sunken p-0.5"
             >
-              <Sparkles size={12} aria-hidden="true" />
-              <span>{copy.demoSpeak}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => runDemo("praise", "feedback_reaction", "cheerful", "praise_thumbs_up")}
-              className={clsx(
-                "inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-full border px-3.5 sm:px-3 text-caption font-medium transition-colors duration-fast",
-                activeDemo === "praise"
-                  ? "border-accent bg-accent-soft text-accent-strong"
-                  : "border-line-default bg-surface-card text-fg-secondary hover:border-accent hover:text-fg-primary",
-              )}
-            >
-              <Award size={12} aria-hidden="true" />
-              <span>{copy.demoPraise}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => runDemo("comfort", "feedback_reaction", "warm", "gentle_encourage")}
-              className={clsx(
-                "inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-full border px-3.5 sm:px-3 text-caption font-medium transition-colors duration-fast",
-                activeDemo === "comfort"
-                  ? "border-accent bg-accent-soft text-accent-strong"
-                  : "border-line-default bg-surface-card text-fg-secondary hover:border-accent hover:text-fg-primary",
-              )}
-            >
-              <Heart size={12} aria-hidden="true" />
-              <span>{copy.demoComfort}</span>
-            </button>
+              <button
+                type="button"
+                aria-pressed={activeDemo === "speak"}
+                onClick={() => runDemo("speak", "lecturing", "warm")}
+                className={clsx(
+                  "inline-flex min-h-10 sm:min-h-8 items-center gap-1.5 rounded-sm px-3 text-caption font-medium transition-colors duration-fast",
+                  activeDemo === "speak"
+                    ? "bg-surface-card text-accent-strong shadow-1"
+                    : "text-fg-secondary hover:text-fg-primary",
+                )}
+              >
+                <Sparkles size={12} aria-hidden="true" />
+                <span>{copy.demoSpeak}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={activeDemo === "praise"}
+                onClick={() => runDemo("praise", "feedback_reaction", "cheerful", "praise_thumbs_up")}
+                className={clsx(
+                  "inline-flex min-h-10 sm:min-h-8 items-center gap-1.5 rounded-sm px-3 text-caption font-medium transition-colors duration-fast",
+                  activeDemo === "praise"
+                    ? "bg-surface-card text-accent-strong shadow-1"
+                    : "text-fg-secondary hover:text-fg-primary",
+                )}
+              >
+                <Award size={12} aria-hidden="true" />
+                <span>{copy.demoPraise}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={activeDemo === "comfort"}
+                onClick={() => runDemo("comfort", "feedback_reaction", "warm", "gentle_encourage")}
+                className={clsx(
+                  "inline-flex min-h-10 sm:min-h-8 items-center gap-1.5 rounded-sm px-3 text-caption font-medium transition-colors duration-fast",
+                  activeDemo === "comfort"
+                    ? "bg-surface-card text-accent-strong shadow-1"
+                    : "text-fg-secondary hover:text-fg-primary",
+                )}
+              >
+                <Heart size={12} aria-hidden="true" />
+                <span>{copy.demoComfort}</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -559,13 +626,11 @@ export function TutorShowcase({
 
 function TutorTileCard({
   entry,
-  index,
   selected,
   isCurrent,
   onSelect,
 }: {
   entry: Character;
-  index: number;
   selected: boolean;
   isCurrent: boolean;
   onSelect: () => void;
@@ -581,6 +646,7 @@ function TutorTileCard({
   const canHoverPlay = Boolean(idleUrl) && supportsFineHover && !prefersReducedMotion();
   const styleLabel =
     t.learner.styles[entry.default_style_id as keyof typeof t.learner.styles] ?? "";
+  const tierInfo = inspectTutorTier(entry);
 
   useEffect(() => {
     if (!hovered || !canHoverPlay) return;
@@ -613,7 +679,7 @@ function TutorTileCard({
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
-      className="group grid min-w-0 content-start gap-2.5 text-left"
+      className="group grid min-w-0 content-start gap-2 text-left"
     >
       <div
         className={clsx(
@@ -642,34 +708,23 @@ function TutorTileCard({
             className="absolute inset-0 h-full w-full object-cover object-[center_16%]"
           />
         ) : null}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-scrim via-scrim/35 to-transparent"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-2 right-2 rounded-sm bg-scrim/80 px-1.5 py-0.5 font-mono text-[10px] leading-4 text-on-accent backdrop-blur-xs"
-        >
-          {String(index + 1).padStart(2, "0")}
-        </span>
-        {isCurrent ? (
-          <span className="absolute top-2 left-2 rounded-sm bg-accent px-2 py-0.5 text-[11px] leading-4 font-semibold text-on-accent shadow-1">
-            {copy.currentTeacher}
-          </span>
-        ) : null}
-        {styleLabel ? (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-2 left-2 rounded-sm bg-scrim/80 px-2 py-0.5 text-[10px] leading-4 font-medium text-on-accent backdrop-blur-xs"
-          >
-            {styleLabel}
-          </span>
-        ) : null}
       </div>
       <div className="grid min-w-0 gap-0.5 px-0.5">
-        <strong className="truncate text-body font-semibold text-fg-primary">{entry.name}</strong>
+        <div className="flex items-baseline justify-between gap-1.5">
+          <strong className="flex min-w-0 items-center gap-1.5 truncate text-body font-semibold text-fg-primary">
+            <span className="truncate">{entry.name}</span>
+            {isCurrent ? (
+              <span className="shrink-0 text-caption font-semibold text-accent-strong">
+                · {copy.currentTeacher}
+              </span>
+            ) : null}
+          </strong>
+          <span className="shrink-0 text-caption tabular-nums text-fg-tertiary">
+            {tierInfo.shortLabel}
+          </span>
+        </div>
         <small className="flex items-center gap-1.5 truncate text-caption text-fg-tertiary">
-          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-accent" />
+          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
           <span className="truncate">{entry.tagline || styleLabel}</span>
         </small>
       </div>
@@ -697,6 +752,39 @@ export function TutorRoster({
   onDropImportFile,
 }: TutorRosterProps) {
   const [dragging, setDragging] = useState(false);
+  const [tierFilter, setTierFilter] = useState<TutorTierFilter>("all");
+
+  const tierBuckets = useMemo(() => {
+    const hd720: Character[] = [];
+    const rig25d: Character[] = [];
+    const sd576: Character[] = [];
+    const puppet: Character[] = [];
+    for (const entry of characters) {
+      const info = inspectTutorTier(entry);
+      if (info.isHd720) hd720.push(entry);
+      if (info.hasRig25d) rig25d.push(entry);
+      if (info.isSd576) sd576.push(entry);
+      if (info.isPuppet) puppet.push(entry);
+    }
+    return { hd720, rig25d, sd576, puppet };
+  }, [characters]);
+
+  const visibleCharacters = useMemo(() => {
+    if (tierFilter === "hd720") return tierBuckets.hd720;
+    if (tierFilter === "rig25d") return tierBuckets.rig25d;
+    if (tierFilter === "sd576") return tierBuckets.sd576;
+    if (tierFilter === "puppet") return tierBuckets.puppet;
+    return characters;
+  }, [characters, tierBuckets, tierFilter]);
+
+  const allTabs: Array<{ id: TutorTierFilter; label: string; count: number }> = [
+    { id: "all", label: t.richUi.tutorTierAll, count: characters.length },
+    { id: "hd720", label: t.richUi.tutorTierHd720, count: tierBuckets.hd720.length },
+    { id: "rig25d", label: t.richUi.tutorTierRig25d, count: tierBuckets.rig25d.length },
+    { id: "sd576", label: t.richUi.tutorTierSd576, count: tierBuckets.sd576.length },
+    { id: "puppet", label: t.richUi.tutorTierPuppet, count: tierBuckets.puppet.length },
+  ];
+  const filterTabs = allTabs.filter((tab) => tab.id === "all" || tab.count > 0);
 
   function handleDragOver(event: DragEvent<HTMLButtonElement>) {
     event.preventDefault();
@@ -717,29 +805,59 @@ export function TutorRoster({
   }
 
   return (
-    <section aria-label={copy.rosterLabel} className="cs-enter-2 grid min-w-0 gap-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-ui font-semibold text-fg-primary">{t.richUi.tutorRosterTitle}</span>
-          <Badge tone="neutral">
+    <section aria-label={copy.rosterLabel} className="cs-enter-2 grid min-w-0 gap-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h2 className="text-title font-semibold text-fg-primary">{t.richUi.tutorRosterTitle}</h2>
+          <span className="text-caption tabular-nums text-fg-tertiary">
             {t.richUi.tutorRosterMeta.replace("{count}", String(characters.length))}
-          </Badge>
+          </span>
         </div>
+
+        {filterTabs.length > 1 ? (
+          <div
+            role="tablist"
+            aria-label={t.richUi.tutorTierFilter}
+            data-testid="tutor-tier-filter"
+            className="inline-flex flex-wrap items-center rounded-md border border-line-subtle bg-surface-sunken p-0.5"
+          >
+            {filterTabs.map((tab) => {
+              const active = tierFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`tutor-tier-tab-${tab.id}`}
+                  onClick={() => setTierFilter(tab.id)}
+                  className={clsx(
+                    "min-h-9 rounded-sm px-2.5 text-caption font-medium tabular-nums transition-colors duration-fast sm:min-h-8",
+                    active
+                      ? "bg-surface-card text-accent-strong shadow-1"
+                      : "text-fg-secondary hover:text-fg-primary",
+                  )}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
-        {characters.map((entry, index) => (
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        {visibleCharacters.map((entry) => (
           <TutorTileCard
             key={entry.id}
             entry={entry}
-            index={index}
             selected={entry.id === selectedId}
             isCurrent={entry.id === currentId}
             onSelect={() => onSelect(entry)}
           />
         ))}
 
-        {showImportTile ? (
+        {showImportTile && tierFilter === "all" ? (
           <button
             type="button"
             data-testid="import-tutor-tile"
@@ -748,7 +866,7 @@ export function TutorRoster({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            className="group grid min-w-0 content-start gap-2.5 text-left"
+            className="group grid min-w-0 content-start gap-2 text-left"
           >
             <div
               className={clsx(

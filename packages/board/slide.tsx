@@ -52,9 +52,11 @@ export function SlideBlock({
   }
 
   const imageSrc =
-    spec.has_image && spec.material_id && spec.page_no
-      ? `/api/v2/materials/${encodeURIComponent(spec.material_id)}/pages/${spec.page_no}/image`
-      : null;
+    spec.image_url
+      ? spec.image_url
+      : spec.has_image && spec.material_id && spec.page_no
+        ? `/api/v2/materials/${encodeURIComponent(spec.material_id)}/pages/${spec.page_no}/image`
+        : null;
 
   const activeBullet = block.pointLine ?? spec.active_bullet;
   const progressPct = Math.min(100, Math.max(4, Math.round((spec.slide_no / Math.max(1, spec.total_slides)) * 100)));

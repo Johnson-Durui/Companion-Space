@@ -124,7 +124,7 @@ _INSTRUCTIONS = {
     "MINIGAME": (
         "Invite the learner into the verified interactive mini-game already placed on the board in one or two "
         "upbeat spoken clauses in character. Point to active_minigame.block_id and mention its goal warmly "
-        "without reading every option or revealing any pairing, order, bucket, or answer."
+        "without reading every option or revealing any pairing, order, bucket, action sequence, or answer."
     ),
     "EXAMPLE": "Walk through the supplied verified example step by step without adding another example.",
     "REEXPLAIN": "Switch cleanly to the selected new approach and break the keypoint into smaller, clearer steps.",
@@ -569,6 +569,15 @@ class Realizer:
                 instruction_parts.append(
                     "Ground any graph discussion or follow-up question in the learner's actual current parameter "
                     "values from student_plot_state, highlighting any adjusted_params explicitly."
+                )
+            active_mg = context.get("active_minigame")
+            if isinstance(active_mg, Mapping) and (
+                active_mg.get("violated_rules") or active_mg.get("last_cause") or active_mg.get("archetype")
+            ):
+                instruction_parts.append(
+                    "Use active_minigame live telemetry (archetype, violated_rules, last_cause, observe_text, "
+                    "and coaching_nudge) to coach the learner's exact observed misconception in the simulation "
+                    "world with Socratic guidance without revealing the winning action sequence."
                 )
             recent_action = learner_payload.get("recent_avatar_action") or context.get("recent_avatar_action")
             if isinstance(recent_action, str) and recent_action in _AVATAR_BRIDGE:

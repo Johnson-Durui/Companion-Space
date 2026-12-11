@@ -24,7 +24,7 @@ from app.supervision.focus import (
 from app.supervision.reports import get_parent_settings
 from app.teaching.director import VALID_MINIGAME_MECHANICS, VALID_STYLES
 from app.teaching.lsp_parser import CANONICAL_CUE_GESTURES, LspEvent, normalize_cue_data, normalize_emotion
-from app.teaching.minigames import MinigameEngine, MinigameSubmitRequest
+from app.teaching.minigames import MinigameEngine, MinigameSubmitRequest, MinigameTelemetryRequest
 from app.teaching.realizer import Realizer
 from app.teaching.runtime import LessonRuntime, PreparedBeat
 from app.teaching.timers import FocusTimerTracker, lesson_time_limit_ms, silence_delay_ms
@@ -1019,25 +1019,59 @@ class LiveLesson:
                         if self.next_event == "silence" and self.deadline is not None:
                             await self._waiting_for_student()
                         continue
+                    if kind == "student.minigame_telemetry":
+                        game_id = data.get("game_id")
+                        if not isinstance(game_id, str) or not (0 < len(game_id) <= 128):
+                            await self._send("error", {"code": "invalid_minigame_telemetry", "recoverable": True})
+                            continue
+                        try:
+                            tel_payload = {k: v for k, v in data.items() if k != "game_id"}
+                            tel_req = MinigameTelemetryRequest.model_validate(tel_payload)
+                            mg_engine = MinigameEngine(self.repository, self.container.gateway)
+                            tel_resp = await asyncio.to_thread(
+                                mg_engine.record_telemetry,
+                                game_id,
+                                tel_req,
+                                expected_space_id=self.space_id,
+                                expected_lesson_id=self.id,
+                            )
+                        except CodedValueError as exc:
+                            await self._send("error", {"code": exc.code, "recoverable": True})
+                            continue
+                        except ValueError:
+                            await self._send("error", {"code": "invalid_minigame_telemetry", "recoverable": True})
+                            continue
+                        await self._send(
+                            "minigame.telemetry",
+                            {"game_id": game_id, **tel_resp.model_dump(mode="json")},
+                        )
+                        continue
                     if kind == "student.minigame_submit":
                         game_id = data.get("game_id")
                         submission = data.get("submission")
+                        payload_obj = data.get("payload")
                         round_index = data.get("round_index")
+                        has_sub = isinstance(submission, dict)
+                        has_pay = isinstance(payload_obj, dict)
                         if (
                             not isinstance(game_id, str)
                             or not (0 < len(game_id) <= 128)
-                            or not isinstance(submission, dict)
+                            or (not has_sub and not has_pay)
                             or (round_index is not None and type(round_index) is not int)
                         ):
                             await self._send("error", {"code": "invalid_minigame_submission", "recoverable": True})
                             continue
                         try:
                             req = MinigameSubmitRequest(
-                                submission=submission,
+                                submission=submission if has_sub else {},
+                                payload=payload_obj if has_pay else None,
                                 round_index=round_index,
                                 hint_request=data.get("hint_request") is True,
                                 dont_know=data.get("dont_know") is True,
+                                gave_up=data.get("gave_up") is True,
                                 finalize=data.get("finalize") is True,
+                                duration_ms=data.get("duration_ms") if type(data.get("duration_ms")) is int else None,
+                                hints_used=data.get("hints_used") if type(data.get("hints_used")) is int else None,
                             )
                             mg_engine = MinigameEngine(self.repository, self.container.gateway)
                             result = await asyncio.to_thread(

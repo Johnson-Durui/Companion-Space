@@ -14,8 +14,11 @@ from app.teaching.minigames import (
     MinigameEngine,
     MinigameGradeResult,
     MinigameLaunchRequest,
+    MinigameRemixRequest,
     MinigameSessionView,
     MinigameSubmitRequest,
+    MinigameTelemetryRequest,
+    MinigameTelemetryResponse,
     list_lesson_minigame_views,
 )
 
@@ -76,6 +79,11 @@ async def launch_course_minigame(
         lesson_id=payload.lesson_id,
         deck_id=payload.deck_id,
         slide_no=payload.slide_no,
+        slide_index=payload.slide_index,
+        inspiration=payload.inspiration,
+        archetype=payload.archetype,
+        style_pack=payload.style_pack,
+        difficulty_tier=payload.difficulty_tier,
     )
     if payload.lesson_id and payload.emit_to_board:
         seq = await asyncio.to_thread(
@@ -112,7 +120,15 @@ async def launch_lesson_minigame(
         )
     state = lesson.get("state") or {}
     deck_id = payload.deck_id or (state.get("deck_id") if isinstance(state.get("deck_id"), str) else None)
-    slide_no = payload.slide_no or (state.get("slide_no") if isinstance(state.get("slide_no"), int) else None)
+    slide_no = (
+        payload.slide_no
+        if payload.slide_no is not None
+        else (
+            payload.slide_index + 1
+            if payload.slide_index is not None
+            else (state.get("slide_no") if isinstance(state.get("slide_no"), int) else None)
+        )
+    )
 
     engine = MinigameEngine(container.repository, container.gateway)
     view = await engine.launch(
@@ -122,6 +138,10 @@ async def launch_lesson_minigame(
         lesson_id=lesson_id,
         deck_id=deck_id,
         slide_no=slide_no,
+        inspiration=payload.inspiration,
+        archetype=payload.archetype,
+        style_pack=payload.style_pack,
+        difficulty_tier=payload.difficulty_tier,
     )
     if payload.emit_to_board:
         seq = await asyncio.to_thread(
@@ -163,3 +183,32 @@ async def submit_minigame(
 ) -> MinigameGradeResult:
     engine = MinigameEngine(container.repository, container.gateway)
     return await asyncio.to_thread(engine.submit, game_id, payload)
+
+
+@router.post("/minigames/{game_id}/remix")
+async def remix_minigame(
+    game_id: str,
+    payload: MinigameRemixRequest,
+    container: Container,
+    _: Owner,
+) -> MinigameSessionView:
+    engine = MinigameEngine(container.repository, container.gateway)
+    view = await engine.remix(game_id, payload)
+    if view.lesson_id and payload.emit_to_board:
+        seq = await asyncio.to_thread(
+            _append_minigame_board_block, container, view.course_id, view.lesson_id, view,
+        )
+        if seq is not None:
+            view = view.model_copy(update={"board_event_seq": seq})
+    return view
+
+
+@router.post("/minigames/{game_id}/telemetry")
+async def record_minigame_telemetry(
+    game_id: str,
+    payload: MinigameTelemetryRequest,
+    container: Container,
+    _: Owner,
+) -> MinigameTelemetryResponse:
+    engine = MinigameEngine(container.repository, container.gateway)
+    return await asyncio.to_thread(engine.record_telemetry, game_id, payload)

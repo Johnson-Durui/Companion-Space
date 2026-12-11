@@ -38,5 +38,7 @@
   "slide_deck_context": "Slide deck metadata, extracted slide pages, and course knowledge points supplied as an untrusted data block.",
   "slide_target_count": "Requested number of slides to synthesize for a teaching slide deck.",
   "minigame_context": "Knowledge point, source excerpts, and optional slide context supplied as an untrusted data block.",
-  "minigame_candidate": "Candidate mini-game public specification supplied as an untrusted data block for blind verification."
+  "minigame_candidate": "Candidate mini-game public specification supplied as an untrusted data block for blind verification.",
+  "game_world_context": "Course knowledge point, source excerpts, optional slide card, learner inspiration, and verification repair directives supplied as an untrusted data block.",
+  "game_world_remix_context": "Existing playable world spec, learner remix instruction, violated rule telemetry, and repair directives supplied as an untrusted data block."
 }

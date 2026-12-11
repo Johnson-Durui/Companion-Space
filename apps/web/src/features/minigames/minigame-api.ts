@@ -1,11 +1,50 @@
 import type {
+  MinigameCoachingNudge,
   MinigameGradeOutcome,
   MinigameMechanic,
   MinigamePublicSpec,
+  MinigameRemixRequestPayload,
+  MinigameTelemetryPayload,
+  StylePackId,
+  WorldArchetype,
 } from "@companion-space/board";
 import { ApiError, errorCodeOf, publicMessage } from "../../app/api";
 
+export type {
+  MinigameCoachingNudge,
+  MinigameMechanic,
+  MinigamePublicSpec,
+  MinigameRemixRequestPayload,
+  MinigameTelemetryPayload,
+  StylePackId,
+  WorldArchetype,
+};
+
 export type MinigameRequestMechanic = "auto" | MinigameMechanic;
+export type WorldArchetypeOption = "auto" | WorldArchetype;
+export type StylePackOption = "auto" | StylePackId;
+
+export interface MinigameLaunchBasePayload {
+  kp_id?: string | null;
+  mechanic?: MinigameRequestMechanic;
+  deck_id?: string | null;
+  slide_no?: number | null;
+  slide_index?: number | null;
+  emit_to_board?: boolean;
+  inspiration?: string | null;
+  archetype?: WorldArchetype | null;
+  style_pack?: StylePackId | null;
+  difficulty_tier?: number | null;
+}
+
+export interface CourseMinigameLaunchPayload extends MinigameLaunchBasePayload {
+  lesson_id?: string | null;
+}
+
+export interface MinigameTelemetryResponse {
+  ok: boolean;
+  coaching_nudge?: MinigameCoachingNudge | null;
+}
 
 export interface MinigameSessionView {
   id: string;
@@ -98,14 +137,7 @@ async function requestMinigameJson<T>(url: string, init?: RequestInit): Promise<
 
 export function launchCourseMinigame(
   courseId: string,
-  payload: {
-    kp_id?: string | null;
-    mechanic?: MinigameRequestMechanic;
-    deck_id?: string | null;
-    slide_no?: number | null;
-    lesson_id?: string | null;
-    emit_to_board?: boolean;
-  },
+  payload: CourseMinigameLaunchPayload,
 ): Promise<MinigameSessionView> {
   return requestMinigameJson<MinigameSessionView>(
     `/api/v2/courses/${encodeURIComponent(courseId)}/minigames/launch`,
@@ -118,13 +150,7 @@ export function launchCourseMinigame(
 
 export function launchLessonMinigame(
   lessonId: string,
-  payload: {
-    mechanic?: MinigameRequestMechanic;
-    kp_id?: string | null;
-    deck_id?: string | null;
-    slide_no?: number | null;
-    emit_to_board?: boolean;
-  } = {},
+  payload: MinigameLaunchBasePayload = {},
 ): Promise<MinigameSessionView> {
   return requestMinigameJson<MinigameSessionView>(
     `/api/v2/lessons/${encodeURIComponent(lessonId)}/minigames/launch`,
@@ -159,6 +185,32 @@ export function submitMinigame(
 ): Promise<MinigameGradeResult> {
   return requestMinigameJson<MinigameGradeResult>(
     `/api/v2/minigames/${encodeURIComponent(gameId)}/submit`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function remixMinigame(
+  gameId: string,
+  payload: MinigameRemixRequestPayload,
+): Promise<MinigameSessionView> {
+  return requestMinigameJson<MinigameSessionView>(
+    `/api/v2/minigames/${encodeURIComponent(gameId)}/remix`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function sendMinigameTelemetry(
+  gameId: string,
+  payload: MinigameTelemetryPayload,
+): Promise<MinigameTelemetryResponse> {
+  return requestMinigameJson<MinigameTelemetryResponse>(
+    `/api/v2/minigames/${encodeURIComponent(gameId)}/telemetry`,
     {
       method: "POST",
       body: JSON.stringify(payload),

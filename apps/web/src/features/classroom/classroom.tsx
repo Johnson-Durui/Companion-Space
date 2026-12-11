@@ -54,6 +54,7 @@ import {
   Layers,
   MessageSquareText,
   Monitor,
+  Orbit,
   Pause,
   PictureInPicture2,
   Play,
@@ -94,7 +95,14 @@ import {
   type FocusWirePayload,
 } from "../focus";
 import { learnerKeys } from "../learner/api";
-import { MinigameLauncher, submitMinigame } from "../minigames";
+import {
+  MinigameLauncher,
+  remixMinigame,
+  submitMinigame,
+  type MinigameGradeResult,
+  type MinigameLauncherHandle,
+  type MinigameSessionView,
+} from "../minigames";
 import { addNoteBlock, notesKeys } from "../notes/api";
 import {
   fetchScenePacks,
@@ -254,6 +262,14 @@ function formatClock(totalMs: number): string {
   return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
 }
 
+function buildSlideInspiration(slide: SlidePageView | null): string | null {
+  if (!slide) return null;
+  const takeaway = slide.slide_block_spec.takeaways?.[0]?.trim();
+  const bullet = slide.slide_block_spec.bullets?.[0]?.text?.trim();
+  const detail = takeaway || bullet;
+  return detail ? `${slide.title}: ${detail}`.slice(0, 220) : slide.title.slice(0, 220);
+}
+
 function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -265,6 +281,8 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const boardHostRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const spokenScrollRef = useRef<HTMLDivElement>(null);
+  const minigameLauncherRef = useRef<MinigameLauncherHandle>(null);
+  const roomCourseIdRef = useRef<string>("");
   const reducedMotion = useReducedMotion();
   const { isMobile, isCompactTablet, isWideDesktop, width: viewportWidth, height: viewportHeight } = useViewportBuckets();
   const isSecureMicContext =
@@ -338,6 +356,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const [minigameOpen, setMinigameOpen] = useState(false);
   const [minigameSlideNo, setMinigameSlideNo] = useState<number | null>(null);
   const [autoMinigameAckId, setAutoMinigameAckId] = useState<string | null>(null);
+  const [expandedTrayKey, setExpandedTrayKey] = useState<string | null>(null);
 
   const effectiveViewMode: StageViewMode = isCompactTablet
     ? (storedViewMode ?? "board-first")
@@ -473,6 +492,40 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     return () => window.clearTimeout(timer);
   }, [burstSeq]);
 
+  const onMinigameResult = useCallback(
+    (result: MinigameGradeResult, gen: number) => {
+      triggerFastOneShot(result.avatar_oneshot, gen);
+      if (result.verdict === "correct") {
+        consecutiveCorrectRef.current += 1;
+        lastVerdictWasWrongRef.current = false;
+        setBurstCount(Math.max(1, result.streak));
+        setBurstSeq((prev) => prev + 1);
+        setBurstVisible(true);
+        if (result.status === "completed" && result.combo_max >= 3) {
+          soundCuesRef.current?.play("fanfare");
+        } else if (result.streak >= 2) {
+          soundCuesRef.current?.play("combo");
+        } else {
+          soundCuesRef.current?.play("correct");
+        }
+      } else if (
+        result.verdict === "partial" ||
+        result.verdict === "incorrect" ||
+        result.verdict === "dont_know"
+      ) {
+        consecutiveCorrectRef.current = 0;
+        lastVerdictWasWrongRef.current = true;
+        soundCuesRef.current?.play("retry");
+      }
+      if (result.status === "completed" && roomCourseIdRef.current) {
+        const courseId = roomCourseIdRef.current;
+        void queries.invalidateQueries({ queryKey: learnerKeys.plan(courseId) });
+        void queries.invalidateQueries({ queryKey: ["courses", courseId, "progress"] });
+      }
+    },
+    [queries, triggerFastOneShot],
+  );
+
   const live = useClassroom(
     id,
     onSpeechLevel,
@@ -481,6 +534,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     undefined,
     onAudioTelemetry,
     onWordTimings,
+    onMinigameResult,
   );
   const roomWithDeck = live.room as LessonViewWithDeck | undefined;
   const serverDeckId = live.classroom.deckId ?? roomWithDeck?.deck_id ?? null;
@@ -504,7 +558,8 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     mutedRef.current = muted;
     activePointSeqRef.current = currentPointSeq;
     liveVolumeSetterRef.current = live.setVolume;
-  }, [currentPointSeq, effectiveSelectedLine, live.setVolume, muted, volume]);
+    roomCourseIdRef.current = roomCourseId;
+  }, [currentPointSeq, effectiveSelectedLine, live.setVolume, muted, roomCourseId, volume]);
   const liveEnded = Boolean(
     live.recap || live.room?.status === "done" || live.room?.status === "abandoned",
   );
@@ -860,6 +915,12 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     () => [...live.classroom.board].reverse().find((b) => b.type === "minigame") ?? null,
     [live.classroom.board],
   );
+  const latestPlayableWorldBlock = useMemo(() => {
+    if (!latestMinigameBlock) return null;
+    return /"mechanic"\s*:\s*"playable_world"/.test(latestMinigameBlock.content)
+      ? latestMinigameBlock
+      : null;
+  }, [latestMinigameBlock]);
   const hasUnreadBoardMinigame = Boolean(
     latestMinigameBlock && latestMinigameBlock.id !== autoMinigameAckId,
   );
@@ -1600,6 +1661,21 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       ask.kind !== "minigame" &&
       (phase === "awaiting" || phase === "judging" || phase === "feedback" || phase === "listening"),
   );
+  const activeWorldTrayKey = latestPlayableWorldBlock
+    ? `${latestPlayableWorldBlock.id}:${classroom.askSeq ?? 0}`
+    : null;
+  const worldBlockCoversAsk = Boolean(
+    latestPlayableWorldBlock &&
+      (latestPlayableWorldBlock.updatedSeq === undefined ||
+        latestPlayableWorldBlock.updatedSeq >= (classroom.askSeq ?? 0)),
+  );
+  const trayCollapsedForWorld = Boolean(
+    showTray &&
+      worldBlockCoversAsk &&
+      activeWorldTrayKey &&
+      expandedTrayKey !== activeWorldTrayKey,
+  );
+  const effectiveTrayOpen = showTray && !trayCollapsedForWorld;
   const textMode = !live.lastAudio;
   const canInterrupt = live.speaking || live.audioSpeaking || live.speakingHold || live.audioBuffering;
 
@@ -1636,6 +1712,16 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     };
   })();
 
+  const activeSlideForMinigame: SlidePageView | null = (() => {
+    if (!deckQuery.data) return null;
+    const targetNo = minigameSlideNo ?? browsedSlideNo ?? teacherSlideNo;
+    return (
+      deckQuery.data.slides.find((s) => s.slide_no === targetNo) ??
+      deckQuery.data.slides[0] ??
+      null
+    );
+  })();
+
   const openMinigameModal = (targetSlideNo?: number | null) => {
     markLearnerActivity();
     setMinigameSlideNo(
@@ -1646,6 +1732,40 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           : null,
     );
     setMinigameOpen(true);
+  };
+
+  const openPlayableWorldModal = () => {
+    markLearnerActivity();
+    const targetSlideNo = activeDeckId ? (browsedSlideNo ?? teacherSlideNo) : null;
+    setMinigameSlideNo(targetSlideNo);
+    const slideObj =
+      targetSlideNo !== null && deckQuery.data
+        ? (deckQuery.data.slides.find((s) => s.slide_no === targetSlideNo) ?? null)
+        : null;
+    const inspiration = buildSlideInspiration(slideObj) ?? outlineProgress?.text ?? null;
+    minigameLauncherRef.current?.openStudio({
+      slideNo: targetSlideNo,
+      inspiration,
+    });
+  };
+
+  const launchSlidePlayableWorld = (slide: SlidePageView) => {
+    markLearnerActivity();
+    setMinigameSlideNo(slide.slide_no);
+    void minigameLauncherRef.current?.launchPlayableWorld({
+      slideNo: slide.slide_no,
+      inspiration: buildSlideInspiration(slide),
+      emitToBoard: true,
+    });
+  };
+
+  const syncLaunchedMinigameToBoard = (view: MinigameSessionView, showSyncedToast = false) => {
+    if (view.board_event_seq) {
+      live.syncBoardFromMinigame(view);
+      if (showSyncedToast) {
+        toast.info(copy.minigameBoardSynced, { dedupeKey: "minigame-board-sync" });
+      }
+    }
   };
 
   const topbar = (
@@ -1733,33 +1853,59 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           </button>
         ) : null}
 
-        {/* Topbar slide deck switcher (available on mobile and desktop) */}
-        <button
-          type="button"
-          data-testid="topbar-deck-toggle"
+        {/* Unified Classroom Activity Cluster: Slides | Playable World | Mini-Games */}
+        <div
+          role="group"
           aria-label={copy.slideModeBtn}
-          aria-pressed={Boolean(activeDeckId) || undefined}
-          title={copy.slideModeBtn}
-          onClick={() => setDeckDrawerOpen(true)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line-subtle bg-surface-card px-2.5 text-caption font-medium text-fg-secondary hover:text-fg-primary sm:min-h-9"
+          className="inline-flex items-center rounded-md border border-line-subtle bg-surface-card p-0.5"
         >
-          <Layers size={15} aria-hidden="true" />
-          <span className="hidden sm:inline">{copy.slideModeBtn}</span>
-        </button>
+          <button
+            type="button"
+            data-testid="topbar-deck-toggle"
+            aria-label={copy.slideModeBtn}
+            aria-pressed={Boolean(activeDeckId) || undefined}
+            title={copy.slideModeBtn}
+            onClick={() => setDeckDrawerOpen(true)}
+            className={
+              activeDeckId
+                ? "inline-flex min-h-10 items-center gap-1.5 rounded-sm bg-accent-soft px-2.5 text-caption font-semibold text-accent-strong transition-colors duration-fast sm:min-h-8"
+                : "inline-flex min-h-10 items-center gap-1.5 rounded-sm px-2.5 text-caption font-medium text-fg-secondary transition-colors duration-fast hover:bg-surface-sunken hover:text-fg-primary sm:min-h-8"
+            }
+          >
+            <Layers size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">{copy.slideModeBtn}</span>
+          </button>
 
-        {/* Topbar interactive mini-game launcher (available on mobile and desktop) */}
-        <button
-          type="button"
-          disabled={!ready}
-          data-testid="topbar-minigame-toggle"
-          aria-label={copy.minigameBtn}
-          title={copy.minigameBtn}
-          onClick={() => openMinigameModal()}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-accent/40 bg-accent-soft px-2.5 text-caption font-semibold text-accent-strong hover:border-accent disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-9"
-        >
-          <Zap size={15} aria-hidden="true" />
-          <span className="hidden sm:inline">{copy.minigameBtn}</span>
-        </button>
+          <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-line-subtle" />
+
+          <button
+            type="button"
+            disabled={!ready}
+            data-testid="topbar-playable-world-toggle"
+            aria-label={copy.playableWorldBtn}
+            title={copy.playableWorldTitle}
+            onClick={() => openPlayableWorldModal()}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-sm px-2.5 text-caption font-semibold text-accent-strong transition-colors duration-fast hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-8"
+          >
+            <Orbit size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">{copy.playableWorldBtn}</span>
+          </button>
+
+          <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-line-subtle" />
+
+          <button
+            type="button"
+            disabled={!ready}
+            data-testid="topbar-minigame-toggle"
+            aria-label={copy.minigameBtn}
+            title={copy.minigameBtn}
+            onClick={() => openMinigameModal()}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-sm px-2.5 text-caption font-medium text-fg-secondary transition-colors duration-fast hover:bg-surface-sunken hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-8"
+          >
+            <Zap size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">{copy.minigameBtn}</span>
+          </button>
+        </div>
 
         {/* Desktop view switcher (split <-> board-first floating PiP) */}
         <button
@@ -2149,7 +2295,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const effectiveDeckSurfaceMode: ClassroomDeckSurfaceMode =
     deckSurfaceMode === "deck" && hasUnreadBoardMinigame ? "split" : deckSurfaceMode;
   const isMobileBoardPip = isMobile && effectiveMobileView === "board" && canMobileBoard;
-  const resolvedPipCorner: MobilePipCorner = pipCorner ?? (showTray ? "top-right" : "bottom-right");
+  const resolvedPipCorner: MobilePipCorner = pipCorner ?? "top-right";
   const activePipPos =
     pipDragPos ?? cornerToPipPosition(resolvedPipCorner, viewportWidth, viewportHeight);
 
@@ -2541,10 +2687,10 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         activePoint={classroom.activePoint}
         selectedLine={effectiveSelectedLine}
         latestMarkSeq={classroom.latestMarkSeq}
-        trayOpen={showTray}
+        trayOpen={effectiveTrayOpen}
         ready={ready}
         reducedMotion={reducedMotion}
-        trayKey={`${showTray ? "open" : "closed"}:${classroom.askSeq ?? 0}:${activeVerdict ?? ""}`}
+        trayKey={`${effectiveTrayOpen ? "open" : "closed"}:${classroom.askSeq ?? 0}:${activeVerdict ?? ""}`}
         topBanner={mobilePreviewBanner}
         deckStage={
           deckQuery.data ? (
@@ -2572,6 +2718,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
               }}
               onOpenDeckDrawer={() => setDeckDrawerOpen(true)}
               onLaunchSlideMinigame={(slideNo) => openMinigameModal(slideNo)}
+              onLaunchSlidePlayableWorld={(slide) => launchSlidePlayableWorld(slide)}
             />
           ) : undefined
         }
@@ -2601,40 +2748,67 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           const parsed = parseMinigameSpec(block.content);
           const gameId = parsed?.game_id;
           if (!gameId) return;
-          const res = await submitMinigame(gameId, {
-            submission: payload.submission,
-            round_index: payload.round_index,
-            hint_request: payload.hint_request,
-            dont_know: payload.dont_know,
-            finalize: payload.finalize,
-          });
-          triggerFastOneShot(res.avatar_oneshot, currentGen);
-          if (res.verdict === "correct") {
-            consecutiveCorrectRef.current += 1;
-            lastVerdictWasWrongRef.current = false;
-            setBurstCount(Math.max(1, res.streak));
-            setBurstSeq((prev) => prev + 1);
-            setBurstVisible(true);
-            if (res.status === "completed" && res.combo_max >= 3) {
-              soundCuesRef.current?.play("fanfare");
-            } else if (res.streak >= 2) {
-              soundCuesRef.current?.play("combo");
-            } else {
-              soundCuesRef.current?.play("correct");
+          try {
+            const res = await submitMinigame(gameId, {
+              submission: payload.submission,
+              round_index: payload.round_index,
+              hint_request: payload.hint_request,
+              dont_know: payload.dont_know,
+              finalize: payload.finalize,
+            });
+            triggerFastOneShot(res.avatar_oneshot, currentGen);
+            if (res.verdict === "correct") {
+              consecutiveCorrectRef.current += 1;
+              lastVerdictWasWrongRef.current = false;
+              setBurstCount(Math.max(1, res.streak));
+              setBurstSeq((prev) => prev + 1);
+              setBurstVisible(true);
+              if (res.status === "completed" && res.combo_max >= 3) {
+                soundCuesRef.current?.play("fanfare");
+              } else if (res.streak >= 2) {
+                soundCuesRef.current?.play("combo");
+              } else {
+                soundCuesRef.current?.play("correct");
+              }
+            } else if (res.verdict === "partial" || res.verdict === "incorrect" || res.verdict === "dont_know") {
+              consecutiveCorrectRef.current = 0;
+              lastVerdictWasWrongRef.current = true;
+              soundCuesRef.current?.play("retry");
             }
-          } else if (res.verdict === "partial" || res.verdict === "incorrect" || res.verdict === "dont_know") {
-            consecutiveCorrectRef.current = 0;
-            lastVerdictWasWrongRef.current = true;
-            soundCuesRef.current?.play("retry");
-          }
-          if (res.status === "completed") {
-            void queries.invalidateQueries({ queryKey: learnerKeys.plan(room.course_id) });
-            void queries.invalidateQueries({ queryKey: ["courses", room.course_id, "progress"] });
-            if (classroom.ask?.purpose === "minigame") {
-              live.send("student.reply", { purpose: "minigame", value: res.verdict });
+            if (res.status === "completed") {
+              void queries.invalidateQueries({ queryKey: learnerKeys.plan(room.course_id) });
+              void queries.invalidateQueries({ queryKey: ["courses", room.course_id, "progress"] });
+              if (classroom.ask?.purpose === "minigame") {
+                live.send("student.reply", { purpose: "minigame", value: res.verdict });
+              }
             }
+            return res;
+          } catch {
+            toast.error(t.common.error, { dedupeKey: "minigame-submit-error" });
+            return undefined;
           }
-          return res;
+        }}
+        onRemixMinigame={async (_block, gameId, req) => {
+          markLearnerActivity();
+          try {
+            const remixed = await remixMinigame(gameId, {
+              ...req,
+              emit_to_board: req.emit_to_board ?? true,
+            });
+            live.syncBoardFromMinigame(remixed);
+            soundCuesRef.current?.play("your_turn");
+            toast.success(copy.minigameRemixed);
+          } catch {
+            toast.error(copy.minigameRemixFailed);
+          }
+        }}
+        onMinigameTelemetry={async (_block, gameId, payload) => {
+          markLearnerActivity();
+          const nudge = await live.sendMinigameTelemetry(gameId, payload);
+          if (nudge) {
+            triggerFastOneShot("hint", currentGen);
+          }
+          return nudge;
         }}
         onSaveToNote={(block) => {
           void addNoteBlock(room.course_id, "quick", {
@@ -2654,7 +2828,29 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         }}
       />
 
-      {showTray && ask ? (
+      {showTray && ask && trayCollapsedForWorld && activeWorldTrayKey ? (
+        <div
+          data-testid="answer-tray-collapsed"
+          className="flex shrink-0 items-center justify-between gap-2 border-t border-line-subtle bg-surface-card px-4 py-2 text-caption"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <Badge tone="accent">{copy.question}</Badge>
+            <span className="truncate font-medium text-fg-secondary">{copy.trayCollapsedHint}</span>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            data-testid="expand-answer-tray-btn"
+            onClick={() => {
+              markLearnerActivity();
+              setExpandedTrayKey(activeWorldTrayKey);
+            }}
+          >
+            {copy.trayExpandBtn}
+          </Button>
+        </div>
+      ) : showTray && ask ? (
         <AnswerTray
           key={classroom.askSeq ?? ask.item_id ?? ask.purpose}
           ask={ask}
@@ -2767,6 +2963,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       hasDeck={Boolean(activeDeckId)}
       onOpenDeckDrawer={() => setDeckDrawerOpen(true)}
       onOpenMinigame={() => openMinigameModal()}
+      onOpenPlayableWorld={() => openPlayableWorldModal()}
     />
   );
 
@@ -2798,7 +2995,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         textMode={textMode}
         viewMode={effectiveViewMode}
         mobileView={effectiveMobileView}
-        trayOpen={showTray}
+        trayOpen={effectiveTrayOpen}
         transcript={dockedTranscriptNode}
         transcriptDocked={isWideDesktop && transcriptOpen}
         className={fromLobby ? "cs-stage-connecting" : undefined}
@@ -2846,6 +3043,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       />
 
       <MinigameLauncher
+        ref={minigameLauncherRef}
         hideTrigger
         open={minigameOpen}
         onOpenChange={setMinigameOpen}
@@ -2854,11 +3052,25 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         kpId={outlineProgress?.kpId ?? null}
         deckId={activeDeckId}
         slideNo={minigameSlideNo}
+        slideTitle={activeSlideForMinigame?.title ?? null}
+        initialInspiration={buildSlideInspiration(activeSlideForMinigame) ?? outlineProgress?.text ?? null}
         disabled={!ready}
         reducedMotion={reducedMotion}
         onActivity={markLearnerActivity}
         onAvatarOneShot={(kind) => triggerFastOneShot(kind, currentGen)}
         onSoundCue={(cue) => soundCuesRef.current?.play(cue)}
+        onSessionLaunched={(view) => syncLaunchedMinigameToBoard(view, true)}
+        onRemixed={(view) => {
+          syncLaunchedMinigameToBoard(view, false);
+          toast.success(copy.minigameRemixed);
+        }}
+        onTelemetry={async (gameId, payload) => {
+          const nudge = await live.sendMinigameTelemetry(gameId, payload);
+          if (nudge) {
+            triggerFastOneShot("hint", currentGen);
+          }
+          return nudge;
+        }}
         onComboBurst={(streak, verdict) => {
           if (verdict === "correct") {
             consecutiveCorrectRef.current += 1;

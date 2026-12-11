@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { PlayableWorldView } from "./game-world/PlayableWorldView";
+import type {
+  MinigameCoachingNudge,
+  MinigameRemixRequestPayload,
+  MinigameTelemetryPayload,
+} from "./game-world/types";
 import { LessonText } from "./math";
 import {
   parseMinigameSpec,
@@ -23,6 +29,11 @@ const DEFAULT_LABELS: Required<MinigameLabels> = {
   mechanicBucketSort: "分类归仓",
   mechanicSpotError: "火眼找错",
   mechanicSpeedBlitz: "快问快答",
+  mechanicPlayableWorld: "互动游戏世界",
+  remix: "改一改",
+  verificationBadge: "ga verify",
+  stylePack: "画面风格包",
+  finishSubmit: "提交闯关记录",
   submit: "提交核对",
   submitting: "判分中…",
   reset: "重排",
@@ -68,6 +79,8 @@ function mechanicTitle(mechanic: MinigameMechanic, labels: Required<MinigameLabe
       return labels.mechanicSpotError;
     case "speed_blitz":
       return labels.mechanicSpeedBlitz;
+    case "playable_world":
+      return labels.mechanicPlayableWorld;
   }
 }
 
@@ -85,6 +98,11 @@ export interface MinigameBlockProps {
   onSubmit?: (
     payload: MinigameClientSubmitPayload,
   ) => Promise<MinigameGradeOutcome | void> | MinigameGradeOutcome | void;
+  onRemixMinigame?: (gameId: string, req: MinigameRemixRequestPayload) => Promise<void> | void;
+  onMinigameTelemetry?: (
+    gameId: string,
+    payload: MinigameTelemetryPayload,
+  ) => Promise<MinigameCoachingNudge | null | void> | MinigameCoachingNudge | null | void;
 }
 
 export function MinigameBlock({
@@ -99,6 +117,8 @@ export function MinigameBlock({
   externalOutcome = null,
   onActivity,
   onSubmit,
+  onRemixMinigame,
+  onMinigameTelemetry,
 }: MinigameBlockProps) {
   const labels: Required<MinigameLabels> = useMemo(
     () => ({ ...DEFAULT_LABELS, ...providedLabels }),
@@ -215,6 +235,24 @@ export function MinigameBlock({
           </details>
         ) : null}
       </div>
+    );
+  }
+
+  if (parsedSpec.mechanic === "playable_world") {
+    return (
+      <PlayableWorldView
+        spec={parsedSpec}
+        labels={labels}
+        readOnly={readOnly}
+        reducedMotion={reducedMotion}
+        compact={compact}
+        outcome={outcome}
+        submitting={submitting}
+        onActivity={onActivity}
+        onSubmit={onSubmit ? dispatchSubmit : undefined}
+        onRemixMinigame={onRemixMinigame}
+        onMinigameTelemetry={onMinigameTelemetry}
+      />
     );
   }
 

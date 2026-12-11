@@ -12,7 +12,7 @@ Event = Mapping[str, Any]
 LessonPlan = Mapping[str, Any]
 VALID_STYLES = frozenset({"guided", "direct", "analogy", "exam", "rigorous"})
 VALID_MINIGAME_MECHANICS = frozenset({
-    "auto", "concept_match", "sequence_order", "bucket_sort", "spot_error", "speed_blitz",
+    "auto", "concept_match", "sequence_order", "bucket_sort", "spot_error", "speed_blitz", "playable_world",
 })
 
 

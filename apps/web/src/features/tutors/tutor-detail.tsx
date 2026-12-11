@@ -660,16 +660,22 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
       </Card>
 
       <Card padding="lg" className="grid gap-4" data-testid="tutor-audition-card">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-subtle pb-3">
           <h2 className="text-title font-semibold text-fg-primary">{charCopy.clipCoverage}</h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={clipCount > 0 ? "ok" : "neutral"}>
+          <p className="flex flex-wrap items-center gap-2 text-caption font-medium tabular-nums text-fg-secondary">
+            {character.video_avatar?.loop_pack?.canvas ? (
+              <span>
+                {character.video_avatar.loop_pack.canvas.width}×{character.video_avatar.loop_pack.canvas.height}
+              </span>
+            ) : null}
+            <span>
               {charCopy.clipSection} {clipCount} / {ACTIVE_CLIP_SLOTS.length}
-            </Badge>
-            <Badge tone={stillCount > 0 ? "ok" : "neutral"}>
+            </span>
+            <span aria-hidden="true" className="text-line-default">·</span>
+            <span>
               {charCopy.stillSection} {stillCount} / {STILL_SLOTS.length}
-            </Badge>
-          </div>
+            </span>
+          </p>
         </div>
 
         <div className="grid items-start gap-4 sm:gap-5 md:grid-cols-[220px_minmax(0,1fr)]">

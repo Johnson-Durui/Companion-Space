@@ -3,7 +3,10 @@ import clsx from "clsx";
 import {
   LessonText,
   type MinigameClientSubmitPayload,
+  type MinigameCoachingNudge,
   type MinigameGradeOutcome,
+  type MinigameRemixRequestPayload,
+  type MinigameTelemetryPayload,
 } from "@companion-space/board";
 import t from "../../locales/zh-CN.json";
 import {
@@ -83,6 +86,7 @@ export interface BoardPanelProps {
   latestMarkSeq?: number;
   trayOpen?: boolean;
   ready: boolean;
+  allowMinigameInteraction?: boolean;
   reducedMotion: boolean;
   trayKey: string;
   progressiveSteps?: boolean;
@@ -100,6 +104,16 @@ export interface BoardPanelProps {
     block: Block,
     payload: MinigameClientSubmitPayload,
   ) => Promise<MinigameGradeOutcome | void> | MinigameGradeOutcome | void;
+  onRemixMinigame?: (
+    block: Block,
+    gameId: string,
+    req: MinigameRemixRequestPayload,
+  ) => Promise<void> | void;
+  onMinigameTelemetry?: (
+    block: Block,
+    gameId: string,
+    payload: MinigameTelemetryPayload,
+  ) => Promise<MinigameCoachingNudge | null | void> | MinigameCoachingNudge | null | void;
 }
 
 function readObservedHeight(entry: ResizeObserverEntry | undefined, el: HTMLElement): number {
@@ -151,6 +165,7 @@ export function BoardPanel({
   latestMarkSeq,
   trayOpen = false,
   ready,
+  allowMinigameInteraction = false,
   reducedMotion,
   trayKey,
   progressiveSteps = true,
@@ -165,6 +180,8 @@ export function BoardPanel({
   onSaveToNote,
   onSavePlotParam,
   onSubmitMinigame,
+  onRemixMinigame,
+  onMinigameTelemetry,
 }: BoardPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -774,8 +791,14 @@ export function BoardPanel({
                     onSavePlotParam={ready && isLatestLogicalPage && onSavePlotParam
                       ? (name, value) => onSavePlotParam(item.sourceBlock.id, name, value)
                       : undefined}
-                    onSubmitMinigame={ready && isLatestLogicalPage && onSubmitMinigame
+                    onSubmitMinigame={(ready || allowMinigameInteraction) && isLatestLogicalPage && onSubmitMinigame
                       ? (payload) => onSubmitMinigame(item.sourceBlock, payload)
+                      : undefined}
+                    onRemixMinigame={ready && isLatestLogicalPage && onRemixMinigame
+                      ? (gameId, req) => onRemixMinigame(item.sourceBlock, gameId, req)
+                      : undefined}
+                    onMinigameTelemetry={(ready || allowMinigameInteraction) && isLatestLogicalPage && onMinigameTelemetry
+                      ? (gameId, payload) => onMinigameTelemetry(item.sourceBlock, gameId, payload)
                       : undefined}
                   />
                 </div>

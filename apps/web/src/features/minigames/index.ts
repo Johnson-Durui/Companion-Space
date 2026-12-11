@@ -3,10 +3,28 @@ export {
   fetchMinigame,
   launchCourseMinigame,
   launchLessonMinigame,
+  remixMinigame,
+  sendMinigameTelemetry,
   submitMinigame,
+  type CourseMinigameLaunchPayload,
+  type MinigameCoachingNudge,
   type MinigameGradeResult,
+  type MinigameLaunchBasePayload,
+  type MinigameMechanic,
+  type MinigamePublicSpec,
+  type MinigameRemixRequestPayload,
   type MinigameRequestMechanic,
   type MinigameSessionView,
+  type MinigameTelemetryPayload,
+  type MinigameTelemetryResponse,
+  type StylePackId,
+  type StylePackOption,
+  type WorldArchetype,
+  type WorldArchetypeOption,
 } from "./minigame-api";
 export { minigameCopy } from "./minigame-copy";
-export { MinigameLauncher, type MinigameLauncherProps } from "./minigame-launcher";
+export {
+  MinigameLauncher,
+  type MinigameLauncherHandle,
+  type MinigameLauncherProps,
+} from "./minigame-launcher";

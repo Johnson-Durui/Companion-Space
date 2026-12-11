@@ -230,6 +230,7 @@ describe("ClassroomState slide_step & SlideDeckStage synchronization", () => {
     let surfaceMode: ClassroomDeckSurfaceMode = "deck";
     const explained: number[] = [];
     const asked: number[] = [];
+    const worldLaunches: Array<{ slide_no: number; title: string }> = [];
 
     const renderStage = () =>
       act(() => {
@@ -252,6 +253,9 @@ describe("ClassroomState slide_step & SlideDeckStage synchronization", () => {
             onExplainSlide={(no) => explained.push(no)}
             onAskOnSlide={(s) => asked.push(s.slide_no)}
             onLocateBullet={() => undefined}
+            onLaunchSlidePlayableWorld={(s) =>
+              worldLaunches.push({ slide_no: s.slide_no, title: s.title })
+            }
           />,
         );
       });
@@ -277,11 +281,16 @@ describe("ClassroomState slide_step & SlideDeckStage synchronization", () => {
     expect(stageEl.getAttribute("data-active-slide")).toBe("2");
     expect(container.querySelector('[data-testid="sync-back-teacher-slide-btn"]')).not.toBeNull();
 
-    // Student clicks "Ask on slide" & "Explain this slide" on Slide 2
+    // Student clicks "Ask on slide", "Playable world on slide" & "Explain this slide" on Slide 2
     await act(async () => {
       container!.querySelector<HTMLButtonElement>('[data-testid="ask-on-slide-btn"]')!.click();
     });
     expect(asked).toEqual([2]);
+
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('[data-testid="slide-playable-world-btn"]')!.click();
+    });
+    expect(worldLaunches).toEqual([{ slide_no: 2, title: "全概率公式" }]);
 
     await act(async () => {
       container!.querySelector<HTMLButtonElement>('[data-testid="explain-this-slide-btn"]')!.click();

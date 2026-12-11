@@ -338,32 +338,33 @@ export function ConnectWizard({
                   "transition-[border-color,box-shadow,transform] duration-fast ease-out hover:border-accent hover:shadow-2 active:scale-[0.99]",
                 )}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <strong className="text-body font-semibold text-fg-primary">{preset.label}</strong>
-                  <div className="flex flex-wrap gap-1.5">
+                  <span className="flex flex-wrap items-center gap-2 text-caption">
                     {isLocalSubscriptionPreset(preset) ? (
-                      <Badge tone="ok">{copy.localSubBadge}</Badge>
+                      <span className="font-semibold text-ok-text">{copy.localSubBadge}</span>
                     ) : isFreePreset(preset) ? (
-                      <Badge tone="ok">{copy.freeBadge}</Badge>
+                      <span className="font-semibold text-ok-text">{copy.freeBadge}</span>
                     ) : null}
-                    {preset.cn_reachable ? <Badge tone="neutral">{copy.cnBadge}</Badge> : null}
-                  </div>
+                    {preset.cn_reachable ? (
+                      <span className="text-fg-tertiary">{copy.cnBadge}</span>
+                    ) : null}
+                  </span>
                 </div>
                 <p className="text-ui text-fg-secondary">{preset.free_tier_note}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {CAP_KEYS.map((cap) => {
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-line-subtle/70 pt-2 text-caption">
+                  {CAP_KEYS.map((cap, idx) => {
                     const supported = presetHasCap(preset, cap);
                     return (
-                      <span
-                        key={cap}
-                        className={clsx(
-                          "inline-flex items-center rounded-sm px-2 py-0.5 text-caption font-medium",
-                          supported
-                            ? "bg-accent-soft text-accent-strong"
-                            : "bg-surface-sunken text-fg-tertiary line-through",
-                        )}
-                      >
-                        {copy.caps[cap]}
+                      <span key={cap} className="inline-flex items-center gap-2">
+                        {idx > 0 ? <span aria-hidden="true" className="text-line-default">·</span> : null}
+                        <span
+                          className={clsx(
+                            supported ? "font-medium text-fg-primary" : "text-fg-disabled",
+                          )}
+                        >
+                          {copy.caps[cap]}
+                        </span>
                       </span>
                     );
                   })}

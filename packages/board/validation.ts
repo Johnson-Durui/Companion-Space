@@ -46,6 +46,7 @@ export type SlideBlockSpec = {
   misconceptions: string[];
   material_id?: string;
   page_no?: number;
+  image_url?: string;
   has_image?: boolean;
   active_bullet?: number;
   spotlight_bbox?: [number, number, number, number];
@@ -258,6 +259,12 @@ export function parseSlideSpec(source: string): SlideBlockSpec | null {
       typeof value.page_no === "number" && Number.isInteger(value.page_no) && value.page_no >= 1
         ? value.page_no
         : undefined;
+    const rawImageUrl =
+      typeof value.image_url === "string" &&
+      (value.image_url.startsWith("/api/") || value.image_url.startsWith("/static/")) &&
+      !value.image_url.includes("..")
+        ? value.image_url.slice(0, 260)
+        : undefined;
     const activeBullet =
       typeof value.active_bullet === "number" && Number.isInteger(value.active_bullet) && value.active_bullet >= 1
         ? value.active_bullet
@@ -278,7 +285,8 @@ export function parseSlideSpec(source: string): SlideBlockSpec | null {
       misconceptions: stringList(value.misconceptions, 3, 320),
       ...(materialId ? { material_id: materialId } : {}),
       ...(pageNo ? { page_no: pageNo } : {}),
-      has_image: Boolean(value.has_image && materialId && pageNo),
+      ...(rawImageUrl ? { image_url: rawImageUrl } : {}),
+      has_image: Boolean(rawImageUrl || (value.has_image && materialId && pageNo)),
       ...(activeBullet ? { active_bullet: activeBullet } : {}),
       ...(spotlightBbox ? { spotlight_bbox: spotlightBbox } : {}),
     };

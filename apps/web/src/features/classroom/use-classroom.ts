@@ -11,6 +11,13 @@ import { SpeechOutput, parseCsa1Frame, type BrowserVoice, type SpeechFormat } fr
 import { ApiError, bootstrapSession, classroomErrorMessage } from "../../app/api";
 import t from "../../locales/zh-CN.json";
 import { toast } from "../../ui";
+import {
+  sendMinigameTelemetry as sendMinigameTelemetryHttp,
+  type MinigameCoachingNudge,
+  type MinigameGradeResult,
+  type MinigameSessionView,
+  type MinigameTelemetryPayload,
+} from "../minigames";
 import { createSilentLipSyncFrame } from "../voice";
 import type { SelectedTargetWirePayload } from "./board-target";
 import { fetchLesson, fetchLessonEvents, openLessonSocket } from "./lesson-api";
@@ -40,16 +47,29 @@ export interface FocusNudgeNotice {
   message: string;
   seq: number;
 }
+export const PLAYABLE_WORLD_QUICK_ACTION = "minigame:playable_world" as const;
+
 export interface FocusStateWireInput {
   state: string;
   away_ms: number;
   source: string;
+}
+export interface MinigameCoachingNotice {
+  gameId: string;
+  nudge: MinigameCoachingNudge;
+  seq: number;
 }
 type Connection = {
   start: (audio: boolean) => Promise<void>;
   reconnect: (options?: { takeover?: boolean }) => Promise<void>;
   send: Command;
   sendFocusState: (payload: FocusStateWireInput) => boolean;
+  sendMinigameTelemetry: (
+    gameId: string,
+    payload: MinigameTelemetryPayload,
+  ) => Promise<MinigameCoachingNudge | null>;
+  syncBoardFromMinigame: (session: MinigameSessionView) => void;
+  triggerPlayableWorld: () => boolean;
   interrupt: (selectedTarget?: SelectedTargetWirePayload) => boolean;
   pause: (fromTabAway?: boolean) => void;
   upload: (frame: ArrayBuffer) => void;
@@ -108,6 +128,7 @@ export function useClassroom(
   onCue?: (cue: SemanticCueDirective, gen: number) => void,
   onAudioTelemetry?: (frame: AudioLipSyncFrame) => void,
   onWordTimings?: (timings: WordTiming[], startAtMs?: number) => void,
+  onMinigameResult?: (result: MinigameGradeResult, gen: number) => void,
 ) {
   const connection = useRef<Connection>(null);
   const onSpeechLevelRef = useRef(onSpeechLevel);
@@ -122,6 +143,8 @@ export function useClassroom(
   onAudioTelemetryRef.current = onAudioTelemetry;
   const onWordTimingsRef = useRef(onWordTimings);
   onWordTimingsRef.current = onWordTimings;
+  const onMinigameResultRef = useRef(onMinigameResult);
+  onMinigameResultRef.current = onMinigameResult;
 
   const [room, setRoom] = useState<Room>();
   const [classroom, setClassroom] = useState(initialClassroom);
@@ -154,6 +177,9 @@ export function useClassroom(
   const [ending, setEnding] = useState(false);
   const [hasFirstBeat, setHasFirstBeat] = useState(false);
   const [latestFocusNudge, setLatestFocusNudge] = useState<FocusNudgeNotice | null>(null);
+  const [latestMinigameResult, setLatestMinigameResult] = useState<MinigameGradeResult | null>(null);
+  const [minigameResults, setMinigameResults] = useState<Record<string, MinigameGradeResult>>({});
+  const [latestMinigameCoaching, setLatestMinigameCoaching] = useState<MinigameCoachingNotice | null>(null);
 
   const askSeqRef = useRef<number | undefined>(undefined);
   askSeqRef.current = classroom.askSeq;
@@ -225,6 +251,20 @@ export function useClassroom(
     const previews = new Map<string, Promise<void>>();
     const previewVisuals = new Map<number, string[]>();
     const waiting = new Map<string, () => void>();
+    const pendingTelemetry = new Map<
+      string,
+      Array<{ resolve: (nudge: MinigameCoachingNudge | null) => void; timer: number }>
+    >();
+
+    function clearPendingTelemetry() {
+      for (const queue of pendingTelemetry.values()) {
+        for (const entry of queue) {
+          window.clearTimeout(entry.timer);
+          entry.resolve(null);
+        }
+      }
+      pendingTelemetry.clear();
+    }
 
     function updateAudioSpeaking(speaking: boolean) {
       audioSpeakingNow = speaking;
@@ -824,8 +864,40 @@ export function useClassroom(
         return;
       }
       switch (event.type) {
-        case "minigame.result":
+        case "minigame.result": {
+          const raw = event.data as unknown as Partial<MinigameGradeResult>;
+          if (raw && typeof raw.game_id === "string" && typeof raw.verdict === "string") {
+            const result = raw as MinigameGradeResult;
+            setLatestMinigameResult(result);
+            setMinigameResults((prev) => ({ ...prev, [result.game_id]: result }));
+            onMinigameResultRef.current?.(result, event.gen);
+          }
           return;
+        }
+        case "minigame.telemetry": {
+          const gameId = typeof event.data.game_id === "string" ? event.data.game_id : "";
+          const rawNudge = event.data.coaching_nudge;
+          const nudge =
+            rawNudge &&
+            typeof rawNudge === "object" &&
+            !Array.isArray(rawNudge) &&
+            typeof (rawNudge as Record<string, unknown>).rule_id === "string"
+              ? (rawNudge as MinigameCoachingNudge)
+              : null;
+          if (gameId) {
+            if (nudge) {
+              setLatestMinigameCoaching({ gameId, nudge, seq: event.seq || Date.now() });
+            }
+            const queue = pendingTelemetry.get(gameId);
+            const entry = queue?.shift();
+            if (entry) {
+              window.clearTimeout(entry.timer);
+              if (queue && queue.length === 0) pendingTelemetry.delete(gameId);
+              entry.resolve(nudge);
+            }
+          }
+          return;
+        }
         case "judge.preview": {
           if (cancelled.has(event.gen)) return;
           const verdict = typeof event.data.verdict === "string" ? event.data.verdict : "";
@@ -1040,6 +1112,7 @@ export function useClassroom(
         next.onclose = (event) => {
           if (closed) return;
           setConnected(false);
+          clearPendingTelemetry();
           timeline?.dispose();
           stop();
           if (event.code === 4409) {
@@ -1090,7 +1163,12 @@ export function useClassroom(
         if (type === "lesson.control" && data?.action === "end") {
           setEnding(true);
         }
-        if (type !== "student.activity" && type !== "focus.state" && type !== "student.plot_parameter") {
+        if (
+          type !== "student.activity" &&
+          type !== "focus.state" &&
+          type !== "student.plot_parameter" &&
+          type !== "student.minigame_telemetry"
+        ) {
           firstSound = performance.now();
         }
         return send(type, data);
@@ -1103,6 +1181,119 @@ export function useClassroom(
           away_ms: awayMs,
           source: payload.source,
         });
+      },
+      async sendMinigameTelemetry(gameId, payload) {
+        if (socket?.readyState === WebSocket.OPEN) {
+          const sent = send("student.minigame_telemetry", {
+            game_id: gameId,
+            beat_index: payload.beat_index,
+            step: payload.step,
+            status: payload.status,
+            progress: payload.progress,
+            action_tags: payload.action_tags,
+            last_cause: payload.last_cause,
+            cause_rule_id: payload.cause_rule_id,
+            violated_rules: payload.violated_rules,
+            followed_rules: payload.followed_rules,
+            observe_text: payload.observe_text,
+          });
+          if (sent) {
+            return await new Promise<MinigameCoachingNudge | null>((resolve) => {
+              const queue = pendingTelemetry.get(gameId) ?? [];
+              const entry = {
+                resolve,
+                timer: window.setTimeout(() => {
+                  const list = pendingTelemetry.get(gameId);
+                  if (list) {
+                    const idx = list.indexOf(entry);
+                    if (idx >= 0) list.splice(idx, 1);
+                    if (list.length === 0) pendingTelemetry.delete(gameId);
+                  }
+                  resolve(null);
+                }, 2500),
+              };
+              queue.push(entry);
+              pendingTelemetry.set(gameId, queue);
+            });
+          }
+        }
+        try {
+          const res = await sendMinigameTelemetryHttp(gameId, payload);
+          const nudge = res.coaching_nudge ?? null;
+          if (nudge) {
+            setLatestMinigameCoaching({ gameId, nudge, seq: Date.now() });
+          }
+          return nudge;
+        } catch {
+          return null;
+        }
+      },
+      syncBoardFromMinigame(session) {
+        const blockId = `mg_${session.id.slice(-8)}`;
+        const eventData: Record<string, unknown> = {
+          op: "add",
+          id: blockId,
+          type: "minigame",
+          title: session.public_spec.title || session.kp_name,
+          content: JSON.stringify(session.public_spec),
+        };
+        const targetSeq =
+          typeof session.board_event_seq === "number" && session.board_event_seq > 0
+            ? session.board_event_seq
+            : null;
+        if (targetSeq !== null && targetSeq === seq + 1) {
+          const boardEvent: LessonEvent = {
+            lesson_id: id,
+            seq: targetSeq,
+            gen: current?.gen ?? 0,
+            t_ms: Date.now(),
+            type: "board",
+            data: eventData,
+          };
+          events.push(boardEvent);
+          seq = targetSeq;
+          if (active && timeline) timeline.append(boardEvent);
+          else applyClassroomEvent(boardEvent);
+          return;
+        }
+        if (targetSeq !== null && targetSeq > seq + 1) {
+          void fetchLessonEvents(id, seq)
+            .then((latest) => {
+              if (closed) return;
+              for (const ev of latest) {
+                if (ev.seq > seq) {
+                  events.push(ev);
+                  seq = ev.seq;
+                  if (active && timeline) timeline.append(ev);
+                  else applyClassroomEvent(ev);
+                }
+              }
+            })
+            .catch(() => {
+              if (!closed) {
+                applyClassroomEvent({
+                  lesson_id: id,
+                  seq,
+                  gen: current?.gen ?? 0,
+                  t_ms: Date.now(),
+                  type: "board",
+                  data: eventData,
+                });
+              }
+            });
+          return;
+        }
+        applyClassroomEvent({
+          lesson_id: id,
+          seq,
+          gen: current?.gen ?? 0,
+          t_ms: Date.now(),
+          type: "board",
+          data: eventData,
+        });
+      },
+      triggerPlayableWorld() {
+        return send("student.quick", { kind: PLAYABLE_WORLD_QUICK_ACTION });
       },
       async start(withAudio) {
         setError("");
@@ -1197,6 +1388,7 @@ export function useClassroom(
     return () => {
       closed = true;
       connection.current = null;
+      clearPendingTelemetry();
       window.clearTimeout(timer);
       window.clearTimeout(tabTimer);
       window.clearTimeout(speakingHoldTimer);
@@ -1243,10 +1435,31 @@ export function useClassroom(
     hasFirstBeat,
     latestFocusNudge,
     clearFocusNudge: () => setLatestFocusNudge(null),
+    latestMinigameResult,
+    minigameResults,
+    latestMinigameCoaching,
+    clearMinigameCoaching: () => setLatestMinigameCoaching(null),
     start: (audio: boolean) => connection.current?.start(audio),
     reconnect: (options?: { takeover?: boolean }) => connection.current?.reconnect(options),
     send: (type: string, data?: Record<string, unknown>) => connection.current?.send(type, data) ?? false,
     sendFocusState: (payload: FocusStateWireInput) => connection.current?.sendFocusState(payload) ?? false,
+    sendMinigameTelemetry: async (
+      gameId: string,
+      payload: MinigameTelemetryPayload,
+    ): Promise<MinigameCoachingNudge | null> => {
+      if (connection.current) {
+        return connection.current.sendMinigameTelemetry(gameId, payload);
+      }
+      try {
+        const res = await sendMinigameTelemetryHttp(gameId, payload);
+        return res.coaching_nudge ?? null;
+      } catch {
+        return null;
+      }
+    },
+    syncBoardFromMinigame: (session: MinigameSessionView) =>
+      connection.current?.syncBoardFromMinigame(session),
+    triggerPlayableWorld: () => connection.current?.triggerPlayableWorld() ?? false,
     pause: () => connection.current?.pause(false),
     interrupt: (selectedTarget?: SelectedTargetWirePayload) =>
       connection.current?.interrupt(selectedTarget) ?? false,

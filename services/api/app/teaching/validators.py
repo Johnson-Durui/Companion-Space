@@ -21,7 +21,7 @@ _BLOCK_TYPES = {
     "title", "text", "math", "list", "table", "code", "callout", "steps", "diagram", "plot", "image", "slide", "minigame",
 }
 _MINIGAME_MECHANICS = frozenset({
-    "concept_match", "sequence_order", "bucket_sort", "spot_error", "speed_blitz",
+    "concept_match", "sequence_order", "bucket_sort", "spot_error", "speed_blitz", "playable_world",
 })
 
 

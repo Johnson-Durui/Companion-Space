@@ -15,11 +15,13 @@ export interface ToastItem {
   message: string;
   durationMs: number;
   action?: ToastAction;
+  dedupeKey?: string;
 }
 
 export interface ToastOptions {
   durationMs?: number;
   action?: ToastAction;
+  dedupeKey?: string;
 }
 
 const DEFAULT_DURATION_MS = 5000;
@@ -45,7 +47,15 @@ function getSnapshot(): ToastItem[] {
 function add(tone: ToastTone, message: string, options: ToastOptions = {}): string {
   const id = `toast-${nextId++}`;
   const durationMs = options.action ? 0 : (options.durationMs ?? DEFAULT_DURATION_MS);
-  items = [...items.slice(-4), { id, tone, message, durationMs, action: options.action }];
+  const dedupeKey = options.dedupeKey;
+  const filtered = items.filter((existing) => {
+    if (dedupeKey && existing.dedupeKey === dedupeKey) return false;
+    if (!options.action && !existing.action && existing.tone === tone && existing.message === message) {
+      return false;
+    }
+    return true;
+  });
+  items = [...filtered.slice(-3), { id, tone, message, durationMs, action: options.action, dedupeKey }];
   emit();
   return id;
 }
@@ -149,7 +159,13 @@ function ToastCard({ item }: { item: ToastItem }) {
   );
 }
 
-export function Toaster({ mobileBottomOffset = false }: { mobileBottomOffset?: boolean } = {}) {
+export function Toaster({
+  mobileBottomOffset = false,
+  stageBottomOffset = false,
+}: {
+  mobileBottomOffset?: boolean;
+  stageBottomOffset?: boolean;
+} = {}) {
   const active = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   if (active.length === 0) return null;
 
@@ -158,9 +174,11 @@ export function Toaster({ mobileBottomOffset = false }: { mobileBottomOffset?: b
       aria-label="通知"
       className={clsx(
         "pointer-events-none fixed inset-x-0 z-toast flex flex-col items-end gap-2 px-4 sm:right-5 sm:left-auto",
-        mobileBottomOffset
-          ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5"
-          : "bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-5",
+        stageBottomOffset
+          ? "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]"
+          : mobileBottomOffset
+            ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5"
+            : "bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-5",
       )}
     >
       {active.map((item) => (

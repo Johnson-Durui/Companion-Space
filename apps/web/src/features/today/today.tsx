@@ -593,49 +593,39 @@ export default function TodayPage() {
                       videoRef={teacherVideoRef}
                     />
                   </div>
-                  <span className="hidden sm:inline-flex absolute -bottom-2.5 left-1/2 -translate-x-1/2 items-center gap-1 rounded-full border border-line-subtle bg-surface-card/95 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-fg-primary shadow-1">
-                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
-                    <span>{t.richUi.companionOnline}</span>
-                  </span>
                 </div>
               ) : null}
 
-              <div className="grid min-w-0 flex-1 gap-1.5 sm:gap-2.5">
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-caption">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft/85 px-2.5 py-0.5 font-semibold text-accent-strong">
-                    <Sparkles size={12} aria-hidden="true" />
-                    <span>{t.richUi.todayStudioKicker}</span>
-                  </span>
-                  {sprintActive ? (
-                    <Badge tone="warn" data-testid="today-sprint-badge">
-                      <Zap size={12} aria-hidden="true" />
-                      <span>{sprintCopy.badge}</span>
-                    </Badge>
-                  ) : null}
-                  {teacher ? (
-                    <span className="inline-flex sm:hidden items-center gap-1 rounded-full border border-line-subtle bg-surface-card/85 px-2 py-0.5 text-[11px] font-semibold text-fg-primary">
-                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
-                      <span>{t.richUi.companionOnline}</span>
+              <div className="grid min-w-0 flex-1 gap-1.5 sm:gap-2">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="text-title sm:text-display font-semibold tracking-tight text-fg-primary">
+                    {greetingHeading}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-caption text-fg-tertiary tabular-nums">
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar size={12} aria-hidden="true" />
+                      <span>{todayDateFmt.format(new Date())}</span>
                     </span>
-                  ) : null}
-                  <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-card/75 px-2.5 py-0.5 text-fg-secondary">
-                    <Calendar size={12} aria-hidden="true" />
-                    <span>{todayDateFmt.format(new Date())}</span>
-                  </span>
-                  {!hideGamification && streakDays > 0 ? (
-                    <span
-                      data-testid="today-hero-streak"
-                      className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2.5 py-0.5 font-semibold text-warn-text"
-                    >
-                      <Flame size={12} aria-hidden="true" />
-                      <span>{t.loopViz.todayWeekStreak.replace("{days}", String(streakDays))}</span>
-                    </span>
-                  ) : null}
+                    {!hideGamification && streakDays > 0 ? (
+                      <span
+                        data-testid="today-hero-streak"
+                        className="inline-flex items-center gap-1 font-semibold text-warn-text"
+                      >
+                        <Flame size={12} aria-hidden="true" />
+                        <span>{t.loopViz.todayWeekStreak.replace("{days}", String(streakDays))}</span>
+                      </span>
+                    ) : null}
+                    {sprintActive ? (
+                      <span
+                        data-testid="today-sprint-badge"
+                        className="inline-flex items-center gap-1 font-semibold text-accent-strong"
+                      >
+                        <Zap size={12} aria-hidden="true" />
+                        <span>{sprintCopy.badge}</span>
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
-
-                <h2 className="text-title sm:text-display font-semibold tracking-tight text-fg-primary">
-                  {greetingHeading}
-                </h2>
                 <p className="text-ui sm:text-body text-fg-secondary">{summaryLine}</p>
 
                 {/* Quick actions: Read Aloud + Import Questions */}

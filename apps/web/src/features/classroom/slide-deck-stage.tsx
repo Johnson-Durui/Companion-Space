@@ -3,13 +3,13 @@ import clsx from "clsx";
 import { SlideBlock, type Block } from "@companion-space/board";
 import t from "../../locales/zh-CN.json";
 import {
-  Badge,
   Button,
   ChevronLeft,
   ChevronRight,
   Layers,
   Lightbulb,
   MessageSquareText,
+  Orbit,
   Sparkles,
   Zap,
 } from "../../ui";
@@ -34,6 +34,7 @@ export interface SlideDeckStageProps {
   onLocateBullet: (target: string) => void;
   onOpenDeckDrawer?: () => void;
   onLaunchSlideMinigame?: (slideNo: number) => void;
+  onLaunchSlidePlayableWorld?: (slide: SlidePageView) => void;
 }
 
 export function SlideDeckStage({
@@ -50,6 +51,7 @@ export function SlideDeckStage({
   onLocateBullet,
   onOpenDeckDrawer,
   onLaunchSlideMinigame,
+  onLaunchSlidePlayableWorld,
 }: SlideDeckStageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
@@ -77,6 +79,9 @@ export function SlideDeckStage({
       isTeacherSlide && activePoint?.blockId === "slide_main" ? activePoint.line : undefined;
     const spec = {
       ...activeSlide.slide_block_spec,
+      ...(activeSlide.image_url && !activeSlide.slide_block_spec.image_url
+        ? { image_url: activeSlide.image_url, has_image: true }
+        : {}),
       ...(pointedLine ? { active_bullet: pointedLine } : {}),
     };
     return {
@@ -158,11 +163,25 @@ export function SlideDeckStage({
             })}
           </div>
 
-          <Badge tone={isFollowingTeacher ? "accent" : "warn"}>
-            {isFollowingTeacher
-              ? copy.slideFollowTeacher.replace("{no}", String(clampedTeacherNo))
-              : copy.slideFreeBrowse.replace("{no}", String(activeSlide.slide_no))}
-          </Badge>
+          <span
+            className={clsx(
+              "inline-flex items-center gap-1.5 px-1 text-caption font-medium tabular-nums",
+              isFollowingTeacher ? "text-accent-strong" : "text-warn-text",
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={clsx(
+                "h-1.5 w-1.5 shrink-0 rounded-full",
+                isFollowingTeacher ? "bg-accent" : "bg-warn",
+              )}
+            />
+            <span>
+              {isFollowingTeacher
+                ? copy.slideFollowTeacher.replace("{no}", String(clampedTeacherNo))
+                : copy.slideFreeBrowse.replace("{no}", String(activeSlide.slide_no))}
+            </span>
+          </span>
 
           {onOpenDeckDrawer ? (
             <button
@@ -253,6 +272,20 @@ export function SlideDeckStage({
               >
                 {copy.slideAskThis}
               </Button>
+              {onLaunchSlidePlayableWorld ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!ready}
+                  leftIcon={<Orbit size={14} aria-hidden="true" />}
+                  data-testid="slide-playable-world-btn"
+                  onClick={() => onLaunchSlidePlayableWorld(activeSlide)}
+                  className="min-h-11 border-accent/40 bg-accent-soft text-accent-strong hover:border-accent sm:min-h-8"
+                >
+                  {copy.slidePlayableWorldThis}
+                </Button>
+              ) : null}
               {onLaunchSlideMinigame ? (
                 <Button
                   type="button"
@@ -307,16 +340,24 @@ export function SlideDeckStage({
             </div>
           ) : null}
 
-          {/* Horizontal scrollable slide thumbnail strip */}
+          {/* Horizontal scrollable slide thumbnail filmstrip */}
           {totalSlides > 1 ? (
             <nav
               aria-label={copy.slideThumbs}
               data-testid="slide-thumbnail-strip"
-              className="flex gap-1.5 overflow-x-auto pb-1 [-webkit-overflow-scrolling:touch]"
+              className="flex gap-2 overflow-x-auto pb-1 [-webkit-overflow-scrolling:touch]"
             >
               {slides.map((slide, idx) => {
                 const isSelected = slide.slide_no === activeSlide.slide_no;
                 const isTeacherHere = slide.slide_no === clampedTeacherNo;
+                const thumbSrc =
+                  slide.image_url ||
+                  slide.slide_block_spec.image_url ||
+                  (slide.slide_block_spec.has_image &&
+                  slide.slide_block_spec.material_id &&
+                  slide.slide_block_spec.page_no
+                    ? `/api/v2/materials/${encodeURIComponent(slide.slide_block_spec.material_id)}/pages/${slide.slide_block_spec.page_no}/image`
+                    : null);
                 return (
                   <button
                     key={slide.slide_no}
@@ -325,19 +366,49 @@ export function SlideDeckStage({
                     aria-current={isSelected ? "step" : undefined}
                     onClick={() => selectByIndex(idx)}
                     className={clsx(
-                      "flex min-h-11 w-[124px] shrink-0 flex-col items-start justify-between rounded-md border px-2.5 py-1.5 text-left transition-colors duration-fast ease-out sm:min-h-10",
+                      "group relative flex min-h-11 w-[136px] shrink-0 flex-col items-start justify-between overflow-hidden rounded-md border text-left transition-[border-color,background-color,transform] duration-fast ease-out",
                       isSelected
-                        ? "border-accent bg-accent-soft text-accent-strong"
+                        ? "border-accent bg-accent-soft/65 text-accent-strong shadow-1"
                         : "border-line-subtle bg-surface-page text-fg-secondary hover:border-line-control hover:text-fg-primary",
                     )}
                   >
-                    <div className="flex w-full items-center justify-between gap-1 text-micro font-semibold tabular-nums">
-                      <span>#{slide.slide_no}</span>
+                    {thumbSrc ? (
+                      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-line-subtle bg-surface-sunken">
+                        <img
+                          src={thumbSrc}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover"
+                        />
+                        <span className="absolute top-1 left-1 rounded-xs bg-scrim/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-on-accent">
+                          {slide.slide_no}
+                        </span>
+                      </div>
+                    ) : null}
+                    <div className="flex w-full items-center justify-between gap-1.5 px-2 py-1.5">
+                      {!thumbSrc ? (
+                        <span className="shrink-0 text-caption font-semibold tabular-nums">
+                          {slide.slide_no}
+                        </span>
+                      ) : null}
+                      <span className="min-w-0 flex-1 truncate text-caption font-medium">
+                        {slide.title}
+                      </span>
                       {isTeacherHere ? (
-                        <span className="inline-block h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full bg-accent"
+                          title={copy.slideFollowTeacher.replace("{no}", String(clampedTeacherNo))}
+                          aria-hidden="true"
+                        />
                       ) : null}
                     </div>
-                    <span className="w-full truncate text-caption font-medium">{slide.title}</span>
+                    {isTeacherHere ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-0.5 bg-accent"
+                      />
+                    ) : null}
                   </button>
                 );
               })}

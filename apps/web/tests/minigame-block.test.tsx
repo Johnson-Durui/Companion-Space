@@ -16,7 +16,11 @@ import { estimateDeckItemHeight } from "../src/features/classroom/board";
 import { BoardPanel } from "../src/features/classroom/board-panel";
 import { SlideDeckStage } from "../src/features/classroom/slide-deck-stage";
 import type { SlideDeckDetail } from "../src/features/decks/api";
-import { MinigameLauncher } from "../src/features/minigames";
+import {
+  MinigameLauncher,
+  remixMinigame,
+  sendMinigameTelemetry,
+} from "../src/features/minigames";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -496,8 +500,9 @@ describe("MinigameLauncher & SoundCuePlayer combo/fanfare", () => {
     root = null;
     container?.remove();
 
-    // SlideDeckStage exposes per-slide mini-game launch button
+    // SlideDeckStage exposes per-slide mini-game launch button & playable-world trigger
     const launchedSlides: number[] = [];
+    const launchedWorldSlides: Array<{ slide_no: number; title: string }> = [];
     const sampleDeck: SlideDeckDetail = {
       id: "deck_1",
       course_id: "sp_1",
@@ -548,6 +553,9 @@ describe("MinigameLauncher & SoundCuePlayer combo/fanfare", () => {
         onAskOnSlide={() => {}}
         onLocateBullet={() => {}}
         onLaunchSlideMinigame={(no) => launchedSlides.push(no)}
+        onLaunchSlidePlayableWorld={(slide) =>
+          launchedWorldSlides.push({ slide_no: slide.slide_no, title: slide.title })
+        }
       />,
     );
     const slideGameBtn = deckHost.querySelector<HTMLButtonElement>('[data-testid="slide-minigame-btn"]');
@@ -556,5 +564,326 @@ describe("MinigameLauncher & SoundCuePlayer combo/fanfare", () => {
       slideGameBtn!.click();
     });
     expect(launchedSlides).toEqual([1]);
+
+    const slideWorldBtn = deckHost.querySelector<HTMLButtonElement>('[data-testid="slide-playable-world-btn"]');
+    expect(slideWorldBtn).toBeTruthy();
+    await act(async () => {
+      slideWorldBtn!.click();
+    });
+    expect(launchedWorldSlides).toEqual([{ slide_no: 1, title: "极值判别法" }]);
+  });
+
+  it("supports Game-Anything playable_world studio launch params, board height estimate, remix & telemetry APIs", async () => {
+    const pwBlock: Block = {
+      id: "mg_pw_board_1",
+      type: "minigame",
+      title: "负反馈平衡实验台",
+      content: JSON.stringify({
+        game_id: "mg_pw_1",
+        mechanic: "playable_world",
+        schema_version: 1,
+        title: "负反馈平衡实验台",
+        prompt: "调控变量维持稳态",
+      }),
+    };
+    const pwHeight = estimateDeckItemHeight({
+      kind: "block",
+      key: "blk:mg_pw_board_1",
+      measureKey: "blk:mg_pw_board_1",
+      block: pwBlock,
+      sourceBlock: pwBlock,
+      lineStart: 1,
+      lineEnd: 1,
+      isContinuation: false,
+    });
+    expect(pwHeight).toBeGreaterThanOrEqual(460);
+
+    const sampleWorldSpec = {
+      game_id: "mg_pw_live_1",
+      mechanic: "playable_world" as const,
+      schema_version: 1 as const,
+      title: "动态平衡控制台",
+      prompt: "保持指标处于绿色目标带",
+      tagline: "因果调控",
+      practitioner: "系统工程师",
+      core_verb: "调节",
+      archetype: "system_balancer" as const,
+      style_pack: "neon-instrument" as const,
+      difficulty_tier: 2,
+      seed: 42,
+      knowledge_rules: [
+        {
+          id: "K1",
+          kind: "skill" as const,
+          statement: "先稳住核心指标再微调偏移",
+          misconception: "单次猛调忽略惯性",
+          boundary: "exact" as const,
+          visible_consequence: "触发过冲告警",
+        },
+      ],
+      beats: [
+        {
+          index: 0,
+          kind: "teach" as const,
+          title: "稳态初探",
+          goal_hint: "维持指标在目标区内",
+          rules: ["K1"],
+          new_concepts: ["稳态"],
+          max_steps: 6,
+          config: {
+            meters: [
+              {
+                id: "m1",
+                label: "温度",
+                unit: "C",
+                min: 0,
+                max: 100,
+                start: 40,
+                target_min: 45,
+                target_max: 65,
+                danger_low: 15,
+                danger_high: 85,
+                drift: -2,
+              },
+              {
+                id: "m2",
+                label: "压力",
+                unit: "kPa",
+                min: 0,
+                max: 100,
+                start: 55,
+                target_min: 40,
+                target_max: 60,
+                danger_low: 10,
+                danger_high: 90,
+                drift: 1,
+              },
+            ],
+            levers: [
+              {
+                id: "lv1",
+                label: "温和加热",
+                verb: "加热",
+                effects: { m1: 12, m2: -2 },
+                rule_id: "K1",
+                cause_on_fail: "温度失控",
+              },
+              {
+                id: "lv2",
+                label: "稳压泄流",
+                verb: "泄流",
+                effects: { m1: -2, m2: -10 },
+                rule_id: "K1",
+                cause_on_fail: "压力骤降",
+              },
+              {
+                id: "lv3",
+                label: "极限加压",
+                verb: "猛调",
+                effects: { m1: 35, m2: 35 },
+                rule_id: "K1",
+                is_misconception: true,
+                cause_on_fail: "单次猛调触发过冲告警",
+              },
+            ],
+            hold_turns: 1,
+          },
+        },
+      ],
+      onboarding: {
+        goal: "保持稳态",
+        first_action_id: "lv1",
+        prompt: "点击温和加热观察变化",
+        confirm: "干得好！",
+      },
+      verification: {
+        passed: true,
+        score: 96,
+        source: "synthesized_verified" as const,
+        checks: [
+          { id: "opens_and_plays" as const, label: "开局可玩", passed: true, detail: "ok" },
+          { id: "newcomer_ready" as const, label: "新手引导", passed: true, detail: "ok" },
+          { id: "visual_world" as const, label: "场景视觉", passed: true, detail: "ok" },
+          { id: "fun_and_fair" as const, label: "公平可解", passed: true, detail: "ok" },
+          { id: "rules_decide_outcome" as const, label: "规则决定胜负", passed: true, detail: "ok" },
+          { id: "reproducible" as const, label: "可复现", passed: true, detail: "ok" },
+        ],
+        metrics: {
+          informed_win_rate: 1,
+          random_win_rate: 0.2,
+          idle_win_rate: 0,
+          mono_max_win_rate: 0.2,
+          min_misconception_gap: 0.5,
+          determinism_hash: "deadbeef",
+        },
+      },
+      word_count: 42,
+    };
+
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      calls.push({ url, body });
+
+      if (url.endsWith("/minigames/launch")) {
+        return new Response(
+          JSON.stringify({
+            id: "mg_pw_live_1",
+            course_id: "course_1",
+            lesson_id: "lesson_1",
+            kp_id: "kp_1",
+            kp_name: "动态平衡",
+            slide_no: 2,
+            mechanic: "playable_world",
+            verify_status: "verified",
+            status: "active",
+            board_event_seq: 12,
+            public_spec: sampleWorldSpec,
+            score: 0,
+            max_score: 100,
+            streak: 0,
+            combo_max: 0,
+            attempts: 0,
+            hint_level: 0,
+            current_round: 0,
+            total_rounds: 1,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/remix")) {
+        return new Response(
+          JSON.stringify({
+            id: "mg_pw_live_2",
+            course_id: "course_1",
+            lesson_id: "lesson_1",
+            kp_id: "kp_1",
+            kp_name: "动态平衡",
+            slide_no: 2,
+            mechanic: "playable_world",
+            verify_status: "verified",
+            status: "active",
+            board_event_seq: 13,
+            public_spec: {
+              ...sampleWorldSpec,
+              game_id: "mg_pw_live_2",
+              parent_game_id: "mg_pw_live_1",
+              difficulty_tier: 3,
+            },
+            score: 0,
+            max_score: 100,
+            streak: 0,
+            combo_max: 0,
+            attempts: 0,
+            hint_level: 0,
+            current_round: 0,
+            total_rounds: 1,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/telemetry")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            coaching_nudge: {
+              rule_id: "K1",
+              statement: "先稳住核心指标再微调偏移",
+              misconception: "单次猛调忽略惯性",
+              visible_consequence: "触发过冲告警",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const launchedSessions: string[] = [];
+    const remixedSessions: string[] = [];
+    const host = mount(
+      <MinigameLauncher
+        courseId="course_1"
+        lessonId="lesson_1"
+        deckId="deck_1"
+        slideNo={2}
+        slideTitle="负反馈调节"
+        initialInspiration="围绕负反馈调节设计平衡实验"
+        reducedMotion
+        onSessionLaunched={(s) => launchedSessions.push(s.id)}
+        onRemixed={(s) => remixedSessions.push(s.id)}
+      />,
+    );
+
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[data-testid="classroom-minigame-trigger"]')!.click();
+    });
+
+    expect(document.querySelector('[data-testid="minigame-world-studio"]')).toBeTruthy();
+
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('[data-testid="world-archetype-system_balancer"]')!.click();
+      document.querySelector<HTMLButtonElement>('[data-testid="world-style-neon-instrument"]')!.click();
+      document.querySelector<HTMLButtonElement>('[data-testid="world-difficulty-2"]')!.click();
+    });
+
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('[data-testid="world-launch-btn"]')!.click();
+    });
+
+    expect(launchedSessions).toEqual(["mg_pw_live_1"]);
+    expect(calls[0]?.url).toContain("/api/v2/lessons/lesson_1/minigames/launch");
+    expect(calls[0]?.body).toMatchObject({
+      mechanic: "playable_world",
+      deck_id: "deck_1",
+      slide_no: 2,
+      slide_index: 1,
+      emit_to_board: true,
+      inspiration: "围绕负反馈调节设计平衡实验",
+      archetype: "system_balancer",
+      style_pack: "neon-instrument",
+      difficulty_tier: 2,
+    });
+    expect(document.querySelector('[data-testid="minigame-board-synced-badge"]')).toBeTruthy();
+
+    // Trigger in-modal remix via PlayableWorldView: must invoke onRemixed without double-calling onSessionLaunched
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('[data-testid="world-remix-toggle"]')!.click();
+    });
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('[data-testid="world-remix-harder"]')!.click();
+    });
+    expect(remixedSessions).toEqual(["mg_pw_live_2"]);
+    expect(launchedSessions).toEqual(["mg_pw_live_1"]);
+
+    // Direct API helper coverage for remix & telemetry endpoints
+    const remixed = await remixMinigame("mg_pw_live_1", {
+      instruction: "难度再高一档",
+      style_pack: "ink-and-paper",
+      difficulty_delta: 1,
+      focus_violated_rules: true,
+      emit_to_board: true,
+    });
+    expect(remixed.id).toBe("mg_pw_live_2");
+
+    const telemetryRes = await sendMinigameTelemetry("mg_pw_live_1", {
+      beat_index: 0,
+      step: 1,
+      status: "playing",
+      progress: 0.25,
+      action_tags: ["K1:violate"],
+      last_cause: "触发过冲告警",
+      cause_rule_id: "K1",
+      violated_rules: { K1: 1 },
+      followed_rules: {},
+      observe_text: "Beat 1/1 playing",
+    });
+    expect(telemetryRes.ok).toBe(true);
+    expect(telemetryRes.coaching_nudge?.rule_id).toBe("K1");
   });
 });

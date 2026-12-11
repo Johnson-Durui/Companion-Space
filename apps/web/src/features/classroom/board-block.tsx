@@ -1,7 +1,10 @@
 import {
   BoardBlock as SharedBoardBlock,
   type MinigameClientSubmitPayload,
+  type MinigameCoachingNudge,
   type MinigameGradeOutcome,
+  type MinigameRemixRequestPayload,
+  type MinigameTelemetryPayload,
 } from "@companion-space/board";
 import t from "../../locales/zh-CN.json";
 import type { Block } from "./board";
@@ -22,6 +25,14 @@ export interface ClassroomBoardBlockProps {
   onSubmitMinigame?: (
     payload: MinigameClientSubmitPayload,
   ) => Promise<MinigameGradeOutcome | void> | MinigameGradeOutcome | void;
+  onRemixMinigame?: (
+    gameId: string,
+    req: MinigameRemixRequestPayload,
+  ) => Promise<void> | void;
+  onMinigameTelemetry?: (
+    gameId: string,
+    payload: MinigameTelemetryPayload,
+  ) => Promise<MinigameCoachingNudge | null | void> | MinigameCoachingNudge | null | void;
 }
 
 export function BoardBlock({
@@ -38,6 +49,8 @@ export function BoardBlock({
   onSaveToNote,
   onSavePlotParam,
   onSubmitMinigame,
+  onRemixMinigame,
+  onMinigameTelemetry,
 }: ClassroomBoardBlockProps) {
   return (
     <SharedBoardBlock
@@ -55,6 +68,8 @@ export function BoardBlock({
       onSaveToNote={onSaveToNote}
       onSavePlotParam={onSavePlotParam}
       onSubmitMinigame={onSubmitMinigame}
+      onRemixMinigame={onRemixMinigame}
+      onMinigameTelemetry={onMinigameTelemetry}
       labels={{
         locate: t.classroom.locate,
         renderError: t.classroom.boardRenderError,

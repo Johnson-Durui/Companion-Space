@@ -40,6 +40,14 @@ from app.repositories.mixins.minigames import (
     save_minigame_session,
 )
 from app.supervision.rewards import award_xp
+from app.teaching.game_world_builder import build_playable_world, remix_playable_world
+from app.teaching.game_world_kernel import (
+    StylePackId,
+    WorldArchetype,
+    init_world as world_init_state,
+    legal_actions as world_legal_actions,
+    replay_actions as world_replay_actions,
+)
 from app.teaching.validators import answer_leaks, build_forbidden
 
 MinigameMechanic = Literal[
@@ -48,6 +56,7 @@ MinigameMechanic = Literal[
     "bucket_sort",
     "spot_error",
     "speed_blitz",
+    "playable_world",
 ]
 MinigameRequestMechanic = Literal[
     "auto",
@@ -56,6 +65,7 @@ MinigameRequestMechanic = Literal[
     "bucket_sort",
     "spot_error",
     "speed_blitz",
+    "playable_world",
 ]
 AvatarOneShot = Literal[
     "praise",
@@ -72,6 +82,7 @@ VALID_MECHANICS: frozenset[str] = frozenset({
     "bucket_sort",
     "spot_error",
     "speed_blitz",
+    "playable_world",
 })
 MECHANIC_ROTATION: tuple[MinigameMechanic, ...] = (
     "speed_blitz",
@@ -90,7 +101,12 @@ class MinigameLaunchRequest(BaseModel):
     mechanic: MinigameRequestMechanic = "auto"
     deck_id: str | None = Field(default=None, min_length=1, max_length=128)
     slide_no: int | None = Field(default=None, ge=1, le=10000)
+    slide_index: int | None = Field(default=None, ge=0, le=10000)
     lesson_id: str | None = Field(default=None, min_length=1, max_length=128)
+    inspiration: str | None = Field(default=None, max_length=240)
+    archetype: WorldArchetype | None = None
+    style_pack: StylePackId | None = None
+    difficulty_tier: int | None = Field(default=None, ge=0, le=3)
     emit_to_board: bool = True
 
 
@@ -100,16 +116,61 @@ class LessonMinigameLaunchRequest(BaseModel):
     kp_id: str | None = Field(default=None, min_length=1, max_length=128)
     deck_id: str | None = Field(default=None, min_length=1, max_length=128)
     slide_no: int | None = Field(default=None, ge=1, le=10000)
+    slide_index: int | None = Field(default=None, ge=0, le=10000)
+    inspiration: str | None = Field(default=None, max_length=240)
+    archetype: WorldArchetype | None = None
+    style_pack: StylePackId | None = None
+    difficulty_tier: int | None = Field(default=None, ge=0, le=3)
     emit_to_board: bool = True
 
 
 class MinigameSubmitRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     submission: dict[str, Any] = Field(default_factory=dict)
+    payload: dict[str, Any] | None = None
     round_index: int | None = Field(default=None, ge=0, le=32)
     hint_request: bool = False
     dont_know: bool = False
+    gave_up: bool = False
     finalize: bool = False
+    duration_ms: int | None = Field(default=None, ge=0)
+    hints_used: int | None = Field(default=None, ge=0, le=100)
+
+
+class MinigameRemixRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    instruction: str | None = Field(default=None, max_length=400)
+    archetype: WorldArchetype | None = None
+    style_pack: StylePackId | None = None
+    difficulty_delta: int = Field(default=0, ge=-3, le=3)
+    focus_violated_rules: bool = False
+    emit_to_board: bool = True
+
+
+class MinigameTelemetryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    beat_index: int = Field(default=0, ge=0, le=32)
+    step: int = Field(default=0, ge=0, le=500)
+    status: str = Field(default="playing", max_length=32)
+    progress: float = Field(default=0.0, ge=0.0, le=1.0)
+    action_tags: list[str] = Field(default_factory=list)
+    last_cause: str | None = Field(default=None, max_length=300)
+    cause_rule_id: str | None = Field(default=None, max_length=32)
+    violated_rules: dict[str, int] = Field(default_factory=dict)
+    followed_rules: dict[str, int] = Field(default_factory=dict)
+    observe_text: str = Field(default="", max_length=500)
+
+
+class MinigameCoachingNudge(BaseModel):
+    rule_id: str
+    statement: str
+    misconception: str
+    visible_consequence: str
+
+
+class MinigameTelemetryResponse(BaseModel):
+    ok: bool = True
+    coaching_nudge: MinigameCoachingNudge | None = None
 
 
 class MasteryDeltaView(BaseModel):
@@ -951,6 +1012,8 @@ def _choose_mechanic(
 
 
 def _combinatorial_option_count(mechanic: str, public_spec: dict[str, Any]) -> int:
+    if mechanic == "playable_world":
+        return 8
     if mechanic == "speed_blitz":
         rounds = public_spec.get("rounds") or []
         if rounds and isinstance(rounds[0], dict):
@@ -984,6 +1047,87 @@ def grade_minigame(
     state = dict(prior_state or {})
     streak = int(state.get("streak", 0) or 0)
     combo_max = int(state.get("combo_max", 0) or 0)
+
+    if mechanic == "playable_world":
+        beats = public_spec.get("beats") or []
+        total_beats = max(1, len(beats))
+        expected_seed = int(public_spec.get("seed", 0))
+        if dont_know:
+            telemetry_in = submission.get("telemetry") if isinstance(submission.get("telemetry"), dict) else {}
+            return {
+                "verdict": "dont_know",
+                "completed": True,
+                "hits": 0,
+                "total": total_beats,
+                "part_outcomes": {f"beat_{i}": "incorrect" for i in range(total_beats)},
+                "score": 0,
+                "streak": 0,
+                "combo_max": combo_max,
+                "current_round": total_beats,
+                "total_rounds": total_beats,
+                "avatar_oneshot": "comfort",
+                "violated_rules": dict(telemetry_in.get("violated_rules") or {}),
+                "followed_rules": dict(telemetry_in.get("followed_rules") or {}),
+                "last_cause": telemetry_in.get("last_cause"),
+            }
+        raw_seed = submission.get("seed")
+        if raw_seed is not None:
+            try:
+                submitted_seed = int(raw_seed)
+            except (TypeError, ValueError):
+                raise CodedValueError("invalid_minigame_submission", "Invalid seed in playable_world submission.") from None
+            if submitted_seed != expected_seed:
+                raise CodedValueError("invalid_minigame_submission", "Submitted seed does not match session seed.")
+        actions = submission.get("actions")
+        if not isinstance(actions, list):
+            raise CodedValueError("invalid_minigame_submission", "Expected action replay list for playable_world.")
+        replayed = world_replay_actions(public_spec, expected_seed, actions)
+        beats_done = int(replayed["beats_completed"])
+        violated = dict(replayed["violated_rules"])
+        followed = dict(replayed["followed_rules"])
+        total_violations = sum(int(v) for v in violated.values())
+
+        if replayed["status"] == "won":
+            streak = max(streak + 1, beats_done)
+            combo_max = max(combo_max, beats_done)
+            penalty = min(20, total_violations * 5)
+            score = max(75, 100 - penalty)
+            verdict_pw: Literal["correct", "partial", "incorrect"] = "correct"
+            oneshot_pw: AvatarOneShot = "celebrate" if penalty == 0 else "praise"
+            completed_pw = True
+        elif beats_done > 0:
+            streak = 0
+            score = round(100 * beats_done / total_beats)
+            verdict_pw = "partial"
+            oneshot_pw = "encourage"
+            completed_pw = replayed["status"] == "lost"
+        else:
+            streak = 0
+            score = round(25 * float(replayed["progress"]))
+            verdict_pw = "incorrect"
+            oneshot_pw = "comfort"
+            completed_pw = replayed["status"] == "lost"
+
+        return {
+            "verdict": verdict_pw,
+            "completed": completed_pw,
+            "hits": beats_done,
+            "total": total_beats,
+            "part_outcomes": replayed["beat_outcomes"],
+            "score": score,
+            "streak": streak,
+            "combo_max": combo_max,
+            "current_round": beats_done,
+            "total_rounds": total_beats,
+            "avatar_oneshot": oneshot_pw,
+            "violated_rules": violated,
+            "followed_rules": followed,
+            "last_cause": replayed.get("last_cause"),
+            "cause_rule_id": replayed.get("cause_rule_id"),
+            "observe_text": replayed.get("observe_text"),
+            "final_hash": replayed.get("final_hash"),
+            "invalid_actions": int(replayed.get("invalid_actions", 0)),
+        }
 
     if mechanic == "speed_blitz":
         rounds = public_spec.get("rounds") or []
@@ -1281,6 +1425,18 @@ def _compute_hint_target(
         err_idx = next((i for i, entry in enumerate(lines) if entry.get("id") == err_id), 0)
         half = "top_half" if err_idx < len(lines) / 2 else "bottom_half"
         return half
+    elif mechanic == "playable_world":
+        onboarding = public_spec.get("onboarding") or {}
+        first_act = onboarding.get("first_action_id")
+        if isinstance(first_act, str) and first_act:
+            return first_act
+        try:
+            st0 = world_init_state(public_spec, int(public_spec.get("seed", 0)))
+            acts = world_legal_actions(public_spec, st0)
+            if acts:
+                return str(acts[0]["id"])
+        except Exception:
+            pass
     return None
 
 
@@ -1470,6 +1626,13 @@ def _format_solution_summary(mechanic: str, public_spec: dict[str, Any], private
         fix_key = private_ref.get("fix_key")
         fixes_by_key = {x["key"]: x["text"] for x in public_spec.get("fixes") or []}
         core = f"{private_ref.get('error_line_id')}: {fixes_by_key.get(fix_key, fix_key)}"
+    elif mechanic == "playable_world":
+        rules = public_spec.get("knowledge_rules") or private_ref.get("knowledge_rules") or []
+        core = " ; ".join(
+            f"{r.get('id')}: {r.get('statement')} (Trap: {r.get('misconception')})"
+            for r in rules
+            if isinstance(r, dict)
+        )
     else:
         answers = private_ref.get("answers") or {}
         core = ", ".join(f"{k}:{v}" for k, v in answers.items())
@@ -1488,7 +1651,12 @@ def _session_to_view(
     public_spec = dict(row.get("public_spec") or {})
     private_ref = row.get("private_ref") or {}
     mechanic = row["mechanic"]
-    total_rounds = len(public_spec.get("rounds") or []) if mechanic == "speed_blitz" else 1
+    if mechanic == "speed_blitz":
+        total_rounds = len(public_spec.get("rounds") or [])
+    elif mechanic == "playable_world":
+        total_rounds = len(public_spec.get("beats") or [])
+    else:
+        total_rounds = 1
     completed = row["status"] == "completed"
     public_spec["game_id"] = row["id"]
     if kp_name and not public_spec.get("kp_name"):
@@ -1642,59 +1810,98 @@ class MinigameEngine:
         lesson_id: str | None = None,
         deck_id: str | None = None,
         slide_no: int | None = None,
+        slide_index: int | None = None,
+        inspiration: str | None = None,
+        archetype: WorldArchetype | None = None,
+        style_pack: StylePackId | None = None,
+        difficulty_tier: int | None = None,
     ) -> MinigameSessionView:
+        resolved_slide_no = slide_no if slide_no is not None else (slide_index + 1 if slide_index is not None else None)
         kp_info, slide_ctx, recent_mechanics = await asyncio.to_thread(
             self._resolve_target_kp,
             space_id,
             kp_id=kp_id,
             lesson_id=lesson_id,
             deck_id=deck_id,
-            slide_no=slide_no,
+            slide_no=resolved_slide_no,
         )
         target_kp_id = kp_info["id"]
         kp_name = kp_info["name"]
 
-        blitz_candidate = await asyncio.to_thread(
-            assemble_verified_bank_minigame,
-            self.repository,
-            space_id=space_id,
-            kp_id=target_kp_id,
-            kp_name=kp_name,
-            mechanic="speed_blitz",
-            deck_id=deck_id,
-            slide_no=slide_no,
-        )
-        match_candidate = await asyncio.to_thread(
-            assemble_verified_bank_minigame,
-            self.repository,
-            space_id=space_id,
-            kp_id=target_kp_id,
-            kp_name=kp_name,
-            mechanic="concept_match",
-            deck_id=deck_id,
-            slide_no=slide_no,
-        )
-
-        chosen_mechanic = _choose_mechanic(
-            mechanic,
-            recent_mechanics=recent_mechanics,
-            has_blitz_bank=blitz_candidate is not None,
-            has_match_bank=match_candidate is not None,
-        )
-
-        assembled: tuple[dict[str, Any], dict[str, Any]] | None = None
-        if chosen_mechanic == "speed_blitz" and blitz_candidate is not None:
-            assembled = blitz_candidate
-        elif chosen_mechanic == "concept_match" and match_candidate is not None:
-            assembled = match_candidate
-
-        if assembled is None:
-            assembled = await self._generate_and_verify(
-                space_id=space_id,
-                kp_info=kp_info,
-                mechanic=chosen_mechanic,
-                slide_ctx=slide_ctx,
+        wants_world = (
+            mechanic == "playable_world"
+            or (
+                mechanic == "auto"
+                and (
+                    archetype is not None
+                    or style_pack is not None
+                    or (isinstance(inspiration, str) and bool(inspiration.strip()))
+                )
             )
+        )
+
+        if wants_world:
+            chosen_mechanic: MinigameMechanic = "playable_world"
+            chunks = await asyncio.to_thread(
+                retrieve_for_kp, self.repository, space_id=space_id, kp_id=target_kp_id, k=4,
+            )
+            excerpts = [
+                {"material_id": chunk.material_id, "page": chunk.page_no, "content": chunk.content[:1200]}
+                for chunk in chunks
+            ]
+            assembled = await build_playable_world(
+                self.gateway,
+                kp_info=kp_info,
+                slide_ctx=slide_ctx,
+                excerpts=excerpts,
+                inspiration=inspiration,
+                archetype=archetype,
+                style_pack=style_pack,
+                difficulty_tier=difficulty_tier,
+            )
+        else:
+            blitz_candidate = await asyncio.to_thread(
+                assemble_verified_bank_minigame,
+                self.repository,
+                space_id=space_id,
+                kp_id=target_kp_id,
+                kp_name=kp_name,
+                mechanic="speed_blitz",
+                deck_id=deck_id,
+                slide_no=resolved_slide_no,
+            )
+            match_candidate = await asyncio.to_thread(
+                assemble_verified_bank_minigame,
+                self.repository,
+                space_id=space_id,
+                kp_id=target_kp_id,
+                kp_name=kp_name,
+                mechanic="concept_match",
+                deck_id=deck_id,
+                slide_no=resolved_slide_no,
+            )
+
+            chosen_mechanic = _choose_mechanic(
+                mechanic,
+                recent_mechanics=recent_mechanics,
+                has_blitz_bank=blitz_candidate is not None,
+                has_match_bank=match_candidate is not None,
+            )
+
+            assembled_opt: tuple[dict[str, Any], dict[str, Any]] | None = None
+            if chosen_mechanic == "speed_blitz" and blitz_candidate is not None:
+                assembled_opt = blitz_candidate
+            elif chosen_mechanic == "concept_match" and match_candidate is not None:
+                assembled_opt = match_candidate
+
+            if assembled_opt is None:
+                assembled_opt = await self._generate_and_verify(
+                    space_id=space_id,
+                    kp_info=kp_info,
+                    mechanic=chosen_mechanic,
+                    slide_ctx=slide_ctx,
+                )
+            assembled = assembled_opt
 
         public_spec, private_ref = assembled
         game_id = f"mg_{uuid4().hex[:16]}"
@@ -1711,11 +1918,164 @@ class MinigameEngine:
             private_ref=private_ref,
             lesson_id=lesson_id,
             deck_id=deck_id,
-            slide_no=slide_no,
+            slide_no=resolved_slide_no,
             state={"streak": 0, "attempts": 0, "hint_level": 0, "current_round": 0, "evidence_recorded": False},
             max_score=100,
         )
         return _session_to_view(saved, kp_name=kp_name)
+
+    async def remix(
+        self,
+        game_id: str,
+        request: MinigameRemixRequest,
+    ) -> MinigameSessionView:
+        space_id = await asyncio.to_thread(locate_minigame_space, self.repository, game_id)
+        if space_id is None:
+            raise ResourceNotFoundError("Mini-game session not found.", code="minigame_not_found")
+        parent = await asyncio.to_thread(load_minigame_session, self.repository, space_id, game_id)
+        if parent is None:
+            raise ResourceNotFoundError("Mini-game session not found.", code="minigame_not_found")
+
+        kp_info, _, _ = await asyncio.to_thread(
+            self._resolve_target_kp,
+            space_id,
+            kp_id=parent["kp_id"],
+            lesson_id=None,
+            deck_id=None,
+            slide_no=None,
+        )
+        chunks = await asyncio.to_thread(
+            retrieve_for_kp, self.repository, space_id=space_id, kp_id=kp_info["id"], k=4,
+        )
+        excerpts = [
+            {"material_id": chunk.material_id, "page": chunk.page_no, "content": chunk.content[:1200]}
+            for chunk in chunks
+        ]
+        parent_state = parent.get("state") or {}
+        telemetry_state = parent_state.get("telemetry") if isinstance(parent_state.get("telemetry"), dict) else {}
+        violated_rules: dict[str, int] = {}
+        for src in (parent_state.get("violated_rules"), telemetry_state.get("violated_rules")):
+            if isinstance(src, dict):
+                for rk, rv in src.items():
+                    try:
+                        violated_rules[str(rk)] = max(violated_rules.get(str(rk), 0), int(rv))
+                    except (TypeError, ValueError):
+                        pass
+
+        public_spec, private_ref = await remix_playable_world(
+            self.gateway,
+            parent_game_id=game_id,
+            parent_spec=parent.get("public_spec") or {},
+            kp_info=kp_info,
+            instruction=request.instruction,
+            archetype=request.archetype,
+            style_pack=request.style_pack,
+            difficulty_delta=request.difficulty_delta,
+            focus_violated_rules=request.focus_violated_rules,
+            violated_rules=violated_rules,
+            excerpts=excerpts,
+        )
+        new_game_id = f"mg_{uuid4().hex[:16]}"
+        public_spec["game_id"] = new_game_id
+        saved = await asyncio.to_thread(
+            save_minigame_session,
+            self.repository,
+            game_id=new_game_id,
+            space_id=space_id,
+            kp_id=parent["kp_id"],
+            mechanic="playable_world",
+            verify_status="verified",
+            public_spec=public_spec,
+            private_ref=private_ref,
+            lesson_id=parent.get("lesson_id"),
+            deck_id=parent.get("deck_id"),
+            slide_no=parent.get("slide_no"),
+            state={
+                "streak": 0,
+                "attempts": 0,
+                "hint_level": 0,
+                "current_round": 0,
+                "evidence_recorded": False,
+                "parent_game_id": game_id,
+            },
+            max_score=100,
+        )
+        return _session_to_view(saved, kp_name=kp_info["name"])
+
+    def record_telemetry(
+        self,
+        game_id: str,
+        request: MinigameTelemetryRequest,
+        *,
+        expected_space_id: str | None = None,
+        expected_lesson_id: str | None = None,
+    ) -> MinigameTelemetryResponse:
+        space_id = expected_space_id or locate_minigame_space(self.repository, game_id)
+        if space_id is None:
+            raise ResourceNotFoundError("Mini-game session not found.", code="minigame_not_found")
+        session = load_minigame_session(self.repository, space_id, game_id)
+        if session is None:
+            raise ResourceNotFoundError("Mini-game session not found.", code="minigame_not_found")
+        if expected_lesson_id is not None and session.get("lesson_id") != expected_lesson_id:
+            raise ResourceNotFoundError("Mini-game session not found.", code="minigame_not_found")
+
+        public_spec = session.get("public_spec") or {}
+        state = dict(session.get("state") or {})
+
+        violated_rule_id: str | None = None
+        for tag in request.action_tags:
+            if isinstance(tag, str) and tag.endswith(":violate"):
+                violated_rule_id = tag.split(":", 1)[0]
+                break
+        if violated_rule_id is None and request.cause_rule_id and request.last_cause:
+            violated_rule_id = request.cause_rule_id
+
+        nudge: MinigameCoachingNudge | None = None
+        if violated_rule_id:
+            rules = public_spec.get("knowledge_rules") or []
+            matched = next(
+                (r for r in rules if isinstance(r, dict) and str(r.get("id")) == violated_rule_id),
+                None,
+            )
+            if matched is not None:
+                nudge = MinigameCoachingNudge(
+                    rule_id=str(matched["id"]),
+                    statement=str(matched.get("statement") or ""),
+                    misconception=str(matched.get("misconception") or ""),
+                    visible_consequence=str(matched.get("visible_consequence") or ""),
+                )
+
+        telemetry_record: dict[str, Any] = {
+            "beat_index": int(request.beat_index),
+            "step": int(request.step),
+            "status": str(request.status),
+            "progress": float(request.progress),
+            "action_tags": list(request.action_tags[:8]),
+            "last_cause": request.last_cause,
+            "cause_rule_id": request.cause_rule_id or violated_rule_id,
+            "violated_rules": {str(k): int(v) for k, v in request.violated_rules.items()},
+            "followed_rules": {str(k): int(v) for k, v in request.followed_rules.items()},
+            "observe_text": request.observe_text,
+            "updated_at": utcnow().isoformat(),
+        }
+        if nudge is not None:
+            telemetry_record["coaching_nudge"] = nudge.model_dump()
+        state["telemetry"] = telemetry_record
+        if telemetry_record["violated_rules"]:
+            state["violated_rules"] = telemetry_record["violated_rules"]
+
+        persist_minigame_update(
+            self.repository,
+            space_id,
+            game_id,
+            state=state,
+            status=session["status"],
+            score=int(session.get("score", 0) or 0),
+            max_score=int(session.get("max_score", 100) or 100),
+            combo_max=int(session.get("combo_max", 0) or 0),
+            verdict=session.get("verdict"),
+        )
+        return MinigameTelemetryResponse(ok=True, coaching_nudge=nudge)
 
     async def _generate_and_verify(
         self,
@@ -1816,7 +2176,21 @@ class MinigameEngine:
         public_spec = session["public_spec"]
         private_ref = session["private_ref"]
         state = dict(session.get("state") or {})
-        total_rounds = len(public_spec.get("rounds") or []) if mechanic == "speed_blitz" else 1
+        if mechanic == "speed_blitz":
+            total_rounds = len(public_spec.get("rounds") or [])
+        elif mechanic == "playable_world":
+            total_rounds = max(1, len(public_spec.get("beats") or []))
+        else:
+            total_rounds = 1
+
+        effective_submission = (
+            request.submission
+            if request.submission
+            else (request.payload if isinstance(request.payload, dict) else {})
+        )
+        effective_dont_know = bool(request.dont_know or request.gave_up)
+        if request.hints_used is not None and request.hints_used > int(state.get("hint_level", 0) or 0):
+            state["hint_level"] = min(3, int(request.hints_used))
 
         if session["status"] == "completed":
             revealed = {k: v for k, v in private_ref.items() if k != "bank_refs"}
@@ -1883,10 +2257,10 @@ class MinigameEngine:
             mechanic,
             public_spec,
             private_ref,
-            request.submission,
+            effective_submission,
             round_index=request.round_index,
             prior_state=state,
-            dont_know=request.dont_know,
+            dont_know=effective_dont_know,
         )
         attempts = int(state.get("attempts", 0) or 0) + (1 if mechanic != "speed_blitz" or graded["completed"] else 0)
         hint_level = int(state.get("hint_level", 0) or 0)
@@ -1896,11 +2270,24 @@ class MinigameEngine:
         state["current_round"] = graded["current_round"]
         if "round_results" in graded:
             state["round_results"] = graded["round_results"]
+        if mechanic == "playable_world":
+            if isinstance(graded.get("violated_rules"), dict):
+                state["violated_rules"] = graded["violated_rules"]
+            state["telemetry"] = {
+                **(state.get("telemetry") if isinstance(state.get("telemetry"), dict) else {}),
+                "violated_rules": graded.get("violated_rules") or {},
+                "followed_rules": graded.get("followed_rules") or {},
+                "last_cause": graded.get("last_cause"),
+                "cause_rule_id": graded.get("cause_rule_id"),
+                "observe_text": graded.get("observe_text") or "",
+                "final_hash": graded.get("final_hash"),
+                "status": "won" if graded["verdict"] == "correct" else "lost",
+            }
 
         completed = bool(
             graded["completed"]
             or request.finalize
-            or request.dont_know
+            or effective_dont_know
             or (mechanic != "speed_blitz" and attempts >= 3)
         )
         if mechanic == "speed_blitz" and completed and not graded["completed"]:
@@ -2005,7 +2392,42 @@ class MinigameEngine:
                         },
                         now=now_dt,
                     )
-                    if not is_retry and verdict != "correct":
+                    if not is_retry and mechanic == "playable_world":
+                        violated_map = graded.get("violated_rules") if isinstance(graded.get("violated_rules"), dict) else {}
+                        rules_by_id = {
+                            str(r["id"]): r
+                            for r in (public_spec.get("knowledge_rules") or [])
+                            if isinstance(r, dict) and r.get("id")
+                        }
+                        scheduled_any = False
+                        for rid, count in violated_map.items():
+                            if int(count) <= 0:
+                                continue
+                            rule_obj = rules_by_id.get(str(rid))
+                            if rule_obj is not None:
+                                _schedule_fsrs_card(
+                                    conn,
+                                    space_id=space_id,
+                                    kp_id=session["kp_id"],
+                                    lesson_id=session.get("lesson_id"),
+                                    item_ref=None,
+                                    front=f"{public_spec.get('title', '')} ({rid}): Avoid {rule_obj.get('misconception', '')}",
+                                    back=f"{rule_obj.get('statement', '')} — {rule_obj.get('visible_consequence', '')}",
+                                    now=now_dt,
+                                )
+                                scheduled_any = True
+                        if not scheduled_any and verdict != "correct":
+                            _schedule_fsrs_card(
+                                conn,
+                                space_id=space_id,
+                                kp_id=session["kp_id"],
+                                lesson_id=session.get("lesson_id"),
+                                item_ref=None,
+                                front=f"{public_spec.get('title', '')}: {public_spec.get('prompt', '')}",
+                                back=_format_solution_summary(mechanic, public_spec, private_ref),
+                                now=now_dt,
+                            )
+                    elif not is_retry and verdict != "correct":
                         _schedule_fsrs_card(
                             conn,
                             space_id=space_id,

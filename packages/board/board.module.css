@@ -95,9 +95,10 @@
 
 .blockHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.45rem;
   min-height: 1.5rem;
 }
 
@@ -109,35 +110,22 @@
 }
 
 .blockTools {
-  position: absolute;
-  inset-block-start: 0.15rem;
-  inset-inline-end: 0.15rem;
-  z-index: 3;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.15rem;
+  gap: 0.2rem;
+  margin-inline-start: auto;
+  padding: 0.1rem;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--surface-card) 92%, transparent);
+  background: color-mix(in srgb, var(--surface-sunken) 78%, transparent);
   border: 1px solid var(--border-subtle);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease-out);
+  opacity: 0.84;
+  transition: opacity var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
 .block:hover .blockTools,
 .block:focus-within .blockTools {
   opacity: 1;
-  pointer-events: auto;
-}
-
-@media (hover: none) {
-  .blockTools {
-    position: static;
-    justify-self: end;
-    opacity: 0.9;
-    pointer-events: auto;
-  }
+  border-color: var(--border-default);
 }
 
 .toolBtn {
