@@ -335,6 +335,46 @@ export function BoardBlock({
     .filter(Boolean)
     .join(" ");
 
+  const hasBlockTitle = Boolean(block.title && block.type !== "slide" && block.type !== "minigame");
+  const dockToolsInHeader = hasBlockTitle || block.type === "plot" || block.type === "diagram";
+  const toolsNode = showTools ? (
+    <div
+      className={dockToolsInHeader ? styles.blockTools : `${styles.blockTools} ${styles.blockToolsFloating}`}
+      data-testid={`block-tools-${block.id}`}
+    >
+      <button
+        type="button"
+        className={styles.toolBtn}
+        aria-label={copied ? labels.copied : labels.copy}
+        onClick={handleCopy}
+      >
+        {copied ? labels.copied : labels.copy}
+      </button>
+      {onSaveToNote ? (
+        <button
+          type="button"
+          className={styles.toolBtn}
+          aria-label={savedToNote ? labels.savedToNote : labels.saveToNote}
+          data-testid={`save-note-block-${block.id}`}
+          onClick={handleSaveToNote}
+        >
+          {savedToNote ? labels.savedToNote : labels.saveToNote}
+        </button>
+      ) : null}
+      {zoomable && onZoom ? (
+        <button
+          type="button"
+          className={styles.toolBtn}
+          aria-label={labels.zoom}
+          data-testid={`zoom-block-${block.id}`}
+          onClick={() => onZoom(block)}
+        >
+          {labels.zoom}
+        </button>
+      ) : null}
+    </div>
+  ) : null;
+
   return (
     <article
       className={blockClasses}
@@ -350,49 +390,18 @@ export function BoardBlock({
         <span key={String(block.point)} className={styles.blockPointer} aria-hidden="true" />
       ) : null}
 
-      {(block.title && block.type !== "slide" && block.type !== "minigame") || showTools ? (
+      {dockToolsInHeader && (hasBlockTitle || showTools) ? (
         <div className={styles.blockHeader}>
-          {block.title && block.type !== "slide" && block.type !== "minigame" ? (
+          {hasBlockTitle ? (
             <h3 className={styles.blockTitle}>{block.title}</h3>
           ) : (
             <span aria-hidden="true" />
           )}
-          {showTools ? (
-            <div className={styles.blockTools} data-testid={`block-tools-${block.id}`}>
-              <button
-                type="button"
-                className={styles.toolBtn}
-                aria-label={copied ? labels.copied : labels.copy}
-                onClick={handleCopy}
-              >
-                {copied ? labels.copied : labels.copy}
-              </button>
-              {onSaveToNote ? (
-                <button
-                  type="button"
-                  className={styles.toolBtn}
-                  aria-label={savedToNote ? labels.savedToNote : labels.saveToNote}
-                  data-testid={`save-note-block-${block.id}`}
-                  onClick={handleSaveToNote}
-                >
-                  {savedToNote ? labels.savedToNote : labels.saveToNote}
-                </button>
-              ) : null}
-              {zoomable && onZoom ? (
-                <button
-                  type="button"
-                  className={styles.toolBtn}
-                  aria-label={labels.zoom}
-                  data-testid={`zoom-block-${block.id}`}
-                  onClick={() => onZoom(block)}
-                >
-                  {labels.zoom}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
+          {toolsNode}
         </div>
-      ) : null}
+      ) : (
+        toolsNode
+      )}
 
       {isMath
         ? visibleLines.map((line, index) => {

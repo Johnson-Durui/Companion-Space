@@ -128,6 +128,31 @@
   border-color: var(--border-default);
 }
 
+.blockToolsFloating {
+  position: absolute;
+  top: 0.2rem;
+  inset-inline-end: 0.25rem;
+  z-index: 2;
+  margin-inline-start: 0;
+  background: color-mix(in srgb, var(--surface-card) 92%, transparent);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.block:hover .blockToolsFloating,
+.block:focus-within .blockToolsFloating {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .blockToolsFloating {
+    opacity: 0.85;
+    pointer-events: auto;
+  }
+}
+
 .toolBtn {
   display: inline-flex;
   align-items: center;

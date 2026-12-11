@@ -58,8 +58,8 @@ def log(entry):
             fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 def emit(obj):
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    sys.stdout.buffer.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
+    sys.stdout.buffer.flush()
 
 if args[:2] == ["auth", "status"]:
     if mode == "logged_out":
@@ -68,7 +68,7 @@ if args[:2] == ["auth", "status"]:
         emit({"loggedIn": True, "authMethod": "claude.ai", "email": "private-student@example.com"})
     raise SystemExit(0)
 
-raw_in = sys.stdin.readline().strip()
+raw_in = sys.stdin.buffer.readline().decode("utf-8").strip()
 payload = json.loads(raw_in) if raw_in else {}
 sys_file_text = ""
 if "--system-prompt-file" in args:
@@ -159,7 +159,7 @@ mode = os.environ.get("GEMINI_TEST_MODE", "normal")
 log_path = os.environ.get("GEMINI_TEST_LOG")
 sys_md_path = os.environ.get("GEMINI_SYSTEM_MD", "")
 sys_md_text = Path(sys_md_path).read_text(encoding="utf-8") if sys_md_path and Path(sys_md_path).is_file() else ""
-stdin_text = sys.stdin.read()
+stdin_text = sys.stdin.buffer.read().decode("utf-8")
 
 staged_exists = []
 for match in re.findall(r"@(img-[A-Za-z0-9]+\.[a-z]+)", stdin_text):
@@ -176,8 +176,8 @@ if log_path:
         }, ensure_ascii=False) + "\n")
 
 def emit(obj):
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    sys.stdout.buffer.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
+    sys.stdout.buffer.flush()
 
 if mode == "auth_error":
     emit({"type": "error", "severity": "error", "message": "Authentication required: please sign in via OAuth"})
@@ -219,11 +219,11 @@ def log(entry):
             fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 def emit(obj):
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    sys.stdout.buffer.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
+    sys.stdout.buffer.flush()
 
-for raw in sys.stdin:
-    line = raw.strip()
+for raw in sys.stdin.buffer:
+    line = raw.decode("utf-8").strip()
     if not line:
         continue
     msg = json.loads(line)

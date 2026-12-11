@@ -34,10 +34,10 @@ test("G-stage desktop sweep: 0 pageerror/console.error, single h1, core invarian
   expect(welcomeText).not.toMatch(/监护人同意|家长PIN|未满14|禁止未成年/);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "welcome.png"), fullPage: true });
 
-  // 2. /tutors — 16 tutors including 4 Apache-2.0 puppet tutors
+  // 2. /tutors — 19 tutors including 4 Apache-2.0 puppet tutors
   await page.goto("/tutors");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1, { timeout: 15_000 });
-  await expect(page.locator('[data-testid^="tutor-tile-"]')).toHaveCount(16, { timeout: 15_000 });
+  await expect(page.locator('[data-testid^="tutor-tile-"]')).toHaveCount(19, { timeout: 15_000 });
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "tutors.png"), fullPage: true });
 
   // 3. /study-room — Pomodoro ring & ambient sound
