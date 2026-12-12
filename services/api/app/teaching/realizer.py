@@ -153,8 +153,15 @@ _INSTRUCTIONS = {
     ),
     "RESUME": "Reconnect to the current activity smoothly in one sentence without giving away the answer.",
     "ADJUST": "Confirm the requested pace or style adjustment briefly in character.",
-    "STUDENT_SUMMARY": "Invite the learner to sum up the segment in their own words.",
-    "TRANSITION": "Recap the finished segment briefly and bridge naturally into the next activity.",
+    "STUDENT_SUMMARY": (
+        "Invite the learner to explain the key relationship and why it holds in their own words. "
+        "Ask one specific question grounded in this segment, then stop and wait without giving the explanation."
+    ),
+    "TRANSITION": (
+        "Recap the finished segment briefly and bridge naturally into the next activity. If a student_summary "
+        "is supplied, compare it with summary_keypoints for the completed segment. Acknowledge only what the "
+        "learner expressed and briefly address any omission or misunderstanding before moving on."
+    ),
     "CLARIFY": "Gently ask the learner to clarify what they meant.",
     "NUDGE": "Offer unhurried time or a hint in one warm sentence without giving away the answer.",
     "NUDGE_FOCUS": (
@@ -541,6 +548,12 @@ class Realizer:
                     "memory_facts or recent_mistakes without reciting raw profile fields."
                 )
             move_data = context.get("move_data") if isinstance(context.get("move_data"), Mapping) else {}
+            if move in {"EXPLAIN", "REEXPLAIN"}:
+                instruction_parts.append(
+                    "Use source excerpts for concepts and conditions. For a worked example use only a relevant "
+                    "entry in verified_examples with its original inputs and solution. If none fits, explain "
+                    "the concept without a new worked case. Leave independent exercises for the learner."
+                )
             if move == "REEXPLAIN" and isinstance(context.get("selected_step"), Mapping):
                 instruction_parts.append(
                     "Anchor your explanation strictly on selected_step (the exact board line the learner pointed to). "

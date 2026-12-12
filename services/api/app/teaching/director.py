@@ -236,7 +236,7 @@ def _ask_reply(
     patch.update({"active_ask": None, "offtopic_streak": 0, "unclear_streak": 0})
 
     if purpose == "predict":
-        approach = _next_approach(current, learner, plan)
+        approach = _next_approach(current, learner, plan, patch)
         return _pending_move(
             "EXPLAIN",
             current,
@@ -253,7 +253,11 @@ def _ask_reply(
         omissions = deepcopy(event.get("omissions", []))
         return _move(
             "TRANSITION",
-            args={"summary_omissions": omissions},
+            args={
+                "summary_omissions": omissions,
+                "summary_keypoints": _segment(current, plan).get("keypoints", []),
+                "student_summary": event.get("value"),
+            },
             patch={
                 **patch,
                 "seg_idx": int(current.get("seg_idx", 0)) + 1,
@@ -324,7 +328,7 @@ def _ask_reply(
 
     if purpose == "next_step":
         # Ungraded step-completion prompt after line-anchored REEXPLAIN: strictly ZERO mastery evidence.
-        approach = _next_approach(current, learner, plan)
+        approach = _next_approach(current, learner, plan, patch)
         args: dict[str, Any] = {
             "keypoint": max(0, int(current.get("kp_cursor", 0)) - 1),
             "approach": approach,
@@ -466,7 +470,7 @@ def _teaching_next(current: dict[str, Any], learner: Mapping[str, Any], plan: Le
                 return _move("VERIFY_SKIP", args={"item_id": item_id}, ask=ask, patch={**patch, **_ask_patch(ask)})
         if current.get("style_id") == "guided" and _mastery(learner, segment.get("kp_id")) >= 0.4 and not current.get("predicted_kp"):
             return _move("PREDICT", ask={"kind": "open", "purpose": "predict"}, patch={**patch, "predicted_kp": True})
-        approach = _next_approach(current, learner, plan)
+        approach = _next_approach(current, learner, plan, patch)
         slide_nos = segment.get("slide_nos")
         if isinstance(slide_nos, list) and slide_nos:
             target_slide = slide_nos[min(cursor, len(slide_nos) - 1)]
@@ -474,6 +478,8 @@ def _teaching_next(current: dict[str, Any], learner: Mapping[str, Any], plan: Le
                 patch["slide_no"] = target_slide
         return _pending_move("EXPLAIN", current, {"keypoint": cursor, "approach": approach}, patch)
     if int(current.get("seg_clean_streak", 0)) >= 2:
+        if (seg_idx + 1) % 2 == 0:
+            return _move("STUDENT_SUMMARY", ask={"kind": "summary", "purpose": "summary"}, patch=patch)
         return _move("TRANSITION", patch={**patch, "seg_idx": seg_idx + 1, **_new_segment_patch()})
     item_id = _select_check(current, plan)
     if item_id:
@@ -524,7 +530,7 @@ def _selected_target_id(event: Mapping[str, Any]) -> str | None:
 
 
 def _reexplain(current: dict[str, Any], learner: Mapping[str, Any], plan: LessonPlan, patch: dict[str, Any]) -> Decision:
-    approach = _next_approach(current, learner, plan)
+    approach = _next_approach(current, learner, plan, patch)
     if approach.get("kind") in current.get("approaches_used", []):
         patch["approaches_used"] = []
     return _pending_move("REEXPLAIN", current, {"approach": approach}, patch)
@@ -541,7 +547,7 @@ def _reexplain_step(
     active = current.get("active_ask")
     if isinstance(active, Mapping) and active.get("purpose") != "next_step":
         _queue_resume(patch, current)
-    approach = _next_approach(current, learner, plan)
+    approach = _next_approach(current, learner, plan, patch)
     used = list(current.get("approaches_used", []))
     if approach.get("kind") in used:
         used = []
@@ -703,14 +709,24 @@ def _select_check(
     return candidates[0][1]
 
 
-def _next_approach(current: Mapping[str, Any], learner: Mapping[str, Any], plan: LessonPlan) -> dict[str, Any]:
+def _next_approach(
+    current: State, learner: Mapping[str, Any], plan: LessonPlan, patch: dict[str, Any],
+) -> dict[str, Any]:
     cursor = int(current.get("kp_cursor", 0))
     approaches = [entry for entry in _segment(current, plan).get("approaches", []) if entry.get("keypoint") in {"all", cursor}]
     used = set(current.get("approaches_used", []))
     available = [entry for entry in approaches if entry.get("kind") not in used]
     pool = available or approaches
+    # A new segment resets local progress, but the learner just heard the previous explanation.
+    recent = current.get("recent_approaches", [])
+    fresh = [entry for entry in pool if entry.get("kind") not in recent]
     stats = learner.get("approach_stats", {})
-    return deepcopy(max(pool, key=lambda entry: _approach_score(stats.get(entry.get("kind"), {})), default={"kind": "intuition", "keypoint": cursor}))
+    selected = max(
+        fresh or pool, key=lambda entry: _approach_score(stats.get(entry.get("kind"), {})),
+        default={"kind": "intuition", "keypoint": cursor},
+    )
+    patch["recent_approaches"] = [*recent[-2:], selected["kind"]]
+    return deepcopy(selected)
 
 
 def _approach_score(stats: Any) -> float:

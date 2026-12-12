@@ -67,6 +67,15 @@ def _item_for_ask(ask: dict | None, plan: dict) -> dict | None:
     return item
 
 
+def _normalized_stem(text: str) -> str:
+    return "".join(text.casefold().split())
+
+
+def _includes_check(text: str, stems: set[str]) -> bool:
+    normalized = _normalized_stem(text)
+    return any(stem in normalized for stem in stems)
+
+
 def _public_ask(ask: dict, plan: dict) -> dict:
     payload = {key: ask[key] for key in ("kind", "purpose", "item_id", "target") if key in ask}
     item = _item_for_ask(ask, plan)
@@ -907,10 +916,28 @@ class LessonRuntime:
             context["segment"] = {
                 key: segment[key] for key in ("goal", "keypoints", "misconceptions", "backfills") if key in segment
             }
+            pending_stems = {
+                _normalized_stem(item["stem"]) for ref, item in plan.get("items", {}).items()
+                if ref not in state.get("items_done", {}) and (item.get("stem") or "").strip()
+            }
+            if move in {"EXPLAIN", "REEXPLAIN"} and (args.get("approach") or {}).get("kind") == "example":
+                context["verified_examples"] = [
+                    {key: example[key] for key in ("stem", "options", "answer", "solution") if key in example}
+                    for example in segment.get("examples", [])
+                    if example.get("verify", {}).get("status") == "verified"
+                    and example.get("solution") and example.get("stem")
+                    and not _includes_check(example["stem"], pending_stems)
+                ]
             if segment.get("sources") and move in {
                 None, "OPEN", "EXPLAIN", "REEXPLAIN", "REPEAT", "EXAMPLE", "BACKFILL", "ANSWER_QUESTION",
             }:
                 excerpts = retrieve_for_kp(self.repository, space_id=self.space_id, kp_id=segment["kp_id"], k=4)
+                if move != "ANSWER_QUESTION":
+                    # Related search results can include the exercise sheet and its answer key.
+                    excerpts = [
+                        part for part in excerpts if part.source_ref
+                        and not _includes_check(part.content, pending_stems)
+                    ]
                 context["source_excerpts"] = [
                     {"material_id": part.material_id, "page": part.page_no, "text": part.content[:3000]}
                     for part in excerpts

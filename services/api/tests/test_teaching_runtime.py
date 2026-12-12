@@ -141,6 +141,33 @@ def test_question_speech_keeps_formula_and_markdown_cleanup():
     assert clean_speech("To ＿＿＿ the results.", question=True) == "To 空格 the results."
 
 
+def test_explanation_uses_lesson_sources_and_verified_examples_without_upcoming_checks(monkeypatch):
+    chunks = (
+        RetrievedChunk("t", "textbook", 1, "Concept and conditions", 2, True),
+        RetrievedChunk("q", "textbook", 1, "Exercise: Find  the missing value. Answer: 12", 2, True),
+        RetrievedChunk("s", "textbook", 2, "A similar example from a supplementary page", 1, False),
+        RetrievedChunk("a", "practice", 1, "Answer key for the next quiz", 0.5, False),
+    )
+    monkeypatch.setattr("app.teaching.runtime.retrieve_for_kp", lambda *args, **kwargs: chunks)
+    monkeypatch.setattr("app.teaching.runtime.build_compact_memory_summary", lambda *args, **kwargs: None)
+    runtime = LessonRuntime(None, None, "course", "lesson")
+    example = {"stem": "Worked example", "solution": "Worked solution", "verify": {"status": "verified"}}
+    plan = {
+        "title": "Two cases",
+        "segments": [{
+            "kp_id": "topic", "sources": [{"material_id": "textbook", "page_start": 1, "page_end": 1}],
+            "checks": ["q1"], "examples": [example, {"stem": "Unverified", "verify": {"status": "pending"}}],
+        }],
+        "items": {"q1": {"stem": "Find the missing value."}},
+    }
+    context = runtime._context({"board": {}}, plan, {}, {"approach": {"kind": "example"}}, move="EXPLAIN")
+    assert [entry["text"] for entry in context["source_excerpts"]] == [chunks[0].content]
+    assert [e["stem"] for e in context["verified_examples"]] == [example["stem"]]
+    assert context["verified_examples"][0]["solution"] == example["solution"]
+    assert "Answer key" not in json.dumps(context)
+    assert "Unverified" not in json.dumps(context)
+
+
 def test_wrap_keeps_taught_source_boundaries_after_the_segment_cursor_moves(monkeypatch):
     def retrieve(_repository, *, space_id, kp_id, k):
         assert (space_id, kp_id, k) == ("course", "covered", 4)

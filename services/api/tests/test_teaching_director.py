@@ -367,6 +367,51 @@ def test_style_and_pace_actions_only_persist_supported_values(plan: dict[str, ob
     assert style.state_patch["style_id"] == "rigorous"
 
 
+def test_lesson_varies_explanations_across_segment_boundaries(plan):
+    first = plan["segments"][0]
+    first["checks"] = []
+    for entry in first["approaches"]:
+        entry["keypoint"] = "all"
+    plan["segments"].append({**first, "id": "s2", "kp_id": "kp2"})
+    learner = {"approach_stats": {"visual": {"success": 10, "n": 10}}}
+    state = _state(stage="teaching")
+    kinds = []
+    for _ in range(5):
+        result = decide(state, {"type": "beat_done"}, learner, plan)
+        if result.move == "EXPLAIN":
+            kinds.append(result.args["approach"]["kind"])
+        else:
+            assert result.move == "TRANSITION"
+        state.update(result.state_patch)
+    assert kinds[0] == "visual"
+    assert len(set(kinds)) == 4
+
+
+def test_every_second_completed_segment_waits_for_an_ungraded_summary(plan):
+    second = {**plan["segments"][0], "id": "s2", "kp_id": "kp2", "keypoints": ["why it works", "when it applies"]}
+    plan["segments"].append(second)
+    state = _state(stage="teaching", kp_cursor=2, seg_clean_streak=2)
+    first = decide(state, {"type": "beat_done"}, {}, plan)
+    assert first.move == "TRANSITION"
+    state.update(first.state_patch)
+    state.update(kp_cursor=2, seg_clean_streak=2)
+    request = decide(state, {"type": "beat_done"}, {}, plan)
+    assert request.move == "STUDENT_SUMMARY"
+    assert request.ask == {"kind": "summary", "purpose": "summary"}
+    state.update(request.state_patch)
+    assert state["seg_idx"] == 1
+    assert decide(state, {"type": "lesson_resume"}, {}, plan).ask == {**request.ask, "nudged": False}
+    reply = {"type": "ask_reply", "purpose": "summary", "value": "My explanation"}
+    result = decide(state, reply, {}, plan)
+    assert result.move == "TRANSITION"
+    assert result.args["student_summary"] == reply["value"]
+    assert result.args["summary_keypoints"] == second["keypoints"]
+    assert "evidence" not in result.args
+    assert result.state_patch["seg_idx"] == 2
+    assert result.state_patch["active_ask"] is None
+    assert reply["value"] not in str(result.state_patch)
+
+
 def test_predict_and_summary_replies_advance_without_losing_the_reply(plan: dict[str, object]) -> None:
     predicted = decide(
         _state(stage="teaching", active_ask={"kind": "open", "purpose": "predict", "nudged": False}),
