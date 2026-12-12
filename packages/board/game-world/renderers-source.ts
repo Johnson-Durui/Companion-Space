@@ -52,7 +52,7 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
     return s.slice(0, Math.max(1, lo)) + "...";
   }
 
-  function drawProceduralBackdrop(ctx, w, h, pack, timeSec, reducedMotion) {
+  function drawProceduralBackdrop(ctx, w, h, pack) {
     var p = pack.palette;
     var grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, p.sky);
@@ -101,17 +101,25 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
       ctx.stroke();
     }
 
-    if (tex === "neon-scan") {
-      var glow = ctx.createRadialGradient(w * 0.5, h * 0.35, 16, w * 0.5, h * 0.45, Math.max(w, h) * 0.72);
-      glow.addColorStop(0, hexToRgba(p.accent, 0.14));
-      glow.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = glow;
+    if (tex === "instrument-plate") {
+      var light = ctx.createRadialGradient(w * 0.46, h * 0.02, 8, w * 0.46, h * 0.47, Math.max(w, h) * 0.70);
+      light.addColorStop(0, p.surface);
+      light.addColorStop(0.62, hexToRgba(p.surface, 0.50));
+      light.addColorStop(1, hexToRgba(p.surface, 0.02));
+      ctx.fillStyle = light;
       ctx.fillRect(0, 0, w, h);
-
-      ctx.fillStyle = hexToRgba(p.accent, 0.045);
-      var scanOffset = reducedMotion ? 0 : Math.floor((timeSec * 14) % 6);
-      for (var sy = scanOffset; sy < h; sy += 6) {
-        ctx.fillRect(0, sy, w, 1);
+      ctx.strokeStyle = hexToRgba(p.accent, 0.22);
+      ctx.strokeRect(7.5, 7.5, w - 15, h - 15);
+      for (var screw = 0; screw < 4; screw += 1) {
+        var sx = screw % 2 ? w - 15 : 15;
+        var sy = screw > 1 ? h - 15 : 15;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(sx - 1.5, sy + 1.5);
+        ctx.lineTo(sx + 1.5, sy - 1.5);
+        ctx.stroke();
       }
     }
 
@@ -186,6 +194,10 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
   };
 
   var TOKEN_ZH = {
+    "parabola": "抛物线",
+    "wave": "波形",
+    "decay": "衰减曲线",
+    "orbit": "环绕轨道",
     "Pulse": "发射脉冲",
     "Forge": "立即合成",
     "Launch": "发射探测",
@@ -255,6 +267,8 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
     var activePack = packs[spec.style_pack] || packs["flat-vector"];
     var hoveredActionId = null;
     var focusedActionIndex = -1;
+    var legalIndexById = new Map();
+    var restoringDockFocus = false;
     var hintActionId = null;
     var hintUntilMs = 0;
     var onboardingDone = false;
@@ -271,6 +285,10 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
     var pulseAnimUntilMs = 0;
     var probeAnim = null; // { points, startMs, durationMs, outcome, hitIndex }
     var conveyorSlideMs = 0;
+    var meterDisplayValues = Object.create(null);
+    var meterDisplayBeat = -1;
+    var canvasDrawW = 640;
+    var canvasDrawH = 340;
     var completionEmitted = false;
 
     var rootEl = document.getElementById("ga-root");
@@ -367,10 +385,24 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
       var st = kernel.state();
       var beat = spec.beats[Math.min(st.beat_index, spec.beats.length - 1)];
       var metricHtml = "";
+      var readableStatus = [];
       if (st.archetype === "system_balancer") {
+        readableStatus = beat.config.meters.map(function (meter) {
+          var value = st.core.meter_values[meter.id] ?? meter.start;
+          var state = value < meter.danger_low || value > meter.danger_high ? "越过警戒线" :
+            value >= meter.target_min && value <= meter.target_max ? "目标带内" : "目标带外";
+          return meter.label + " " + value + meter.unit + "，" + state + "，目标 " + meter.target_min + " 至 " + meter.target_max + meter.unit;
+        });
         metricHtml = '<span class="ga-pill" data-ga-meter="stability" data-ga-min="0" data-ga-max="3" data-ga-value="' + st.core.stability + '">稳态 ' + st.core.stability + '/3</span>' +
           '<span class="ga-pill" data-ga-meter="hold" data-ga-min="0" data-ga-max="' + beat.config.hold_turns + '" data-ga-value="' + st.core.hold_streak + '">保持 ' + st.core.hold_streak + '/' + beat.config.hold_turns + '</span>';
       } else if (st.archetype === "flow_router") {
+        readableStatus = beat.config.nodes.map(function (node) {
+          if (node.kind === "sink") {
+            return node.label + " 输出 " + zhToken(st.core.sink_signals[node.id] || "none") + "，要求 " + zhToken(beat.config.target_signal);
+          }
+          var state = st.core.node_states[node.id];
+          return state ? node.label + " " + zhToken(state) : node.label;
+        });
         metricHtml = '<span class="ga-pill" data-ga-meter="integrity" data-ga-min="0" data-ga-max="3" data-ga-value="' + st.core.integrity + '">信号 ' + st.core.integrity + '/3</span>';
       } else if (st.archetype === "conveyor_triage") {
         metricHtml = '<span class="ga-pill" data-ga-meter="sorted" data-ga-min="0" data-ga-max="' + st.core.order.length + '" data-ga-value="' + st.core.sorted_count + '">分拣 ' + st.core.sorted_count + '/' + st.core.order.length + '</span>' +
@@ -391,6 +423,7 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
           '<span class="ga-pill">步数 ' + st.steps + '/' + beat.max_steps + '</span>' +
         '</div>';
       hudEl.querySelector(".ga-goal-hint").textContent = beat.goal_hint || beat.title;
+      canvas.setAttribute("aria-label", [spec.title].concat(readableStatus).join("。"));
     }
 
     function renderPreviewStrip() {
@@ -405,7 +438,7 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
         return;
       }
       previewEl.setAttribute("data-ga-preview", prev.action_id);
-      previewEl.innerHTML = "";
+      previewEl.innerHTML = '<span class="ga-preview-idle">操作预览</span>';
       for (var i = 0; i < prev.deltas.length; i += 1) {
         var d = prev.deltas[i];
         var chip = document.createElement("span");
@@ -492,6 +525,9 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
 
     function renderDock() {
       var legal = kernel.legalActions();
+      legalIndexById = new Map(legal.map(function (action, index) { return [action.id, index]; }));
+      var oldFocus = dockEl.contains(document.activeElement) && document.activeElement.matches(":focus-visible") ? focusedActionIndex : -1;
+      if (oldFocus < 0) focusedActionIndex = -1;
       dockEl.innerHTML = "";
       for (var i = 0; i < legal.length; i += 1) {
         (function (act, idx) {
@@ -511,11 +547,21 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
           btn.appendChild(lblSpan);
           btn.addEventListener("mouseenter", function () { setHoverAction(act.id); });
           btn.addEventListener("mouseleave", function () { if (hoveredActionId === act.id) setHoverAction(null); });
-          btn.addEventListener("focus", function () { focusedActionIndex = idx; setHoverAction(act.id); });
+          btn.addEventListener("focus", function () {
+            focusedActionIndex = idx;
+            if (!restoringDockFocus) setHoverAction(act.id);
+          });
           btn.addEventListener("blur", function () { if (hoveredActionId === act.id) setHoverAction(null); });
           btn.addEventListener("click", function () { executeAction(act.id); });
           dockEl.appendChild(btn);
         })(legal[i], i);
+      }
+      if (oldFocus >= 0 && legal.length) {
+        restoringDockFocus = true;
+        dockEl.children[Math.min(oldFocus, legal.length - 1)].focus({ preventScroll: true });
+        restoringDockFocus = false;
+      } else if (oldFocus >= 0) {
+        focusedActionIndex = -1;
       }
       syncDockHighlight();
     }
@@ -644,6 +690,7 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
 
     function resetGame() {
       kernel.reset(spec.seed);
+      meterDisplayBeat = -1;
       actionLog = [];
       undoStack = [];
       hoveredActionId = null;
@@ -693,151 +740,255 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
 
     /* --- 5 Archetype Canvas Renderers --- */
 
-    function renderSystemBalancer(w, h, st, beat, preview, pack, timeSec) {
-      var cfg = beat.config;
-      var core = st.core;
+    function renderInstrumentDial(cx, cy, radius, val, shown, meter, delta, pack) {
       var p = pack.palette;
-      var pad = 18;
-      var meterAreaH = h * 0.56;
-      var mCount = cfg.meters.length;
-      var gap = 14;
-      var mW = (w - pad * 2 - gap * (mCount - 1)) / mCount;
-      var previewMap = {};
-      if (preview && preview.deltas) {
-        for (var d = 0; d < preview.deltas.length; d += 1) previewMap[preview.deltas[d].key] = preview.deltas[d];
+      var start = Math.PI * 0.80;
+      var sweep = Math.PI * 1.4;
+      var span = Math.max(1, meter.max - meter.min);
+      function angle(v) { return start + clamp((v - meter.min) / span, 0, 1) * sweep; }
+      function ring(r, from, to, stroke, width) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, from, to);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
+      function tick(a, inner, outer) {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
       }
 
-      for (var i = 0; i < mCount; i += 1) {
-        var m = cfg.meters[i];
-        var mx = pad + i * (mW + gap);
-        var my = 14;
-        var mh = meterAreaH - 18;
-        var val = core.meter_values[m.id] !== undefined ? core.meter_values[m.id] : m.start;
-        var inDanger = val < m.danger_low || val > m.danger_high;
-        var inTarget = val >= m.target_min && val <= m.target_max;
+      var isSafe = val >= meter.target_min && val <= meter.target_max;
+      var isDanger = val < meter.danger_low || val > meter.danger_high;
+      var signal = isDanger ? p.danger : isSafe ? p.success : p.accent;
+      var face = ctx.createLinearGradient(cx, cy - radius, cx, cy + radius);
+      face.addColorStop(0, p.surface);
+      face.addColorStop(1, p.ground);
 
-        applyCardSurface(ctx, mx, my, mW, mh, pack, p.surface, inDanger ? p.danger : inTarget ? p.success : hexToRgba(p.ink, 0.22));
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineCap = "round";
+      ctx.fillStyle = hexToRgba(p.ink, pack.isDark ? 0.05 : 0.13);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + radius * 0.93, radius * 0.85, radius * 0.18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = face;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      if (pack.texture === "instrument-plate") {
+        var bevel = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+        bevel.addColorStop(0, p.accent);
+        bevel.addColorStop(0.28, hexToRgba(p.accent, 0.28));
+        bevel.addColorStop(0.62, hexToRgba(p.accent, 0.72));
+        bevel.addColorStop(1, p.accent);
+        ring(radius - 2, 0, Math.PI * 2, bevel, 5);
+        ring(radius - 5, 0, Math.PI * 2, p.surface, 1);
+      } else {
+        ring(radius, 0, Math.PI * 2, hexToRgba(p.accent, 0.42), 1.5);
+      }
+      ring(radius - 8, 0, Math.PI * 2, hexToRgba(p.ink, 0.17), 1);
 
-        // Meter header
-        ctx.fillStyle = p.ink;
-        ctx.font = "700 13px " + pack.fonts.body;
-        ctx.textAlign = "left";
-        ctx.fillText(fitLabel(ctx, m.label, mW - 64), mx + 12, my + 22);
+      var scale = radius * 0.84;
+      var stroke = radius >= 48 ? 4 : 3;
+      ring(scale, start, start + sweep, hexToRgba(p.mid, 0.25), stroke);
+      ring(scale, start, angle(meter.danger_low), hexToRgba(p.danger, 0.65), stroke);
+      ring(scale, angle(meter.danger_high), start + sweep, hexToRgba(p.danger, 0.65), stroke);
+      ring(scale, angle(meter.target_min), angle(meter.target_max), p.success, stroke);
 
-        ctx.fillStyle = inDanger ? p.danger : inTarget ? p.success : p.accent;
-        ctx.font = "700 14px " + pack.fonts.mono;
-        ctx.textAlign = "right";
-        ctx.fillText(String(val) + m.unit, mx + mW - 12, my + 22);
+      for (var tickIndex = 0; tickIndex <= 20; tickIndex += 1) {
+        var major = tickIndex % 5 === 0;
+        var alpha = major ? 0.64 : 0.26;
+        var a = start + sweep * tickIndex / 20;
+        tick(a, radius * (major ? 0.64 : 0.70), radius * 0.75);
+        ctx.strokeStyle = hexToRgba(p.ink, alpha);
+        ctx.lineWidth = major ? 1.4 : 1;
+        ctx.stroke();
+      }
 
-        // Gauge track
-        var tx = mx + 14;
-        var ty = my + 34;
-        var tw = mW - 28;
-        var th = Math.max(48, mh - 66);
-        var span = Math.max(1, m.max - m.min);
-        var yOf = function (v) { return ty + th - clamp((v - m.min) / span, 0, 1) * th; };
-
-        drawRoundedRect(ctx, tx, ty, tw, th, 8);
-        ctx.fillStyle = hexToRgba(p.ink, pack.isDark ? 0.14 : 0.06);
-        ctx.fill();
-
-        // Danger bands
-        var yDangerHi = yOf(m.danger_high);
-        var yDangerLo = yOf(m.danger_low);
-        ctx.fillStyle = hexToRgba(p.danger, 0.2);
-        ctx.fillRect(tx, ty, tw, Math.max(0, yDangerHi - ty));
-        ctx.fillRect(tx, yDangerLo, tw, Math.max(0, ty + th - yDangerLo));
-
-        // Target safe band
-        var yTMax = yOf(m.target_max);
-        var yTMin = yOf(m.target_min);
-        ctx.fillStyle = hexToRgba(p.success, 0.24);
-        ctx.fillRect(tx, yTMax, tw, Math.max(4, yTMin - yTMax));
-        ctx.strokeStyle = p.success;
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([4, 3]);
-        ctx.strokeRect(tx + 1, yTMax, tw - 2, Math.max(4, yTMin - yTMax));
+      if (delta && typeof delta.value === "number") {
+        var ghostAngle = angle(delta.value);
+        var ghost = delta.tone === "bad" ? p.danger : delta.tone === "good" ? p.success : p.warning;
+        ctx.setLineDash([2, 2]);
+        tick(ghostAngle, radius * 0.54, radius * 0.98);
+        ctx.strokeStyle = ghost;
+        ctx.lineWidth = 2;
+        ctx.stroke();
         ctx.setLineDash([]);
-
-        // Current fill bar
-        var yVal = yOf(val);
-        ctx.fillStyle = inDanger ? p.danger : inTarget ? p.success : p.accent;
-        drawRoundedRect(ctx, tx + tw * 0.22, yVal, tw * 0.56, Math.max(4, ty + th - yVal), 5);
-        ctx.fill();
-
-        // Speculative preview ghost marker
-        var pd = previewMap[m.id];
-        if (pd && typeof pd.value === "number") {
-          var yGhost = yOf(pd.value);
-          ctx.save();
-          ctx.strokeStyle = pd.tone === "bad" ? p.danger : pd.tone === "good" ? p.success : p.warning;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(tx + 4, yGhost);
-          ctx.lineTo(tx + tw - 4, yGhost);
-          ctx.stroke();
-          ctx.fillStyle = ctx.strokeStyle;
-          ctx.font = "700 11px " + pack.fonts.mono;
-          ctx.textAlign = "center";
-          var dTxt = (pd.delta > 0 ? "+" : "") + pd.delta;
-          ctx.fillText(dTxt, tx + tw * 0.5, Math.max(ty + 12, yGhost - 5));
-          ctx.restore();
-        }
-
-        // Drift indicator footer
-        ctx.fillStyle = p.mid;
-        ctx.font = "600 11px " + pack.fonts.body;
-        ctx.textAlign = "center";
-        var driftStr = m.drift === 0 ? "自然漂移 0" : ("自然漂移 " + (m.drift > 0 ? "+" : "") + m.drift);
-        ctx.fillText(driftStr + " · 安全带 [" + m.target_min + "-" + m.target_max + "]", mx + mW / 2, my + mh - 10);
       }
 
-      // Lever console along bottom 38%
+      var needleAngle = angle(shown);
+      tick(needleAngle, radius * 0.64, radius * 0.96);
+      ctx.strokeStyle = signal;
+      ctx.lineWidth = stroke;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(needleAngle) * radius * 0.969, cy + Math.sin(needleAngle) * radius * 0.969, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = signal;
+      ctx.fill();
+
+      ctx.font = "650 " + Math.round(clamp(radius * 0.56, 19, 55)) + "px " + pack.fonts.mono;
+      ctx.fillStyle = p.ink;
+      ctx.fillText(String(val) + meter.unit, cx, cy + 1, radius * 1.6);
+
+      ctx.font = "650 " + Math.round(clamp(radius * 0.15, 10, 14)) + "px " + pack.fonts.body;
+      ctx.fillStyle = signal;
+      ctx.fillText(isDanger ? "越过警戒线" : isSafe ? "目标带内" : "目标带外", cx, cy + radius * 0.42, radius * 1.55);
+      ctx.restore();
+    }
+
+    function renderMeterRail(w, cy, radius, trackWidth, count, pack, preview) {
+      if (count < 2) return;
+      var p = pack.palette;
+      var left = 10 + 0.5 * trackWidth;
+      var right = 10 + (count - 0.5) * trackWidth;
+      var railY = cy + radius * 0.12;
+      var railWeight = Math.round(clamp(radius * 0.10, 4, 11));
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(left, railY + 3);
+      ctx.lineTo(right, railY + 3);
+      ctx.strokeStyle = hexToRgba(p.ink, 0.20);
+      ctx.lineWidth = railWeight + 3;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(left, railY);
+      ctx.lineTo(right, railY);
+      ctx.strokeStyle = p.mid;
+      ctx.lineWidth = railWeight;
+      ctx.stroke();
+      ctx.strokeStyle = p.ground;
+      ctx.lineWidth = railWeight - 2;
+      ctx.stroke();
+      ctx.strokeStyle = hexToRgba(p.accent, 0.64);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      for (var i = 1; i < count; i += 1) {
+        var cx = 10 + i * trackWidth;
+        var size = Math.min(15, (trackWidth * 0.5 - radius) * 0.68, radius * 0.17);
+        if (size < 5) continue;
+        var active = preview && preview.deltas && preview.deltas.length > 1;
+        ctx.fillStyle = p.ground;
+        ctx.strokeStyle = active ? p.success : p.accent;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(cx, railY, size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - size * 0.5, railY);
+        ctx.lineTo(cx + size * 0.5, railY);
+        ctx.moveTo(cx, railY - size * 0.5);
+        ctx.lineTo(cx, railY + size * 0.5);
+        ctx.stroke();
+        if (w >= 620 && count === 2) {
+          ctx.fillStyle = active ? p.success : p.mid;
+          ctx.textAlign = "center";
+          ctx.font = "600 11px " + pack.fonts.body;
+          ctx.fillText("变量联动", cx, railY + size + 24);
+        }
+      }
+      ctx.restore();
+    }
+
+    function renderSystemBalancer(w, h, st, beat, preview, pack) {
+      var cfg = beat.config;
+      var p = pack.palette;
+      var count = cfg.meters.length;
+      var compact = w < 475;
+      // The dock repeats every canvas action for touch and keyboard. On small
+      // screens it serves as the sole lever bank, keeping the dials legible.
+      var bankHeight = compact ? 0 : 76;
+      var areaHeight = h - bankHeight;
+      var trackWidth = (w - 20) / count;
+      var radius = Math.max(24, Math.min(105, trackWidth * 0.43, (areaHeight - 87) * 0.5));
+      var cy = Math.max(radius + 40, areaHeight * 0.47);
+      var previousBeat = meterDisplayBeat;
+      meterDisplayBeat = st.beat_index;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (cfg.levers.some(function (lever) {
+        return Object.values(lever.effects).filter(function (v) { return v !== 0; }).length > 1;
+      })) renderMeterRail(w, cy, radius, trackWidth, count, pack, preview);
+
+      for (var i = 0; i < count; i += 1) {
+        var meter = cfg.meters[i];
+        var cx = 10 + (i + 0.5) * trackWidth;
+        var val = st.core.meter_values[meter.id] ?? meter.start;
+        var lerpVal = meterDisplayValues[meter.id];
+        lerpVal = reducedMotion || previousBeat !== st.beat_index || lerpVal === undefined
+          ? val
+          : lerpVal + (val - lerpVal) * 0.21;
+        meterDisplayValues[meter.id] = Math.abs(val - lerpVal) < 0.02 ? val : lerpVal;
+
+        ctx.font = "700 " + (compact ? 12 : 16) + "px " + pack.fonts.display;
+        ctx.fillStyle = p.ink;
+        ctx.fillText(meter.label, cx, cy - radius - 20, trackWidth - 9);
+
+        var delta = preview && preview.deltas && preview.deltas.find(function (item) { return item.key === meter.id; });
+        renderInstrumentDial(cx, cy, radius, val, lerpVal, meter, delta, pack);
+
+        var footerY = Math.min(cy + radius + 20, areaHeight - 27);
+        ctx.font = "650 " + (compact ? 10 : 12) + "px " + pack.fonts.body;
+        ctx.fillStyle = p.success;
+        ctx.fillText("目标 " + meter.target_min + "–" + meter.target_max + meter.unit, cx, footerY, trackWidth - 8);
+        ctx.fillStyle = p.mid;
+        ctx.fillText("每步漂移 " + (meter.drift > 0 ? "+" : "") + meter.drift, cx, footerY + 17, trackWidth - 8);
+      }
+      ctx.textBaseline = "alphabetic";
+
+      if (compact) return;
+      var bankY = h - bankHeight + 5;
       var lvCount = cfg.levers.length;
-      var lvY = meterAreaH + 10;
-      var lvH = Math.max(66, h - lvY - 12);
-      var lvW = (w - pad * 2 - gap * (lvCount - 1)) / lvCount;
+      var gap = 8;
+      var lvW = (w - 24 - gap * (lvCount - 1)) / lvCount;
+      var lvH = bankHeight - 17;
       for (var l = 0; l < lvCount; l += 1) {
         var lv = cfg.levers[l];
-        var lx = pad + l * (lvW + gap);
-        var cd = core.cooldowns[lv.id] || 0;
-        var isHov = hoveredActionId === lv.id;
-        var borderCol = cd > 0 ? hexToRgba(p.mid, 0.35) : isHov ? p.accent : hexToRgba(p.ink, 0.24);
-        applyCardSurface(ctx, lx, lvY, lvW, lvH, pack, cd > 0 ? hexToRgba(p.surface, 0.55) : p.surface, borderCol, pack.radii.button);
+        var lx = 12 + l * (lvW + gap);
+        var cd = st.core.cooldowns[lv.id] || 0;
+        var selected = hoveredActionId === lv.id;
+        var stroke = selected ? p.accent : hexToRgba(p.ink, 0.16);
+        applyCardSurface(ctx, lx, bankY, lvW, lvH, pack, selected ? p.ground : p.surface, stroke, pack.radii.button);
 
-        // Mechanical lever handle illustration
-        var cx = lx + 24;
-        var cy = lvY + lvH * 0.52;
-        ctx.strokeStyle = p.mid;
-        ctx.lineWidth = 4;
+        var pivotX = lx + 21;
+        var pivotY = bankY + 40;
+        var handleColor = cd > 0 ? p.mid : p.accent;
         ctx.lineCap = "round";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = p.mid;
         ctx.beginPath();
-        ctx.moveTo(cx, cy + 12);
-        var tilt = isHov ? -8 : 0;
-        ctx.lineTo(cx + tilt, cy - 12);
+        ctx.moveTo(pivotX, pivotY);
+        ctx.lineTo(pivotX + (selected ? 8 : -5), pivotY - 20);
         ctx.stroke();
-        ctx.fillStyle = cd > 0 ? p.mid : isHov ? p.warning : p.accent;
         ctx.beginPath();
-        ctx.arc(cx + tilt, cy - 14, 7, 0, Math.PI * 2);
+        ctx.arc(pivotX, pivotY, 6, 0, Math.PI * 2);
+        ctx.fillStyle = p.ground;
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(pivotX + (selected ? 8 : -5), pivotY - 20, 5, 0, Math.PI * 2);
+        ctx.fillStyle = handleColor;
         ctx.fill();
 
         ctx.fillStyle = cd > 0 ? p.mid : p.ink;
-        ctx.font = "700 13px " + pack.fonts.body;
+        ctx.font = "700 12px " + pack.fonts.body;
         ctx.textAlign = "left";
-        ctx.fillText(fitLabel(ctx, zhActionLabel(lv.label), lvW - 50), lx + 42, lvY + 25);
-
+        var actionIndex = legalIndexById.get(lv.id);
+        ctx.fillText(cd > 0 ? "冷却 · " + cd + " 步" : actionIndex === undefined ? "拨杆" : "拨杆 " + (actionIndex + 1), lx + 38, bankY + 23);
         ctx.fillStyle = p.mid;
-        ctx.font = "600 11px " + pack.fonts.body;
-        var effStr = Object.keys(lv.effects).map(function (k) {
-          var v = lv.effects[k];
-          return (v > 0 ? "+" : "") + v;
-        }).join(" / ");
-        ctx.fillText(cd > 0 ? "冷却 " + cd + " 步" : fitLabel(ctx, zhToken(lv.verb) + " " + effStr, lvW - 50), lx + 42, lvY + 46);
-
-        if (cd === 0) {
-          hitRegions.push({ actionId: lv.id, x: lx, y: lvY, w: lvW, h: lvH, cx: lx + lvW / 2, cy: lvY + lvH / 2 });
-        }
+        ctx.font = "600 11px " + pack.fonts.mono;
+        var effStr = Object.values(lv.effects).map(function (v) { return (v > 0 ? "+" : "") + v; }).join(" / ");
+        ctx.fillText(fitLabel(ctx, effStr, lvW - 47), lx + 38, bankY + 43);
+        if (actionIndex !== undefined) hitRegions.push({ actionId: lv.id, x: lx, y: bankY, w: lvW, h: lvH, cx: lx + lvW / 2, cy: bankY + lvH / 2 });
       }
+      ctx.lineCap = "butt";
     }
 
     function renderFlowRouter(w, h, st, beat, preview, pack, timeSec) {
@@ -853,14 +1004,15 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
       for (var te = 0; te < trapList.length; te += 1) trapEdgeSet[trapList[te]] = true;
 
       var nodePos = {};
-      var nwDefault = Math.min(144, Math.max(106, w * 0.18));
+      var portrait = w < 480;
+      var nwDefault = Math.min(146, Math.max(74, w * (portrait ? 0.24 : 0.175)));
       var marginX = Math.max(40, nwDefault / 2 + 12);
-      var marginY = 38;
+      var marginY = 36;
       for (var i = 0; i < cfg.nodes.length; i += 1) {
         var n = cfg.nodes[i];
         nodePos[n.id] = {
-          x: marginX + clamp(n.x, 0.08, 0.92) * Math.max(40, w - marginX * 2),
-          y: marginY + clamp(n.y, 0.12, 0.88) * Math.max(40, h - marginY * 2)
+          x: marginX + clamp(portrait ? n.y : n.x, 0, 1) * Math.max(40, w - marginX * 2),
+          y: marginY + clamp(portrait ? n.x : n.y, 0, 1) * Math.max(40, h - marginY * 2)
         };
       }
 
@@ -875,26 +1027,53 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
         var midX = (a.x + b.x) / 2;
         var midY = (a.y + b.y) / 2 - (edge.is_trap ? 16 : -10);
 
+        // A recessed channel makes the selected route readable before the pulse.
         ctx.save();
+        ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.quadraticCurveTo(midX, midY, b.x, b.y);
-        ctx.lineWidth = isAct ? 4 : 2;
-        ctx.strokeStyle = isTrap ? p.danger : isAct ? p.accent : hexToRgba(p.mid, 0.32);
-        if (!isAct) ctx.setLineDash([5, 5]);
-        if (preview && isAct) ctx.setLineDash([8, 4]);
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = hexToRgba(p.mid, 0.18);
+        ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = p.surface;
+        ctx.stroke();
+        ctx.lineWidth = isAct ? 2.5 : 1.25;
+        ctx.strokeStyle = isTrap ? p.danger : isAct ? p.success : hexToRgba(p.mid, 0.54);
+        if (!isAct || preview) ctx.setLineDash([4, 6]);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Animated signal bead along active edges
+        var dirX = b.x - a.x;
+        var dirY = b.y - a.y;
+        var direction = Math.atan2(dirY, dirX);
+        var arrowT = 0.52;
+        var invT = 1 - arrowT;
+        var arrowX = invT * invT * a.x + 2 * arrowT * invT * midX + arrowT * arrowT * b.x;
+        var arrowY = invT * invT * a.y + 2 * arrowT * invT * midY + arrowT * arrowT * b.y;
+        ctx.beginPath();
+        ctx.moveTo(arrowX + Math.cos(direction) * 6, arrowY + Math.sin(direction) * 6);
+        ctx.lineTo(arrowX + Math.cos(direction + 2.4) * 5, arrowY + Math.sin(direction + 2.4) * 5);
+        ctx.lineTo(arrowX + Math.cos(direction - 2.4) * 5, arrowY + Math.sin(direction - 2.4) * 5);
+        ctx.closePath();
+        ctx.fillStyle = isTrap ? p.danger : isAct ? p.success : p.mid;
+        ctx.fill();
+
         if (isAct && !reducedMotion) {
-          var speed = Date.now() < pulseAnimUntilMs ? 1.8 : 0.55;
-          var t = (timeSec * speed + e * 0.27) % 1;
+          var pulseActive = Date.now() < pulseAnimUntilMs;
+          var speed = pulseActive ? 1.5 : 0.35;
+          var t = (timeSec * speed + e * 0.19) % 1;
           var px = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * midX + t * t * b.x;
           var py = (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * midY + t * t * b.y;
-          ctx.fillStyle = isTrap ? p.danger : p.success;
+          var color = isTrap ? p.danger : p.success;
+          ctx.fillStyle = hexToRgba(color, 0.2);
           ctx.beginPath();
-          ctx.arc(px, py, Date.now() < pulseAnimUntilMs ? 6 : 4, 0, Math.PI * 2);
+          ctx.arc(px, py, pulseActive ? 11 : 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(px, py, pulseActive ? 4.5 : 3, 0, Math.PI * 2);
           ctx.fill();
         }
 
@@ -905,7 +1084,8 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
           ctx.fillStyle = isTrap ? p.danger : p.mid;
           ctx.font = "600 10px " + pack.fonts.body;
           ctx.textAlign = "center";
-          ctx.fillText(tag.trim(), midX, midY - 4);
+          var labelX = portrait ? clamp(arrowX + (dirX < 0 ? -23 : 23), 32, w - 32) : arrowX;
+          ctx.fillText(tag.trim(), labelX, arrowY - 11, portrait ? 61 : 100);
         }
         ctx.restore();
       }
@@ -919,7 +1099,7 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
         var actId = canToggle ? ("toggle:" + node.id) : (node.kind === "source" ? "pulse" : null);
         var isHov = actId && hoveredActionId === actId;
         var nw = nwDefault;
-        var nh = node.kind === "sink" ? 64 : 54;
+        var nh = node.kind === "sink" ? 69 : 59;
         var nx = clamp(pos.x - nw / 2, 8, w - nw - 8);
         var ny = clamp(pos.y - nh / 2, 8, h - nh - 8);
         var centerX = nx + nw / 2;
@@ -934,11 +1114,24 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
         }
 
         applyCardSurface(ctx, nx, ny, nw, nh, pack, p.surface, strokeCol, node.kind === "switch" ? pack.radii.button : pack.radii.card);
+        ctx.fillStyle = strokeCol;
+        ctx.fillRect(nx + 1, ny + nh * 0.32, pack.stroke.width + 1, nh * 0.36);
+        ctx.fillRect(nx + nw - pack.stroke.width - 2, ny + nh * 0.32, pack.stroke.width + 1, nh * 0.36);
+        if (node.kind !== "sink") {
+          ctx.fillStyle = hexToRgba(strokeCol, 0.28);
+          ctx.beginPath();
+          ctx.arc(centerX, ny + nh - 7, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = strokeCol;
+          ctx.beginPath();
+          ctx.arc(centerX, ny + nh - 7, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         ctx.fillStyle = p.ink;
         ctx.font = "700 12px " + pack.fonts.body;
         ctx.textAlign = "center";
-        ctx.fillText(fitLabel(ctx, node.label, nw - 14), centerX, ny + 20);
+        ctx.fillText(node.label, centerX, ny + 20, nw - 12);
 
         if (node.kind === "sink") {
           var outSig = core.sink_signals[node.id] || "none";
@@ -1206,7 +1399,7 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
         ctx.fillStyle = p.ink;
         ctx.font = "700 12px " + pack.fonts.body;
         ctx.textAlign = "left";
-        ctx.fillText(fitLabel(ctx, ing.label, cardW - 20), ix + 10, cardY + 50);
+        ctx.fillText(ing.label, ix + 10, cardY + 50, cardW - 20);
 
         // Vector summary
         var vecTxt = cfg.axes.map(function (ax) {
@@ -1252,7 +1445,8 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
       var plotX = 16;
       var plotY = 12;
       var plotW = w - 32;
-      var plotH = h * 0.72;
+      var compactPlot = w < 480;
+      var plotH = compactPlot ? h - 64 : h * 0.72;
       applyCardSurface(ctx, plotX, plotY, plotW, plotH, pack, p.surface, hexToRgba(p.ink, 0.2));
 
       var toX = function (nx) { return plotX + clamp(nx, 0.02, 0.98) * plotW; };
@@ -1378,6 +1572,23 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
         if (frac >= 1 && elapsed > probeAnim.durationMs + 400) probeAnim = null;
       }
 
+      if (compactPlot) {
+        var readingW = (w - 32) / cfg.controls.length;
+        ctx.textAlign = "center";
+        for (var cIndex = 0; cIndex < cfg.controls.length; cIndex += 1) {
+          var parameter = cfg.controls[cIndex];
+          var actual = core.params[parameter.id] ?? parameter.start;
+          var center = 16 + (cIndex + 0.5) * readingW;
+          ctx.fillStyle = p.mid;
+          ctx.font = "650 11px " + pack.fonts.body;
+          ctx.fillText(parameter.label, center, h - 32, readingW - 12);
+          ctx.fillStyle = p.ink;
+          ctx.font = "700 14px " + pack.fonts.mono;
+          ctx.fillText(String(actual) + parameter.unit, center, h - 12, readingW - 12);
+        }
+        return;
+      }
+
       // Bottom interactive parameter console + Launch button
       var ctrlY = plotY + plotH + 10;
       var ctrlH = Math.max(54, h - ctrlY - 10);
@@ -1396,7 +1607,7 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
         ctx.fillStyle = p.ink;
         ctx.font = "700 12px " + pack.fonts.body;
         ctx.textAlign = "center";
-        ctx.fillText(fitLabel(ctx, ctrl.label + ": " + val + ctrl.unit, cW - 76), cx + cW / 2, ctrlY + ctrlH / 2 + 4);
+        ctx.fillText(ctrl.label + ": " + val + ctrl.unit, cx + cW / 2, ctrlY + ctrlH / 2 + 4, cW - 76);
 
         var bSize = Math.min(34, ctrlH - 14);
         var bY = ctrlY + (ctrlH - bSize) / 2;
@@ -1469,7 +1680,7 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
         drawRoundedRect(ctx, bx, by, tw, bh, 999);
         ctx.fillStyle = activePack.palette.warning;
         ctx.fill();
-        ctx.fillStyle = "#181818";
+        ctx.fillStyle = activePack.isDark ? activePack.palette.sky : activePack.palette.surface;
         ctx.textAlign = "center";
         ctx.fillText(badgeText, bx + tw / 2, by + 14);
       }
@@ -1502,12 +1713,16 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
       var now = Date.now();
       var dt = Math.min(0.05, (now - lastFrameMs) / 1000);
       lastFrameMs = now;
+      if (onboardingConfirmUntil && now >= onboardingConfirmUntil) {
+        onboardingConfirmUntil = 0;
+        renderCauseBanner();
+      }
       var timeSec = now / 1000;
 
       var dpr = Math.min(2, global.devicePixelRatio || 1);
       var rect = canvas.getBoundingClientRect();
-      var w = Math.max(300, Math.floor(rect.width || 640));
-      var h = Math.max(220, Math.floor(rect.height || 340));
+      var w = canvasDrawW = Math.max(280, Math.floor(rect.width || 640));
+      var h = canvasDrawH = Math.max(220, Math.floor(rect.height || 340));
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
@@ -1521,13 +1736,13 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
       }
 
       hitRegions = [];
-      drawProceduralBackdrop(ctx, w, h, activePack, timeSec, reducedMotion);
+      drawProceduralBackdrop(ctx, w, h, activePack);
 
       var st = kernel.state();
       var beat = spec.beats[Math.min(st.beat_index, spec.beats.length - 1)];
       var prev = computeActivePreview();
 
-      if (st.archetype === "system_balancer") renderSystemBalancer(w, h, st, beat, prev, activePack, timeSec);
+      if (st.archetype === "system_balancer") renderSystemBalancer(w, h, st, beat, prev, activePack);
       else if (st.archetype === "flow_router") renderFlowRouter(w, h, st, beat, prev, activePack, timeSec);
       else if (st.archetype === "conveyor_triage") renderConveyorTriage(w, h, st, beat, prev, activePack, timeSec);
       else if (st.archetype === "spatial_forge") renderSpatialForge(w, h, st, beat, prev, activePack, timeSec);
@@ -1542,7 +1757,10 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
 
     function canvasPoint(evt) {
       var rect = canvas.getBoundingClientRect();
-      return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+      return {
+        x: (evt.clientX - rect.left) * canvasDrawW / Math.max(1, rect.width),
+        y: (evt.clientY - rect.top) * canvasDrawH / Math.max(1, rect.height)
+      };
     }
 
     function hitTest(pt) {
@@ -1572,6 +1790,7 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
     global.addEventListener("keydown", function (evt) {
       if (evt.metaKey || evt.ctrlKey || evt.altKey) return;
       var k = evt.key;
+      if ((k === "Enter" || k === " ") && evt.target instanceof HTMLButtonElement) return;
       if (k === "r" || k === "R") { evt.preventDefault(); resetGame(); return; }
       if (k === "z" || k === "Z") { evt.preventDefault(); undoMove(); return; }
       if (k === "h" || k === "H") { evt.preventDefault(); triggerHint(); return; }
@@ -1585,13 +1804,13 @@ export const GA_RENDERERS_JS_SOURCE = String.raw`
       if (k === "ArrowRight" || k === "ArrowDown") {
         evt.preventDefault();
         focusedActionIndex = (focusedActionIndex + 1) % legal.length;
-        setHoverAction(legal[focusedActionIndex].id);
+        dockEl.querySelectorAll("button[data-ga-action]")[focusedActionIndex]?.focus();
         return;
       }
       if (k === "ArrowLeft" || k === "ArrowUp") {
         evt.preventDefault();
-        focusedActionIndex = (focusedActionIndex - 1 + legal.length) % legal.length;
-        setHoverAction(legal[focusedActionIndex].id);
+        focusedActionIndex = ((focusedActionIndex < 0 ? 0 : focusedActionIndex) - 1 + legal.length) % legal.length;
+        dockEl.querySelectorAll("button[data-ga-action]")[focusedActionIndex]?.focus();
         return;
       }
       if (k === "Enter" || k === " ") {

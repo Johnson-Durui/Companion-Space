@@ -61,7 +61,7 @@ export function buildSandboxHtml(
     padding: 0;
     width: 100%;
     height: 100%;
-    overflow: hidden;
+    overflow: auto;
     background: ${p.sky};
     color: ${p.ink};
     font-family: ${effectivePack.fonts.body};
@@ -97,8 +97,8 @@ export function buildSandboxHtml(
     gap: 8px;
     padding: 6px 12px;
     min-height: 36px;
-    background: var(--ga-surface);
-    border-bottom: 1px solid rgba(128, 128, 128, 0.22);
+    background: var(--ga-ground);
+    border-bottom: 1px solid color-mix(in srgb, var(--ga-ink) 16%, transparent);
     font-size: 12px;
     flex-shrink: 0;
   }
@@ -121,9 +121,7 @@ export function buildSandboxHtml(
     flex-shrink: 0;
   }
   .ga-goal-hint {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
     font-weight: 600;
     color: var(--ga-ink);
   }
@@ -132,7 +130,6 @@ export function buildSandboxHtml(
     align-items: center;
     padding: 2px 7px;
     border-radius: 999px;
-    background: var(--ga-ground);
     color: var(--ga-ink);
     font-family: var(--ga-font-mono);
     font-size: 11px;
@@ -153,22 +150,19 @@ export function buildSandboxHtml(
     touch-action: manipulation;
   }
   #ga-cause {
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    bottom: 10px;
-    padding: 8px 12px;
-    border-radius: var(--ga-radius-btn);
-    background: var(--ga-surface);
-    border: 2px solid var(--ga-danger);
+    flex: none;
+    padding: 6px 12px;
+    background: color-mix(in srgb, var(--ga-danger) 6%, var(--ga-surface));
+    border-inline-start: 3px solid var(--ga-danger);
     color: var(--ga-ink);
     font-size: 12px;
-    font-weight: 700;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
-    pointer-events: none;
+    line-height: 1.45;
+    font-weight: 600;
+    overflow-wrap: anywhere;
   }
   #ga-cause[data-tone="success"] {
     border-color: var(--ga-success);
+    background: color-mix(in srgb, var(--ga-success) 6%, var(--ga-surface));
   }
   #ga-overlay {
     position: absolute;
@@ -176,7 +170,7 @@ export function buildSandboxHtml(
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(10, 14, 22, 0.48);
+    background: color-mix(in srgb, var(--ga-sky) 80%, var(--ga-ink) 20%);
     padding: 16px;
   }
   #ga-overlay[hidden], #ga-cause[hidden] { display: none; }
@@ -218,7 +212,9 @@ export function buildSandboxHtml(
     align-items: center;
     gap: 6px;
     padding: 5px 12px;
-    min-height: 28px;
+    align-content: safe center;
+    block-size: 40px;
+    overflow: auto;
     background: var(--ga-ground);
     border-top: 1px solid rgba(128, 128, 128, 0.2);
     font-size: 11px;
@@ -260,12 +256,13 @@ export function buildSandboxHtml(
     flex: 1 1 92px;
     padding: 6px 10px;
     border-radius: var(--ga-radius-btn);
-    border: 1.5px solid rgba(128, 128, 128, 0.34);
+    border: 1px solid color-mix(in srgb, var(--ga-ink) 22%, transparent);
     background: var(--ga-ground);
     color: var(--ga-ink);
     font-family: var(--ga-font-body);
     font-size: 12px;
     font-weight: 700;
+    overflow-wrap: anywhere;
     cursor: pointer;
     transition: transform 90ms ease-out, border-color 90ms ease-out, background-color 90ms ease-out;
   }
@@ -295,9 +292,30 @@ export function buildSandboxHtml(
     height: 20px;
     padding: 0 4px;
     border-radius: 5px;
-    background: rgba(128, 128, 128, 0.2);
+    background: color-mix(in srgb, var(--ga-ink) 12%, transparent);
     font-family: var(--ga-font-mono);
     font-size: 11px;
+  }
+  @media (max-width: 480px) {
+    #ga-hud {
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 7px 9px;
+    }
+    .ga-hud-left {
+      align-items: flex-start;
+      flex-basis: 100%;
+      line-height: 1.4;
+    }
+    .ga-hud-right { flex-wrap: wrap; }
+    .ga-pill { padding-inline: 3px; }
+    #ga-preview {
+      padding-inline: 9px;
+      block-size: 62px;
+    }
+    #ga-dock { padding: 7px 9px; }
+    .ga-action-btn { flex-basis: 112px; min-width: 0; padding-inline: 6px; }
+    .ga-key { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     .ga-action-btn { transition: none; }
@@ -310,9 +328,9 @@ export function buildSandboxHtml(
     <header id="ga-hud" aria-live="polite"></header>
     <main id="ga-stage" data-ga-world="true">
       <canvas id="ga-canvas" role="img" aria-label="${titleSafe}"></canvas>
-      <div id="ga-cause" data-ga-feedback="true" role="status" hidden></div>
       <div id="ga-overlay" hidden></div>
     </main>
+    <div id="ga-cause" data-ga-feedback="true" role="status" hidden></div>
     <div id="ga-preview" data-ga-preview="idle" aria-live="polite"></div>
     <nav id="ga-dock" aria-label="World Actions"></nav>
   </div>
