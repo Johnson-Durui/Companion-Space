@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { playable_world as sampleWorld } from "../../../../../../content/sample-course/flagship-showcase/minigames.json";
 import type { Block } from "../../classroom/board";
 import { resolveReplayChoreography } from "../replay-choreography";
 import { buildSampleSlideDeckDetail, gradeSampleMinigameLocally } from "../sample-grader";
@@ -34,7 +35,7 @@ describe("sample-grader & slide_step choreography", () => {
     ]);
   });
 
-  it("grades concept_match and playable_world deterministically without network calls", () => {
+  it("grades complete matching answers and withholds results for missing or incompatible solutions", () => {
     const matchBlock: Block = {
       id: "mg_match_1",
       type: "minigame",
@@ -59,25 +60,109 @@ describe("sample-grader & slide_step choreography", () => {
       { mechanic: "concept_match", submission: { pairs: { l1: "r1", l2: "r2" } } },
       solutions,
     );
-    expect(ok.verdict).toBe("correct");
-    expect(ok.score).toBe(100);
-    expect(ok.avatar_oneshot).toBe("praise");
+    expect(ok).toMatchObject({ verdict: "correct", score: 100, avatar_oneshot: "praise" });
 
     const partial = gradeSampleMinigameLocally(
       matchBlock,
       { mechanic: "concept_match", submission: { pairs: { l1: "r1", l2: "r1" } } },
       solutions,
     );
-    expect(partial.verdict).toBe("partial");
-    expect(partial.hits).toBe(1);
+    expect(partial).toMatchObject({ verdict: "partial", hits: 1 });
 
-    const worldBlock: Block = { id: "pw_1", type: "minigame", content: "{}" };
-    const cleared = gradeSampleMinigameLocally(worldBlock, {
-      mechanic: "playable_world",
-      submission: { telemetry: { completed: true, followed_rules: { K1: 2 }, violated_rules: {} } },
+    expect(gradeSampleMinigameLocally(
+      matchBlock,
+      { mechanic: "concept_match", submission: {} },
+    )).toBeUndefined();
+    expect(gradeSampleMinigameLocally(
+      matchBlock,
+      { mechanic: "concept_match", submission: { pairs: { l1: "r1", l2: "r2" } } },
+      { mg_match_1: { correct_pairs: { l1: "r1" } } },
+    )).toBeUndefined();
+    expect(gradeSampleMinigameLocally(
+      matchBlock,
+      { mechanic: "bucket_sort", submission: {} },
+      solutions,
+    )).toBeUndefined();
+    expect(gradeSampleMinigameLocally(
+      matchBlock,
+      { mechanic: "concept_match", submission: {}, dont_know: true },
+      solutions,
+    )).toMatchObject({
+      verdict: "dont_know",
+      score: 0,
+      revealed_solution: { pairs: { l1: "r1", l2: "r2" } },
+      explanation: null,
     });
-    expect(cleared.verdict).toBe("correct");
-    expect(cleared.avatar_oneshot).toBe("celebrate");
+  });
+
+  it("grades the sample world from real actions even if telemetry claims a different result", () => {
+    const worldBlock: Block = { id: "sample-world", type: "minigame", content: JSON.stringify(sampleWorld) };
+    const actions = [
+      { beat: 0, action_id: "lv_trim" },
+      { beat: 0, action_id: "lv_trim" },
+      { beat: 1, action_id: "lv_vent" },
+      { beat: 1, action_id: "lv_hold" },
+      { beat: 1, action_id: "lv_hold" },
+      { beat: 2, action_id: "lv_core" },
+      { beat: 2, action_id: "lv_couple" },
+      { beat: 2, action_id: "lv_core" },
+      { beat: 2, action_id: "lv_couple" },
+    ];
+
+    expect(gradeSampleMinigameLocally(worldBlock, {
+      mechanic: "playable_world",
+      submission: { seed: sampleWorld.seed, actions, telemetry: { completed: false } },
+    })).toMatchObject({ verdict: "correct", status: "completed" });
+    expect(gradeSampleMinigameLocally(worldBlock, {
+      mechanic: "playable_world",
+      submission: { seed: sampleWorld.seed, actions: [], telemetry: { completed: true } },
+    })).toMatchObject({ verdict: "incorrect", status: "active" });
+    expect(gradeSampleMinigameLocally(worldBlock, {
+      mechanic: "playable_world",
+      submission: { seed: sampleWorld.seed + 1, actions },
+    })).toBeUndefined();
+  });
+
+  it("accepts the selection fields emitted by the ordering and error repair boards", () => {
+    const steps = ["a", "b", "c"].map((id) => ({ id, text: id }));
+    const options = [{ key: "a", text: "A" }, { key: "b", text: "B" }];
+    const orderBlock: Block = {
+      id: "game", type: "minigame", content: JSON.stringify({ mechanic: "sequence_order", prompt: "Order", steps }),
+    };
+    expect(gradeSampleMinigameLocally(orderBlock, {
+      mechanic: "sequence_order", submission: { ordered_ids: ["b", "c", "a"] },
+    }, { game: { correct_order: ["b", "c", "a"] } })).toMatchObject({ verdict: "correct" });
+    for (const ordered_ids of [["b", "c"], ["b", "c", "a", "a"]]) {
+      expect(gradeSampleMinigameLocally(orderBlock, {
+        mechanic: "sequence_order", submission: { ordered_ids },
+      }, { game: { correct_order: ["b", "c", "a"] } })).toBeUndefined();
+    }
+    expect(gradeSampleMinigameLocally({
+      id: "game", type: "minigame", content: JSON.stringify({ mechanic: "spot_error", prompt: "Fix", lines: steps, fixes: options }),
+    }, {
+      mechanic: "spot_error", submission: { error_line_id: "b", fix_key: "a" },
+    }, { game: { error_line_id: "b", fix_key: "a" } })).toMatchObject({ verdict: "correct" });
+  });
+
+  it("starts the next timed question after a selection and ends on the last round", () => {
+    const options = [{ key: "a", text: "A" }, { key: "b", text: "B" }];
+    const rounds = ["q1", "q2"].map((id) => ({ id, stem: id, options }));
+    const block: Block = {
+      id: "blitz", type: "minigame", content: JSON.stringify({ mechanic: "speed_blitz", prompt: "Quiz", rounds }),
+    };
+    const solutions = { blitz: { correct_answers: { q1: "b", q2: "a" } } };
+    const first = gradeSampleMinigameLocally(block, {
+      mechanic: "speed_blitz", submission: { choice: "a" }, round_index: 0,
+    }, solutions);
+    expect(first).toMatchObject({ verdict: "incorrect", status: "active", current_round: 1 });
+    expect(gradeSampleMinigameLocally(block, {
+      mechanic: "speed_blitz", submission: { choice: "a" }, round_index: 1,
+    }, solutions, first)).toMatchObject({
+      verdict: "partial",
+      status: "completed",
+      score: 50,
+      part_outcomes: { q1: "incorrect", q2: "correct" },
+    });
   });
 
   it("points tutor toward board on slide_step replay events", () => {

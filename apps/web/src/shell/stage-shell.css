@@ -335,6 +335,11 @@ body:has(.cs-stage-shell) {
     pointer-events: auto;
   }
 
+  /* A replay uses a full-width board with inline captions. Keep the game controls unobstructed. */
+  .cs-stage-shell.cs-replay-stage[data-mobile-view="board"] .cs-stage-left {
+    display: none;
+  }
+
   .cs-stage-shell[data-mobile-view="board"] .cs-stage-left .tvb-frame.tvb-stage-fill {
     width: 86px;
     min-width: 86px;

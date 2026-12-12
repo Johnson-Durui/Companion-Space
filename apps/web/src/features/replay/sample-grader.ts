@@ -1,9 +1,12 @@
 import {
+  createPlayableWorldKernel,
   parseMinigameSpec,
   type MinigameClientSubmitPayload,
   type MinigameCoachingNudge,
   type MinigameGradeOutcome,
+  type MinigamePublicSpec,
   type MinigameTelemetryPayload,
+  type PlayableWorldPublicSpec,
   type SlideBlockSpec,
 } from "@companion-space/board";
 import type { SlideDeckDetail, SlidePageView } from "../decks/api";
@@ -86,48 +89,131 @@ export function buildSampleSlideDeckDetail(deck: SampleSlideDeck): SlideDeckDeta
   };
 }
 
-function lookupSolution(
-  block: Block,
-  payload: MinigameClientSubmitPayload,
-  solutions?: Record<string, SampleMinigameSolution>,
-): SampleMinigameSolution | undefined {
-  if (!solutions) return undefined;
-  return (
-    solutions[block.id] ??
-    (payload.game_id ? solutions[payload.game_id] : undefined)
-  );
+function mapsEveryItem(
+  expected: Record<string, string> | undefined,
+  items: readonly { id: string }[],
+  targets: readonly { id: string }[],
+): boolean {
+  return Boolean(expected && Object.keys(expected).length === items.length &&
+    items.every(({ id }) => Object.hasOwn(expected, id) && targets.some((target) => target.id === expected[id])));
+}
+
+function solutionMatches(spec: MinigamePublicSpec, solution: SampleMinigameSolution): boolean {
+  const mechanic = solution.mechanic ?? solution.kind;
+  if (mechanic && mechanic !== spec.mechanic) return false;
+  switch (spec.mechanic) {
+    case "concept_match":
+      return mapsEveryItem(solution.correct_pairs, spec.left_items, spec.right_items) &&
+        new Set(Object.values(solution.correct_pairs ?? {})).size === spec.left_items.length;
+    case "sequence_order": {
+      const order = solution.correct_order;
+      return Array.isArray(order) && order.length === spec.steps.length &&
+        spec.steps.every(({ id }) => order.includes(id));
+    }
+    case "bucket_sort":
+      return mapsEveryItem(solution.correct_buckets, spec.cards, spec.buckets);
+    case "spot_error":
+      return spec.lines.some(({ id }) => id === (solution.error_line_id ?? solution.error_step_ids?.[0])) &&
+        spec.fixes.some(({ key }) => key === solution.fix_key);
+    case "speed_blitz":
+      return spec.rounds.every(({ id, options }) => options.some(({ key }) => key === solution.correct_answers?.[id]));
+    case "playable_world":
+      return true;
+  }
+}
+
+function gradeParts(
+  parts: readonly (readonly [id: string, correct: boolean])[],
+  explanation: string,
+  retryHint: string,
+): MinigameGradeOutcome {
+  const hits = parts.filter(([, correct]) => correct).length;
+  const complete = hits === parts.length;
+  return {
+    verdict: complete ? "correct" : hits > 0 ? "partial" : "incorrect",
+    status: complete ? "completed" : "active",
+    hits,
+    total: parts.length,
+    part_outcomes: Object.fromEntries(parts.map(([id, correct]) => [id, correct ? "correct" : "incorrect"])),
+    score: Math.round(100 * hits / parts.length),
+    max_score: 100,
+    streak: hits,
+    combo_max: hits,
+    avatar_oneshot: complete ? "praise" : "encourage",
+    explanation: complete ? explanation : retryHint,
+  };
+}
+
+function gradeSampleWorld(
+  world: PlayableWorldPublicSpec,
+  submission: MinigameClientSubmitPayload["submission"],
+  explanation: string,
+  retryHint: string,
+): MinigameGradeOutcome | undefined {
+  const { actions, seed } = submission;
+  if (seed !== world.seed || !Array.isArray(actions) || actions.length > 1000) return undefined;
+
+  const kernel = createPlayableWorldKernel(world);
+  let beatsCompleted = 0;
+  for (const action of actions) {
+    if (kernel.status() !== "playing" || !action || typeof action !== "object" ||
+        typeof action.action_id !== "string" || action.beat !== beatsCompleted) {
+      return undefined;
+    }
+    const result = kernel.step(action.action_id);
+    if (!result.applied) return undefined;
+    if (result.beat_won) beatsCompleted += 1;
+  }
+  if (kernel.status() === "won") {
+    const violations = Object.values(kernel.state().violated_rules).reduce((sum, count) => sum + count, 0);
+    return {
+      verdict: "correct",
+      status: "completed",
+      score: Math.max(70, 100 - violations * 8),
+      max_score: 100,
+      streak: beatsCompleted,
+      avatar_oneshot: "celebrate",
+      explanation,
+    };
+  }
+  return {
+    verdict: beatsCompleted > 0 ? "partial" : "incorrect",
+    status: "active",
+    score: Math.round(100 * beatsCompleted / world.beats.length),
+    max_score: 100,
+    streak: 0,
+    avatar_oneshot: "encourage",
+    explanation: retryHint,
+  };
 }
 
 /**
- * Pure client-side zero-network deterministic grader for built-in `/sample-lesson`.
- * Preserves invariant I11 (zero WebSocket, zero POST/PUT/DELETE requests on sample route).
+ * Grades the built-in sample without network access or learning-data writes.
+ * An unavailable or inconsistent exercise has no outcome.
  */
 export function gradeSampleMinigameLocally(
   block: Block,
   payload: MinigameClientSubmitPayload,
   solutions?: Record<string, SampleMinigameSolution>,
-): MinigameGradeOutcome {
-  const parsed = parseMinigameSpec(block.content);
-  const sol = lookupSolution(block, payload, solutions);
-  const explanation = sol?.explanation ?? sol?.praise_line ?? t.sample.minigamePassed;
+  previous?: MinigameGradeOutcome,
+): MinigameGradeOutcome | undefined {
+  const spec = parseMinigameSpec(block.content);
+  if (!spec || spec.mechanic !== payload.mechanic || (payload.game_id && payload.game_id !== spec.game_id)) {
+    return undefined;
+  }
+  const sol = solutions?.[block.id] ?? (spec.game_id ? solutions?.[spec.game_id] : undefined);
+  if (spec.mechanic !== "playable_world" && (!sol || !solutionMatches(spec, sol))) return undefined;
+
+  const explanation = sol?.praise_line ?? sol?.explanation ?? t.sample.minigamePassed;
   const retryHint = sol?.retry_hint ?? t.sample.minigameRetry;
+  const errorLine = sol?.error_line_id ?? sol?.error_step_ids?.[0];
 
   if (payload.hint_request) {
-    let hintTarget: string | null = null;
-    if (sol?.correct_pairs) {
-      hintTarget = Object.keys(sol.correct_pairs)[0] ?? null;
-    } else if (sol?.correct_buckets) {
-      hintTarget = Object.keys(sol.correct_buckets)[0] ?? null;
-    } else if (sol?.error_line_id) {
-      hintTarget = sol.error_line_id;
-    } else if (sol?.error_step_ids?.[0]) {
-      hintTarget = sol.error_step_ids[0];
-    }
     return {
       verdict: "hint",
       status: "active",
       hint_level: 1,
-      hint_target_id: hintTarget,
+      hint_target_id: Object.keys(sol?.correct_pairs ?? sol?.correct_buckets ?? {})[0] ?? errorLine ?? null,
       avatar_oneshot: "hint",
       explanation: retryHint,
     };
@@ -136,196 +222,79 @@ export function gradeSampleMinigameLocally(
   if (payload.dont_know) {
     const revealed: Record<string, unknown> = {};
     if (sol?.correct_pairs) revealed.pairs = sol.correct_pairs;
-    if (sol?.correct_order) revealed.order = sol.correct_order;
+    if (sol?.correct_order) revealed.ordered_ids = sol.correct_order;
     if (sol?.correct_buckets) revealed.assignments = sol.correct_buckets;
-    if (sol?.error_line_id || sol?.error_step_ids?.[0]) {
-      revealed.line_id = sol.error_line_id ?? sol.error_step_ids?.[0];
-    }
+    if (errorLine) revealed.error_line_id = errorLine;
     if (sol?.fix_key) revealed.fix_key = sol.fix_key;
+    if (sol?.correct_answers) revealed.answers = sol.correct_answers;
     return {
       verdict: "dont_know",
       status: "completed",
-      score: 0,
+      score: spec.mechanic === "speed_blitz" ? previous?.score ?? 0 : 0,
       max_score: 100,
       streak: 0,
       avatar_oneshot: "comfort",
       revealed_solution: Object.keys(revealed).length > 0 ? revealed : null,
-      explanation,
+      explanation: sol?.explanation ?? null,
     };
   }
 
-  if (payload.mechanic === "playable_world") {
-    const telemetry = (payload.submission.telemetry ?? {}) as {
-      completed?: boolean;
-      violated_rules?: Record<string, number>;
-      followed_rules?: Record<string, number>;
-    };
-    const completed = Boolean(telemetry.completed);
-    const followedCount = Object.values(telemetry.followed_rules ?? {}).reduce(
-      (sum, count) => sum + (typeof count === "number" ? count : 0),
-      0,
-    );
-    const violatedCount = Object.values(telemetry.violated_rules ?? {}).reduce(
-      (sum, count) => sum + (typeof count === "number" ? count : 0),
-      0,
-    );
-    if (completed) {
-      const score = Math.max(70, Math.min(100, 100 - violatedCount * 8));
+  const submission = payload.submission;
+  switch (spec.mechanic) {
+    case "playable_world":
+      return gradeSampleWorld(spec, submission, explanation, retryHint);
+    case "concept_match": {
+      const submitted = submission.pairs as Record<string, unknown> | undefined;
+      return gradeParts(spec.left_items.map(({ id }) => [id, submitted?.[id] === sol?.correct_pairs?.[id]]), explanation, retryHint);
+    }
+    case "sequence_order": {
+      const order = submission.ordered_ids;
+      if (!Array.isArray(order) || order.length !== spec.steps.length) return undefined;
+      return gradeParts(
+        (sol?.correct_order ?? []).map((id, index) => [id, order[index] === id]),
+        explanation,
+        retryHint,
+      );
+    }
+    case "bucket_sort": {
+      const submitted = submission.assignments as Record<string, unknown> | undefined;
+      return gradeParts(spec.cards.map(({ id }) => [id, submitted?.[id] === sol?.correct_buckets?.[id]]), explanation, retryHint);
+    }
+    case "spot_error":
+      return gradeParts([
+        ["error_line_id", submission.error_line_id === errorLine],
+        ["fix_key", submission.fix_key === sol?.fix_key],
+      ], explanation, retryHint);
+    case "speed_blitz": {
+      const index = payload.round_index ?? 0;
+      const round = spec.rounds[index];
+      if (!round || !round.options.some(({ key }) => key === submission.choice)) return undefined;
+      const correct = submission.choice === sol?.correct_answers?.[round.id];
+      const partOutcomes: NonNullable<MinigameGradeOutcome["part_outcomes"]> = {
+        ...(index > 0 ? previous?.part_outcomes : undefined),
+        [round.id]: correct ? "correct" : "incorrect",
+      };
+      const hits = Object.values(partOutcomes).filter((verdict) => verdict === "correct").length;
+      const completed = index === spec.rounds.length - 1;
+      const verdict = completed
+        ? hits === spec.rounds.length ? "correct" : hits > 0 ? "partial" : "incorrect"
+        : correct ? "correct" : "incorrect";
       return {
-        verdict: "correct",
-        status: "completed",
-        score,
+        verdict,
+        status: completed ? "completed" : "active",
+        hits,
+        total: spec.rounds.length,
+        part_outcomes: partOutcomes,
+        current_round: index + 1,
+        total_rounds: spec.rounds.length,
+        score: Math.round(100 * hits / spec.rounds.length),
         max_score: 100,
-        streak: Math.max(1, followedCount),
-        combo_max: Math.max(3, followedCount),
-        avatar_oneshot: "celebrate",
-        explanation: sol?.praise_line ?? explanation,
+        streak: correct ? (index > 0 ? previous?.streak ?? 0 : 0) + 1 : 0,
+        avatar_oneshot: correct ? "praise" : "encourage",
+        explanation: completed && verdict === "correct" ? explanation : correct ? t.sample.minigamePassed : retryHint,
       };
     }
-    return {
-      verdict: followedCount > 0 ? "partial" : "incorrect",
-      status: "active",
-      score: Math.min(60, followedCount * 20),
-      max_score: 100,
-      streak: 0,
-      avatar_oneshot: "encourage",
-      explanation: retryHint,
-    };
   }
-
-  if (payload.mechanic === "concept_match" && sol?.correct_pairs) {
-    const submitted = (payload.submission.pairs ?? {}) as Record<string, string>;
-    const keys = Object.keys(sol.correct_pairs);
-    const partOutcomes: Record<string, "correct" | "incorrect"> = {};
-    let hits = 0;
-    for (const leftId of keys) {
-      const ok = submitted[leftId] === sol.correct_pairs[leftId];
-      partOutcomes[leftId] = ok ? "correct" : "incorrect";
-      if (ok) hits += 1;
-    }
-    const allCorrect = keys.length > 0 && hits === keys.length;
-    return {
-      verdict: allCorrect ? "correct" : hits > 0 ? "partial" : "incorrect",
-      status: allCorrect ? "completed" : "active",
-      hits,
-      total: keys.length,
-      part_outcomes: partOutcomes,
-      score: keys.length > 0 ? Math.round((hits / keys.length) * 100) : 0,
-      max_score: 100,
-      streak: hits,
-      combo_max: hits,
-      avatar_oneshot: allCorrect ? "praise" : "encourage",
-      explanation: allCorrect ? (sol.praise_line ?? explanation) : retryHint,
-    };
-  }
-
-  if (payload.mechanic === "sequence_order" && sol?.correct_order) {
-    const submitted = Array.isArray(payload.submission.order)
-      ? payload.submission.order.map(String)
-      : [];
-    const expected = sol.correct_order;
-    const partOutcomes: Record<string, "correct" | "incorrect"> = {};
-    let hits = 0;
-    expected.forEach((stepId, idx) => {
-      const ok = submitted[idx] === stepId;
-      partOutcomes[stepId] = ok ? "correct" : "incorrect";
-      if (ok) hits += 1;
-    });
-    const allCorrect = expected.length > 0 && hits === expected.length;
-    return {
-      verdict: allCorrect ? "correct" : hits > 0 ? "partial" : "incorrect",
-      status: allCorrect ? "completed" : "active",
-      hits,
-      total: expected.length,
-      part_outcomes: partOutcomes,
-      score: expected.length > 0 ? Math.round((hits / expected.length) * 100) : 0,
-      max_score: 100,
-      streak: hits,
-      combo_max: hits,
-      avatar_oneshot: allCorrect ? "praise" : "encourage",
-      explanation: allCorrect ? (sol.praise_line ?? explanation) : retryHint,
-    };
-  }
-
-  if (payload.mechanic === "bucket_sort" && sol?.correct_buckets) {
-    const submitted = (payload.submission.assignments ?? {}) as Record<string, string>;
-    const keys = Object.keys(sol.correct_buckets);
-    const partOutcomes: Record<string, "correct" | "incorrect"> = {};
-    let hits = 0;
-    for (const cardId of keys) {
-      const ok = submitted[cardId] === sol.correct_buckets[cardId];
-      partOutcomes[cardId] = ok ? "correct" : "incorrect";
-      if (ok) hits += 1;
-    }
-    const allCorrect = keys.length > 0 && hits === keys.length;
-    return {
-      verdict: allCorrect ? "correct" : hits > 0 ? "partial" : "incorrect",
-      status: allCorrect ? "completed" : "active",
-      hits,
-      total: keys.length,
-      part_outcomes: partOutcomes,
-      score: keys.length > 0 ? Math.round((hits / keys.length) * 100) : 0,
-      max_score: 100,
-      streak: hits,
-      combo_max: hits,
-      avatar_oneshot: allCorrect ? "praise" : "encourage",
-      explanation: allCorrect ? (sol.praise_line ?? explanation) : retryHint,
-    };
-  }
-
-  if (payload.mechanic === "spot_error") {
-    const expectedLine = sol?.error_line_id ?? sol?.error_step_ids?.[0];
-    const expectedFix = sol?.fix_key;
-    const chosenLine = String(payload.submission.line_id ?? "");
-    const chosenFix = String(payload.submission.fix_key ?? "");
-    const lineOk = Boolean(expectedLine && chosenLine === expectedLine);
-    const fixOk = expectedFix ? chosenFix === expectedFix : true;
-    const allCorrect = lineOk && fixOk;
-    return {
-      verdict: allCorrect ? "correct" : lineOk || fixOk ? "partial" : "incorrect",
-      status: allCorrect ? "completed" : "active",
-      hits: (lineOk ? 1 : 0) + (expectedFix ? (fixOk ? 1 : 0) : 0),
-      total: expectedFix ? 2 : 1,
-      score: allCorrect ? 100 : lineOk ? 50 : 0,
-      max_score: 100,
-      streak: allCorrect ? 2 : 0,
-      combo_max: allCorrect ? 2 : 0,
-      avatar_oneshot: allCorrect ? "praise" : "encourage",
-      explanation: allCorrect ? (sol?.praise_line ?? explanation) : retryHint,
-    };
-  }
-
-  if (payload.mechanic === "speed_blitz" && parsed?.mechanic === "speed_blitz") {
-    const idx = payload.round_index ?? 0;
-    const round = parsed.rounds[idx];
-    const expected = round ? sol?.correct_answers?.[round.id] : undefined;
-    const chosen = String(payload.submission.answer ?? "");
-    const ok = Boolean(expected && chosen === expected);
-    const isLast = idx >= parsed.rounds.length - 1;
-    return {
-      verdict: ok ? "correct" : "incorrect",
-      status: isLast && payload.finalize ? "completed" : "active",
-      hits: ok ? 1 : 0,
-      total: parsed.rounds.length,
-      current_round: idx + 1,
-      total_rounds: parsed.rounds.length,
-      score: ok ? 100 : 0,
-      max_score: 100,
-      streak: ok ? 1 : 0,
-      avatar_oneshot: ok ? "praise" : "encourage",
-      explanation: ok ? (sol?.praise_line ?? explanation) : retryHint,
-    };
-  }
-
-  return {
-    verdict: "correct",
-    status: "completed",
-    score: 100,
-    max_score: 100,
-    streak: 1,
-    avatar_oneshot: "praise",
-    explanation,
-  };
 }
 
 export function deriveSampleWorldCoaching(

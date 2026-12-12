@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import clsx from "clsx";
 import type { TutorVideoBoxHandle } from "@companion-space/avatar-engine/video-box";
 import {
@@ -30,6 +30,7 @@ import { prepareTutorSpeech, useTutorSpeech, type SpeakResult } from "../voice/u
 import t from "../../locales/zh-CN.json";
 import { ReplayStage } from "./replay-stage";
 import { fetchSample, sampleTrackKey, type Sample } from "./sample-api";
+import { SamplePractice, sampleExercises, type PracticeResults } from "./sample-practice";
 import {
   buildSampleSlideDeckDetail,
   deriveSampleWorldCoaching,
@@ -76,7 +77,18 @@ function SampleRecording({
   onSelectTrack: (trackId: string) => void;
   preferCustom: boolean;
 }) {
-  const events = useMemo(() => [...sample.events].sort((a, b) => a.seq - b.seq), [sample.events]);
+  const events = useMemo(() => {
+    // A recorded learner's verdict is never evidence for the viewer's branch choice.
+    const interactive = new Set(sample.events.filter((event) => event.type === "ask" && sample.branches[event.seq])
+      .map((event) => event.data.item_id).filter(Boolean));
+    return [...sample.events].sort((a, b) => a.seq - b.seq).map((event) =>
+      event.type === "judge" && interactive.has(event.data.item_id)
+        ? { ...event, data: { item_id: event.data.item_id } }
+        : event,
+    );
+  }, [sample]);
+  const exercises = useMemo(() => sampleExercises(events, sample.branches), [events, sample.branches]);
+  const [results, setResults] = useState<PracticeResults>({});
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -115,10 +127,21 @@ function SampleRecording({
 
   const row = events[position - 1];
   const finished = position >= events.length;
+  const activeChapter = sample.chapters?.filter((chapter) => chapter.event_index <= position).at(-1)
+    ?? sample.chapters?.[0];
+  const chapterButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (finished || !activeChapter) return;
+    const reveal = () => chapterButton.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    reveal();
+    window.addEventListener("resize", reveal);
+    return () => window.removeEventListener("resize", reveal);
+  }, [activeChapter, finished]);
   const question = row?.type === "ask";
   const state = useMemo(() => restoreClassroom(events, row?.seq ?? 0), [events, row?.seq]);
   const options = question ? sample.branches[String(row.seq)] : undefined;
-  const advancing = playing && !finished && !question;
+  const practicePause = exercises.some((exercise) => exercise.pauseAt === position);
+  const advancing = playing && !finished && !question && !practicePause;
   const feedback = choice ? options?.[choice] : undefined;
 
   const deckDetail = useMemo(
@@ -131,7 +154,8 @@ function SampleRecording({
     [state.board],
   );
   const effectiveSurfaceMode: ClassroomDeckSurfaceMode =
-    manualSurfaceMode ?? (hasInteractiveBoardBlocks ? "split" : "deck");
+    manualSurfaceMode ?? (state.board.some((block) => block.id === state.activeBlockId && block.type === "minigame")
+      ? "board" : hasInteractiveBoardBlocks ? "split" : "deck");
 
   useEffect(() => {
     const queue: SpeechLookahead = {
@@ -145,7 +169,7 @@ function SampleRecording({
       lookahead.current = null;
       for (const request of queue.requests.values()) request.cancel();
     };
-  }, [playing, question, finished, teacher, speed, sample, useRecording]);
+  }, [advancing, teacher, speed, sample, useRecording]);
 
   // Synthesize sample say lines via unified useTutorSpeech (WebAudio + 60fps viseme telemetry);
   // never silently invoke robotic Windows SAPI on failure — degrade cleanly to timed caption dwell with a visible notice.
@@ -178,8 +202,9 @@ function SampleRecording({
       // Keep at most three future lines, including the only synthesis request in flight.
       const limit = queue.localNeural ? 3 : 1;
       if (lookahead.current !== queue || queue.pending || queue.requests.size >= limit) return;
-      for (const next of events.slice(queue.position)) {
-        if (next.type === "ask") return;
+      for (let i = queue.position; i < events.length; i++) {
+        const next = events[i]!;
+        if (next.type === "ask" || exercises.some((exercise) => exercise.pauseAt === i + 1)) return;
         if (next.type !== "say" || queue.requests.has(next.seq)) continue;
         const nextText = String(next.data.text ?? "").trim();
         if (!nextText) continue;
@@ -187,6 +212,7 @@ function SampleRecording({
           characterId: teacher.id,
           text: nextText,
           recordedSampleSeq: useRecording ? next.seq : undefined,
+          recordedSampleTrack: sample.track,
         });
         queue.requests.set(next.seq, request);
         queue.pending = true;
@@ -223,6 +249,7 @@ function SampleRecording({
         text: text.slice(0, 240),
         playbackRate: speed,
         recordedSampleSeq: useRecording ? row.seq : undefined,
+        recordedSampleTrack: sample.track,
       },
       {
         onStart: (result) => {
@@ -258,7 +285,7 @@ function SampleRecording({
       stop();
       setSpeaking(false);
     };
-  }, [advancing, events, position, row, speak, speed, stop, teacher, useRecording]);
+  }, [advancing, events, exercises, position, row, sample.track, speak, speed, stop, teacher, useRecording]);
 
   function continueLesson() {
     const answerBeat =
@@ -274,6 +301,7 @@ function SampleRecording({
 
   function jumpToEventIndex(nextIdx: number, autoPlay = false) {
     const clamped = Math.max(0, Math.min(events.length, nextIdx));
+    setBurstVisible(false);
     setPlaying(autoPlay);
     setChoice(undefined);
     setBrowsedSlideNo(null);
@@ -283,7 +311,7 @@ function SampleRecording({
 
   function findSlideEventIndex(slideNo: number): number {
     const exact = events.findIndex(
-      (ev) => ev.type === "slide_step" && Number(ev.data.slide_no) === slideNo,
+      (ev) => ev.type === "slide_step" && Number(ev.data.slide ?? ev.data.slide_no) === slideNo,
     );
     if (exact >= 0) return exact + 1;
     const boardIdx = events.findIndex((ev) => {
@@ -323,7 +351,22 @@ function SampleRecording({
   }
 
   function handleSampleMinigameSubmit(block: Block, payload: MinigameClientSubmitPayload) {
-    const outcome = gradeSampleMinigameLocally(block, payload, sample.minigame_solutions);
+    const outcome = gradeSampleMinigameLocally(block, payload, sample.minigame_solutions, results[block.id]?.grade);
+    if (!outcome) {
+      toast.error(copy.gradeUnavailable, { dedupeKey: "sample-grade" });
+      return;
+    }
+    const { verdict } = outcome;
+    if (verdict !== "hint") {
+      setResults((prev) => ({
+        ...prev,
+        [block.id]: {
+          attempts: (prev[block.id]?.attempts ?? 0) + (verdict === "dont_know" ? 0 : 1),
+          grade: outcome,
+          verdict: payload.mechanic === "speed_blitz" && outcome.status === "active" ? "answered" : verdict,
+        },
+      }));
+    }
     const nextGen = state.avatar.gen + 1;
     if (outcome.verdict === "correct") {
       videoRef.current?.triggerInstantAction(
@@ -377,13 +420,14 @@ function SampleRecording({
             </Badge>
           </div>
         </header>
-        <main id="main" className="mx-auto flex min-h-0 w-full max-w-[880px] flex-1 flex-col justify-center gap-5 overflow-y-auto px-4 py-6">
+        <main id="main" className="mx-auto grid min-h-0 w-full max-w-[880px] flex-1 auto-rows-max content-start gap-5 overflow-y-auto px-4 py-6 sm:py-10">
           <div className="grid gap-1.5">
-            <h1 className="text-display font-semibold text-fg-primary">{sample.title}</h1>
+            <h1 className="text-headline font-semibold text-fg-primary sm:text-display">{sample.title}</h1>
             <p className="text-caption text-fg-secondary">
               {copy.recording} · {sample.model} · {sample.recorded_at}
             </p>
           </div>
+          <SamplePractice exercises={exercises} results={results} onPractice={jumpToEventIndex} />
           <section className="grid gap-3 rounded-lg border border-line-subtle bg-surface-card p-5 shadow-1">
             <h2 className="text-title font-semibold text-fg-primary">{t.classroom.recap}</h2>
             {sample.recap?.summary ? <LessonText source={sample.recap.summary} /> : null}
@@ -399,11 +443,8 @@ function SampleRecording({
               variant="secondary"
               leftIcon={<RefreshCw size={15} />}
               onClick={() => {
-                setPosition(0);
-                setChoice(undefined);
-                setBrowsedSlideNo(null);
-                setManualSurfaceMode(null);
-                setPlaying(true);
+                setResults({});
+                jumpToEventIndex(0, true);
               }}
             >
               {copy.restart}
@@ -437,7 +478,22 @@ function SampleRecording({
             mode="single"
             value={choice ?? ""}
             label={t.classroom.question}
-            onChange={(next) => setChoice(Array.isArray(next) ? next[0] : next)}
+            onChange={(next) => {
+              const key = Array.isArray(next) ? next[0] : next;
+              if (!key || !options[key]) return;
+              setChoice(key);
+              const id = `choice:${row.seq}`;
+              const expected = sample.choice_answers?.[row.seq];
+              setResults((prev) => ({
+                ...prev,
+                [id]: {
+                  attempts: (prev[id]?.attempts ?? 0) + 1,
+                  choice: key,
+                  feedback: options[key].join(""),
+                  verdict: !expected || !options[expected] ? "answered" : expected === key ? "correct" : "incorrect",
+                },
+              }));
+            }}
           />
         ) : (
           <div data-testid="sample-feedback" aria-live="polite" className="grid gap-2 text-ui text-fg-primary">
@@ -458,27 +514,23 @@ function SampleRecording({
     </section>
   ) : null;
 
-  const chapterStrip =
-    sample.chapters && sample.chapters.length > 0 ? (
-      <div
-        role="navigation"
-        aria-label={copy.chapterJump}
-        data-testid="sample-chapter-strip"
-        className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-2"
-      >
-        <div className="inline-flex flex-wrap items-center rounded-md border border-line-subtle bg-surface-sunken p-0.5">
-          {sample.chapters.map((ch, idx) => {
-            const nextStop = sample.chapters?.[idx + 1]?.event_index ?? events.length + 1;
-            const isActive = position >= ch.event_index && position < nextStop;
+  const chapterStrip = (
+    <div className="shrink-0 border-b border-line-subtle pb-1.5">
+      <div className="flex items-center justify-between gap-1">
+        <nav aria-label={copy.chapterJump} data-testid="sample-chapter-strip"
+          className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-md bg-surface-sunken p-0.5">
+          {sample.chapters?.map((ch) => {
+            const isActive = ch === activeChapter;
             return (
               <button
                 key={ch.id}
+                ref={isActive ? chapterButton : undefined}
                 type="button"
                 data-testid={`sample-chapter-${ch.id}`}
                 aria-current={isActive ? "step" : undefined}
                 onClick={() => jumpToEventIndex(ch.event_index, false)}
                 className={clsx(
-                  "min-h-8 rounded-sm px-2.5 text-caption font-medium transition-colors duration-fast",
+                  "min-h-10 shrink-0 rounded-sm px-2 text-caption font-medium transition-colors duration-fast",
                   isActive
                     ? "bg-surface-card text-accent-strong shadow-1"
                     : "text-fg-secondary hover:text-fg-primary",
@@ -488,9 +540,20 @@ function SampleRecording({
               </button>
             );
           })}
-        </div>
+        </nav>
+        <Button data-testid="sample-open-recap" variant="secondary" className="min-h-11 shrink-0"
+          onClick={() => jumpToEventIndex(events.length)}>
+          {copy.openRecap}
+        </Button>
       </div>
-    ) : undefined;
+      {practicePause && (
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <span role="status" className="text-caption text-fg-secondary">{copy.practiceTurn}</span>
+          <Button variant="primary" className="min-h-11 shrink-0" onClick={continueLesson}>{copy.continue}</Button>
+        </div>
+      )}
+    </div>
+  );
 
   const deckStageNode = deckDetail ? (
     <SlideDeckStage
@@ -523,11 +586,12 @@ function SampleRecording({
   return (
     <ReplayStage
       title={sample.title}
+      mobileTitle={<span data-testid="sample-mobile-recording" className="text-caption">{copy.mobileRecording}</span>}
       backTo="/welcome"
       backLabel={t.welcome.heading}
       events={events}
       position={position}
-      playing={playing}
+      playing={playing && !practicePause}
       speed={speed}
       speaking={advancing && speaking}
       teacher={teacher}
@@ -556,7 +620,7 @@ function SampleRecording({
               aria-label={copy.trackSwitch}
               data-testid="sample-track-select"
               value={selectedTrack ?? sample.track ?? sample.available_tracks[0]!.id}
-              className="min-h-9 max-w-[118px] truncate rounded-md border border-line-subtle bg-surface-card px-1.5 text-caption text-fg-primary sm:max-w-[200px] sm:px-2 md:max-w-none"
+              className="min-h-9 max-w-[min(30vw,118px)] truncate rounded-md border border-line-subtle bg-surface-card px-1.5 text-caption text-fg-primary sm:max-w-[200px] sm:px-2 md:max-w-none"
               onChange={(event) => onSelectTrack(event.target.value)}
             >
               {sample.available_tracks.map((trk) => (
@@ -616,29 +680,19 @@ function SampleRecording({
         </Link>
       }
       onTogglePlay={() => {
-        if (finished) {
-          setPosition(0);
-          setChoice(undefined);
-          setBrowsedSlideNo(null);
-          setManualSurfaceMode(null);
-          setPlaying(true);
-        } else {
-          setPlaying((prev) => !prev);
-        }
+        if (practicePause) continueLesson();
+        else setPlaying((prev) => !prev);
       }}
-      onSeekPosition={(nextIdx) => {
-        setPlaying(false);
-        setChoice(undefined);
-        setBrowsedSlideNo(null);
-        setPosition(nextIdx);
-      }}
+      onSeekPosition={(nextIdx) => jumpToEventIndex(nextIdx)}
       onSpeedChange={setSpeed}
     />
   );
 }
 
 export default function SampleLesson() {
-  const [selectedTrack, setSelectedTrack] = useState<string | undefined>(undefined);
+  const [search, setSearch] = useSearchParams();
+  const requestedTrack = search.get("track");
+  const selectedTrack = requestedTrack === "flagship" || requestedTrack === "probability" ? requestedTrack : undefined;
   const [overrideTutorId, setOverrideTutorId] = useState<string | undefined>(undefined);
 
   const sample = useQuery({
@@ -717,7 +771,11 @@ export default function SampleLesson() {
       switchableTutors={switchableTutors}
       onSelectTutor={setOverrideTutorId}
       selectedTrack={selectedTrack}
-      onSelectTrack={setSelectedTrack}
+      onSelectTrack={(track) => {
+        const next = new URLSearchParams(search);
+        next.set("track", track);
+        setSearch(next);
+      }}
       preferCustom={preferCustom}
     />
   );

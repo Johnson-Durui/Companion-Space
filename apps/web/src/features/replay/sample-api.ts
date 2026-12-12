@@ -63,6 +63,7 @@ export type Sample = {
   events: LessonEvent[];
   narration?: { character_id: string };
   branches: Record<string, Record<string, string[]>>;
+  choice_answers?: Record<string, string>;
   recap: { summary?: string } | null;
   track?: string;
   available_tracks?: SampleTrackOption[];

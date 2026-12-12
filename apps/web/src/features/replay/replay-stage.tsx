@@ -10,7 +10,7 @@ import type {
   MinigameTelemetryPayload,
 } from "@companion-space/board";
 import type { Character } from "../../app/api";
-import { StageShell, type StageViewMode } from "../../shell/StageShell";
+import { StageShell, type StageMobileView, type StageViewMode } from "../../shell/StageShell";
 import {
   ArrowLeft,
   Badge,
@@ -45,6 +45,7 @@ const SPEED_OPTIONS = [
 
 export interface ReplayStageProps {
   title: string;
+  mobileTitle?: ReactNode;
   backTo: string;
   backLabel: string;
   events: readonly LessonEvent[];
@@ -81,6 +82,7 @@ export interface ReplayStageProps {
 
 export function ReplayStage({
   title,
+  mobileTitle,
   backTo,
   backLabel,
   events,
@@ -134,6 +136,7 @@ export function ReplayStage({
   const [showCaption, setShowCaption] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [storedViewMode, setStoredViewMode] = useState<StageViewMode | null>(null);
+  const [mobileOverride, setMobileOverride] = useState<StageMobileView>();
   const [isCompactTablet, setIsCompactTablet] = useState<boolean>(() =>
     typeof window !== "undefined" ? window.innerWidth >= 768 && window.innerWidth < 1100 : false,
   );
@@ -168,6 +171,10 @@ export function ReplayStage({
     () => restoreClassroom(ordered, current?.seq ?? 0),
     [ordered, current?.seq],
   );
+  const playingGame = allowMinigameInteraction && state.board.some(
+    (block) => block.id === state.activeBlockId && block.type === "minigame",
+  );
+  const mobileView = mobileOverride ?? (playingGame ? "board" : "teacher");
   const finalBoard = useMemo(
     () => restoreClassroom(ordered, Infinity).boardPages.flatMap((page) => page.blocks),
     [ordered],
@@ -258,15 +265,26 @@ export function ReplayStage({
       <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
         <Link
           to={backTo}
+          aria-label={backLabel}
           className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-caption font-medium text-fg-secondary hover:bg-surface-card hover:text-fg-primary sm:px-2"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           <span className="hidden sm:inline">{backLabel}</span>
         </Link>
-        <h1 className="min-w-0 truncate text-ui font-semibold text-fg-primary">{title}</h1>
+        <h1 className="min-w-0 truncate text-ui font-semibold text-fg-primary" aria-label={title}>
+          {mobileTitle ? <><span className="md:hidden">{mobileTitle}</span><span className="hidden md:inline">{title}</span></> : title}
+        </h1>
       </div>
       <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
         {topbarBadges}
+        <button
+          type="button"
+          data-testid="replay-mobile-view"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-line-subtle text-caption font-medium md:hidden"
+          onClick={() => setMobileOverride(mobileView === "teacher" ? "board" : "teacher")}
+        >
+          {mobileView === "teacher" ? t.classroom.mobileViewBoard : t.classroom.mobileViewTeacher}
+        </button>
         <button
           type="button"
           data-testid="view-mode-toggle"
@@ -332,6 +350,11 @@ export function ReplayStage({
 
   const boardNode = (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      {mobileView === "board" && showCaption && playing && state.caption && !tray ? (
+        <p aria-live="polite" className="max-h-[15dvh] shrink-0 overflow-y-auto border-b border-line-subtle px-3 py-2 text-ui md:hidden">
+          {state.caption}
+        </p>
+      ) : null}
       <BoardPanel
         title={title}
         stage={state.stage}
@@ -443,6 +466,8 @@ export function ReplayStage({
   return (
     <div className="contents" data-theme={stageTheme || teacher?.theme || undefined}>
       <StageShell
+        className="cs-replay-stage"
+        mobileView={mobileView}
         phase={phase}
         viewMode={effectiveViewMode}
         trayOpen={Boolean(tray)}

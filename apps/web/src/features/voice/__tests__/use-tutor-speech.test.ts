@@ -6,10 +6,26 @@ import type { AudioLipSyncFrame, WordTiming } from "@companion-space/avatar-engi
 import { api } from "../../../app/api";
 import {
   playEncodedSpeech,
+  prepareTutorSpeech,
   useTutorSpeech,
   type SpeakResult,
   type UseTutorSpeechReturn,
 } from "../use-tutor-speech";
+
+it("binds a prerecorded utterance to its course when sequence numbers overlap", async () => {
+  const urls: URL[] = [];
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    urls.push(new URL(String(input), "http://localhost"));
+    return Response.json({ kind: "audio" });
+  });
+  try {
+    await prepareTutorSpeech({ recordedSampleSeq: 3, recordedSampleTrack: "probability" }).result;
+    expect(urls[0]?.searchParams.get("audio")).toBe("3");
+    expect(urls[0]?.searchParams.get("track")).toBe("probability");
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -30,6 +30,7 @@ export interface SpeakParams {
   voiceId?: string;
   playbackRate?: number;
   recordedSampleSeq?: number;
+  recordedSampleTrack?: string;
   /** Only play browser SpeechSynthesis on server TTS failure when explicitly requested. */
   allowBrowserFallback?: boolean;
 }
@@ -127,12 +128,14 @@ export function prepareTutorSpeech(params: SpeakParams, after?: Promise<unknown>
   const controller = new AbortController();
   const start = () => {
     controller.signal.throwIfAborted();
-    return params.recordedSampleSeq === undefined ? requestTutorSpeech(params, controller.signal)
-      : fetch(`/api/v2/sample-lesson?audio=${params.recordedSampleSeq}`, { signal: controller.signal })
-        .then(async (response): Promise<SpeakResult> => {
-          if (!response.ok) throw new Error("Sample narration unavailable");
-          return response.json();
-        });
+    if (params.recordedSampleSeq === undefined) return requestTutorSpeech(params, controller.signal);
+    const query = new URLSearchParams({ audio: String(params.recordedSampleSeq) });
+    if (params.recordedSampleTrack) query.set("track", params.recordedSampleTrack);
+    return fetch(`/api/v2/sample-lesson?${query}`, { signal: controller.signal })
+      .then(async (response): Promise<SpeakResult> => {
+        if (!response.ok) throw new Error("Sample narration unavailable");
+        return response.json();
+      });
   };
   const result = after ? after.then(start, start) : start();
   // A speculative request may fail before the player reaches it.
