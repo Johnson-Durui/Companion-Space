@@ -1472,14 +1472,20 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
     live.pause();
   }, [finishMic, live, stopVad]);
 
+  const playFarewell = useCallback(() => {
+    // Generation 0 uses the driver's latest turn, including a verdict preview ahead of the saved turn.
+    videoRef.current?.triggerOneShot("farewell", 0);
+  }, []);
+
   const handleEndConfirm = useCallback(() => {
     setEndOpen(false);
     finishMic();
     void stopVad();
-    interruptAll("button");
-    videoRef.current?.triggerOneShot("farewell", currentGen);
-    live.send("lesson.control", { action: "end" });
-  }, [currentGen, finishMic, interruptAll, live, stopVad]);
+    if (!live.send("lesson.control", { action: "end" })) return;
+    markLearnerActivity();
+    bargeInTriggerInterrupt("button", currentGen);
+    playFarewell();
+  }, [bargeInTriggerInterrupt, currentGen, finishMic, live, markLearnerActivity, playFarewell, stopVad]);
 
   const handleDegraded = useCallback(
     (notice: { code?: VideoDriverDegradedCode; message: string }) => {
@@ -2897,7 +2903,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
             if (value === "easier") {
               triggerFastOneShot("comfort", currentGen);
             } else if (value === "end") {
-              videoRef.current?.triggerOneShot("farewell", currentGen);
+              playFarewell();
             } else if (value === "continue" && lastVerdictWasWrongRef.current) {
               lastVerdictWasWrongRef.current = false;
               triggerFastOneShot("encourage", currentGen);

@@ -923,6 +923,29 @@ test("I21 (UM-1 & UM-2): start triggers greet_wave and confirm-end triggers fare
     character_id: string;
     lesson_id: string;
   };
+  // Keep the answer's preview ahead of the saved turn until the student confirms end.
+  // Preserve the order of the server's delayed frames.
+  let holdingFeedback = false;
+  const held: (() => void)[] = [];
+  const commands: string[] = [];
+  await page.routeWebSocket((url) => url.pathname === `/api/v2/lessons/${fixtureLessonId}/live`, (client) => {
+    const server = client.connectToServer();
+    client.onMessage((message) => {
+      if (holdingFeedback && typeof message === "string") {
+        const { type, data } = JSON.parse(message);
+        commands.push(type === "lesson.control" ? data.action : type);
+      }
+      server.send(message);
+    });
+    server.onMessage((message) => {
+      if (holdingFeedback) {
+        held.push(() => client.send(message));
+        return;
+      }
+      if (typeof message === "string" && JSON.parse(message).type === "judge.preview") holdingFeedback = true;
+      client.send(message);
+    });
+  });
   try {
     await page.goto(`/lessons/${fixtureLessonId}`);
     const stage = page.getByTestId("lesson-stage");
@@ -941,8 +964,16 @@ test("I21 (UM-1 & UM-2): start triggers greet_wave and confirm-end triggers fare
     const confirmDialog = page.getByRole("alertdialog");
     await expect(confirmDialog).toBeVisible();
     await confirmDialog.getByRole("button", { name: t.classroom.confirmEnd }).click();
+    await expect.poll(() => commands).toContain("end");
+    expect(commands).not.toContain("student.interrupt");
     await expect.poll(() => readSeenClips(page), { timeout: 10_000 }).toContain("farewell_wave");
+    holdingFeedback = false;
+    for (const deliver of held) deliver();
     await expect(page.getByTestId("lesson-recap")).toBeVisible({ timeout: 20_000 });
+    const saved = await page.request.get(`/api/v2/lessons/${fixtureLessonId}/events`);
+    expect(saved.ok()).toBe(true);
+    const events = await saved.json() as { type: string }[];
+    expect(events.filter((event) => event.type === "judge")).toHaveLength(1);
   } finally {
     await page.request.delete(`/api/v2/characters/${characterId}`);
   }

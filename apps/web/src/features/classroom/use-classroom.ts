@@ -618,8 +618,12 @@ export function useClassroom(
       onAudioTelemetryRef.current?.(createSilentLipSyncFrame(gen ?? Math.max(0, lastInterruptedGen)));
     }
 
+    function playbackGen() {
+      return timeline?.playingGen ?? previewGen ?? beatActiveGen ?? undefined;
+    }
+
     function interrupt(selectedTarget?: SelectedTargetWirePayload) {
-      const gen = timeline?.playingGen ?? previewGen ?? beatActiveGen ?? undefined;
+      const gen = playbackGen();
       if (gen === undefined || !timeline) {
         // Double-interruption idempotency: still halt any lingering audio/preview cleanly
         stop();
@@ -1112,6 +1116,7 @@ export function useClassroom(
         next.onclose = (event) => {
           if (closed) return;
           setConnected(false);
+          setEnding(false);
           clearPendingTelemetry();
           timeline?.dispose();
           stop();
@@ -1160,9 +1165,6 @@ export function useClassroom(
     connection.current = {
       send(type, data) {
         setError("");
-        if (type === "lesson.control" && data?.action === "end") {
-          setEnding(true);
-        }
         if (
           type !== "student.activity" &&
           type !== "focus.state" &&
@@ -1171,7 +1173,13 @@ export function useClassroom(
         ) {
           firstSound = performance.now();
         }
-        return send(type, data);
+        const sent = send(type, data);
+        if (sent && type === "lesson.control" && data?.action === "end") {
+          // Silence local playback without cancelling the server's in-flight answer.
+          setEnding(true);
+          stop(playbackGen());
+        }
+        return sent;
       },
       // G-I5 & G-I6: Strictly allowlisted 3-key focus.state emitter; never triggers student.activity.
       sendFocusState(payload) {
