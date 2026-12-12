@@ -207,7 +207,9 @@
       const requestedAt = performance.now();
       const startWhenReady = () => {
         const elapsed = performance.now() - requestedAt;
-        if (film.error || elapsed >= 1600 || (film.buffered.length && film.buffered.end(0) >= 1.25)) {
+        const buffered = film.buffered.length && film.buffered.end(0) >= 2;
+        const idle = film.networkState !== HTMLMediaElement.NETWORK_LOADING;
+        if (film.error || buffered || (idle && elapsed >= 1600) || elapsed >= 5000) {
           play(true);
           return;
         }
