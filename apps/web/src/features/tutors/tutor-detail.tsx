@@ -588,7 +588,6 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
   });
 
   const auditionRef = useRef<TutorVideoBoxHandle>(null);
-  const [auditionSeq, setAuditionSeq] = useState(1);
   const [activeClip, setActiveClip] = useState<ClipSlot | null>(null);
   const [activeStill, setActiveStill] = useState<StillSlot | "anchor" | null>(null);
 
@@ -683,8 +682,6 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
             <TeacherPreview
               key={character.id}
               character={character}
-              gen={auditionSeq}
-              sentenceSeq={auditionSeq}
               videoRef={auditionRef}
               disableIdleScheduler
             />
@@ -704,11 +701,10 @@ function AssetsAdvancedTab({ character }: { character: Character }) {
                       disabled={!present}
                       data-testid={`audition-clip-${slot}`}
                       onClick={() => {
-                        const nextSeq = auditionSeq + 1;
-                        setAuditionSeq(nextSeq);
                         setActiveStill(null);
                         setActiveClip(slot);
-                        auditionRef.current?.playClip(slot, nextSeq);
+                        // Changing the preview generation would reset its pose to idle.
+                        auditionRef.current?.playClip(slot, 1);
                       }}
                       className={`grid min-h-11 content-center gap-0.5 rounded-md border px-2.5 py-2 text-left transition-colors sm:px-3 ${
                         present
