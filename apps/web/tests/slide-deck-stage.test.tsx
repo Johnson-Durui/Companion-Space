@@ -186,12 +186,13 @@ describe("ClassroomState slide_step & SlideDeckStage synchronization", () => {
             layout_kind: "bullet",
             bullets: [
               { text: "样本空间缩减到已知事件 B", level: 0 },
-              { text: "公式 P(A|B) = P(AB) / P(B)", level: 0 },
+              { text: "公式 P(A|B) = P(AB) / P(B)", level: 0, bbox: [0.1, 0.4, 0.5, 0.6] },
             ],
             tables: [],
             takeaways: ["分母要求 P(B) > 0"],
             misconceptions: [],
-            has_image: false,
+            image_url: "/api/v2/sample-lesson/slides/1",
+            has_image: true,
           },
           speaker_notes: "",
           ai_script: { narration_points: ["先从缩减样本空间理解"] },
@@ -272,6 +273,41 @@ describe("ClassroomState slide_step & SlideDeckStage synchronization", () => {
     expect(
       container.querySelector('[data-board-line="slide_main.2"]')?.getAttribute("data-pointed"),
     ).toBe("true");
+
+    const original = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent === LABELS.slidePreviewImage,
+    )!;
+    await act(async () => original.click());
+    const spotlight = container.querySelector<HTMLElement>('[data-testid="slide-spotlight-bbox"]');
+    expect(spotlight?.style.left).toBe("10%");
+    expect(spotlight?.style.top).toBe("40%");
+
+    function swipe(node: Element, from: { x: number; y: number }, to: { x: number; y: number }) {
+      const start = new Event("touchstart", { bubbles: true });
+      Object.defineProperty(start, "touches", { value: [{ clientX: from.x, clientY: from.y }] });
+      const end = new Event("touchend", { bubbles: true });
+      Object.defineProperty(end, "changedTouches", { value: [{ clientX: to.x, clientY: to.y }] });
+      node.dispatchEvent(start);
+      node.dispatchEvent(end);
+    }
+
+    const slideCard = container.querySelector('[data-testid="slide-block-slide_main"]')!;
+    const filmstrip = container.querySelector('[data-testid="slide-thumbnail-strip"]')!;
+    await act(async () => {
+      swipe(filmstrip, { x: 175, y: 120 }, { x: 65, y: 122 });
+      swipe(slideCard, { x: 175, y: 250 }, { x: 110, y: 110 });
+    });
+    expect(stageEl.getAttribute("data-active-slide")).toBe("1");
+
+    await act(async () => {
+      swipe(slideCard, { x: 175, y: 120 }, { x: 65, y: 122 });
+    });
+    expect(stageEl.getAttribute("data-active-slide")).toBe("2");
+
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('[data-testid="slide-prev-btn"]')!.click();
+    });
+    expect(stageEl.getAttribute("data-active-slide")).toBe("1");
 
     // Student clicks Thumbnail #2 -> enters free browse on Slide 2
     await act(async () => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { LessonText } from "./math";
 import type { Block, BoardMark } from "./types";
 import { parseSlideSpec } from "./validation";
@@ -14,6 +14,7 @@ export interface SlideBlockLabels {
   slidePitfall: string;
   slidePreviewImage: string;
   slideCardView: string;
+  zoomImage?: string;
 }
 
 function findLatestLineMark(marks: readonly BoardMark[] | undefined, line: number): BoardMark | undefined {
@@ -30,14 +31,24 @@ export function SlideBlock({
   locate,
   labels,
   compact = false,
+  hidePosition = false,
+  hideDeckName = false,
+  zoomIcon,
+  initialMode = "card",
+  onZoomImage,
 }: {
   block: Block;
   locate?: (target: string) => void;
   labels: SlideBlockLabels;
   compact?: boolean;
+  hidePosition?: boolean;
+  hideDeckName?: boolean;
+  zoomIcon?: ReactNode;
+  initialMode?: "card" | "image";
+  onZoomImage?: (src: string) => void;
 }) {
   const spec = parseSlideSpec(block.content);
-  const [mode, setMode] = useState<"card" | "image">("card");
+  const [mode, setMode] = useState<"card" | "image">(initialMode);
 
   if (!spec) {
     return (
@@ -66,19 +77,36 @@ export function SlideBlock({
     (spec.layout_kind === "visual" || spec.layout_kind === "two_column") &&
     !compact;
 
+  const zoomButton = imageSrc && onZoomImage && labels.zoomImage ? (
+    <button
+      type="button"
+      className={styles.slideImageZoom}
+      data-testid="slide-image-zoom-btn"
+      aria-label={labels.zoomImage}
+      title={labels.zoomImage}
+      onClick={() => onZoomImage(imageSrc)}
+    >
+      {zoomIcon ?? <span aria-hidden="true">{labels.zoomImage}</span>}
+    </button>
+  ) : null;
+
   return (
     <div
       className={styles.slideCard}
+      data-compact={compact || undefined}
+      data-slide-view={mode === "image" && imageSrc ? "image" : "card"}
       data-testid={`slide-block-${block.id}`}
       data-block-id={block.id}
       data-slide-no={spec.slide_no}
       data-layout-kind={spec.layout_kind}
     >
-      <div className={styles.slideTopBar}>
-        <div className={styles.slideMetaGroup}>
-          <span className={styles.slideBadge}>{labels.slideBadge}</span>
-          {spec.deck_title ? <span className={styles.slideDeckName}>{spec.deck_title}</span> : null}
-        </div>
+      <div className={styles.slideTopBar} data-slide-toolbar>
+        {!hideDeckName ? (
+          <div className={styles.slideMetaGroup}>
+            <span className={styles.slideBadge}>{labels.slideBadge}</span>
+            {spec.deck_title ? <span className={styles.slideDeckName}>{spec.deck_title}</span> : null}
+          </div>
+        ) : null}
         <div className={styles.slideControls}>
           {imageSrc ? (
             <div className={styles.slideViewSwitch} role="group">
@@ -86,6 +114,7 @@ export function SlideBlock({
                 type="button"
                 className={styles.slideSwitchBtn}
                 data-active={mode === "card" ? "true" : undefined}
+                aria-pressed={mode === "card"}
                 onClick={() => setMode("card")}
               >
                 {labels.slideCardView}
@@ -94,24 +123,26 @@ export function SlideBlock({
                 type="button"
                 className={styles.slideSwitchBtn}
                 data-active={mode === "image" ? "true" : undefined}
+                aria-pressed={mode === "image"}
                 onClick={() => setMode("image")}
               >
                 {labels.slidePreviewImage}
               </button>
             </div>
           ) : null}
-          <span className={styles.slideCounter}>
-            {spec.slide_no} / {spec.total_slides}
-          </span>
+          {zoomButton}
+          {!hidePosition ? (
+            <span className={styles.slideCounter}>{spec.slide_no} / {spec.total_slides}</span>
+          ) : null}
         </div>
       </div>
 
-      <div className={styles.slideProgressTrack} aria-hidden="true">
+      <div className={styles.slideProgressTrack} data-slide-progress aria-hidden="true">
         <span className={styles.slideProgressFill} style={{ width: `${progressPct}%` }} />
       </div>
 
       {mode === "image" && imageSrc ? (
-        <figure className={styles.slideVisualFigure}>
+        <figure className={styles.slideVisualFigure} data-slide-image>
           <img src={imageSrc} alt={labels.imageAlt} loading="lazy" />
           {spec.spotlight_bbox ? (
             <span
@@ -164,8 +195,10 @@ export function SlideBlock({
                           className={styles.locateBtn}
                           data-testid={`locate-${block.id}-${lineNo}`}
                           onClick={() => locate(`${block.id}.${lineNo}`)}
+                          aria-label={labels.locate}
+                          title={labels.locate}
                         >
-                          {labels.locate}
+                          <span aria-hidden="true">?</span>
                         </button>
                       ) : null}
                     </div>

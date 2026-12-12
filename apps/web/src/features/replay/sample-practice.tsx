@@ -55,7 +55,7 @@ export function SamplePractice({
   if (!exercises.length) return null;
   const attempted = exercises.filter(({ id }) => results[id]?.attempts).length;
   return (
-    <section aria-labelledby="practice-title" className="rounded-lg border border-line-subtle bg-surface-card p-4 shadow-1 sm:p-5">
+    <section aria-labelledby="practice-title" className="border-t-2 border-t-accent bg-surface-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="practice-title" className="text-title font-semibold">{copy.practiceTitle}</h2>
         <Badge tone="accent">
@@ -76,7 +76,7 @@ export function SamplePractice({
               data-testid="sample-practice-row"
               data-result={verdict}
               data-attempts={result?.attempts ?? 0}
-              className="flex items-center justify-between gap-3 py-3 last:pb-0"
+              className="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0 sm:flex-nowrap"
             >
               <div className="grid min-w-0 gap-1.5">
                 <p className="text-ui font-medium">{title}</p>

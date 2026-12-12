@@ -3,7 +3,7 @@ import clsx from "clsx";
 import type { OneShotKind } from "@companion-space/avatar-engine/types";
 import { MinigameBlock, type MinigameClientSubmitPayload } from "@companion-space/board";
 import type { SoundCueName } from "../../audio/sound-cues";
-import { Badge, Button, Dialog, Orbit, Sparkles, Spinner, Switch, TextInput, Wand2 } from "../../ui";
+import { Badge, Button, ChevronDown, Dialog, Orbit, Sparkles, Spinner, Switch, TextInput, Wand2 } from "../../ui";
 import {
   launchCourseMinigame,
   launchLessonMinigame,
@@ -20,6 +20,7 @@ import {
   type WorldArchetypeOption,
 } from "./minigame-api";
 import { minigameCopy } from "./minigame-copy";
+import "../classroom/classroom-atelier.css";
 
 const QUICK_MODE_KEYS: readonly Exclude<MinigameRequestMechanic, "playable_world">[] = [
   "auto",
@@ -398,7 +399,7 @@ export function MinigameLauncher({
         size="lg"
         closeLabel={minigameCopy.close}
       >
-        <div className="grid min-w-0 gap-3 overflow-x-clip">
+        <div className="cs-classroom-activity grid min-w-0 gap-3 overflow-x-clip">
           {loading ? (
             <div
               data-testid="minigame-loading-state"
@@ -499,18 +500,19 @@ export function MinigameLauncher({
               {/* Flagship Game-Anything Playable World Studio Card */}
               <section
                 data-testid="minigame-world-studio"
-                className="grid gap-3 rounded-lg border border-accent/45 bg-accent-soft/50 p-3.5"
+                className="grid gap-3 rounded-md border border-line-subtle border-l-2 border-l-accent bg-surface-sunken p-4"
               >
                 <button
                   type="button"
                   data-testid="minigame-pick-playable_world"
                   aria-expanded={studioExpanded}
+                  aria-controls={studioExpanded ? "world-studio-controls" : undefined}
                   onClick={() => setStudioExpanded((prev) => !prev)}
                   className="flex min-h-11 w-full items-start justify-between gap-3 text-left"
                 >
                   <div className="grid gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-body font-semibold text-fg-primary">
+                      <span className="inline-flex items-center gap-2 font-serif text-title font-semibold text-fg-primary">
                         <Orbit size={17} aria-hidden="true" className="text-accent-strong" />
                         <span>{minigameCopy.modes.playable_world.label}</span>
                       </span>
@@ -526,10 +528,11 @@ export function MinigameLauncher({
                       {minigameCopy.modes.playable_world.desc}
                     </p>
                   </div>
+                  <ChevronDown size={17} aria-hidden="true" className={clsx("mt-1 shrink-0 text-accent-strong", studioExpanded && "rotate-180")} />
                 </button>
 
                 {studioExpanded ? (
-                  <div className="grid gap-3 border-t border-accent/20 pt-3">
+                  <div id="world-studio-controls" className="grid gap-3 border-t border-line-subtle pt-3">
                     {/* Inspiration / concept focus prompt */}
                     <div className="grid gap-1.5">
                       <label
@@ -686,7 +689,7 @@ export function MinigameLauncher({
                         type="button"
                         data-testid={`minigame-pick-${mode}`}
                         onClick={() => void handleLaunch(mode)}
-                        className="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-md border border-line-default bg-surface-page px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-fast ease-out hover:border-accent hover:bg-accent-soft active:scale-[0.985]"
+                        className="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-sm border border-line-subtle bg-surface-page px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-fast ease-out hover:border-accent hover:bg-accent-soft active:scale-[0.985]"
                       >
                         <span className="text-ui font-semibold text-fg-primary">{info.label}</span>
                         <span className="text-caption text-fg-secondary">{info.desc}</span>

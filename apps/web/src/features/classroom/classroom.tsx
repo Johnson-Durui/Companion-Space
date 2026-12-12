@@ -230,13 +230,12 @@ export function nearestPipCorner(x: number, y: number, vw: number, vh: number): 
 function useViewportBuckets() {
   const read = () => {
     if (typeof window === "undefined") {
-      return { isMobile: false, isCompactTablet: false, isWideDesktop: false, width: 1280, height: 800 };
+      return { isMobile: false, isWideDesktop: false, width: 1280, height: 800 };
     }
     const w = window.visualViewport?.width ?? window.innerWidth;
     const h = window.visualViewport?.height ?? window.innerHeight;
     return {
       isMobile: window.innerWidth < 768,
-      isCompactTablet: window.innerWidth >= 768 && window.innerWidth < 1100,
       isWideDesktop: window.innerWidth >= 1600,
       width: Math.round(w),
       height: Math.round(h),
@@ -284,7 +283,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const minigameLauncherRef = useRef<MinigameLauncherHandle>(null);
   const roomCourseIdRef = useRef<string>("");
   const reducedMotion = useReducedMotion();
-  const { isMobile, isCompactTablet, isWideDesktop, width: viewportWidth, height: viewportHeight } = useViewportBuckets();
+  const { isMobile, isWideDesktop, width: viewportWidth, height: viewportHeight } = useViewportBuckets();
   const isSecureMicContext =
     typeof window !== "undefined" &&
     Boolean(window.isSecureContext && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia);
@@ -358,9 +357,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const [autoMinigameAckId, setAutoMinigameAckId] = useState<string | null>(null);
   const [expandedTrayKey, setExpandedTrayKey] = useState<string | null>(null);
 
-  const effectiveViewMode: StageViewMode = isCompactTablet
-    ? (storedViewMode ?? "board-first")
-    : (storedViewMode ?? "split");
+  const effectiveViewMode: StageViewMode = storedViewMode ?? "split";
 
   const lastActivityRef = useRef<number>(0);
   const typingTimerRef = useRef<number | null>(null);
@@ -2674,19 +2671,8 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         stage={classroom.stage}
         estMinutes={room.est_minutes}
         outline={outline}
-        board={
-          deckQuery.data
-            ? classroom.board.filter((b) => b.id !== "slide_main")
-            : [...classroom.board]
-        }
-        pages={
-          deckQuery.data
-            ? classroom.boardPages.map((p) => ({
-                ...p,
-                blocks: p.blocks.filter((b) => b.id !== "slide_main"),
-              }))
-            : classroom.boardPages
-        }
+        board={[...classroom.board]}
+        pages={classroom.boardPages}
         dividers={[...classroom.dividers]}
         answeredCards={[...classroom.answeredCards]}
         activeBlockId={classroom.activeBlockId}
@@ -3004,7 +2990,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
         trayOpen={effectiveTrayOpen}
         transcript={dockedTranscriptNode}
         transcriptDocked={isWideDesktop && transcriptOpen}
-        className={fromLobby ? "cs-stage-connecting" : undefined}
+        className={fromLobby ? "cs-atelier-stage cs-stage-connecting" : "cs-atelier-stage"}
         topbar={topbar}
         stage={stageNode}
         board={boardNode}

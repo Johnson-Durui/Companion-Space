@@ -4,9 +4,9 @@ import styles from "./board.module.css";
 
 const PALETTE_TOKENS = [
   "--accent",
+  "--retry",
   "--info",
   "--ok",
-  "--retry",
   "--warn",
   "--danger",
 ] as const;
@@ -23,9 +23,9 @@ function readToken(el: HTMLElement, name: string, fallback: string): string {
 function resolvePlotPalette(el: HTMLElement): string[] {
   const fallbacks = [
     "rgb(31 122 110)",
+    "rgb(168 72 15)",
     "rgb(31 95 168)",
     "rgb(30 123 77)",
-    "rgb(168 72 15)",
     "rgb(138 90 0)",
     "rgb(179 38 30)",
   ];
@@ -208,7 +208,8 @@ export function PlotBlock({
       const instance = functionPlot({
         target: host.current,
         width,
-        height: plotHeight,
+        // A dedicated chart can reserve more space without repaginating mixed boards.
+        height: Math.max(plotHeight, host.current.clientHeight),
         grid: true,
         disableZoom: true,
         xAxis: { domain: spec.x },
@@ -354,7 +355,7 @@ export function PlotBlock({
 
   return (
     <div ref={containerRef} className={styles.plot} data-testid="board-plot">
-      <div ref={host} />
+      <div ref={host} data-plot-viewport />
       {params.length > 0 ? (
         <div className={styles.plotControls} data-testid="plot-controls">
           <div className={styles.plotParamList}>

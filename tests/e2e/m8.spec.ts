@@ -153,3 +153,70 @@ test("the prerecorded sample renders the teacher stage, accepts a choice, and re
   expect(sockets).toEqual([]);
   expect(writes).toEqual([]);
 });
+
+test("the plot chapter opens with the chart in view on desktop and phone", async ({ page }) => {
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/sample-lesson?track=flagship");
+    await page.getByTestId("sample-chapter-plot").click();
+    const plot = page.locator('[data-kind="plot"] svg').first();
+    await expect(plot).toBeInViewport({ ratio: 0.95 });
+    await expect(page.getByTestId("plot-controls")).toBeInViewport({ ratio: 0.8 });
+    await page.getByTestId("slide-surface-deck").click();
+    await expect(plot).toHaveCount(0);
+    await page.getByTestId("sample-chapter-plot").click();
+    await expect(plot).toBeInViewport({ ratio: 0.95 });
+    await expect(page.locator('[data-block-id="slide_main"]')).toHaveCount(0);
+    const range = page.getByTestId("plot-controls").getByRole("slider").first();
+    const before = await range.inputValue();
+    await range.press("ArrowRight");
+    await expect(range).not.toHaveValue(before);
+  }
+});
+
+test("world keyboard controls retain focus and report current measurements across styles", async ({ page }) => {
+  await page.goto("/sample-lesson?track=flagship");
+  await page.getByTestId("slide-playable-world-btn").click();
+  const world = page.getByTestId("minigame-block-playable_world");
+  const controls = world.getByTestId("playable-world-iframe").contentFrame();
+  const canvas = controls.locator("#ga-canvas");
+  const trim = controls.locator('button[data-ga-action="lv_trim"]');
+  const damp = controls.locator('button[data-ga-action="lv_damp"]');
+  const preview = controls.locator("#ga-preview");
+
+  await trim.focus();
+  await trim.press("ArrowRight");
+  await expect(damp).toBeFocused();
+  await expect(preview).toHaveAttribute("data-ga-preview", "lv_damp");
+  await damp.press("ArrowLeft");
+  await expect(trim).toBeFocused();
+  const initialDescription = await canvas.getAttribute("aria-label");
+
+  await page.keyboard.press("Enter");
+  await expect(canvas).not.toHaveAttribute("aria-label", initialDescription!);
+  await expect(trim).toBeFocused();
+  const updatedDescription = await canvas.getAttribute("aria-label");
+  const feedback = controls.locator("#ga-cause");
+  await expect(feedback).toBeVisible();
+  expect(await feedback.evaluate((el) => {
+    const plot = el.ownerDocument.querySelector("canvas")!.getBoundingClientRect();
+    return el.getBoundingClientRect().top >= plot.bottom - 1;
+  })).toBe(true);
+  await expect(feedback).toBeHidden();
+
+  const nextStyle = world.getByTestId("world-style-ink-and-paper");
+  await nextStyle.click();
+  await expect(nextStyle).toHaveAttribute("aria-pressed", "true");
+  await expect(controls.locator("#ga-root")).toHaveAttribute("data-style-pack", "ink-and-paper");
+  await expect(canvas).toHaveAttribute("aria-label", updatedDescription!);
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  await trim.scrollIntoViewIfNeeded();
+  const trimY = await trim.evaluate((button) => button.getBoundingClientRect().top);
+  await trim.hover();
+  await expect(preview).toHaveAttribute("data-ga-preview", "lv_trim");
+  expect(await trim.evaluate((button) => button.getBoundingClientRect().top)).toBeCloseTo(trimY, 0);
+  await trim.click();
+  await expect(canvas).not.toHaveAttribute("aria-label", updatedDescription!);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

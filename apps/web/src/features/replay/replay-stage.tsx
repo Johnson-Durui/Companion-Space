@@ -46,6 +46,7 @@ const SPEED_OPTIONS = [
 export interface ReplayStageProps {
   title: string;
   mobileTitle?: ReactNode;
+  flagshipPresentation?: boolean;
   backTo: string;
   backLabel: string;
   events: readonly LessonEvent[];
@@ -61,6 +62,7 @@ export interface ReplayStageProps {
   deckStage?: ReactNode;
   hideBoardStack?: boolean;
   allowMinigameInteraction?: boolean;
+  preferBoard?: boolean;
   burstOverlay?: ReactNode;
   dockExtra?: ReactNode;
   tray?: ReactNode;
@@ -83,6 +85,7 @@ export interface ReplayStageProps {
 export function ReplayStage({
   title,
   mobileTitle,
+  flagshipPresentation = false,
   backTo,
   backLabel,
   events,
@@ -98,6 +101,7 @@ export function ReplayStage({
   deckStage,
   hideBoardStack = false,
   allowMinigameInteraction = false,
+  preferBoard = false,
   burstOverlay,
   dockExtra,
   tray,
@@ -137,10 +141,6 @@ export function ReplayStage({
   const [reducedMotion, setReducedMotion] = useState(false);
   const [storedViewMode, setStoredViewMode] = useState<StageViewMode | null>(null);
   const [mobileOverride, setMobileOverride] = useState<StageMobileView>();
-  const [isCompactTablet, setIsCompactTablet] = useState<boolean>(() =>
-    typeof window !== "undefined" ? window.innerWidth >= 768 && window.innerWidth < 1100 : false,
-  );
-
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setReducedMotion(query.matches);
@@ -149,17 +149,7 @@ export function ReplayStage({
     return () => query.removeEventListener("change", update);
   }, []);
 
-  useEffect(() => {
-    const onResize = () => {
-      setIsCompactTablet(window.innerWidth >= 768 && window.innerWidth < 1100);
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  const effectiveViewMode: StageViewMode = isCompactTablet
-    ? (storedViewMode ?? "board-first")
-    : (storedViewMode ?? "split");
+  const effectiveViewMode: StageViewMode = storedViewMode ?? "split";
 
   const ordered = useMemo(() => [...events].sort((a, b) => a.seq - b.seq), [events]);
   const timeline = useMemo(
@@ -171,10 +161,7 @@ export function ReplayStage({
     () => restoreClassroom(ordered, current?.seq ?? 0),
     [ordered, current?.seq],
   );
-  const playingGame = allowMinigameInteraction && state.board.some(
-    (block) => block.id === state.activeBlockId && block.type === "minigame",
-  );
-  const mobileView = mobileOverride ?? (playingGame ? "board" : "teacher");
+  const mobileView = mobileOverride ?? (preferBoard ? "board" : "teacher");
   const finalBoard = useMemo(
     () => restoreClassroom(ordered, Infinity).boardPages.flatMap((page) => page.blocks),
     [ordered],
@@ -374,6 +361,7 @@ export function ReplayStage({
         topBanner={topBanner}
         deckStage={deckStage}
         hideBoardStack={hideBoardStack}
+        compactCourseHeading={flagshipPresentation}
         onLocate={() => {}}
         onSubmitMinigame={onSubmitMinigame}
         onMinigameTelemetry={onMinigameTelemetry}
@@ -466,7 +454,7 @@ export function ReplayStage({
   return (
     <div className="contents" data-theme={stageTheme || teacher?.theme || undefined}>
       <StageShell
-        className="cs-replay-stage"
+        className={flagshipPresentation ? "cs-replay-stage cs-atelier-stage cs-flagship-replay" : "cs-replay-stage cs-atelier-stage"}
         mobileView={mobileView}
         phase={phase}
         viewMode={effectiveViewMode}

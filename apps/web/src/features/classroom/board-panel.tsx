@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import clsx from "clsx";
+import "./classroom-atelier.css";
 import {
   LessonText,
   type MinigameClientSubmitPayload,
@@ -94,6 +95,7 @@ export interface BoardPanelProps {
   topBanner?: ReactNode;
   deckStage?: ReactNode;
   hideBoardStack?: boolean;
+  compactCourseHeading?: boolean;
   onLocate: (target: string) => void;
   onSelectLine?: (target: string) => void;
   onClearSelectedLine?: () => void;
@@ -155,7 +157,7 @@ export function BoardPanel({
   stage,
   estMinutes,
   outline = [],
-  board,
+  board: sourceBoard,
   pages,
   dividers,
   answeredCards,
@@ -173,6 +175,7 @@ export function BoardPanel({
   topBanner,
   deckStage,
   hideBoardStack = false,
+  compactCourseHeading = false,
   onLocate,
   onSelectLine,
   onClearSelectedLine,
@@ -208,10 +211,20 @@ export function BoardPanel({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // A separate deck already renders the current slide in live lessons and replays.
+  const standaloneDeck = Boolean(deckStage);
+  const board = useMemo(
+    () => standaloneDeck ? sourceBoard.filter((block) => block.id !== "slide_main") : sourceBoard,
+    [sourceBoard, standaloneDeck],
+  );
   const normalizedPages = useMemo<readonly Page[]>(() => {
-    if (pages && pages.length > 0) return pages;
-    return [{ id: "page-1", blocks: board }];
-  }, [pages, board]);
+    if (!pages?.length) return [{ id: "page-1", blocks: board }];
+    if (!standaloneDeck) return pages;
+    return pages.map((page) => ({
+      ...page,
+      blocks: page.blocks.filter((block) => block.id !== "slide_main"),
+    }));
+  }, [pages, board, standaloneDeck]);
 
   const latestPageIndex = Math.max(0, normalizedPages.length - 1);
   const effectiveContainerWidth =
@@ -290,7 +303,7 @@ export function BoardPanel({
     } else {
       container.scrollTop = 0;
     }
-  }, [activeSlide.id, trayKey]);
+  }, [activeSlide.id, hideBoardStack, trayKey]);
 
   // Measure board viewport, header, and rendered block items via ResizeObserver
   const currentWidthBucket = widthBucketOf(effectiveContainerWidth);
@@ -382,7 +395,7 @@ export function BoardPanel({
     }
 
     return () => ro.disconnect();
-  }, [activeSlide.id, activeSlide.items.length, currentWidthBucket, effectiveContainerWidth, trayOpen]);
+  }, [activeSlide.id, activeSlide.items.length, currentWidthBucket, effectiveContainerWidth, hideBoardStack, trayOpen]);
 
   // Bring targeted line or block into view on the active slide when teacher points or marks a line
   useEffect(() => {
@@ -573,13 +586,14 @@ export function BoardPanel({
         aria-label={copy.board}
         className="cs-stage-board-scroll"
       >
-        <div className="mx-auto flex w-full min-w-0 max-w-[780px] flex-col gap-1.5">
+        <div className="cs-board-lecture-content flex min-w-0 flex-col gap-2.5">
           {/* Opening cover before first block; compact single-bar slide header once blocks arrive */}
           <header
             ref={headerRef}
             data-testid="board-cover"
             className={clsx(
               "border-b border-line-subtle",
+              deckStage && hideBoardStack ? "sr-only" : undefined,
               showOpeningCover ? "grid gap-2 py-4 sm:py-5" : "flex flex-wrap items-center justify-between gap-2 pb-1.5",
             )}
           >
@@ -621,7 +635,7 @@ export function BoardPanel({
               <>
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <Badge tone="neutral">{stageLabel}</Badge>
-                  <h2 className="truncate text-body font-semibold leading-snug text-fg-primary sm:text-title">
+                  <h2 className={compactCourseHeading ? "sr-only" : "truncate text-body font-semibold leading-snug text-fg-primary sm:text-title"}>
                     {title}
                   </h2>
                   {estMinutes ? (

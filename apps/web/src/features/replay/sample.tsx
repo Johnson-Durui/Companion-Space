@@ -153,9 +153,14 @@ function SampleRecording({
     () => state.board.some((b) => b.type !== "slide"),
     [state.board],
   );
+  // Keep an interactive chart visible when the narration updates a slide bullet.
+  const firstEvent = activeChapter && events[activeChapter.event_index - 1];
+  const focusBoard = (firstEvent?.type === "board" && firstEvent.data.type === "plot")
+    || state.board.some((block) =>
+      block.id === state.activeBlockId && (block.type === "minigame" || block.type === "plot"),
+    );
   const effectiveSurfaceMode: ClassroomDeckSurfaceMode =
-    manualSurfaceMode ?? (state.board.some((block) => block.id === state.activeBlockId && block.type === "minigame")
-      ? "board" : hasInteractiveBoardBlocks ? "split" : "deck");
+    manualSurfaceMode ?? (focusBoard ? "board" : hasInteractiveBoardBlocks ? "split" : "deck");
 
   useEffect(() => {
     const queue: SpeechLookahead = {
@@ -404,7 +409,7 @@ function SampleRecording({
     return (
       <div
         data-theme={teacher?.theme || undefined}
-        className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-surface-page text-fg-primary"
+        className="cs-atelier-recap flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-surface-page text-fg-primary"
       >
         <header className="shrink-0 border-b border-line-subtle bg-surface-card/90 backdrop-blur-xs">
           <div className="mx-auto flex h-12 max-w-[880px] items-center justify-between gap-3 px-4">
@@ -421,14 +426,14 @@ function SampleRecording({
           </div>
         </header>
         <main id="main" className="mx-auto grid min-h-0 w-full max-w-[880px] flex-1 auto-rows-max content-start gap-5 overflow-y-auto px-4 py-6 sm:py-10">
-          <div className="grid gap-1.5">
+          <div className="grid gap-2 border-b border-line-default pb-4 sm:pb-6">
             <h1 className="text-headline font-semibold text-fg-primary sm:text-display">{sample.title}</h1>
             <p className="text-caption text-fg-secondary">
               {copy.recording} · {sample.model} · {sample.recorded_at}
             </p>
           </div>
           <SamplePractice exercises={exercises} results={results} onPractice={jumpToEventIndex} />
-          <section className="grid gap-3 rounded-lg border border-line-subtle bg-surface-card p-5 shadow-1">
+          <section className="grid gap-3 border-t-2 border-t-accent bg-surface-card p-4 sm:p-5">
             <h2 className="text-title font-semibold text-fg-primary">{t.classroom.recap}</h2>
             {sample.recap?.summary ? <LessonText source={sample.recap.summary} /> : null}
           </section>
@@ -515,10 +520,10 @@ function SampleRecording({
   ) : null;
 
   const chapterStrip = (
-    <div className="shrink-0 border-b border-line-subtle pb-1.5">
+    <div className="cs-sample-chapters shrink-0 border-b border-line-subtle px-2 py-1.5 sm:px-3">
       <div className="flex items-center justify-between gap-1">
         <nav aria-label={copy.chapterJump} data-testid="sample-chapter-strip"
-          className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-md bg-surface-sunken p-0.5">
+          className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
           {sample.chapters?.map((ch) => {
             const isActive = ch === activeChapter;
             return (
@@ -558,6 +563,8 @@ function SampleRecording({
   const deckStageNode = deckDetail ? (
     <SlideDeckStage
       deck={deckDetail}
+      initialView={sample.track === "flagship" ? "image" : undefined}
+      flagshipPresentation={sample.track === "flagship"}
       teacherSlideNo={teacherSlideNo}
       browsedSlideNo={browsedSlideNo}
       surfaceMode={effectiveSurfaceMode}
@@ -586,6 +593,7 @@ function SampleRecording({
   return (
     <ReplayStage
       title={sample.title}
+      flagshipPresentation={sample.track === "flagship"}
       mobileTitle={<span data-testid="sample-mobile-recording" className="text-caption">{copy.mobileRecording}</span>}
       backTo="/welcome"
       backLabel={t.welcome.heading}
@@ -599,6 +607,7 @@ function SampleRecording({
       videoRef={videoRef}
       disablePlay={question}
       allowMinigameInteraction
+      preferBoard={effectiveSurfaceMode === "board"}
       topBanner={chapterStrip}
       deckStage={deckStageNode}
       hideBoardStack={Boolean(deckDetail && effectiveSurfaceMode === "deck")}

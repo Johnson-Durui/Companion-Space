@@ -787,6 +787,7 @@ function ConceptMatchView({
               type="button"
               disabled={locked}
               data-testid={`match-left-${item.id}`}
+              aria-pressed={selectedLeft === item.id}
               data-selected={selectedLeft === item.id ? "true" : undefined}
               data-paired={pNum !== undefined ? "true" : undefined}
               data-outcome={outcome}

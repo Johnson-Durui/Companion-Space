@@ -6,8 +6,10 @@ import {
   Button,
   ChevronLeft,
   ChevronRight,
+  Dialog,
   Layers,
   Lightbulb,
+  Maximize2,
   MessageSquareText,
   Orbit,
   Sparkles,
@@ -27,6 +29,8 @@ export interface SlideDeckStageProps {
   surfaceMode: ClassroomDeckSurfaceMode;
   activePoint?: BoardPointTarget;
   ready: boolean;
+  initialView?: "card" | "image";
+  flagshipPresentation?: boolean;
   onChangeBrowsedSlide: (slideNo: number | null) => void;
   onChangeSurfaceMode: (mode: ClassroomDeckSurfaceMode) => void;
   onExplainSlide: (slideNo: number) => void;
@@ -44,6 +48,8 @@ export function SlideDeckStage({
   surfaceMode,
   activePoint,
   ready,
+  initialView,
+  flagshipPresentation = false,
   onChangeBrowsedSlide,
   onChangeSurfaceMode,
   onExplainSlide,
@@ -54,7 +60,9 @@ export function SlideDeckStage({
   onLaunchSlidePlayableWorld,
 }: SlideDeckStageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
-  const touchStartX = useRef<number | null>(null);
+  const [zoomImage, setZoomImage] = useState<{ src: string; title: string } | null>(null);
+  const [magnified, setMagnified] = useState(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const slides = deck.slides;
   const totalSlides = slides.length;
@@ -77,12 +85,17 @@ export function SlideDeckStage({
     const isTeacherSlide = activeSlide.slide_no === clampedTeacherNo;
     const pointedLine =
       isTeacherSlide && activePoint?.blockId === "slide_main" ? activePoint.line : undefined;
+    const source = activeSlide.slide_block_spec;
+    const spotlight = pointedLine
+      ? source.bullets[pointedLine - 1]?.bbox
+        ?? (source.active_bullet === pointedLine ? source.spotlight_bbox : undefined)
+      : undefined;
     const spec = {
-      ...activeSlide.slide_block_spec,
+      ...source,
       ...(activeSlide.image_url && !activeSlide.slide_block_spec.image_url
         ? { image_url: activeSlide.image_url, has_image: true }
         : {}),
-      ...(pointedLine ? { active_bullet: pointedLine } : {}),
+      ...(pointedLine ? { active_bullet: pointedLine, spotlight_bbox: spotlight } : {}),
     };
     return {
       id: "slide_main",
@@ -104,15 +117,18 @@ export function SlideDeckStage({
   };
 
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    touchStartX.current = event.touches[0]?.clientX ?? null;
+    const touch = event.touches.length === 1 ? event.touches[0] : undefined;
+    touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
   };
 
   const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    if (touchStartX.current === null) return;
-    const endX = event.changedTouches[0]?.clientX ?? touchStartX.current;
-    const deltaX = endX - touchStartX.current;
-    touchStartX.current = null;
-    if (Math.abs(deltaX) >= 48) {
+    const start = touchStart.current;
+    const end = event.changedTouches[0];
+    touchStart.current = null;
+    if (!start || !end) return;
+    const deltaX = end.clientX - start.x;
+    const deltaY = end.clientY - start.y;
+    if (Math.abs(deltaX) >= 48 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
       if (deltaX < 0 && currentIndex < totalSlides - 1) selectByIndex(currentIndex + 1);
       if (deltaX > 0 && currentIndex > 0) selectByIndex(currentIndex - 1);
     }
@@ -124,14 +140,13 @@ export function SlideDeckStage({
     <section
       data-testid="classroom-slide-deck-stage"
       data-active-slide={activeSlide.slide_no}
+      data-slide-surface={surfaceMode}
       data-following-teacher={isFollowingTeacher ? "true" : "false"}
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
-      className="grid min-w-0 gap-2 rounded-lg border border-line-default bg-surface-card p-2.5 shadow-1 sm:p-3"
+      className="cs-deck-stage"
     >
       {/* Top control bar: mode switch, sync status, prev/next */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className="cs-deck-toolbar flex flex-wrap items-center justify-between gap-1.5">
+        <div className="cs-deck-modes flex min-w-0 flex-wrap items-center gap-1.5">
           <div
             role="group"
             className="inline-flex items-center rounded-md border border-line-subtle bg-surface-sunken p-0.5"
@@ -149,6 +164,7 @@ export function SlideDeckStage({
                   key={modeKey}
                   type="button"
                   data-testid={`slide-surface-${modeKey}`}
+                  aria-pressed={active}
                   onClick={() => onChangeSurfaceMode(modeKey)}
                   className={clsx(
                     "min-h-9 rounded-sm px-2.5 text-caption font-medium transition-colors duration-fast ease-out sm:min-h-7",
@@ -165,7 +181,7 @@ export function SlideDeckStage({
 
           <span
             className={clsx(
-              "inline-flex items-center gap-1.5 px-1 text-caption font-medium tabular-nums",
+              "cs-deck-sync inline-flex items-center gap-1.5 px-1 text-caption font-medium tabular-nums",
               isFollowingTeacher ? "text-accent-strong" : "text-warn-text",
             )}
           >
@@ -196,7 +212,7 @@ export function SlideDeckStage({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="cs-deck-page-picker flex shrink-0 items-center gap-1">
           <button
             type="button"
             disabled={currentIndex <= 0}
@@ -226,21 +242,34 @@ export function SlideDeckStage({
       {surfaceMode !== "board" ? (
         <>
           {/* Main interactive slide canvas */}
-          <SlideBlock
-            block={syntheticBlock}
-            locate={ready ? onLocateBullet : undefined}
-            labels={{
-              locate: copy.locate,
-              renderError: copy.boardRenderError,
-              viewSource: copy.boardViewSource,
-              imageAlt: copy.boardImageAlt,
-              slideBadge: copy.boardSlideBadge,
-              slideTakeaway: copy.boardSlideTakeaway,
-              slidePitfall: copy.boardSlidePitfall,
-              slidePreviewImage: copy.boardSlidePreviewImage,
-              slideCardView: copy.boardSlideCardView,
-            }}
-          />
+          <div
+            onTouchStart={onTouchStart}
+            onTouchEnd={onTouchEnd}
+            onTouchCancel={() => { touchStart.current = null; }}
+            className="cs-deck-screen min-w-0"
+          >
+            <SlideBlock
+              hidePosition
+              hideDeckName={flagshipPresentation}
+              zoomIcon={<Maximize2 size={16} aria-hidden="true" />}
+              initialMode={initialView}
+              onZoomImage={(src) => setZoomImage({ src, title: activeSlide.title })}
+              block={syntheticBlock}
+              locate={ready ? onLocateBullet : undefined}
+              labels={{
+                locate: copy.locate,
+                renderError: copy.boardRenderError,
+                viewSource: copy.boardViewSource,
+                imageAlt: copy.boardImageAlt,
+                slideBadge: copy.boardSlideBadge,
+                slideTakeaway: copy.boardSlideTakeaway,
+                slidePitfall: copy.boardSlidePitfall,
+                slidePreviewImage: copy.boardSlidePreviewImage,
+                slideCardView: copy.boardSlideCardView,
+                zoomImage: copy.boardZoom,
+              }}
+            />
+          </div>
 
           {/* Interactive actions on current slide: Explain this slide / Ask on slide / Back to teacher */}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -250,7 +279,12 @@ export function SlideDeckStage({
                 variant={isFollowingTeacher ? "secondary" : "primary"}
                 size="sm"
                 disabled={!ready}
-                leftIcon={<Sparkles size={14} aria-hidden="true" />}
+                leftIcon={flagshipPresentation ? (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M11 1c1.1 5.2 4.8 8.9 10 10-5.2 1.1-8.9 4.8-10 10-1.1-5.2-4.8-8.9-10-10C6.2 9.9 9.9 6.2 11 1Z" />
+                    <path d="M19 0c.4 2.2 1.8 3.6 4 4-2.2.4-3.6 1.8-4 4-.4-2.2-1.8-3.6-4-4 2.2-.4 3.6-1.8 4-4Z" />
+                  </svg>
+                ) : <Sparkles size={14} aria-hidden="true" />}
                 data-testid="explain-this-slide-btn"
                 onClick={() => {
                   onExplainSlide(activeSlide.slide_no);
@@ -319,6 +353,8 @@ export function SlideDeckStage({
                 type="button"
                 data-testid="toggle-slide-guide-btn"
                 onClick={() => setGuideOpen((prev) => !prev)}
+                aria-expanded={guideOpen}
+                aria-controls={guideOpen ? "slide-deck-guide" : undefined}
                 className="inline-flex min-h-11 items-center gap-1 rounded-md px-2.5 text-caption font-medium text-accent-strong hover:bg-accent-soft sm:min-h-8"
               >
                 <Lightbulb size={14} aria-hidden="true" />
@@ -330,6 +366,7 @@ export function SlideDeckStage({
           {guideOpen && narrationPoints.length > 0 ? (
             <div
               data-testid="slide-ai-guide"
+              id="slide-deck-guide"
               className="grid gap-1 rounded-md border border-line-subtle bg-surface-sunken/70 px-3 py-2 text-caption text-fg-secondary"
             >
               {narrationPoints.map((pt, idx) => (
@@ -345,7 +382,7 @@ export function SlideDeckStage({
             <nav
               aria-label={copy.slideThumbs}
               data-testid="slide-thumbnail-strip"
-              className="flex gap-2 overflow-x-auto pb-1 [-webkit-overflow-scrolling:touch]"
+              className="cs-deck-thumbnails"
             >
               {slides.map((slide, idx) => {
                 const isSelected = slide.slide_no === activeSlide.slide_no;
@@ -366,7 +403,7 @@ export function SlideDeckStage({
                     aria-current={isSelected ? "step" : undefined}
                     onClick={() => selectByIndex(idx)}
                     className={clsx(
-                      "group relative flex min-h-11 w-[136px] shrink-0 flex-col items-start justify-between overflow-hidden rounded-md border text-left transition-[border-color,background-color,transform] duration-fast ease-out",
+                      "group relative flex min-h-11 w-[114px] shrink-0 flex-col items-start justify-between overflow-hidden rounded-md border text-left transition-[border-color,background-color,transform] duration-fast ease-out",
                       isSelected
                         ? "border-accent bg-accent-soft/65 text-accent-strong shadow-1"
                         : "border-line-subtle bg-surface-page text-fg-secondary hover:border-line-control hover:text-fg-primary",
@@ -381,12 +418,12 @@ export function SlideDeckStage({
                           decoding="async"
                           className="h-full w-full object-cover"
                         />
-                        <span className="absolute top-1 left-1 rounded-xs bg-scrim/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-on-accent">
+                        <span className="absolute top-1 left-1 rounded-xs bg-surface-card px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-fg-primary">
                           {slide.slide_no}
                         </span>
                       </div>
                     ) : null}
-                    <div className="flex w-full items-center justify-between gap-1.5 px-2 py-1.5">
+                    <div data-slide-thumb-caption className="flex w-full items-center justify-between gap-1.5 px-2 py-1.5">
                       {!thumbSrc ? (
                         <span className="shrink-0 text-caption font-semibold tabular-nums">
                           {slide.slide_no}
@@ -415,6 +452,41 @@ export function SlideDeckStage({
             </nav>
           ) : null}
         </>
+      ) : null}
+      {zoomImage ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setZoomImage(null);
+              setMagnified(false);
+            }
+          }}
+          title={zoomImage.title}
+          closeLabel={copy.close}
+          size="lg"
+        >
+          <div className="cs-deck-lightbox" data-testid="slide-deck-lightbox">
+            <div
+              className="cs-deck-lightbox-photo"
+              data-magnified={magnified}
+              tabIndex={magnified ? 0 : undefined}
+              role={magnified ? "region" : undefined}
+              aria-label={magnified ? zoomImage.title : undefined}
+            >
+              <img src={zoomImage.src} alt={copy.boardImageAlt} />
+            </div>
+            <button
+              type="button"
+              className="cs-deck-lightbox-scale"
+              aria-label={copy.boardZoom}
+              aria-pressed={magnified}
+              onClick={() => setMagnified((prev) => !prev)}
+            >
+              2×
+            </button>
+          </div>
+        </Dialog>
       ) : null}
     </section>
   );

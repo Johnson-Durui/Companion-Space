@@ -8,7 +8,7 @@
     "practitioner": "系统调控师",
     "core_verb": "精准调控变量",
     "archetype": "system_balancer",
-    "style_pack": "flat-vector",
+    "style_pack": "neon-instrument",
     "difficulty_tier": 1,
     "seed": 20261211,
     "inspiration": "热力学平衡与负反馈调节:稳住核心热负荷、散热阻尼率与稳态保持度",
@@ -359,7 +359,7 @@
           "id": "visual_world",
           "label": "Visual world & physical verb",
           "passed": true,
-          "detail": "系统调控师 (精准调控变量) rendered in system_balancer / flat-vector."
+          "detail": "系统调控师 (精准调控变量) rendered in system_balancer / neon-instrument."
         },
         {
           "id": "fun_and_fair",
@@ -381,11 +381,11 @@
         }
       ],
       "metrics": {
-        "informed_win_rate": 1.0,
-        "random_win_rate": 0.0,
-        "idle_win_rate": 0.0,
-        "mono_max_win_rate": 0.0,
-        "min_misconception_gap": 1.0,
+        "informed_win_rate": 1,
+        "random_win_rate": 0,
+        "idle_win_rate": 0,
+        "mono_max_win_rate": 0,
+        "min_misconception_gap": 1,
         "determinism_hash": "4a7c5ad0"
       }
     },
@@ -411,7 +411,7 @@
       },
       {
         "id": "l3",
-        "text": "临界阻尼收敛"
+        "text": "振荡幅度衰减"
       },
       {
         "id": "l4",
@@ -421,7 +421,7 @@
     "right_items": [
       {
         "id": "r3",
-        "text": "最快回到平衡位置且无剧烈来回过冲"
+        "text": "曲线仍穿过平衡线，但偏离的幅度逐渐缩小"
       },
       {
         "id": "r1",
@@ -429,7 +429,7 @@
       },
       {
         "id": "r4",
-        "text": "满载猛推放大偏差，导致系统越界震荡"
+        "text": "偏差被进一步放大，系统可能失去稳定"
       },
       {
         "id": "r2",
@@ -457,7 +457,7 @@
         "l3": "r3",
         "l4": "r4"
       },
-      "praise_line": "四组核心机制全对！你已经能一眼分辨动态平衡、负反馈、临界阻尼与正反馈失控。",
+      "praise_line": "四组配对全对！你分清了动态平衡、负反馈、振荡衰减和正反馈。",
       "retry_hint": "再核对一下「负反馈反向纠偏」和「正反馈放大偏差」对应的描述吧！"
     }
   }
