@@ -235,13 +235,51 @@ class TeachingMixin:
             ).fetchone()
         return _decode(updated) if updated is not None else None
 
+    def append_lesson_board_block(
+        self, space_id: str, lesson_id: str, *, block: dict, t_ms: int,
+    ) -> int | None:
+        """Add an independent board block to the latest checkpoint atomically."""
+        block_id = block["id"]
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            current = conn.execute(
+                f"SELECT status, board_json, {_PROGRESS_COLUMNS} FROM lessons WHERE space_id = ? AND id = ?",
+                (space_id, lesson_id),
+            ).fetchone()
+            if current is None or current["status"] in _TERMINAL:
+                return None
+            board = json.loads(current["board_json"] or "{}")
+            if block_id in board:
+                existing = conn.execute(
+                    """SELECT seq FROM lesson_events
+                       WHERE lesson_id = ? AND type = 'board'
+                         AND json_extract(data_json, '$.op') = 'add'
+                         AND json_extract(data_json, '$.id') = ?
+                       ORDER BY seq DESC LIMIT 1""",
+                    (lesson_id, block_id),
+                ).fetchone()
+                return int(existing["seq"]) if existing is not None else None
+
+            seq = current["seq"] + 1
+            conn.execute(
+                """INSERT INTO lesson_events(lesson_id, seq, gen, type, data_json, t_ms)
+                   VALUES (?, ?, ?, 'board', ?, ?)""",
+                (lesson_id, seq, current["gen"], _encode(block), t_ms),
+            )
+            board[block_id] = block
+            conn.execute(
+                "UPDATE lessons SET board_json = ? WHERE space_id = ? AND id = ?",
+                (_encode(board), space_id, lesson_id),
+            )
+        return seq
+
     def append_lesson_events(
         self, space_id: str, lesson_id: str, *, gen: int, events: Sequence[dict], state: dict,
         board: dict | None, status: str, expected_seq: int | None = None,
         recap: dict | None = None, carry_over: dict | None = None, observation: dict | None = None,
-        cards: Sequence[dict] = (),
+        cards: Sequence[dict] = (), include_student_games: bool = False,
     ) -> list[dict] | None:
-        """Commit one batch and its checkpoint together. A stale writer must reload."""
+        """Commit one batch and its checkpoint. Live turns can catch up on independent game additions."""
         if not events:
             raise ValueError("A lesson checkpoint must include an event")
         with self.connection() as conn:
@@ -253,8 +291,39 @@ class TeachingMixin:
             ).fetchone()
             if current is None:
                 return None
+            intervening = []
             if expected_seq is not None and current["seq"] != expected_seq:
-                raise ValueError("Lesson event sequence has changed")
+                if not include_student_games or expected_seq > current["seq"] or board is None:
+                    raise ValueError("Lesson event sequence has changed")
+                # A game launched from the slide controls can land while the tutor is speaking.
+                # Only independent adds commute with the pending turn. Never rebase over another turn.
+                rows = conn.execute(
+                    "SELECT * FROM lesson_events WHERE lesson_id = ? AND seq > ? ORDER BY seq",
+                    (lesson_id, expected_seq),
+                ).fetchall()
+                if len(rows) != current["seq"] - expected_seq:
+                    raise ValueError("Lesson event sequence has changed")
+                board = dict(board)
+                operations = [e["data"] for e in events if e["type"] == "board"]
+                cleared = any(op.get("op") == "clear" for op in operations)
+                for row in rows:
+                    event = _decode(row)
+                    block = event["data"]
+                    if (event["type"] != "board" or block.get("op") != "add"
+                            or block.get("type") != "minigame" or block.get("source") != "student"
+                            or block.get("id") in board):
+                        raise ValueError("Lesson event sequence has changed")
+                    if not cleared:
+                        board[block["id"]] = block
+                    intervening.append(event)
+                if not cleared:
+                    # Keep reload order identical to replay: existing blocks, games, then this turn's adds.
+                    for op in operations:
+                        if op.get("op") == "add" and op.get("id") in board:
+                            board[op["id"]] = board.pop(op["id"])
+                if gen > current["gen"] and state.get("playback_after_seq") == expected_seq:
+                    # Reconnection only streams the new generation. Restore earlier games in the checkpoint.
+                    state = {**state, "playback_after_seq": current["seq"]}
             if current["status"] in _TERMINAL:
                 raise ValueError("Lesson has ended")
             if gen < current["gen"]:
@@ -297,7 +366,8 @@ class TeachingMixin:
                 "UPDATE plan_items SET status = ? WHERE space_id = ? AND id = ? AND lesson_id = ?",
                 (status, space_id, current["plan_item_id"], lesson_id),
             )
-        return recorded
+        # Send games before the new events in case the live stream beats the launch response.
+        return intervening + recorded
 
     def list_lesson_events(self, space_id: str, lesson_id: str, *, after: int = 0) -> list[dict]:
         with self.connection() as conn:

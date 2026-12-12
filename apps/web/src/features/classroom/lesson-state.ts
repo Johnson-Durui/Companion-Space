@@ -1,6 +1,6 @@
 import type { InstantAction, TutorEmotion, TutorPose } from "@companion-space/avatar-engine/types";
 import { applyBoardPagesEvent, type Block, type Page } from "./board";
-import type { LessonEvent } from "./timeline";
+import { isStudentBoardAction, type LessonEvent } from "./timeline";
 
 export type Ask = {
   kind: string;
@@ -472,7 +472,8 @@ export function restoreClassroom(events: readonly LessonEvent[], through: number
     }
   }
   return events.reduce((state, event) => {
-    if ((resumeLive || event.seq <= through) && event.type === "board_param" && event.data.source === "student") {
+    // A saved slider value can be restored immediately. A new block belongs to its timeline page.
+    if ((event.seq <= through || (resumeLive && event.type === "board_param")) && isStudentBoardAction(event)) {
       return advanceClassroom(state, event);
     }
     if (event.seq > through) return state;

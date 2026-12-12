@@ -2,6 +2,12 @@ import type { components } from "@companion-space/api-client/schema";
 
 export type LessonEvent = components["schemas"]["LessonEvent"];
 
+/** The student's own interactions do not depend on hearing the rest of a tutor turn. */
+export function isStudentBoardAction({ type, data }: LessonEvent) {
+  return data.source === "student" &&
+    (type === "board_param" || (type === "board" && data.op === "add" && data.type === "minigame"));
+}
+
 export class Timeline {
   private queued = new Map<number, LessonEvent>();
   private cancelled = new Map<number, number>();
@@ -49,7 +55,7 @@ export class Timeline {
         const event = this.queued.get(this.cursor + 1);
         if (!event) break;
         this.queued.delete(event.seq);
-        if (event.seq >= (this.cancelled.get(event.gen) ?? 0) || event.type === "state") {
+        if (event.seq >= (this.cancelled.get(event.gen) ?? 0) || event.type === "state" || isStudentBoardAction(event)) {
           const abort = new AbortController();
           this.active = { event, abort };
           try { await this.execute(event, abort.signal); }

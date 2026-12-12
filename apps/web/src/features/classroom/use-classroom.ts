@@ -1234,6 +1234,7 @@ export function useClassroom(
           op: "add",
           id: blockId,
           type: "minigame",
+          source: "student",
           title: session.public_spec.title || session.kp_name,
           content: JSON.stringify(session.public_spec),
         };
@@ -1241,6 +1242,8 @@ export function useClassroom(
           typeof session.board_event_seq === "number" && session.board_event_seq > 0
             ? session.board_event_seq
             : null;
+        // The live stream may have delivered this game and even cleared its page already.
+        if (targetSeq !== null && targetSeq <= seq) return;
         if (targetSeq !== null && targetSeq === seq + 1) {
           const boardEvent: LessonEvent = {
             lesson_id: id,

@@ -50,6 +50,22 @@ describe("classroom timeline", () => {
     expect(actions).toEqual(["stopped", "beat.cancelled", "ask", "beat.start"]);
   });
 
+  it("keeps queued student board actions when an unheard explanation is cancelled", async () => {
+    const seen: number[] = [];
+    await new Promise<void>((resolve, reject) => {
+      const timeline = new Timeline(0, async (row) => {
+        seen.push(row.seq);
+        if (row.type === "beat.cancelled") resolve();
+      }, reject);
+      timeline.append(event(1, "beat.start"));
+      timeline.append(event(2, "board", 1, { op: "add", id: "teacher", type: "minigame" }));
+      timeline.append(event(3, "board", 1, { op: "add", id: "game", type: "minigame", source: "student" }));
+      timeline.append(event(4, "board_param", 1, { source: "student", target: "plot", name: "a", value: 2 }));
+      timeline.append(event(5, "beat.cancelled", 1, { heard_seq: 1 }));
+    });
+    expect(seen).toEqual([1, 3, 4, 5]);
+  });
+
   it("replays a cancelled beat only through the hearing checkpoint", () => {
     const events = [
       event(1, "board", 1, { op: "add", id: "visible", type: "text", content: "first" }),

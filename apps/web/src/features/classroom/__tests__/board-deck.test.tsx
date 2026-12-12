@@ -48,6 +48,20 @@ afterEach(() => {
 });
 
 describe("Single-screen auto-deck blackboard (BoardPanel & buildBoardDeckSlides)", () => {
+  it("keeps student games across interruptions without revealing them early in a replay", () => {
+    const events = [
+      makeEvent(1, "board", { op: "add", id: "start", type: "text", content: "Opening" }),
+      makeEvent(2, "board", { op: "add", id: "later", type: "text", content: "Unheard" }),
+      makeEvent(3, "board", { op: "add", id: "game", type: "minigame", content: "{}", source: "student" }),
+      makeEvent(4, "beat.cancelled", { heard_seq: 1 }),
+    ];
+    const ids = (through: number, live = false) =>
+      restoreClassroom(events, through, live).board.map(({ id }) => id);
+    expect(ids(1)).toEqual(["start"]);
+    expect(ids(1, true)).toEqual(["start"]);
+    expect(ids(4)).toEqual(["start", "game"]);
+  });
+
   it("restores a student plot selection across an interrupted teacher turn", () => {
     const board = makeEvent(1, "board", { op: "add", id: "b1", type: "plot", content: "{}" });
     const teacher = makeEvent(3, "board_param", { target: "b1", name: "a", value: 5 });
@@ -213,6 +227,23 @@ describe("Single-screen auto-deck blackboard (BoardPanel & buildBoardDeckSlides)
     const nextCount = Number(boardEl.getAttribute("data-slide-count"));
     expect(Number(boardEl.getAttribute("data-slide-index"))).toBe(nextCount - 1);
     expect(host.querySelector('[data-block-id="b7"]')).not.toBeNull();
+  });
+
+  it("keeps the newly selected exercise when collapsing a slide deck resets its scroll position", () => {
+    vi.stubGlobal("innerHeight", 620);
+    const blocks: Block[] = Array.from({ length: 5 }, (_, i) => ({
+      id: `b${i}`, type: "image", content: JSON.stringify({ material_id: "mat", page: i + 1 }),
+    }));
+    const host = mount(
+      <BoardPanel title="Replay" stage="teaching" board={blocks} dividers={[]} answeredCards={[]}
+        ready={false} reducedMotion trayKey="closed" deckStage={<section />} activeBlockId="b4" onLocate={() => {}} />,
+    );
+    const board = host.querySelector<HTMLElement>('[data-testid="lesson-board"]')!;
+    const last = Number(board.dataset.slideCount) - 1;
+    expect(last).toBeGreaterThan(0);
+    expect(Number(board.dataset.slideIndex)).toBe(last);
+    act(() => { board.dispatchEvent(new Event("scroll")); });
+    expect(Number(board.dataset.slideIndex)).toBe(last);
   });
 
   it("supports prev/next buttons, scroll-to-top rewind, back-to-latest, and ArrowLeft/ArrowRight/PageUp/PageDown shortcuts while ignoring form inputs", () => {

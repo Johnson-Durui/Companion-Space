@@ -524,8 +524,10 @@ export function BoardPanel({
     }
     lastClientHeightRef.current = curHeight;
 
-    // Rewind to Slide 0 when an explicit scroll-to-top fires on a non-overflowing multi-slide deck
+    // Switching from a tall slide deck to an exercise also emits a scroll to zero.
+    // Only a standalone whiteboard uses that gesture to rewind its pages.
     if (
+      !deckStage &&
       slides.length > 1 &&
       activeSlideIndex > 0 &&
       curTop === 0 &&
@@ -554,7 +556,7 @@ export function BoardPanel({
         return updateFollowOnScroll(synced, false);
       });
     }
-  }, [activeSlideIndex, goSlide, slides.length, totalDeckItems]);
+  }, [activeSlideIndex, deckStage, goSlide, slides.length, totalDeckItems]);
 
   const showOpeningCover =
     !deckStage && slides.length === 1 && activeSlide.items.length === 0 && normalizedPages.length === 1;

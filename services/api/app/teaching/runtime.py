@@ -252,6 +252,7 @@ class LessonRuntime:
             self.repository.append_lesson_events, self.space_id, self.lesson_id,
             gen=generation, expected_seq=lesson["seq"], state=lesson["state"], board=board, status="active",
             events=[{"type": event.type, "data": event.data, "t_ms": time_ns() // 1_000_000}],
+            include_student_games=True,
         )
         if recorded is None:
             raise ValueError("The classroom is unavailable")
@@ -288,6 +289,8 @@ class LessonRuntime:
         board = lesson["board"] or {}
         if event["type"] == "interrupt" and type(event.get("heard_seq")) is int:
             history = await asyncio.to_thread(self.repository.list_lesson_events, self.space_id, self.lesson_id)
+            # The commit merges student games added after the checkpoint. Do not replay them twice.
+            history = [row for row in history if row["seq"] <= lesson["seq"]]
             heard = {
                 row["gen"]: row["data"]["heard_seq"] for row in history
                 if row["type"] == "beat.cancelled" and type(row["data"].get("heard_seq")) is int
@@ -295,7 +298,12 @@ class LessonRuntime:
             heard[lesson["gen"]] = event["heard_seq"]
             board = {}
             for row in history:
-                student_selection = row["type"] == "board_param" and row["data"].get("source") == "student"
+                data = row["data"]
+                student_selection = data.get("source") == "student" and (
+                    row["type"] == "board_param" or (
+                        row["type"] == "board" and data.get("op") == "add" and data.get("type") == "minigame"
+                    )
+                )
                 if row["type"] in {"board", "board_param", "slide_step"} and (
                     student_selection or row["seq"] <= heard.get(row["gen"], lesson["seq"])
                 ):
@@ -786,7 +794,7 @@ class LessonRuntime:
             self.repository.append_lesson_events,
             self.space_id, self.lesson_id, gen=gen, events=events, state=state, board=board, status=status,
             expected_seq=lesson["seq"], observation=observation, recap=recap,
-            carry_over=state.get("carry_over"), cards=cards,
+            carry_over=state.get("carry_over"), cards=cards, include_student_games=True,
         ))
         try:
             recorded = await asyncio.shield(writing)

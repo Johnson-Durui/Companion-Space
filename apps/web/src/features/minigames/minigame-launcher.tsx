@@ -177,6 +177,8 @@ export function MinigameLauncher({
         typeof resolvedSlideNo === "number" && resolvedSlideNo >= 1
           ? resolvedSlideNo - 1
           : undefined;
+      // The server resolves the topic from the selected slide, with a lesson fallback.
+      const requestedKpId = deckId && resolvedSlideIndex !== undefined ? undefined : kpId ?? undefined;
       const resolvedEmit = Boolean(
         lessonId && (overrides?.emitToBoard ?? emitToBoardState),
       );
@@ -202,7 +204,7 @@ export function MinigameLauncher({
         const view = lessonId
           ? await launchLessonMinigame(lessonId, {
               mechanic,
-              kp_id: kpId ?? undefined,
+              kp_id: requestedKpId,
               deck_id: deckId ?? undefined,
               slide_no: resolvedSlideNo ?? undefined,
               slide_index: resolvedSlideIndex,
@@ -210,7 +212,7 @@ export function MinigameLauncher({
               ...worldParams,
             })
           : await launchCourseMinigame(courseId, {
-              kp_id: kpId ?? undefined,
+              kp_id: requestedKpId,
               mechanic,
               deck_id: deckId ?? undefined,
               slide_no: resolvedSlideNo ?? undefined,

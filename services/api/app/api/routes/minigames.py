@@ -33,35 +33,17 @@ def _append_minigame_board_block(
     lesson_id: str,
     view: MinigameSessionView,
 ) -> int | None:
-    lesson = container.repository.get_lesson(space_id, lesson_id)
-    if lesson is None or lesson.get("status") in {"done", "abandoned"}:
-        return None
-    board = dict(lesson.get("board") or {})
-    block_id = f"mg_{view.id[-8:]}"
-    if block_id in board:
-        return int(lesson.get("seq", 0) or 0)
-    content = json.dumps(view.public_spec, ensure_ascii=False)
     event_data = {
         "op": "add",
-        "id": block_id,
+        "id": f"mg_{view.id[-8:]}",
         "type": "minigame",
+        "source": "student",
         "title": view.public_spec.get("title") or view.kp_name,
-        "content": content,
+        "content": json.dumps(view.public_spec, ensure_ascii=False),
     }
-    board[block_id] = dict(event_data)
-    recorded = container.repository.append_lesson_events(
-        space_id,
-        lesson_id,
-        gen=int(lesson.get("gen", 0) or 0),
-        expected_seq=int(lesson.get("seq", 0) or 0),
-        state=lesson.get("state") or {},
-        board=board,
-        status=lesson["status"],
-        events=[{"type": "board", "data": event_data, "t_ms": time_ns() // 1_000_000}],
+    return container.repository.append_lesson_board_block(
+        space_id, lesson_id, block=event_data, t_ms=time_ns() // 1_000_000,
     )
-    if not recorded:
-        return None
-    return int(recorded[-1]["seq"])
 
 
 @router.post("/courses/{course_id}/minigames/launch")
