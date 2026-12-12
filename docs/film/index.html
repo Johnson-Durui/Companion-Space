@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#11100f">
+  <title>一杯水里的物理课 · 伴学空间</title>
+  <meta name="description" content="水温没变，热量还在流动吗？跟着伴学空间的 38 秒短片，从一张课件走进一场控温实验。">
+  <meta property="og:image" content="https://johnson-durui.github.io/Companion-Space/images/hero-demo.webp">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ffd69a' d='M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0Z'/%3E%3C/svg%3E">
+  <script>
+    const url = new URL(location.href);
+    if (url.searchParams.get('lang') === 'en') document.documentElement.lang = 'en';
+  </script>
+  <style>
+    :root{color-scheme:dark;--ink:#fff7e9;--muted:#bcb3a7;--accent:#ffd59d;--rule:#37322d}
+    html[lang=en] [lang=zh-CN],html[lang=zh-CN] [lang=en],[hidden]{display:none!important}
+    *{box-sizing:border-box}
+    body{margin:0;background:#11100f;color:var(--ink);font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+    main{width:min(94%,1160px);width:min(94%,1160px,max(780px,calc((100svh - 216px)*16/9)));margin:auto;padding-bottom:48px}
+    header,.intro,nav,.brand,.links{display:flex;align-items:center}
+    header,.intro{justify-content:space-between;gap:16px}
+    header{height:76px}
+    .brand{font-weight:650;gap:10px;letter-spacing:.04em}
+    .brand svg{color:var(--accent)}
+    nav,.links{gap:24px;color:var(--muted);font-size:14px}
+    a{color:inherit;text-underline-offset:4px}
+    header a,.cta,.links a{text-decoration:none}
+    a:hover,summary:hover{color:var(--accent);text-decoration:underline}
+    a:focus-visible,summary:focus-visible,button:focus-visible,video:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+    .screen{position:relative;aspect-ratio:16/9;background:#020305}
+    video,#poster{display:block;width:100%;height:100%;border:0;padding:0}
+    video::cue{color:white;background-color:rgba(10,10,10,.82);font-family:system-ui,sans-serif}
+    button,summary{cursor:pointer}
+    #poster{position:absolute;inset:0;background:#0c0b0b url(../images/hero-demo.webp) center/cover}
+    html[lang=en] #poster{background-image:url(cover-en.webp)}
+    #poster[aria-busy=true]::after{content:"正在加载短片…";position:absolute;top:14px;right:14px;background:#14120ee6;padding:6px 13px;border-radius:22px;color:var(--ink);font-size:14px}
+    html[lang=en] #poster[aria-busy=true]::after{content:"Loading film…"}
+    #sound{position:absolute;right:14px;top:14px;padding:8px 15px;border-radius:24px;background:#181614e6;color:var(--ink);border:1px solid #fff5;font:600 14px system-ui,sans-serif}
+    .intro{padding:22px 0 24px}
+    h1{font:600 clamp(25px,3.1vw,35px)/1.3 Georgia,"Songti SC",SimSun,serif;margin:0 0 7px}
+    .links{flex-wrap:wrap;gap:4px 18px;font-variant-numeric:tabular-nums}
+    .cta{flex-shrink:0;background:var(--accent);color:#20170f;border-radius:32px;padding:12px 23px;font-weight:600}
+    .cta:hover{background:var(--ink);color:#20170f;text-decoration:none}
+    details{border-top:1px solid var(--rule);color:var(--muted);font-size:15px}
+    summary{padding:15px 0;color:var(--ink);width:fit-content}
+    p,ul{max-width:80ch;margin:0 0 20px}
+    ul{padding-left:20px}
+    li+li{margin-top:7px}
+    @media(max-width:700px){
+      main{width:100%}
+      header,.intro,details,#error{margin-inline:5%}
+      header{height:62px;font-size:15px}
+      nav{gap:16px}
+      .intro{align-items:flex-start;flex-direction:column;padding-block:19px}
+      .links{gap:4px 14px;font-size:13px}
+      .cta{padding:11px 20px;font-size:15px}
+      video::cue{font-size:clamp(13px,3.7vw,22px)}
+      #sound{top:7px;right:7px;padding:6px 10px;font-size:12px}
+    }
+    @media(max-width:370px){.brand{gap:5px;font-size:13px;letter-spacing:0}nav{gap:10px;font-size:13px}}
+    @media(orientation:landscape) and (max-height:510px){main{width:min(100%,177.77svh)}header{height:46px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a class="brand" href="https://github.com/Johnson-Durui/Companion-Space">
+        <svg aria-hidden="true" width="24" height="24" viewBox="12 12 40 40" fill="currentColor"><path d="M32 13C33 23 41 31 51 32C41 33 33 41 32 51C31 41 23 33 13 32C23 31 31 23 32 13Z"/></svg>
+        <span lang="zh-CN">伴学空间</span><span lang="en">Companion Space</span>
+      </a>
+      <nav>
+        <a id="language" href="?lang=en"><span lang="zh-CN">English</span><span lang="en">中文</span></a>
+        <a id="repo" href="https://github.com/Johnson-Durui/Companion-Space">GitHub ↗</a>
+      </nav>
+    </header>
+    <div class="screen">
+      <video id="film" controls playsinline preload="none" aria-labelledby="title">
+        <source src="one-cup-720p.mp4" type="video/mp4" media="(max-width: 760px)">
+        <source src="one-cup-1080p.mp4" type="video/mp4">
+        <track kind="captions" src="en.vtt" srclang="en" label="English">
+      </video>
+      <button type="button" id="poster" aria-label="播放宣传片 · 38 秒" hidden></button>
+      <button type="button" id="sound" hidden><span lang="zh-CN">开启声音</span><span lang="en">Sound on</span></button>
+    </div>
+    <p id="error" role="alert" hidden>
+      <span lang="zh-CN">视频暂时无法播放。请试试下方的 720p 链接。</span>
+      <span lang="en">The film couldn’t load. Try the direct 720p link below.</span>
+    </p>
+    <div class="intro">
+      <div>
+        <h1 id="title"><span lang="zh-CN">一杯水里的物理课</span><span lang="en">A Physics Lesson in a Cup of Tea</span></h1>
+        <div class="links">
+          <span>00:38</span>
+          <a href="one-cup-1080p.mp4">1080p MP4</a>
+          <a href="one-cup-720p.mp4">720p MP4</a>
+          <a href="en.vtt" download="companion-space.en.vtt"><span lang="zh-CN">英文字幕</span><span lang="en">English CC</span> ↓</a>
+        </div>
+      </div>
+      <a class="cta" href="../demo/"><span lang="zh-CN">进入这节课</span><span lang="en">Try the lesson in Chinese</span> &nbsp;→</a>
+    </div>
+    <details>
+      <summary><span lang="zh-CN">短片文字版</span><span lang="en">Film transcript</span></summary>
+      <div lang="zh-CN">
+        <p>一滴水落下，涟漪变成太阳，又变成桌上的一杯茶。水温没变，热量还在流动吗？</p>
+        <p>就从这一页讲起。点一下「请老师讲这一页」，课件上亮起两支箭头。假设杯中的水每秒吸收 60 焦耳的热量，也散出 60 焦耳。热量在流动，水温保持不变。</p>
+        <p>如果平衡被打破呢？拖动白板上的滑块，看曲线怎么变。再到控温实验里，调风阀、开补偿，把温度从 76°C 降到 56°C，连续三步留在目标区间内。现在，换你把「动态平衡」和它的定义连起来。</p>
+        <p>下一次，想和谁一起上课？19 位原创 AI 导师。从你没看懂的那一页开始。伴学空间。</p>
+      </div>
+      <div lang="en">
+        <p>A drop hits the water. The ripple becomes the Sun, then a cup of tea. The temperature hasn’t changed. Is heat still flowing?</p>
+        <p>Let’s start with this page. A click brings two arrows into focus. Suppose the water takes in 60 joules of heat every second and loses just as much. Heat flows. The temperature holds.</p>
+        <p>What if that balance shifts? Drag the slider and watch the curve change. In the simulation, adjust the vent and switch on compensation. The temperature falls from 76°C to 56°C, staying in the target band for three turns. Now match “dynamic equilibrium” to its definition.</p>
+        <p>Who will you study with next? Choose from 19 AI tutors. Start with the page that stumped you. Companion Space.</p>
+      </div>
+    </details>
+    <details id="credits">
+      <summary><span lang="zh-CN">制作与素材来源</span><span lang="en">Credits and sources</span></summary>
+      <p lang="zh-CN">课堂画面剪自<a href="../demo/">预制互动示范课</a>，部分镜头经裁切和加注。片中的导师形象和茶杯插画由 AI 生成。短片使用原创配乐和音效，素材各自适用原许可。</p>
+      <p lang="en">The classroom scenes use cropped, annotated recordings of the <a href="../demo/">prebuilt interactive lesson</a>. Tutor portraits and tea illustrations are AI-generated. The film features an original score and sound design. Source materials retain their respective licenses.</p>
+      <ul>
+        <li><a href="https://svs.gsfc.nasa.gov/3980/">The Active Sun from SDO</a> — NASA/Goddard Space Flight Center Scientific Visualization Studio, the SDO Science Team, and the Virtual Solar Observatory.</li>
+        <li><a href="https://www.pexels.com/license/">Pexels</a> · Film Composite (<a href="https://www.pexels.com/video/a-close-up-of-a-water-drop-with-a-circular-shape-16478160/">ripple</a>, <a href="https://www.pexels.com/video/a-water-drop-is-shown-in-the-water-16478020/">splash</a>),
+          <a href="https://www.pexels.com/video/blinking-eye-close-up-7298096/">Kindel Media</a>,
+          <a href="https://www.pexels.com/video/macro-shot-of-a-boiling-water-7681589/">Jill Burrow</a>,
+          <a href="https://www.pexels.com/video/water-boiling-in-a-glass-electric-kettle-10974794/">Engin Akyurt</a>,
+          MART PRODUCTION (<a href="https://www.pexels.com/video/blue-ink-in-water-7565814/">ink</a>, <a href="https://www.pexels.com/video/droplets-falling-on-water-surface-7565821/">droplets</a>).</li>
+        <li><a href="https://mixkit.co/license/#videoFree">Mixkit Free License</a> · <a href="https://mixkit.co/free-stock-video/close-up-a-hand-writing-notes-on-a-notebook-with-99890/">Notebook</a> · <a href="https://mixkit.co/free-stock-video/demonstration-video-of-a-steaming-cup-of-coffee-43935/">Steam</a>.</li>
+        <li><a href="https://github.com/sgossner/VSCO-2-CE">Versilian Studios Chamber Orchestra 2, Community Edition</a> · CC0.</li>
+        <li><a href="https://github.com/Johnson-Durui/Companion-Space/blob/main/assets/avatars/LICENSES.md"><span lang="zh-CN">伴学空间导师素材许可</span><span lang="en">Companion Space tutor artwork licenses</span></a></li>
+      </ul>
+    </details>
+  </main>
+  <script>
+    const film = document.getElementById('film');
+    const poster = document.getElementById('poster');
+    const sound = document.getElementById('sound');
+    const language = document.getElementById('language');
+    const repo = document.getElementById('repo');
+    const credits = document.getElementById('credits');
+    const error = document.getElementById('error');
+
+    const connection = navigator.connection;
+    if (connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType)) {
+      film.src = film.querySelector('source').src;
+    }
+
+    function setLanguage(english) {
+      document.documentElement.lang = english ? 'en' : 'zh-CN';
+      document.title = document.getElementById('title').innerText + (english ? ' · Companion Space' : ' · 伴学空间');
+      poster.setAttribute('aria-label', english ? 'Play film, 38 seconds' : '播放宣传片，38 秒');
+      language.href = english ? './' : '?lang=en';
+      repo.href = 'https://github.com/Johnson-Durui/Companion-Space' + (english ? '/blob/main/README.en.md' : '');
+      film.textTracks[0].mode = english ? 'showing' : 'disabled';
+    }
+
+    setLanguage(document.documentElement.lang === 'en');
+    language.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const english = document.documentElement.lang !== 'en';
+      setLanguage(english);
+      const next = new URL(location.href);
+      if (english) next.searchParams.set('lang', 'en');
+      else next.searchParams.delete('lang');
+      history.replaceState(null, '', next);
+    });
+
+    function updateSound() {
+      sound.hidden = !film.muted || film.paused;
+    }
+    sound.addEventListener('click', () => { film.muted = false; });
+    for (const event of ['volumechange', 'play', 'pause']) film.addEventListener(event, updateSound);
+    film.addEventListener('error', () => { error.hidden = false; });
+    async function play(autostart) {
+      error.hidden = true;
+      const timer = setTimeout(() => poster.setAttribute('aria-busy','true'), 500);
+      try {
+        await film.play();
+      } catch (reason) {
+        if (reason.name !== 'NotAllowedError' || !autostart) {
+          if (reason.name !== 'AbortError') error.hidden = false;
+          return;
+        }
+        film.muted = true;
+        try { await film.play(); }
+        catch { film.muted = false; return; }
+      } finally {
+        clearTimeout(timer);
+        poster.removeAttribute('aria-busy');
+      }
+      updateSound();
+      if (!autostart) film.focus({preventScroll:true});
+    }
+    film.tabIndex = -1;
+    film.addEventListener('playing', () => {
+      film.removeAttribute('tabindex');
+      poster.hidden = true;
+      error.hidden = true;
+    });
+    poster.hidden = false;
+    poster.addEventListener('click', () => play(false));
+    if (url.searchParams.get('play') === '1') play(true);
+    if (location.hash === '#credits') credits.open = true;
+  </script>
+</body>
+</html>
