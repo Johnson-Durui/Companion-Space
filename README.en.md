@@ -4,23 +4,23 @@
 
 **Bring your own textbooks and slides to a one-on-one AI lesson. Start with the page that stumped you.**
 
-[**Try a lesson**](https://johnson-durui.github.io/Companion-Space/demo/) · [Watch the 38-second film with English captions](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1) · [Run locally](#run-locally) · [简体中文](README.md)
+[**Try a lesson**](https://johnson-durui.github.io/Companion-Space/demo/) · [Watch the 38-second film with English captions](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1) · [Editable slides](docs/demo/assets/lesson.pptx) · [Run locally](#run-locally) · [简体中文](README.md)
 
 [![Play A Physics Lesson in a Cup of Tea. Tutor Ji Mingge sits by a window with a cup of tea and an open notebook.](docs/film/cover-en.webp)](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1)
 
 </div>
 
-**If the temperature stays the same, is heat still flowing?** One arrow on the slide points into the cup, the other points out. Suppose the water takes in 60 joules of heat every second and loses just as much. The thermometer holds steady. What would happen if you opened the cooling vent a little wider?
+**If the temperature stays the same, is heat still flowing?** The heater is on and steam is rising from the cup. Suppose the water takes in 60 joules of heat every second and loses just as much. The thermometer holds steady. What would happen if you opened the cooling vent a little wider?
 
-With Companion Space, you can pause on that diagram, ask a follow-up, and test your prediction on an interactive whiteboard. In your own course, the starting point could be a paragraph in a textbook, a lecture slide, or a problem you got wrong.
+Listen to the tutor, then take over the temperature controls. The six-slide PowerPoint includes editable questions, equations and speaker notes in Chinese.
 
 ## Try the experiment from the film
 
 [Open the browser lesson](https://johnson-durui.github.io/Companion-Space/demo/). It runs in Chinese with prewritten explanations and interactive exercises. You don’t need an account, an API key, or a local installation.
 
-1. **Follow the heat.** On the first slide, click **请老师讲这一页** (Explain this slide). Follow the two arrows as the tutor highlights the diagram.
-2. **Change one variable.** Click the next arrow (›) below the slide to reach the whiteboard. Drag the damping slider **阻尼系数** and watch how many times the curve oscillates before it settles.
-3. **Take control.** Advance to the third stop. The temperature starts at 76°C. Keep it between 42°C and 62°C for three consecutive turns.
+1. **Follow the heat.** On the first slide, click **请老师讲这一页** (Explain this slide). Follow the heat from the heater to the air. Switch to **卡片精讲** to revisit each point.
+2. **Change one variable.** Open the [whiteboard](https://johnson-durui.github.io/Companion-Space/demo/#board) and drag the damping ratio slider **阻尼比** from 0.30 to 1.00. Does the pendulum still swing past the midpoint?
+3. **Take control.** The [temperature experiment](https://johnson-durui.github.io/Companion-Space/demo/#game-world) starts at 76°C. Keep it between 42°C and 62°C for three consecutive turns.
 
 <details>
 <summary>How did the film get from 76°C to 56°C?</summary>
@@ -31,7 +31,7 @@ Why does the first click lower the temperature by only 8°C when the button says
 
 </details>
 
-The browser lesson lets you switch between seven tutors and browse [all 19 original characters](docs/images/all-19-tutors-roster.jpg). For a different subject, select **40 分钟机器人启蒙课** at the top to try a [40-minute robotics class](content/courses/robotics-intro-40min/README.md) with 15 activities.
+The browser lesson lets you switch between seven tutors and browse [all 19 original characters](docs/images/all-19-tutors-roster.jpg). For a different subject, open the [40-minute robotics class](https://johnson-durui.github.io/Companion-Space/demo/#robotics) with [15 activities](content/courses/robotics-intro-40min/README.md).
 
 ## Study with your own materials
 
@@ -39,7 +39,7 @@ Companion Space is a single-user application with 19 original AI tutors. It runs
 
 | Local app · Slide walkthrough | Local app · Interactive lab |
 | :---: | :---: |
-| [![A tutor beside the highlighted slide and slide thumbnails](docs/images/ppt-classroom-showcase.png)](docs/images/ppt-classroom-showcase.png) | [![Controls for heat load and cooling with two target bands](docs/images/game-world-showcase.png)](docs/images/game-world-showcase.png) |
+| [![A tutor beside the highlighted slide and slide thumbnails](docs/images/ppt-classroom-showcase.png)](docs/images/ppt-classroom-showcase.png) | [![Three linked gauges and controls for the temperature experiment](docs/images/game-world-showcase.png)](docs/images/game-world-showcase.png) |
 
 | Goal | What to try |
 | --- | --- |
@@ -52,7 +52,7 @@ Need a starting point? Import one of the [seven original practice sets](content/
 
 ## Run locally
 
-**Use `main` for the features described here.** The [Windows x64 portable release, v1.0.0](https://github.com/Johnson-Durui/Companion-Space/releases/tag/v1.0.0), is an earlier build with six tutors. To try that version, extract the ZIP and double-click `start.bat`.
+**Use the source from this revision for the classroom shown here.** The [Windows x64 portable release, v1.0.0](https://github.com/Johnson-Durui/Companion-Space/releases/tag/v1.0.0), is an earlier build with six tutors. To try that version, extract the ZIP and double-click `start.bat`.
 
 ### Start from source
 
@@ -68,7 +68,7 @@ cd Companion-Space
 | Windows PowerShell | `.\start.bat` |
 | macOS or Linux | `sh ./start.sh` |
 
-Open [127.0.0.1:8000](http://127.0.0.1:8000/) and select **体验旗舰示范课（免配置）** to try a sample lesson before connecting a model. Keep the terminal open. Press `Ctrl+C` to stop the server.
+Open [127.0.0.1:8000](http://127.0.0.1:8000/) and select **进入示范课** on the [welcome screen](docs/images/welcome-showcase.png) to try a sample lesson before connecting a model. Keep the terminal open. Press `Ctrl+C` to stop the server.
 
 ### Connect a model
 

@@ -4,23 +4,23 @@
 
 **把自己的教材和课件带进一对一 AI 课堂，从没看懂的那一页开始。**
 
-[**在线试课**](https://johnson-durui.github.io/Companion-Space/demo/)　·　[看 38 秒短片](https://johnson-durui.github.io/Companion-Space/film/?play=1)　·　[本地运行](#本地运行)　·　[English](README.en.md)
+[**在线试课**](https://johnson-durui.github.io/Companion-Space/demo/)　·　[看 38 秒短片](https://johnson-durui.github.io/Companion-Space/film/?play=1)　·　[下载可编辑课件](docs/demo/assets/lesson.pptx)　·　[本地运行](#本地运行)　·　[English](README.en.md)
 
 [![播放《一杯水里的物理课》短片。导师纪明歌坐在窗边，面前是一杯热茶和一本摊开的笔记。](docs/images/hero-demo.webp)](https://johnson-durui.github.io/Companion-Space/film/?play=1)
 
 </div>
 
-**水温没变，热量还在流动吗？** 课件上有两支箭头，一支指向杯子，一支指向外面。假设水每秒吸收 60 焦耳的热量，又散出 60 焦耳，温度计的读数就能保持不变。把散热风阀再开大一点，曲线会怎么走？
+**水温没变，热量还在流动吗？** 加热板一直开着，杯口还在冒热气。假设水每秒吸收 60 焦耳的热量，又散出 60 焦耳，温度计的读数就能保持不变。把散热风阀再开大一点，曲线会怎么走？
 
-你可以让导师停在这张图上，问一句「那热量都去哪儿了？」再拖动白板上的滑块，试着把温度稳住。换成自己的课程后，一道错题、一段原文也能成为一堂课的起点。
+先听导师讲解，再接手控温实验。配套的六页 PowerPoint 可以直接修改问题、公式和讲者备注。
 
 ## 试试片中的控温实验
 
 [打开互动示范课](https://johnson-durui.github.io/Companion-Space/demo/)，无需安装或 API Key。课程内容已预先生成，白板、实验和答题都可以自己操作。
 
-1. **看课件。** 在第 1 站点击「请老师讲这一页」，跟着高亮看热量从哪里来、到哪里去。
-2. **改参数。** 点下方的右箭头进入第 2 站，拖动「阻尼系数」，观察曲线要振荡几次才能稳定下来。
-3. **接手控温。** 第 3 站的起始温度是 76°C。试着让它连续三步保持在 42–62°C 之间。
+1. **看课件。** 点「请老师讲这一页」，从杯底的热源看到杯口的散热。切换到「卡片精讲」，可以逐条回看。
+2. **改参数。** 打开[函数白板](https://johnson-durui.github.io/Companion-Space/demo/#board)，把「阻尼比」从 0.30 调至 1.00，观察摆锤还会不会越过中点。
+3. **接手控温。** [控温实验](https://johnson-durui.github.io/Companion-Space/demo/#game-world)从 76°C 开始。试着让它连续三步保持在 42–62°C 之间。
 
 <details>
 <summary>看看短片里是怎么做到的</summary>
@@ -31,7 +31,7 @@
 
 </details>
 
-示范课可在 7 位导师之间切换，也能浏览 [19 位原创导师](docs/images/all-19-tutors-roster.jpg)。想换个题目，点课堂顶部的「40 分钟机器人启蒙课」，跟着 [15 个互动环节](content/courses/robotics-intro-40min/README.md)认识机器人的构造。
+示范课可在 7 位导师之间切换，也能浏览 [19 位原创导师](docs/images/all-19-tutors-roster.jpg)。切换到[机器人启蒙课](https://johnson-durui.github.io/Companion-Space/demo/#robotics)，还可以用 40 分钟完成[15 个互动环节](content/courses/robotics-intro-40min/README.md)。
 
 ## 用自己的资料上课
 
@@ -39,7 +39,7 @@
 
 | 本地课堂 · 逐页讲解 | 本地课堂 · 互动实验 |
 | :---: | :---: |
-| [![课堂中的导师、课件高亮与缩略图](docs/images/ppt-classroom-showcase.png)](docs/images/ppt-classroom-showcase.png) | [![热负荷和散热阻尼率仪表，以及三种调节操作](docs/images/game-world-showcase.png)](docs/images/game-world-showcase.png) |
+| [![课堂中的导师、课件高亮与缩略图](docs/images/ppt-classroom-showcase.png)](docs/images/ppt-classroom-showcase.png) | [![热控实验的三块联动仪表与调节操作](docs/images/game-world-showcase.png)](docs/images/game-world-showcase.png) |
 
 | 你想做什么 | 可以这样用 |
 | --- | --- |
@@ -52,7 +52,7 @@
 
 ## 本地运行
 
-**想用上面介绍的功能，请从 `main` 启动。** [Windows x64 便携版 v1.0.0](https://github.com/Johnson-Durui/Companion-Space/releases/tag/v1.0.0) 是较早的版本，包含 6 位导师。解压后双击 `start.bat` 即可运行，功能与当前源码有差异。
+**要体验本页展示的课堂，请使用与本页配套的源码。** [Windows x64 便携版 v1.0.0](https://github.com/Johnson-Durui/Companion-Space/releases/tag/v1.0.0) 是较早的版本，包含 6 位导师。解压后双击 `start.bat` 即可运行，功能与当前源码有差异。
 
 ### 从源码启动
 
@@ -68,7 +68,7 @@ cd Companion-Space
 | Windows PowerShell | `.\start.bat` |
 | macOS 或 Linux | `sh ./start.sh` |
 
-浏览器打开 [127.0.0.1:8000](http://127.0.0.1:8000/) 后，可以先点「体验旗舰示范课（免配置）」。保留启动窗口，结束时按 `Ctrl+C`。
+浏览器打开 [127.0.0.1:8000](http://127.0.0.1:8000/) 后，可以先在[欢迎页](docs/images/welcome-showcase.png)点「进入示范课」。保留启动窗口，结束时按 `Ctrl+C`。
 
 ### 连接 AI 服务
 
