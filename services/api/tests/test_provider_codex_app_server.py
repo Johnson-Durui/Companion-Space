@@ -33,6 +33,8 @@ _CODEX_HARNESS_SCRIPT = r"""
 import json
 import os
 import sys
+import time
+from pathlib import Path
 
 mode = os.environ.get("CODEX_TEST_MODE", "normal")
 log_path = os.environ.get("CODEX_TEST_LOG")
@@ -98,6 +100,19 @@ for raw in sys.stdin:
             })
             continue
 
+        if mode == "wait_in_preparation" and Path.cwd().parent.parent.name == "preparation":
+            emit({
+                "jsonrpc": "2.0",
+                "method": "item/agentMessage/delta",
+                "params": {"threadId": tid, "delta": "Prep "},
+            })
+            release = Path(os.environ["CODEX_TEST_RELEASE"])
+            deadline = time.monotonic() + 10
+            while not release.exists():
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Test did not release preparation request")
+                time.sleep(0.01)
+
         if mode == "approval_request":
             emit({
                 "jsonrpc": "2.0",
@@ -156,6 +171,51 @@ def _write_harness(tmp_path: Path) -> Path:
     script = tmp_path / "codex_harness.py"
     script.write_text(_CODEX_HARNESS_SCRIPT, encoding="utf-8")
     return script
+
+
+def test_overlapping_codex_turns_with_distinct_storage_roots(tmp_path: Path, monkeypatch) -> None:
+    command = (sys.executable, "-u", str(_write_harness(tmp_path)))
+    prep_root = tmp_path / "preparation"
+    judge_root = tmp_path / "judge"
+    release = tmp_path / "release-preparation"
+    monkeypatch.setenv("CODEX_TEST_MODE", "wait_in_preparation")
+    monkeypatch.setenv("CODEX_TEST_RELEASE", str(release))
+    preparation = CodexAppServerProvider(command_override=command, storage_root=prep_root)
+    judge = CodexAppServerProvider(command_override=command, storage_root=judge_root)
+    request = LLMRequest(
+        model="gpt-6.2-astra", system="Sys",
+        messages=[Message(role="user", content="Say hello")], timeout_s=15,
+    )
+
+    async def exercise() -> None:
+        prep_process = judge_process = None
+        try:
+            async with aclosing(preparation.stream(request)) as prep_stream:
+                assert (await anext(prep_stream)).text == "Prep "
+                prep_cmd, prep_cwd = preparation._resolve_command_and_cwd()
+                prep_process = _get_client(prep_cmd, prep_cwd).process
+                assert prep_process is not None
+                judge_chunks = [chunk async for chunk in judge.stream(request)]
+                assert "".join(chunk.text for chunk in judge_chunks) == "Hello!"
+                assert judge_chunks[-1].finish_reason == "stop"
+                judge_cmd, judge_cwd = judge._resolve_command_and_cwd()
+                judge_client = _get_client(judge_cmd, judge_cwd)
+                judge_process = judge_client.process
+                assert judge_process is not None and judge_process.pid != prep_process.pid
+                release.touch()
+                prep_chunks = [chunk async for chunk in prep_stream]
+                assert "".join(chunk.text for chunk in prep_chunks) == "Hello!"
+                assert prep_chunks[-1].finish_reason == "stop"
+                assert await judge.discover_models()
+                assert judge_client.process is judge_process
+                assert _get_client(prep_cmd, prep_cwd).process is prep_process
+        finally:
+            release.touch()
+            await aclose_all_codex_clients()
+        assert prep_process is not None and prep_process.returncode is not None
+        assert judge_process is not None and judge_process.returncode is not None
+
+    asyncio.run(exercise())
 
 
 def test_app_shutdown_reaps_only_its_serving_loop_provider(tmp_path: Path, isolated_settings) -> None:

@@ -365,7 +365,7 @@ class _CodexAppServerClient:
                     pass
 
 
-_CLIENT_POOL: dict[tuple[tuple[str, ...], int], _CodexAppServerClient] = {}
+_CLIENT_POOL: dict[tuple[tuple[str, ...], Path, int], _CodexAppServerClient] = {}
 
 
 def _cleanup_all_processes() -> None:
@@ -396,12 +396,13 @@ def _get_client(command: tuple[str, ...], cwd: Path) -> _CodexAppServerClient:
             existing.terminate_sync()
             _CLIENT_POOL.pop(key, None)
 
-    pool_key = (command, id(loop))
+    # A storage root uses one scratch directory for all its requests. Keep another
+    # root's active requests alive when both roots share a command and event loop.
+    cwd = cwd.resolve()
+    pool_key = (command, cwd, id(loop))
     client = _CLIENT_POOL.get(pool_key)
-    if client is not None and client.loop is loop and client.cwd == cwd:
-        return client
     if client is not None:
-        client.terminate_sync()
+        return client
     client = _CodexAppServerClient(command, cwd, loop)
     _CLIENT_POOL[pool_key] = client
     return client

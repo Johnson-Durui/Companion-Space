@@ -17,6 +17,7 @@ from app.providers.base import StreamChunk
 from app.providers.cli_utils import LOCAL_CLI_PATHS_KEY
 from app.services import provider_registry
 from app.services.local_ai_scanner import (
+    CLI_ENV_VARS,
     infer_model_capabilities,
     recommend_models_for_list,
     scan_local_ai_environment,
@@ -69,6 +70,10 @@ def test_model_capability_inference_and_smart_recommendations() -> None:
 def test_local_ai_scanner_detects_clis_runtimes_and_cross_provider_plan(
     isolated_settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Keep a developer's own signed-in CLI from becoming the second checker in this fixture.
+    for variable in CLI_ENV_VARS.values():
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setattr("app.services.local_ai_scanner.iter_platform_cli_candidates", lambda _cli: [])
     script = tmp_path / "mini_cli.py"
     script.write_text(_MINI_CLI, encoding="utf-8")
 
