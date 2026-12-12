@@ -61,7 +61,10 @@ export class TutorStage {
     this.atlasImg = null;
     this.atlasReady = false;
 
-    this.activeSlot = "idle_breathe";
+    this.activeSlot = null;
+    this.selectionId = 0;
+    this.clipId = 0;
+    this.speechId = 0;
     this.activeVideo = this.videoA;
     this.standbyVideo = this.videoB;
     this.oneShotTimer = null;
@@ -88,17 +91,10 @@ export class TutorStage {
 
     this.onSpeechEnd = null;
 
-    this.audio.addEventListener("ended", () => {
-      this._finishSpeech();
-    });
-    this.audio.addEventListener("error", () => {
-      this._finishSpeech();
-    });
-
     this._startLoop();
   }
 
-  async init(defaultId = "luzhixing") {
+  async init(defaultId = "jimingge") {
     const res = await fetch("./assets/tutors-manifest.json");
     this.tutors = await res.json();
     await this.selectTutor(defaultId);
@@ -112,6 +108,16 @@ export class TutorStage {
   async selectTutor(id) {
     const tutor = this.getTutor(id);
     if (!tutor) return;
+    const selection = ++this.selectionId;
+    ++this.clipId;
+    clearTimeout(this.oneShotTimer);
+    this.oneShotTimer = null;
+    this.activeSlot = null;
+    this.rig = null;
+    for (const video of [this.videoA, this.videoB]) {
+      video.pause();
+      video.classList.remove("is-visible");
+    }
     this.currentTutor = tutor;
     document.documentElement.setAttribute("data-tutor", tutor.id);
     this.nameEl.textContent = tutor.name;
@@ -123,20 +129,23 @@ export class TutorStage {
     this.atlasReady = false;
     try {
       const rigRes = await fetch(`${tutor.basePath}/lipsync.json`);
-      this.rig = await rigRes.json();
+      const rig = await rigRes.json();
+      if (selection !== this.selectionId) return;
+      this.rig = rig;
       if (this.rig?.canvas) {
         this.canvas.width = this.rig.canvas.width || 720;
         this.canvas.height = this.rig.canvas.height || 1280;
       }
       const img = new Image();
       img.onload = () => {
-        if (this.currentTutor?.id === tutor.id) {
+        if (selection === this.selectionId) {
           this.atlasImg = img;
           this.atlasReady = true;
         }
       };
       img.src = `${tutor.basePath}/${this.rig.atlasUrl || "mouth_atlas.webp"}`;
     } catch {
+      if (selection !== this.selectionId) return;
       this.rig = null;
       this.atlasReady = false;
     }
@@ -148,13 +157,14 @@ export class TutorStage {
   setClip(slot, { oneShot = false, force = false } = {}) {
     if (!this.currentTutor) return;
     const validSlot = this.currentTutor.clips.includes(slot) ? slot : "idle_breathe";
-    if (!force && this.activeSlot === validSlot && !oneShot) return;
+    const request = ++this.clipId;
 
     if (this.oneShotTimer) {
       window.clearTimeout(this.oneShotTimer);
       this.oneShotTimer = null;
     }
 
+    if (!force && this.activeSlot === validSlot && !oneShot && this.activeVideo.loop) return;
     const src = `${this.currentTutor.basePath}/${validSlot}.mp4`;
     const nextVideo = this.standbyVideo;
     const prevVideo = this.activeVideo;
@@ -171,7 +181,9 @@ export class TutorStage {
     }
 
     const reveal = () => {
+      if (request !== this.clipId) return;
       nextVideo.classList.add("is-visible");
+      prevVideo.pause();
       prevVideo.classList.remove("is-visible");
       this.activeVideo = nextVideo;
       this.standbyVideo = prevVideo;
@@ -181,7 +193,11 @@ export class TutorStage {
     const p = nextVideo.play();
     if (p && typeof p.then === "function") {
       p.then(reveal).catch(() => {
-        reveal();
+        if (request !== this.clipId) return;
+        // Keep the tutor's portrait when motion is unavailable or blocked.
+        this.activeSlot = null;
+        prevVideo.pause();
+        prevVideo.classList.remove("is-visible");
       });
     } else {
       reveal();
@@ -199,8 +215,11 @@ export class TutorStage {
   setMuted(muted) {
     this.isMuted = muted;
     this.audio.muted = muted;
-    if (muted && typeof window.speechSynthesis !== "undefined") {
+    if (muted && this.utterance) {
+      this.utterance.onend = this.utterance.onerror = null;
+      this.utterance = null;
       window.speechSynthesis.cancel();
+      this._readSilently(this.speechId);
     }
   }
 
@@ -234,6 +253,7 @@ export class TutorStage {
 
   speakClip(clipInfo, { clipSlot = "speak_explain_a", onEnd = null } = {}) {
     this.stopSpeech(false);
+    const id = this.speechId;
     this.onSpeechEnd = onEnd;
     this.currentText = clipInfo?.text || "";
     this.speakStartMs = performance.now();
@@ -251,37 +271,53 @@ export class TutorStage {
       this.audio.src = clipInfo.src;
       this.audio.muted = this.isMuted;
       this.audio.playbackRate = this.playbackRate;
-      const playPromise = this.audio.play();
-      if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(() => {
-          // Autoplay policy blocked or muted: simulate timed subtitle + lip-sync duration cleanly
-          const estMs = Math.max(1800, ((clipInfo.duration || 4) * 1000) / this.playbackRate);
-          this._fallbackTimer = window.setTimeout(() => this._finishSpeech(), estMs);
-        });
-      }
+      this.audio.onended = () => this._finishSpeech(id);
+      const unavailable = () => this._readSilently(id, (clipInfo.duration || 4) * 1000);
+      this.audio.onerror = unavailable;
+      this.audio.play()?.catch(unavailable);
       return;
     }
 
-    // Fallback: Web Speech API when no MP3 clip provided
-    if (!this.isMuted && typeof window.speechSynthesis !== "undefined" && this.currentText) {
+    // Speech and video promises can settle after a new mentor or slide has taken over.
+    if (!this.isMuted && window.speechSynthesis && this.currentText) {
       try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(this.currentText);
-        u.lang = "zh-CN";
-        u.rate = clamp(this.playbackRate, 0.8, 1.6);
-        u.onend = () => this._finishSpeech();
-        u.onerror = () => this._finishSpeech();
-        window.speechSynthesis.speak(u);
+        const utterance = new SpeechSynthesisUtterance(this.currentText);
+        this.utterance = utterance;
+        utterance.lang = "zh-CN";
+        utterance.rate = clamp(this.playbackRate, 0.8, 1.6);
+        utterance.onend = () => this._finishSpeech(id);
+        utterance.onerror = () => this._readSilently(id);
+        window.speechSynthesis.speak(utterance);
+        // Some devices report neither an error nor a start when no voice is installed.
+        this._fallbackTimer = setTimeout(() => {
+          if (this.utterance !== utterance) return;
+          utterance.onend = utterance.onerror = null;
+          this.utterance = null;
+          window.speechSynthesis.cancel();
+          this._finishSpeech(id);
+        }, 4000 + Math.max(3000, this.currentText.length * 420 / this.playbackRate));
         return;
       } catch {
-        // fall through to timed dwell
+        // Fall through to paced subtitles.
       }
     }
-    const estMs = Math.max(2000, (this.currentText.length * 165) / this.playbackRate);
-    this._fallbackTimer = window.setTimeout(() => this._finishSpeech(), estMs);
+    this._readSilently(id);
+  }
+
+  _readSilently(id, duration = this.currentText.length * 165) {
+    if (id !== this.speechId || !this.isSpeaking) return;
+    clearTimeout(this._fallbackTimer);
+    const remaining = Math.max(2000, duration / this.playbackRate) - (performance.now() - this.speakStartMs);
+    this._fallbackTimer = setTimeout(() => this._finishSpeech(id), Math.max(100, remaining));
   }
 
   stopSpeech(resetClip = true) {
+    ++this.speechId;
+    this.audio.onended = this.audio.onerror = null;
+    if (this.utterance) {
+      this.utterance.onend = this.utterance.onerror = null;
+      this.utterance = null;
+    }
     if (this._fallbackTimer) {
       window.clearTimeout(this._fallbackTimer);
       this._fallbackTimer = null;
@@ -302,12 +338,15 @@ export class TutorStage {
     }
     this.isSpeaking = false;
     this.waveEl.classList.remove("is-speaking");
-    if (resetClip && !this.oneShotTimer) {
+    if (resetClip) {
       this.setClip("idle_breathe");
     }
   }
 
-  _finishSpeech() {
+  _finishSpeech(id) {
+    if (!this.isSpeaking || this.speechId !== id) return;
+    this.utterance = null;
+    this.audio.onended = this.audio.onerror = null;
     if (this._fallbackTimer) {
       window.clearTimeout(this._fallbackTimer);
       this._fallbackTimer = null;
@@ -382,7 +421,8 @@ export class TutorStage {
       const alphaRate = targetAlpha > this.smoothAlpha ? 28 : 16;
       this.smoothAlpha = lerp(this.smoothAlpha, targetAlpha, 1 - Math.exp(-alphaRate * dtSec));
 
-      this._renderMouth();
+      if (this.smoothAlpha >= .02 || this.mouthWasVisible) this._renderMouth();
+      this.mouthWasVisible = this.smoothAlpha >= .02;
       this.rafId = window.requestAnimationFrame(tick);
     };
     this.rafId = window.requestAnimationFrame(tick);

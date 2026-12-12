@@ -1,3 +1,4 @@
+import { icon } from "./icons.js";
 import { TutorStage } from "./tutor-stage.js";
 import { FlagshipController } from "./flagship-controller.js";
 import { FLAGSHIP_STATIONS } from "./flagship-data.js";
@@ -20,6 +21,7 @@ import {
 } from "./lesson-data.js";
 
 const $ = (id) => document.getElementById(id);
+const stageIcons = ["book", "board", "game", "quiz", "people", "recap"];
 
 function formatClock(minutes) {
   const totalSec = Math.round(minutes * 60);
@@ -121,14 +123,24 @@ class RoboticsDemoApp {
   }
 
   async init() {
-    const audioRes = await fetch("./assets/audio-manifest.json");
-    this.audioMap = await audioRes.json();
-    await this.tutorStage.init("luzhixing");
+    document.querySelectorAll("[data-icon]").forEach(el => {
+      el.innerHTML = icon(el.dataset.icon);
+    });
+    const [audio] = await Promise.all([
+      fetch("./assets/audio-manifest.json").then(res => res.ok ? res.json() : null).catch(() => null),
+      this.tutorStage.init("jimingge"),
+    ]);
+    this.audioMap = audio || {};
+    if (!audio) {
+      $("expRoboticsBtn").disabled = true;
+      $("expRoboticsBtn").title = "机器人课音频清单加载失败，请刷新重试";
+      $("expRoboticsBtn").textContent = "机器人课暂不可用";
+    }
 
     this._buildEnergyMeter();
     this._bindGlobalEvents();
     this.setExperience("flagship", { speak: false });
-    this._updateSubtitle("陆知行 · 自然实验与逻辑导师", "你好，我是陆知行。今天我们用 PPT 聚光精讲、参数曲线和互动游戏世界，把负反馈稳态原理彻底验明白。");
+    this._openLessonLocation();
 
     // Expose read/control helper for visual verification & showcase recording
     window.__demoApi = {
@@ -160,11 +172,29 @@ class RoboticsDemoApp {
     };
   }
 
+  _openLessonLocation() {
+    const id = location.hash.slice(1);
+    const idx = FLAGSHIP_STATIONS.findIndex(item => item.id === id);
+    if (id === "robotics" && !$("expRoboticsBtn").disabled) {
+      this.setExperience("robotics");
+    } else if (idx > 0) {
+      this.flagship.goToStation(idx);
+    }
+  }
+
+  _toggleFocus() {
+    const on = document.documentElement.classList.toggle("focus-mode");
+    $("focusBtn").setAttribute("aria-pressed", String(on));
+    $("focusBtn").title = on ? "退出专注（Esc）" : "专注模式（F）";
+    $("focusBtn").innerHTML = icon(on ? "shrink" : "focus");
+  }
+
   setExperience(exp, { speak = false } = {}) {
     const nextExp = exp === "robotics" ? "robotics" : "flagship";
     this._stopAutoPlay();
     this.flagship.cleanup();
     this._clearMazeTimers();
+    this.toggleDrawer(false);
     this.tutorStage.stopSpeech(false);
 
     // Clear any temporary non-live tutor preview theme overrides
@@ -173,11 +203,13 @@ class RoboticsDemoApp {
     document.documentElement.style.removeProperty("--accent-soft");
 
     this.state.experience = nextExp;
+    $("lessonStage").removeAttribute("data-station");
+    document.title = (nextExp === "flagship" ? "一杯水里的物理课" : "机器人启蒙课") + " · 伴学空间";
     document.documentElement.setAttribute("data-experience", nextExp);
     $("expFlagshipBtn").classList.toggle("is-active", nextExp === "flagship");
-    $("expFlagshipBtn").setAttribute("aria-selected", String(nextExp === "flagship"));
+    $("expFlagshipBtn").setAttribute("aria-pressed", String(nextExp === "flagship"));
     $("expRoboticsBtn").classList.toggle("is-active", nextExp === "robotics");
-    $("expRoboticsBtn").setAttribute("aria-selected", String(nextExp === "robotics"));
+    $("expRoboticsBtn").setAttribute("aria-pressed", String(nextExp === "robotics"));
     $("roboticsTools").hidden = nextExp !== "robotics";
 
     this._buildTimelineDots();
@@ -228,6 +260,7 @@ class RoboticsDemoApp {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "chapter-dot is-labeled";
+        btn.innerHTML = icon(stageIcons[i],20) + '<span class="wide-label">' + st.shortLabel + '</span><span class="short-label">' + st.mobile + '</span>';
         btn.title = `${i + 1}. ${st.title}`;
         btn.setAttribute("aria-label", btn.title);
         btn.addEventListener("click", () => {
@@ -244,6 +277,7 @@ class RoboticsDemoApp {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "chapter-dot";
+      btn.textContent = String(ch.index + 1);
       btn.title = `${ch.index + 1}. ${ch.title}（${ch.timeLabel}）`;
       btn.setAttribute("aria-label", btn.title);
       btn.addEventListener("click", () => {
@@ -259,17 +293,19 @@ class RoboticsDemoApp {
       const idx = this.flagship.state.stationIdx;
       const st = FLAGSHIP_STATIONS[idx];
       $("timelineScrubber").value = String(idx);
+      $("timelineScrubber").style.setProperty("--progress", (100 * idx / (FLAGSHIP_STATIONS.length - 1)) + "%");
       $("chapterIndexLabel").textContent = `${idx + 1} / ${FLAGSHIP_STATIONS.length}`;
       $("prevChapterBtn").disabled = idx === 0;
       $("nextChapterBtn").disabled = idx === FLAGSHIP_STATIONS.length - 1;
       $("timelineNow").textContent = `第 ${idx + 1} 站 · ${st.shortLabel}`;
-      $("timelineModeHint").textContent = "共 6 站零后端旗舰体验 · 支持 PPT 聚光、游戏世界、小游戏与 19 导师试演";
+      $("timelineModeHint").textContent = "点击章节切换，左右方向键翻站";
       const dots = $("chapterDots").children;
       FLAGSHIP_STATIONS.forEach((_, i) => {
         const dot = dots[i];
         if (!dot) return;
         dot.classList.toggle("is-current", i === idx);
         dot.classList.toggle("is-visited", this.flagship.state.visitedStations.has(i));
+        dot.setAttribute("aria-current", i === idx ? "step" : "false");
         dot.classList.remove("is-dimmed");
       });
       return;
@@ -277,6 +313,7 @@ class RoboticsDemoApp {
 
     const ch = CHAPTERS[this.state.chapterIdx];
     $("timelineScrubber").value = String(this.state.chapterIdx);
+    $("timelineScrubber").style.setProperty("--progress", (100 * this.state.chapterIdx / (CHAPTERS.length - 1)) + "%");
     $("chapterIndexLabel").textContent = `${this.state.chapterIdx + 1} / ${CHAPTERS.length}`;
     $("prevChapterBtn").disabled = this.state.chapterIdx === 0;
     $("nextChapterBtn").disabled = this.state.chapterIdx === CHAPTERS.length - 1;
@@ -297,11 +334,20 @@ class RoboticsDemoApp {
       if (!dot) return;
       dot.classList.toggle("is-current", i === this.state.chapterIdx);
       dot.classList.toggle("is-visited", this.state.visited.has(i));
+      dot.setAttribute("aria-current", i === this.state.chapterIdx ? "step" : "false");
       dot.classList.toggle("is-dimmed", this.state.mode === "quick" && !QUICK_MODE_INDICES.includes(i));
     });
   }
 
   _bindGlobalEvents() {
+    $("focusBtn").addEventListener("click", () => this._toggleFocus());
+    // A learner taking over must not be sent to the next station by a running tour.
+    const takeControl = () => {
+      if (this.state.playing) this._stopAutoPlay();
+    };
+    $("lessonStage").addEventListener("click", takeControl, true);
+    $("lessonStage").addEventListener("input", takeControl, true);
+    $("replayVoiceBtn").addEventListener("click", takeControl);
     $("expFlagshipBtn").addEventListener("click", () => this.setExperience("flagship", { speak: false }));
     $("expRoboticsBtn").addEventListener("click", () => this.setExperience("robotics", { speak: false }));
     $("modeFullBtn").addEventListener("click", () => this.setMode("full"));
@@ -345,10 +391,11 @@ class RoboticsDemoApp {
       this.state.muted = !this.state.muted;
       this.tutorStage.setMuted(this.state.muted);
       $("muteBtn").setAttribute("aria-pressed", String(this.state.muted));
-      $("muteIcon").textContent = this.state.muted ? "🔇" : "🔊";
+      $("muteIcon").innerHTML = icon(this.state.muted ? "muted" : "volume");
     });
 
     $("replayVoiceBtn").addEventListener("click", () => {
+      this.flagship.stopSlideTour();
       if (this.state.lastClipKey && this.audioMap[this.state.lastClipKey]) {
         this.speak(this.state.lastClipKey);
       } else if (this.state.lastCustomText) {
@@ -363,10 +410,14 @@ class RoboticsDemoApp {
     });
 
     // Script Drawer
-    const toggleDrawer = (open) => {
+    const toggleDrawer = this.toggleDrawer = (open) => {
       const drawer = $("scriptDrawer");
       const isOpen = open ?? !drawer.classList.contains("is-open");
+      const wasOpen = drawer.classList.contains("is-open");
+      drawer.inert = !isOpen;
       drawer.classList.toggle("is-open", isOpen);
+      if (isOpen) $("closeDrawerBtn").focus();
+      else if (wasOpen) $("scriptDrawerBtn").focus();
       drawer.setAttribute("aria-hidden", String(!isOpen));
       $("scriptDrawerBtn").setAttribute("aria-expanded", String(isOpen));
     };
@@ -375,11 +426,21 @@ class RoboticsDemoApp {
 
     // Classroom Chant Overlay
     const showChant = () => {
+      this._stopAutoPlay();
       $("chantOverlay").hidden = false;
+      $("mainStage").inert = true;
+      document.querySelector(".control-dock").inert = true;
+      document.querySelector(".topbar").inert = true;
+      $("closeChantBtn").focus();
       this.speak("ch01_chant", { clipSlot: "greet_wave", speaker: "课堂口令" });
     };
     const hideChant = () => {
+      if ($("chantOverlay").hidden) return;
       $("chantOverlay").hidden = true;
+      $("mainStage").inert = false;
+      document.querySelector(".control-dock").inert = false;
+      document.querySelector(".topbar").inert = false;
+      $("chantBtn").focus();
     };
     $("chantBtn").addEventListener("click", showChant);
     $("closeChantBtn").addEventListener("click", hideChant);
@@ -390,16 +451,22 @@ class RoboticsDemoApp {
     // Keyboard Shortcuts
     window.addEventListener("keydown", (e) => {
       if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
       if (e.key === "Escape") {
-        hideChant();
-        toggleDrawer(false);
+        if (!$("chantOverlay").hidden) hideChant();
+        else if (!$("scriptDrawer").inert) toggleDrawer(false);
+        else if (document.documentElement.classList.contains("focus-mode")) this._toggleFocus();
+      } else if (!$("chantOverlay").hidden || !$("scriptDrawer").inert) {
+        return;
+      } else if (e.key.toLowerCase() === "f") {
+        this._toggleFocus();
       } else if (e.key === "ArrowRight") {
         this._stopAutoPlay();
         this._stepChapter(1);
       } else if (e.key === "ArrowLeft") {
         this._stopAutoPlay();
         this._stepChapter(-1);
-      } else if (e.key === " ") {
+      } else if (e.key === " " && !e.target.closest("button, a, [role=button]")) {
         e.preventDefault();
         if (this.state.playing) this._stopAutoPlay();
         else this._startAutoPlay();
@@ -408,19 +475,23 @@ class RoboticsDemoApp {
   }
 
   async selectTutor(id) {
+    this._stopAutoPlay();
+    this.flagship.stopSlideTour();
     document.documentElement.style.removeProperty("--accent");
     document.documentElement.style.removeProperty("--accent-strong");
     document.documentElement.style.removeProperty("--accent-soft");
     const tutor = await this.tutorStage.selectTutor(id);
-    if (!tutor) return;
+    if (!tutor || tutor !== this.tutorStage.currentTutor) return;
     this.flagship.state.triedTutors.add(tutor.id);
     this.flagship.state.previewTutorId = tutor.id;
     document.querySelectorAll(".tutor-opt").forEach((btn) => {
       const active = btn.dataset.tutor === tutor.id;
       btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-checked", String(active));
+      btn.setAttribute("aria-pressed", String(active));
     });
     this.tutorStage.setClip("greet_wave", { oneShot: true });
+    this.state.lastClipKey = "";
+    this.state.lastCustomText = tutor.greeting;
     this._updateSubtitle(`${tutor.name} · ${tutor.title}`, tutor.greeting);
     if (this.state.experience === "flagship" && FLAGSHIP_STATIONS[this.flagship.state.stationIdx]?.id === "roster") {
       this.flagship._renderRosterStation($("lessonStage"));
@@ -428,6 +499,7 @@ class RoboticsDemoApp {
   }
 
   setMode(mode) {
+    this._stopAutoPlay();
     this.state.mode = mode;
     $("modeFullBtn").classList.toggle("is-active", mode === "full");
     $("modeFullBtn").setAttribute("aria-selected", String(mode === "full"));
@@ -458,6 +530,7 @@ class RoboticsDemoApp {
   }
 
   _startAutoPlay() {
+    this.flagship.stopSlideTour();
     this.state.playing = true;
     this._updatePlayBtn();
     this._runGuidedBeat();
@@ -474,8 +547,9 @@ class RoboticsDemoApp {
   }
 
   _updatePlayBtn() {
-    $("playPauseIcon").textContent = this.state.playing ? "⏸" : "▶";
-    $("playPauseText").textContent = this.state.playing ? "暂停演示" : "开始演示";
+    $("playPauseBtn").setAttribute("aria-pressed", String(this.state.playing));
+    $("playPauseIcon").innerHTML = icon(this.state.playing ? "pause" : "play", 15);
+    $("playPauseText").textContent = this.state.playing ? "暂停演示" : "自动演示";
   }
 
   _runGuidedBeat() {
@@ -545,6 +619,7 @@ class RoboticsDemoApp {
   _updateSubtitle(speaker, text) {
     $("subtitleSpeaker").textContent = speaker;
     $("subtitleText").textContent = text;
+    $("subtitleText").scrollTop = 0;
   }
 
   speak(clipKey, { clipSlot = "speak_explain_a", speaker = null, onEnd = null } = {}) {
@@ -568,9 +643,15 @@ class RoboticsDemoApp {
     this.tutorStage.speakClip({ text }, { clipSlot, onEnd });
   }
 
+  resetLessonScroll() {
+    $("lessonStage").scrollTop = 0;
+    if (window.scrollY > 0) window.scrollTo({top:0, behavior:"instant"});
+  }
+
   goToChapter(idx, { speak = false } = {}) {
+    this.resetLessonScroll();
     this._clearMazeTimers();
-    this.tutorStage.stopSpeech(false);
+    this.tutorStage.stopSpeech();
     this.state.chapterIdx = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
     this.state.visited.add(this.state.chapterIdx);
 
@@ -1921,6 +2002,6 @@ app.init().catch((err) => {
   console.error("Failed to initialize Companion-Space Robotics Demo:", err);
   const stage = $("lessonStage");
   if (stage) {
-    stage.innerHTML = `<p style="color:#B3261E; font-weight:700;">课堂资源加载失败，请通过本地 HTTP 服务器或 GitHub Pages 打开本页面。</p>`;
+    stage.innerHTML = `<p class="loading" role="alert">课堂资源加载失败，请通过本地 HTTP 服务器或 GitHub Pages 打开本页面。</p>`;
   }
 });

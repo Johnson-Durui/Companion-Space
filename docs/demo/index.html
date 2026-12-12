@@ -1,45 +1,88 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-tutor="luzhixing" data-experience="flagship">
+<html lang="zh-CN" data-tutor="jimingge" data-experience="flagship">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='2' y='2' width='24' height='24' rx='8' fill='%235E3E00'/%3E%3Ccircle cx='10.5' cy='12' r='2.2' fill='%23FFFDF8'/%3E%3Ccircle cx='17.5' cy='12' r='2.2' fill='%23FFFDF8'/%3E%3Cpath d='M9.5 17.5C11 19.3 17 19.3 18.5 17.5' stroke='%23FFFDF8' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
-  <title>伴学空间 · 旗舰互动体验（PPT 精讲 × 游戏世界 × 19 位导师）</title>
-  <meta name="description" content="Companion Space 伴学空间零后端在线旗舰课堂：PPT 课件聚光精讲、参数化函数白板、Game-Anything 五画风互动游戏世界、双机制随堂小游戏、7 位 720p Flow HD 实时口型导师与 40 分钟机器人启蒙课。" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#fffdf8" />
+  <title>一杯水里的物理课 · 伴学空间</title>
+  <meta name="description" content="五页插画课件、可调阻尼曲线与控温游戏。选一位导师，听讲解，动手试，再用配对和找错检验自己的理解。另有 40 分钟机器人启蒙课。" />
+  <link rel="icon" href="./assets/star.svg" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./robotics.css" />
+  <link rel="stylesheet" href="./world.css" />
+  <link rel="stylesheet" href="./lesson.css" />
+  <link rel="preload" as="image" href="./assets/slides/slide-01.webp" />
 </head>
 <body>
   <div class="classroom-shell" id="classroomShell">
-    <!-- Single-Line Obsidian Classroom Header -->
-    <header class="topbar" role="banner">
+    <header class="topbar">
       <div class="topbar-brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
-            <rect x="2" y="2" width="24" height="24" rx="8" fill="var(--accent)" />
-            <circle cx="10.5" cy="12" r="2.2" fill="#FFFDF8" />
-            <circle cx="17.5" cy="12" r="2.2" fill="#FFFDF8" />
-            <path d="M9.5 17.5C11 19.3 17 19.3 18.5 17.5" stroke="#FFFDF8" stroke-width="2" stroke-linecap="round" />
-          </svg>
-        </span>
-        <span class="brand-title">伴学空间</span>
+        <img src="./assets/star.svg" width="32" height="32" alt="" />
+        <strong>伴学空间</strong>
       </div>
-
-      <!-- Primary Dual-Experience Connected Segmented Switcher -->
-      <div class="exp-segmented" role="tablist" aria-label="切换体验课程">
-        <button type="button" role="tab" class="exp-seg-btn is-active" id="expFlagshipBtn" data-exp="flagship" aria-selected="true">
-          <span class="hide-xs">旗舰互动体验：</span>PPT × 游戏世界
+      <nav class="exp-segmented" aria-label="切换示范课">
+        <button type="button" class="exp-seg-btn is-active" id="expFlagshipBtn" data-exp="flagship" aria-pressed="true">
+          <span data-icon="cup"></span>一杯水里的物理课
         </button>
-        <button type="button" role="tab" class="exp-seg-btn" id="expRoboticsBtn" data-exp="robotics" aria-selected="false">
-          40 分钟机器人<span class="hide-xs">启蒙</span>课
+        <button type="button" class="exp-seg-btn" id="expRoboticsBtn" data-exp="robotics" aria-pressed="false">
+          <span data-icon="bot"></span>机器人启蒙<span class="hide-xs">课</span>
         </button>
-      </div>
-
-      <!-- Right Controls: Contextual Robotics Tools + Sound + GitHub -->
+      </nav>
       <div class="topbar-actions">
+        <a class="film-link" href="../film/?play=1" target="_blank" rel="noopener" title="播放 38 秒宣传片" aria-label="播放 38 秒宣传片"><span data-icon="film"></span><span class="label">短片</span><time>00:38</time></a>
+        <button type="button" class="tool-btn" id="muteBtn" aria-pressed="false" title="静音或恢复声音" aria-label="静音"><span id="muteIcon" data-icon="volume"></span></button>
+        <button type="button" class="tool-btn" id="focusBtn" aria-pressed="false" title="专注模式（F）" aria-label="专注模式"><span data-icon="focus"></span></button>
+        <a class="repo-link-btn" href="https://github.com/Johnson-Durui/Companion-Space" target="_blank" rel="noopener noreferrer">GitHub<span data-icon="link"></span></a>
+      </div>
+    </header>
+
+    <main class="classroom-main" id="mainStage">
+      <aside class="tutor-column" aria-label="伴学导师">
+        <div class="tutor-stage-frame" id="tutorStageFrame">
+          <img id="tutorPoster" class="tutor-poster" src="./assets/tutors/jimingge/anchor.webp" alt="伴学老师纪明歌" />
+          <video id="tutorVideoA" class="tutor-video" aria-hidden="true" playsinline muted loop preload="none"></video>
+          <video id="tutorVideoB" class="tutor-video" aria-hidden="true" playsinline muted loop preload="none"></video>
+          <canvas id="tutorMouthCanvas" class="tutor-mouth-canvas" width="720" height="1280" aria-hidden="true"></canvas>
+          <div class="tutor-overlay-bar">
+            <div class="tutor-identity">
+              <strong id="tutorName">纪明歌</strong>
+              <span id="tutorRole">思辨表达与记忆宫殿学姐</span>
+            </div>
+            <div class="speech-wave" id="speechWave" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+        </div>
+        <div class="tutor-switcher" role="group" aria-label="切换七位动态导师">
+          <button type="button" class="tutor-opt" data-tutor="luzhixing" aria-pressed="false" aria-label="陆知行" title="陆知行"><img src="./assets/tutors/luzhixing/anchor.webp" alt="" /></button>
+          <button type="button" class="tutor-opt" data-tutor="yuwanci" aria-pressed="false" aria-label="虞晚瓷" title="虞晚瓷"><img src="./assets/tutors/yuwanci/anchor.webp" alt="" /></button>
+          <button type="button" class="tutor-opt is-active" data-tutor="jimingge" aria-pressed="true" aria-label="纪明歌" title="纪明歌"><img src="./assets/tutors/jimingge/anchor.webp" alt="" /></button>
+          <button type="button" class="tutor-opt" data-tutor="chutang" aria-pressed="false" aria-label="初棠" title="初棠"><img src="./assets/tutors/chutang/anchor.webp" alt="" /></button>
+          <button type="button" class="tutor-opt" data-tutor="xuechuan" aria-pressed="false" aria-label="雪川" title="雪川"><img src="./assets/tutors/xuechuan/anchor.webp" alt="" /></button>
+          <button type="button" class="tutor-opt" data-tutor="lanyue" aria-pressed="false" aria-label="岚玥" title="岚玥"><img src="./assets/tutors/lanyue/anchor.webp" alt="" /></button>
+          <button type="button" class="tutor-opt" data-tutor="shenyan" aria-pressed="false" aria-label="沈砚" title="沈砚"><img src="./assets/tutors/shenyan/anchor.webp" alt="" /></button>
+        </div>
+        <section class="subtitle-panel" aria-label="讲课字幕">
+          <div class="subtitle-head">
+            <span class="subtitle-speaker" id="subtitleSpeaker">纪明歌</span>
+            <button type="button" class="replay-clip-btn" id="replayVoiceBtn" title="重听当前语音"><span data-icon="again"></span>重听</button>
+          </div>
+          <p class="subtitle-text" id="subtitleText" aria-live="polite"></p>
+        </section>
+      </aside>
+
+      <section class="lesson-column" aria-labelledby="chapterTitle">
+        <header class="lesson-header-strip">
+          <div class="lesson-title-group">
+            <h1 id="chapterTitle">课件精讲</h1>
+            <p id="chapterSubtitle"></p>
+          </div>
+          <span id="chapterClock"></span>
+        </header>
         <div class="robotics-only-tools" id="roboticsTools" hidden>
           <div class="mode-segmented" role="tablist" aria-label="机器人课节奏">
-            <button type="button" role="tab" class="seg-btn is-active" id="modeFullBtn" data-mode="full" aria-selected="true">完整 40m</button>
-            <button type="button" role="tab" class="seg-btn" id="modeQuickBtn" data-mode="quick" aria-selected="false">速览 3m</button>
+            <button type="button" role="tab" class="seg-btn is-active" id="modeFullBtn" data-mode="full" aria-selected="true">完整 40 分钟</button>
+            <button type="button" role="tab" class="seg-btn" id="modeQuickBtn" data-mode="quick" aria-selected="false">3 分钟速览</button>
           </div>
           <div class="energy-meter" id="energyMeter" title="完成课堂任务为波波充满 10 格能量">
             <span class="energy-label">能量</span>
@@ -49,121 +92,44 @@
           <button type="button" class="tool-btn" id="chantBtn" title="课堂控场口令：小小工程师！">口令</button>
           <button type="button" class="tool-btn" id="scriptDrawerBtn" aria-expanded="false" aria-controls="scriptDrawer">讲稿</button>
         </div>
-
-        <button type="button" class="tool-btn icon-only" id="muteBtn" aria-pressed="false" title="静音或恢复声音">
-          <span id="muteIcon" aria-hidden="true">🔊</span>
-          <span class="sr-only">切换声音</span>
-        </button>
-        <a class="tool-btn repo-link-btn" href="https://github.com/Johnson-Durui/Companion-Space" target="_blank" rel="noopener noreferrer">
-          GitHub ↗
-        </a>
-      </div>
-    </header>
-
-    <!-- Main Split Classroom Stage: Obsidian Tutor Theater + Warm Paper Interactive Board -->
-    <main class="classroom-main" id="mainStage">
-      <!-- Left: Live 720p Flow HD AI Tutor Stage -->
-      <aside class="tutor-column" aria-label="伴学老师舞台">
-        <div class="tutor-stage-frame" id="tutorStageFrame">
-          <img id="tutorPoster" class="tutor-poster" src="./assets/tutors/luzhixing/anchor.webp" alt="伴学老师陆知行" />
-          <video id="tutorVideoA" class="tutor-video is-visible" playsinline muted loop preload="auto"></video>
-          <video id="tutorVideoB" class="tutor-video" playsinline muted loop preload="auto"></video>
-          <canvas id="tutorMouthCanvas" class="tutor-mouth-canvas" width="720" height="1280" aria-hidden="true"></canvas>
-
-          <div class="tutor-overlay-bar">
-            <div class="tutor-identity">
-              <strong id="tutorName">陆知行</strong>
-              <span id="tutorRole">自然实验与逻辑导师</span>
-            </div>
-            <div class="speech-wave" id="speechWave" aria-hidden="true">
-              <span></span><span></span><span></span><span></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 7 Live Lip-Synced Flow HD Tutors Switcher -->
-        <div class="tutor-switcher tutor-switcher-7" role="radiogroup" aria-label="切换 7 位 720p 实时口型老师">
-          <button type="button" role="radio" class="tutor-opt is-active" data-tutor="luzhixing" aria-checked="true">陆知行</button>
-          <button type="button" role="radio" class="tutor-opt" data-tutor="yuwanci" aria-checked="false">虞晚瓷</button>
-          <button type="button" role="radio" class="tutor-opt" data-tutor="jimingge" aria-checked="false">纪明歌</button>
-          <button type="button" role="radio" class="tutor-opt" data-tutor="chutang" aria-checked="false">初棠</button>
-          <button type="button" role="radio" class="tutor-opt" data-tutor="xuechuan" aria-checked="false">雪川</button>
-          <button type="button" role="radio" class="tutor-opt" data-tutor="lanyue" aria-checked="false">岚玥</button>
-          <button type="button" role="radio" class="tutor-opt" data-tutor="shenyan" aria-checked="false">沈砚</button>
-        </div>
-
-        <!-- Live Synchronized Voice Subtitle Panel -->
-        <section class="subtitle-panel" aria-live="polite" aria-label="当前语音字幕">
-          <div class="subtitle-head">
-            <span class="subtitle-speaker" id="subtitleSpeaker">陆知行 · 自然实验与逻辑导师</span>
-            <button type="button" class="replay-clip-btn" id="replayVoiceBtn" title="重听当前语音">重听</button>
-          </div>
-          <p class="subtitle-text" id="subtitleText">你好，我是陆知行。今天我们用 PPT 聚光精讲、参数曲线和互动游戏世界，把负反馈稳态原理彻底验明白。</p>
-        </section>
-      </aside>
-
-      <!-- Right: Warm Paper Interactive Classroom Board -->
-      <section class="lesson-column" aria-label="互动黑板与课堂任务">
-        <div class="lesson-header-strip">
-          <div class="lesson-title-group">
-            <h1 class="chapter-title" id="chapterTitle">PPT 课件同步聚光精讲</h1>
-            <p class="chapter-subtitle" id="chapterSubtitle">支持卡片精讲与 16:9 原页画质自由切换，点击缩略图随时请老师讲这一页</p>
-          </div>
-          <div class="chapter-clock" id="chapterClock">第 1 / 6 站</div>
-        </div>
-
-        <div class="lesson-stage-viewport" id="lessonStage" tabindex="0">
-          <!-- Dynamically rendered flagship or robotics chapter content -->
+        <div class="lesson-stage-viewport" id="lessonStage" tabindex="-1">
+          <p class="loading">正在打开课件…</p>
         </div>
       </section>
     </main>
 
-    <!-- Bottom Timeline & Playback Control Dock -->
-    <footer class="control-dock" role="contentinfo">
+    <footer class="control-dock">
       <div class="dock-transport">
-        <button type="button" class="play-primary-btn" id="playPauseBtn" aria-label="开始或暂停自动演示">
-          <span id="playPauseIcon" aria-hidden="true">▶</span>
-          <span id="playPauseText">开始演示</span>
+        <button type="button" class="play-primary-btn" id="playPauseBtn" aria-label="开始或暂停自动演示" aria-pressed="false" title="自动演示（空格）">
+          <span id="playPauseIcon" data-icon="play"></span><span id="playPauseText">自动演示</span>
         </button>
-
-        <div class="nav-pair">
-          <button type="button" class="dock-btn" id="prevChapterBtn" title="上一站（←）" aria-label="上一站">‹</button>
-          <button type="button" class="dock-btn" id="nextChapterBtn" title="下一站（→）" aria-label="下一站">›</button>
-        </div>
-
-        <label class="speed-control" for="speedSelect">
-          <span class="sr-only">播放倍速</span>
+        <label class="speed-control">
           <select id="speedSelect" class="speed-select" aria-label="播放倍速">
-            <option value="0.85">0.85x</option>
-            <option value="1" selected>1.0x</option>
-            <option value="1.25">1.25x</option>
-            <option value="1.5">1.5x</option>
+            <option value="0.85">0.85×</option><option value="1" selected>1.0×</option>
+            <option value="1.25">1.25×</option><option value="1.5">1.5×</option>
           </select>
         </label>
       </div>
-
       <div class="dock-timeline">
         <div class="timeline-meta">
-          <span id="timelineNow">第 1 站 · PPT 精讲</span>
-          <span id="timelineModeHint">共 6 站旗舰体验 · 点击进度点可直达任意模块</span>
+          <span id="timelineNow"></span><span id="timelineModeHint"></span>
         </div>
-        <div class="timeline-track-wrap">
-          <input type="range" id="timelineScrubber" class="timeline-scrubber" min="0" max="5" step="1" value="0" aria-label="体验章节进度条" />
-          <div class="chapter-dots" id="chapterDots" role="navigation" aria-label="体验章节节点"></div>
-        </div>
+        <input type="range" id="timelineScrubber" class="timeline-scrubber" min="0" max="5" step="1" value="0" aria-label="体验章节进度条" />
+        <nav class="chapter-dots" id="chapterDots" aria-label="课堂章节"></nav>
       </div>
-
       <div class="dock-meta">
-        <span class="chapter-index" id="chapterIndexLabel">1 / 6</span>
-        <button type="button" class="dock-map-btn" id="jumpMapBtn">19 位导师</button>
+        <button type="button" id="jumpMapBtn">任务地图</button>
+        <button type="button" class="dock-btn" id="prevChapterBtn" title="上一站（←）" aria-label="上一站"><span data-icon="left"></span></button>
+        <span id="chapterIndexLabel">1 / 6</span>
+        <button type="button" class="dock-btn" id="nextChapterBtn" title="下一站（→）" aria-label="下一站"><span data-icon="right"></span></button>
       </div>
     </footer>
 
     <!-- Slide-Over Verbatim Teacher Script & Cue Card Drawer (Robotics Mode) -->
-    <aside class="script-drawer" id="scriptDrawer" aria-hidden="true" aria-label="教师逐字讲稿与板书提词卡">
+    <aside class="script-drawer" id="scriptDrawer" inert aria-hidden="true" aria-label="教师逐字讲稿与板书提词卡">
       <div class="drawer-head">
         <h3>逐字讲稿与板书提词卡</h3>
-        <button type="button" class="drawer-close" id="closeDrawerBtn" aria-label="关闭讲稿抽屉">✕</button>
+        <button type="button" class="drawer-close" id="closeDrawerBtn" aria-label="关闭讲稿抽屉">×</button>
       </div>
       <div class="drawer-body" id="scriptDrawerBody"></div>
     </aside>
