@@ -7,6 +7,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from app.api.deps import get_container
 from app.main import create_app
+from app.teaching.runtime import LessonRuntime
 from fakes.e2e import BrowserHarnessGateway, seed_classroom
 
 _COURSE_ID = "browser-voice-course"
@@ -27,6 +28,19 @@ class CountingStreamingGateway(BrowserHarnessGateway):
 
     async def stream_text(self, role, system, messages, **options):
         self.stream_calls += 1
+        async for chunk in super().stream_text(role, system, messages, **options):
+            yield chunk
+
+
+class PausedAnswerFeedbackGateway(BrowserHarnessGateway):
+    def __init__(self, registry):
+        super().__init__(registry)
+        self.feedback_ready = asyncio.Event()
+        self.feedback_ready.set()
+
+    async def stream_text(self, role, system, messages, **options):
+        if '"current_submission"' in str(messages[-1].content):
+            await self.feedback_ready.wait()
         async for chunk in super().stream_text(role, system, messages, **options):
             yield chunk
 
@@ -118,3 +132,60 @@ def test_live_room_can_interrupt_a_streamed_sentence_before_the_beat_commits(iso
             assert cancelled["gen"] == preview["gen"] and cancelled["seq"] == 0
         lesson = container.repository.get_lesson(_COURSE_ID, _LESSON_ID)
         assert lesson["gen"] == 0 and lesson["seq"] == 0
+
+
+def test_live_room_ends_after_in_flight_answer_feedback_commits(isolated_settings):
+    app = create_app(gateway_factory=PausedAnswerFeedbackGateway, settings=isolated_settings)
+    container = app.dependency_overrides[get_container]()
+    seed_classroom(container, "voice")
+    runtime = LessonRuntime(container.repository, container.gateway, _COURSE_ID, _LESSON_ID)
+    with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 51000)) as client:
+        container.vault.bootstrap()
+        owner = container.vault.issue_owner_token()
+        headers = {"Authorization": f"Bearer {owner}"}
+        for _ in range(4):
+            rows = client.portal.call(runtime.step, {"type": "beat_done"})
+            ask = next((row["data"] for row in rows if row["type"] == "ask"), None)
+            if ask:
+                break
+        assert ask and ask["item_id"] == "q1"
+        client.portal.call(runtime.step, {"type": "student_answer", "item_id": "q1", "value": "B", "via": "control"})
+        client.portal.call(container.gateway.feedback_ready.clear)
+
+        ticket = client.post(f"{_ROOM}/ticket", headers=headers).json()["ticket"]
+        protocols = ["companion-v1", f"ticket.{ticket}"]
+        origin = {"Origin": "http://127.0.0.1:8000"}
+        with client.websocket_connect(f"{_ROOM}/live", subprotocols=protocols, headers=origin) as socket:
+            socket.send_json({"type": "student.answer", "data": {"item_id": "q1", "value": "A"}})
+            preview = _receive_through(socket, "judge.preview")[-1]
+            assert preview["data"]["verdict"] == "correct"
+            persisted = container.repository.list_lesson_events(_COURSE_ID, _LESSON_ID)
+            assert [row["data"]["verdict"] for row in persisted if row["type"] == "judge"] == ["incorrect"]
+
+            end = {"type": "lesson.control", "data": {"action": "end"}}
+            socket.send_json(end)
+            socket.send_json(end)
+            # The invalid action's response confirms the server received both end requests
+            # while feedback is still blocked. It must be the only error.
+            socket.send_json({"type": "lesson.control", "data": {"action": "invalid"}})
+            error = _receive_through(socket, "error")[-1]
+            assert error["data"]["code"] == "lesson_action_failed"
+            client.portal.call(container.gateway.feedback_ready.set)
+
+            answer = _receive_through(socket, "beat.end")
+            assert [event["data"]["verdict"] for event in answer if event["type"] == "judge"] == ["correct"]
+            wrap = _receive_through(socket, "beat.end")
+            assert [event["data"]["move"] for event in wrap if event["type"] == "beat.start"] == ["WRAP"]
+            socket.send_json({"type": "playback.done", "data": {"gen": wrap[-1]["gen"]}})
+            recap = _receive_through(socket, "recap")[-1]
+            assert recap["data"]["items_done"] == {"q1": "correct"}
+        with container.repository.connection() as conn:
+            evidence = conn.execute(
+                "SELECT verdict FROM evidence WHERE lesson_id = ? ORDER BY rowid", (_LESSON_ID,),
+            ).fetchall()
+            cards = conn.execute(
+                "SELECT item_ref FROM review_cards WHERE source_lesson_id = ?", (_LESSON_ID,),
+            ).fetchall()
+        assert [row["verdict"] for row in evidence] == ["incorrect", "correct"]
+        assert [row["item_ref"] for row in cards] == [f"{_LESSON_ID}-question"]
+        assert container.repository.get_lesson(_COURSE_ID, _LESSON_ID)["status"] == "done"

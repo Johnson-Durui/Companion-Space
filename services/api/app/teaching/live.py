@@ -955,6 +955,9 @@ class LiveLesson:
         self._refresh_focus_timer()
         receiver = asyncio.create_task(self.socket.receive())
         work: asyncio.Task | None = None
+        end_event = {"type": "control", "action": "end"}
+        end_queued = False
+        end_in_progress = False
         try:
             while True:
                 now = monotonic()
@@ -982,6 +985,11 @@ class LiveLesson:
                 if work in ready:
                     work.result()
                     work = None
+                    end_in_progress = end_queued
+                    if end_queued:
+                        end_queued = False
+                        self.pcm = None
+                        work = asyncio.create_task(self._step(end_event))
                 if not ready:
                     if due_source == "focus":
                         work = await self._handle_focus_timer()
@@ -1154,7 +1162,13 @@ class LiveLesson:
                         or (event is not None and event.get("type") in {"student_answer", "ask_reply"})
                     )
                     if work is not None:
-                        if not preempts_work:
+                        if event == end_event:
+                            # The verdict can reach the student before the answer commits.
+                            # Finish the current turn and keep receiving socket messages meanwhile.
+                            if not end_in_progress:
+                                end_queued = True
+                            continue
+                        if end_queued or end_in_progress or not preempts_work:
                             await self._send("error", {"code": "lesson_busy", "recoverable": True})
                             continue
                         work.cancel()
@@ -1165,9 +1179,10 @@ class LiveLesson:
                         await self._interrupt(data)
                     else:
                         self.deadline = None
+                        end_in_progress = event == end_event
                         if event == {"type": "control", "action": "resume"}:
                             self.audio = data.get("audio") is True
-                        elif event == {"type": "control", "action": "pause"}:
+                        elif end_in_progress or event == {"type": "control", "action": "pause"}:
                             self.pcm = None
                         elif event is not None and event.get("type") in {"student_utterance", "ask_reply", "quick_action"}:
                             if "selected_target" not in event and self.selected_target is not None:
