@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#11100f">
+  <meta name="theme-color" content="#faf9f4">
   <title>一杯水里的物理课 · 伴学空间</title>
   <meta name="description" content="水温没变，热量还在流动吗？跟着伴学空间的 38 秒短片，从一张课件走进一场控温实验。">
   <meta property="og:image" content="https://johnson-durui.github.io/Companion-Space/images/hero-demo.webp">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ffd69a' d='M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0Z'/%3E%3C/svg%3E">
+  <link rel="icon" href="../demo/assets/star.svg" type="image/svg+xml">
   <script>
     const url = new URL(location.href);
     if (url.searchParams.get('lang') === 'en') document.documentElement.lang = 'en';
   </script>
   <style>
-    :root{color-scheme:dark;--ink:#fff7e9;--muted:#bcb3a7;--accent:#ffd59d;--rule:#37322d}
+    :root{color-scheme:light;--ink:#183b44;--muted:#4e6469;--accent:#94591b;--rule:#d6ded8}
     html[lang=en] [lang=zh-CN],html[lang=zh-CN] [lang=en],[hidden]{display:none!important}
     *{box-sizing:border-box}
-    body{margin:0;background:#11100f;color:var(--ink);font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+    body{margin:0;background:radial-gradient(ellipse at 5% 15%,#fff0d67a,transparent 45%),linear-gradient(126deg,#fdfbf5 10%,#f5f9f8);min-height:100svh;color:var(--ink);font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
     main{width:min(94%,1160px);width:min(94%,1160px,max(780px,calc((100svh - 216px)*16/9)));margin:auto;padding-bottom:48px}
     header,.intro,nav,.brand,.links{display:flex;align-items:center}
     header,.intro{justify-content:space-between;gap:16px}
@@ -28,20 +28,23 @@
     header a,.cta,.links a{text-decoration:none}
     a:hover,summary:hover{color:var(--accent);text-decoration:underline}
     a:focus-visible,summary:focus-visible,button:focus-visible,video:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-    .screen{position:relative;aspect-ratio:16/9;background:#020305}
+    .screen{position:relative;aspect-ratio:16/9;background:#fffbf4;box-shadow:0 19px 45px -24px #65503159;border-radius:15px}
+    video,#poster{border-radius:inherit}
+    .screen:has(:focus-visible){outline:2px solid #146b6a;outline-offset:4px}
     video,#poster{display:block;width:100%;height:100%;border:0;padding:0}
-    video::cue{color:white;background-color:rgba(10,10,10,.82);font-family:system-ui,sans-serif}
+    video::cue{color:#183b44;background-color:rgba(255,253,245,.94);font-family:system-ui,sans-serif}
     button,summary{cursor:pointer}
-    #poster{position:absolute;inset:0;background:#0c0b0b url(../images/hero-demo.webp) center/cover}
+    .captions{padding:10px 14px;text-align:center;min-height:3.9em;font:500 16px/1.35 system-ui,sans-serif;color:var(--ink);background:#fffdf6;border-bottom:1px solid var(--rule);text-wrap:balance}
+    #poster{position:absolute;inset:0;background:#fcfaf3 url(../images/hero-demo.webp) center/cover}
     html[lang=en] #poster{background-image:url(cover-en.webp)}
-    #poster[aria-busy=true]::after{content:"正在加载短片…";position:absolute;top:14px;right:14px;background:#14120ee6;padding:6px 13px;border-radius:22px;color:var(--ink);font-size:14px}
+    #poster[aria-busy=true]::after{content:"正在加载短片…";position:absolute;top:14px;right:14px;background:#fffdf6f7;padding:6px 13px;border-radius:22px;color:var(--ink);font-size:14px}
     html[lang=en] #poster[aria-busy=true]::after{content:"Loading film…"}
-    #sound{position:absolute;right:14px;top:14px;padding:8px 15px;border-radius:24px;background:#181614e6;color:var(--ink);border:1px solid #fff5;font:600 14px system-ui,sans-serif}
+    #sound{position:absolute;right:14px;top:14px;padding:8px 15px;border-radius:24px;background:#fffef7f5;color:var(--ink);border:1px solid #8a70455e;font:600 14px system-ui,sans-serif}
     .intro{padding:22px 0 24px}
-    h1{font:600 clamp(25px,3.1vw,35px)/1.3 Georgia,"Songti SC",SimSun,serif;margin:0 0 7px}
+    h1{font:600 clamp(25px,3.1vw,35px)/1.3 Georgia,"Noto Serif SC","Songti SC",SimSun,serif;margin:0 0 7px}
     .links{flex-wrap:wrap;gap:4px 18px;font-variant-numeric:tabular-nums}
-    .cta{flex-shrink:0;background:var(--accent);color:#20170f;border-radius:32px;padding:12px 23px;font-weight:600}
-    .cta:hover{background:var(--ink);color:#20170f;text-decoration:none}
+    .cta{flex-shrink:0;background:#146b6a;color:#ffffff;border-radius:10px;padding:12px 23px;font-weight:600}
+    .cta:hover{background:#0b5557;color:#ffffff;text-decoration:none}
     details{border-top:1px solid var(--rule);color:var(--muted);font-size:15px}
     summary{padding:15px 0;color:var(--ink);width:fit-content}
     p,ul{max-width:80ch;margin:0 0 20px}
@@ -49,6 +52,7 @@
     li+li{margin-top:7px}
     @media(max-width:700px){
       main{width:100%}
+      .screen{border-radius:0}
       header,.intro,details,#error{margin-inline:5%}
       header{height:62px;font-size:15px}
       nav{gap:16px}
@@ -83,6 +87,7 @@
       <button type="button" id="poster" aria-label="播放宣传片 · 38 秒" hidden></button>
       <button type="button" id="sound" hidden><span lang="zh-CN">开启声音</span><span lang="en">Sound on</span></button>
     </div>
+    <div class="captions" lang="en" hidden></div>
     <p id="error" role="alert" hidden>
       <span lang="zh-CN">视频暂时无法播放。请试试下方的 720p 链接。</span>
       <span lang="en">The film couldn’t load. Try the direct 720p link below.</span>
@@ -94,6 +99,7 @@
           <span>00:38</span>
           <a href="one-cup-1080p.mp4">1080p MP4</a>
           <a href="one-cup-720p.mp4">720p MP4</a>
+          <a href="../demo/assets/lesson.pptx" download="一杯水里的物理课.pptx"><span lang="zh-CN">配套课件</span><span lang="en">Lesson slides (Chinese)</span> ↓</a>
           <a href="en.vtt" download="companion-space.en.vtt"><span lang="zh-CN">英文字幕</span><span lang="en">English CC</span> ↓</a>
         </div>
       </div>
@@ -103,25 +109,24 @@
       <summary><span lang="zh-CN">短片文字版</span><span lang="en">Film transcript</span></summary>
       <div lang="zh-CN">
         <p>一滴水落下，涟漪变成太阳，又变成桌上的一杯茶。水温没变，热量还在流动吗？</p>
-        <p>就从这一页讲起。点一下「请老师讲这一页」，课件上亮起两支箭头。假设杯中的水每秒吸收 60 焦耳的热量，也散出 60 焦耳。热量在流动，水温保持不变。</p>
-        <p>如果平衡被打破呢？拖动白板上的滑块，看曲线怎么变。再到控温实验里，调风阀、开补偿，把温度从 76°C 降到 56°C，连续三步留在目标区间内。现在，换你把「动态平衡」和它的定义连起来。</p>
+        <p>就从这一页讲起。点一下「请老师讲这一页」，老师从杯底讲到杯口。假设杯中的水每秒吸收 60 焦耳的热量，也散出 60 焦耳。热量在流动，水温保持不变。</p>
+        <p>如果平衡被打破呢？拖动白板上的滑块，改变阻尼比，观察摆锤的位移曲线。再到控温实验里，调风阀、开补偿，把温度从 76°C 降到 56°C，连续三步留在目标区间内。现在，换你把「动态平衡」和它的定义连起来。</p>
         <p>下一次，想和谁一起上课？19 位原创 AI 导师。从你没看懂的那一页开始。伴学空间。</p>
       </div>
       <div lang="en">
         <p>A drop hits the water. The ripple becomes the Sun, then a cup of tea. The temperature hasn’t changed. Is heat still flowing?</p>
-        <p>Let’s start with this page. A click brings two arrows into focus. Suppose the water takes in 60 joules of heat every second and loses just as much. Heat flows. The temperature holds.</p>
-        <p>What if that balance shifts? Drag the slider and watch the curve change. In the simulation, adjust the vent and switch on compensation. The temperature falls from 76°C to 56°C, staying in the target band for three turns. Now match “dynamic equilibrium” to its definition.</p>
+        <p>Let’s start with this page. A click brings up the tutor’s explanation of heat flow. Suppose the water takes in 60 joules of heat every second and loses just as much. Heat flows. The temperature holds.</p>
+        <p>What if that balance shifts? Drag the slider to change the damping ratio and watch the pendulum’s displacement curve. In the simulation, adjust the vent and switch on compensation. The temperature falls from 76°C to 56°C, staying in the target band for three turns. Now match “dynamic equilibrium” to its definition.</p>
         <p>Who will you study with next? Choose from 19 AI tutors. Start with the page that stumped you. Companion Space.</p>
       </div>
     </details>
     <details id="credits">
       <summary><span lang="zh-CN">制作与素材来源</span><span lang="en">Credits and sources</span></summary>
-      <p lang="zh-CN">课堂画面剪自<a href="../demo/">预制互动示范课</a>，部分镜头经裁切和加注。片中的导师形象和茶杯插画由 AI 生成。短片使用原创配乐和音效，素材各自适用原许可。</p>
-      <p lang="en">The classroom scenes use cropped, annotated recordings of the <a href="../demo/">prebuilt interactive lesson</a>. Tutor portraits and tea illustrations are AI-generated. The film features an original score and sound design. Source materials retain their respective licenses.</p>
+      <p lang="zh-CN">课堂画面剪自<a href="../demo/">预制互动示范课</a>，部分镜头经裁切和加注。片中的导师形象和课件插画由 AI 生成。短片使用原创配乐和音效，素材各自适用原许可。</p>
+      <p lang="en">The classroom scenes use cropped, annotated recordings of the <a href="../demo/">prebuilt interactive lesson</a>. Tutor portraits and lesson illustrations are AI-generated. The film features an original score and sound design. Source materials retain their respective licenses.</p>
       <ul>
         <li><a href="https://svs.gsfc.nasa.gov/3980/">The Active Sun from SDO</a> — NASA/Goddard Space Flight Center Scientific Visualization Studio, the SDO Science Team, and the Virtual Solar Observatory.</li>
         <li><a href="https://www.pexels.com/license/">Pexels</a> · Film Composite (<a href="https://www.pexels.com/video/a-close-up-of-a-water-drop-with-a-circular-shape-16478160/">ripple</a>, <a href="https://www.pexels.com/video/a-water-drop-is-shown-in-the-water-16478020/">splash</a>),
-          <a href="https://www.pexels.com/video/blinking-eye-close-up-7298096/">Kindel Media</a>,
           <a href="https://www.pexels.com/video/macro-shot-of-a-boiling-water-7681589/">Jill Burrow</a>,
           <a href="https://www.pexels.com/video/water-boiling-in-a-glass-electric-kettle-10974794/">Engin Akyurt</a>,
           MART PRODUCTION (<a href="https://www.pexels.com/video/blue-ink-in-water-7565814/">ink</a>, <a href="https://www.pexels.com/video/droplets-falling-on-water-surface-7565821/">droplets</a>).</li>
@@ -131,6 +136,7 @@
       </ul>
     </details>
   </main>
+  <script src="captions.js"></script>
   <script>
     const film = document.getElementById('film');
     const poster = document.getElementById('poster');
@@ -140,6 +146,7 @@
     const credits = document.getElementById('credits');
     const error = document.getElementById('error');
 
+    const setCaptions = attachFilmCaptions(film, document.querySelector('.captions'));
     const connection = navigator.connection;
     if (connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType)) {
       film.src = film.querySelector('source').src;
@@ -151,7 +158,7 @@
       poster.setAttribute('aria-label', english ? 'Play film, 38 seconds' : '播放宣传片，38 秒');
       language.href = english ? './' : '?lang=en';
       repo.href = 'https://github.com/Johnson-Durui/Companion-Space' + (english ? '/blob/main/README.en.md' : '');
-      film.textTracks[0].mode = english ? 'showing' : 'disabled';
+      setCaptions(english);
     }
 
     setLanguage(document.documentElement.lang === 'en');
