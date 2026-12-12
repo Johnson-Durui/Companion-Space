@@ -199,8 +199,27 @@
       error.hidden = true;
     });
     poster.hidden = false;
-    poster.addEventListener('click', () => play(false));
-    if (url.searchParams.get('play') === '1') play(true);
+    // The first decodable frame can arrive well ahead of the rest of the opening shot.
+    // Allow a short buffer on a README visit. A direct click keeps its audio gesture.
+    let pendingStart;
+    if (url.searchParams.get('play') === '1') {
+      film.preload = 'auto';
+      const requestedAt = performance.now();
+      const startWhenReady = () => {
+        const elapsed = performance.now() - requestedAt;
+        if (film.error || elapsed >= 1600 || (film.buffered.length && film.buffered.end(0) >= 1.25)) {
+          play(true);
+          return;
+        }
+        if (elapsed >= 450) poster.setAttribute('aria-busy', 'true');
+        pendingStart = setTimeout(startWhenReady, 80);
+      };
+      startWhenReady();
+    }
+    poster.addEventListener('click', () => {
+      clearTimeout(pendingStart);
+      play(false);
+    });
     if (location.hash === '#credits') credits.open = true;
   </script>
 </body>
