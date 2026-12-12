@@ -1772,6 +1772,7 @@
     "historyStatusAbandoned": "中途离开",
     "historyMinutes": "约 {min} 分钟",
     "historyKeypoints": "要点 {done}/{total}",
+    "historyRecap": "查看小结",
     "historyReplay": "回放",
     "historyToday": "今天",
     "historyYesterday": "昨天"

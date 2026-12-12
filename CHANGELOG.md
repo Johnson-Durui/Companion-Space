@@ -11,6 +11,7 @@ All notable changes to Companion Space are documented here.
 - The tutor varies explanations across topics and asks learners to summarize every second segment that meets the progress criteria. Summaries receive feedback without changing mastery. Explanations use linked source excerpts and exclude passages matching pending questions.
 - Exercises launched from a slide use that slide's topic. Concurrent board updates preserve the tutor's notes and student activities. Retried submissions no longer duplicate grading evidence, review cards or rewards.
 - Ending a class immediately after seeing a verdict now waits for the current answer to be saved. Tutor previews keep the selected clip while its video loads.
+- Course history now links completed lessons to their full recap alongside replay. Long previews end at a sentence boundary when possible.
 - Codex app-server clients now use separate processes for different working directories so independent evaluation can run alongside lesson preparation.
 
 ### Added

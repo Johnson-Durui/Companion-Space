@@ -690,6 +690,13 @@ test("U5 loop visualization: plan diff, map weight view, progress charts/timelin
   await page.goto("/courses/browser-loop-course/history");
   await expect(page.getByTestId("history-lesson-card")).toHaveCount(2);
   await expect(page.getByTestId("legacy-history-section")).toHaveCount(0);
+  const historyCards = page.getByTestId("history-lesson-card");
+  const recapLink = historyCards.getByRole("link", { name: t.loopViz.historyRecap, exact: true });
+  await expect(recapLink).toHaveCount(1);
+  await expect(recapLink).toHaveAttribute("href", "/lessons/loop-lesson-done");
+  await expect(historyCards.getByRole("link", { name: t.loopViz.historyReplay, exact: true })).toHaveCount(2);
+  await recapLink.click();
+  await expect(page.getByTestId("recap-tutor-note")).toContainText("下次继续推进中值定理。");
 
   // 5. Practice B7: start preview -> single question -> save -> reload preserves index & answer -> submit -> ScoreRing + debrief
   await page.goto("/plan-items/browser-loop-practice-item/practice");

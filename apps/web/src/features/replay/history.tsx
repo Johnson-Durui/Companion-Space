@@ -212,13 +212,17 @@ export function CourseHistoryPage({ embedded = false }: { embedded?: boolean } =
                             </p>
                           ) : null}
                         </div>
-                        <Link
-                          className="button quiet shrink-0"
-                          to={`/lessons/${lesson.id}/history`}
-                        >
-                          <Play size={14} aria-hidden="true" />
-                          <span>{viz.historyReplay}</span>
-                        </Link>
+                        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                          {doneStatus ? (
+                            <Link className="button quiet min-h-11" to={`/lessons/${lesson.id}`}>
+                              {viz.historyRecap}
+                            </Link>
+                          ) : null}
+                          <Link className="button quiet min-h-11" to={`/lessons/${lesson.id}/history`}>
+                            <Play size={14} aria-hidden="true" />
+                            <span>{viz.historyReplay}</span>
+                          </Link>
+                        </div>
                       </Card>
                     </li>
                   );

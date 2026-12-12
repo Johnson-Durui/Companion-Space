@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.analysis.course_data import CourseData
 from app.analysis.models import CourseInput
+from app.api.routes.history import _first_line
 from app.learning.planner import compute_plan_diff
 from app.learning.practice import get_run, save_answer, start_run, submit_run
 from app.services.repository import SQLiteRepository
@@ -155,6 +156,20 @@ def test_b5_progress_weekly_minutes_timeline_and_week_summary(
     assert w_body["total_minutes"] >= 25
     assert w_body["lessons_completed"] == 1
     assert w_body["streak_days"] >= 1
+
+
+def test_history_preview_keeps_sentences_and_marks_an_unfinished_line():
+    def preview(text: str) -> str | None:
+        return _first_line(json.dumps({"summary": text}))
+
+    sentence = "横坐标加三，顶点向右移动三个单位。"
+    assert preview("\n## " + sentence + "接下来比较两根的间距" * 20) == sentence
+    assert preview("甲" * 140) == "甲" * 140
+    assert preview("甲" * 141) == "甲" * 139 + "…"
+    decimal = "顶点高为 0.25" + "且不随平移改变" * 24
+    assert preview(decimal) == decimal[:139] + "…"
+    assert preview("First. Second! " + "x" * 140) == "First. Second!"
+    assert preview("  \n-  \n") is None
 
 
 def test_b6_history_includes_duration_summary_and_keypoints(client: TestClient, owner_token: str, isolated_settings):

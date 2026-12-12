@@ -48,8 +48,13 @@ def _first_line(recap_json: str | None) -> str | None:
         return None
     for raw in summary.splitlines():
         line = raw.strip().lstrip("#*-• ").strip()
-        if line:
-            return line[:140]
+        if not line:
+            continue
+        if len(line) <= 140:
+            return line
+        preview = line[:140]
+        end = max(preview.rfind(mark) for mark in ("。", "！", "？", "!", "?", ". "))
+        return preview[:end + 1] if end >= 0 else preview[:-1].rstrip() + "…"
     return None
 
 
