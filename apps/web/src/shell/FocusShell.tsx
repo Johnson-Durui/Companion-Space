@@ -10,6 +10,7 @@ export interface FocusShellProps {
   exitLabel?: string;
   onExit?: () => void;
   progress?: ReactNode;
+  className?: string;
   maxWidth?: "md" | "lg";
   children: ReactNode;
 }
@@ -20,6 +21,7 @@ export function FocusShell({
   exitLabel = t.app.exit,
   onExit,
   progress,
+  className,
   maxWidth = "md",
   children,
 }: FocusShellProps) {
@@ -30,7 +32,7 @@ export function FocusShell({
     <TooltipProvider>
       <div
         data-surface="desk"
-        className="cs-desk-canvas min-h-dvh flex flex-col overflow-x-clip bg-surface-page text-fg-primary"
+        className={clsx("cs-desk-canvas min-h-dvh flex flex-col overflow-x-clip bg-surface-page text-fg-primary", className)}
       >
         <div aria-hidden="true" className="cs-desk-grid" />
         <a

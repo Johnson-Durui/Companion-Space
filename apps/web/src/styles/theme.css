@@ -387,51 +387,6 @@
   --on-accent: #FFFFFF;
 }
 
-/* Classroom stage surface (dark) — redefines all §2.1 & §2.4 tokens */
-[data-surface="stage"] {
-  color-scheme: dark;
-  --surface-page: #0E1116;
-  --surface-card: #171B22;
-  --surface-sunken: #0A0D11;
-  --surface-overlay: #1F242D;
-  --text-primary: #F3F5F7;
-  --text-secondary: #A7B0BA;
-  --text-tertiary: #8C96A1;
-  --text-disabled: #5F6873;
-  --border-subtle: rgb(255 255 255 / 0.12);
-  --border-default: #3A424D;
-  --border-control: #6B7480;
-  --scrim: rgb(11 14 18 / 0.72);
-
-  --ok: #5FCB93;
-  --ok-soft: color-mix(in srgb, #5FCB93 16%, #171B22);
-  --ok-text: #5FCB93;
-
-  --retry: #F0A06A;
-  --retry-soft: color-mix(in srgb, #F0A06A 16%, #171B22);
-  --retry-text: #F0A06A;
-
-  --warn: #E8B84A;
-  --warn-soft: color-mix(in srgb, #E8B84A 16%, #171B22);
-  --warn-text: #E8B84A;
-
-  --danger: #F28B82;
-  --danger-soft: color-mix(in srgb, #F28B82 16%, #171B22);
-  --danger-text: #F28B82;
-
-  --info: #7FB2F0;
-  --info-soft: color-mix(in srgb, #7FB2F0 16%, #171B22);
-  --info-text: #7FB2F0;
-
-  --board-focus: color-mix(in srgb, var(--accent-on-dark) 16%, #171B22);
-  --accent-strong: var(--accent-on-dark);
-  --accent-soft: color-mix(in srgb, var(--accent-on-dark) 16%, #171B22);
-
-  --elev-1: 0 1px 2px rgb(0 0 0 / 0.12), 0 1px 1px rgb(0 0 0 / 0.08);
-  --elev-2: 0 4px 12px rgb(0 0 0 / 0.16), 0 2px 4px rgb(0 0 0 / 0.10);
-  --elev-3: 0 16px 40px rgb(0 0 0 / 0.32), 0 4px 12px rgb(0 0 0 / 0.16);
-}
-
 /* Paper surface (desk light) — redefines all §2.1 & §2.4 tokens */
 [data-surface="paper"] {
   color-scheme: light;
@@ -477,15 +432,76 @@
   --elev-3: 0 16px 40px rgb(16 24 32 / 0.16), 0 4px 12px rgb(16 24 32 / 0.08);
 }
 
-/* Paper surface inside classroom stage — dimmed one step to prevent eye strain */
-[data-surface="stage"] [data-surface="paper"] {
-  --surface-page: #F6F2E6;
-  --surface-card: #F6F2E6;
-  --surface-sunken: #ECE6D6;
-  --surface-overlay: #FAF7EE;
-  --border-subtle: #DED7C4;
-  --border-default: #C4BBA6;
-  --board-focus: color-mix(in srgb, var(--accent) 12%, #F6F2E6);
+/* The local stage and its paper surfaces share the same reading palette. */
+:is(
+  [data-surface="stage"],
+  [data-surface="stage"] [data-surface="paper"],
+  .cs-atelier-recap,
+  body:has(.cs-atelier-stage) .cs-dialog-popup,
+  .cs-dialog-popup:has(.cs-deck-lightbox, .cs-classroom-activity)
+) {
+  color-scheme: light;
+  --stage-light: #ebf0e6;
+  --surface-page: #faf8f2;
+  --surface-card: #fffef9;
+  --surface-sunken: #eef1e9;
+  --surface-overlay: #fffef9;
+  --text-primary: #193b44;
+  --text-secondary: #43616a;
+  --text-tertiary: #576d72;
+  --text-disabled: #727f7c;
+  --border-subtle: #d8ded3;
+  --border-default: #bdc9bf;
+  --border-control: #758b86;
+  --accent: #176d70;
+  --accent-strong: #135c5f;
+  --accent-on-dark: #176d70;
+  --accent-soft: #e4efea;
+  --on-accent: #fffef9;
+  --board-focus: #e6f0eb;
+  --scrim: rgb(25 59 68 / 0.35);
+  --ok: #218064;
+  --ok-text: #155c48;
+  --ok-soft: #e5f2e9;
+  --retry: #b65726;
+  --retry-text: #883b1b;
+  --retry-soft: #faeee3;
+  --warn: #976220;
+  --warn-text: #77471b;
+  --warn-soft: #f8efd9;
+  --danger: #a94038;
+  --danger-text: #8e322c;
+  --danger-soft: #f8e9e5;
+  --info: #2b6d85;
+  --info-text: #22576d;
+  --info-soft: #e7f1f2;
+  --elev-1: 0 1px 2px rgb(25 59 68 / 0.08);
+  --elev-2: 0 7px 21px rgb(25 59 68 / 0.10);
+  --elev-3: 0 20px 50px rgb(25 59 68 / 0.18);
+}
+
+/* First visit. Keep the paper and ink palette local to the four setup screens. */
+.welcome-shell {
+  color-scheme: light;
+  --surface-page: #fbfaf6;
+  --surface-card: #fffefb;
+  --surface-sunken: #f3f2eb;
+  --surface-overlay: #fffdf7;
+  --text-primary: #193b44;
+  --text-secondary: #425c62;
+  --text-tertiary: #576b70;
+  --text-disabled: #737e7e;
+  --border-subtle: #24586224;
+  --border-default: #24586237;
+  --border-control: #779697;
+  --accent: #136765;
+  --accent-soft: #e3f2ef;
+  --accent-strong: #0b5656;
+  --on-accent: #ffffff;
+  --welcome-light: #fff2df;
+  --welcome-stock: #fffdf8;
+  --welcome-image-shadow: 0 24px 50px -22px #785c3733;
+  --welcome-image-border: #603d1629;
 }
 
 /* Tailwind v4 scale, fonts, easing & breakpoint theme */

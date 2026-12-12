@@ -679,7 +679,7 @@ function TutorTileCard({
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
-      className="group grid min-w-0 content-start gap-2 text-left"
+      className="group grid min-w-0 grid-cols-1 content-start gap-2 text-left"
     >
       <div
         className={clsx(
@@ -710,7 +710,7 @@ function TutorTileCard({
         ) : null}
       </div>
       <div className="grid min-w-0 gap-0.5 px-0.5">
-        <div className="flex items-baseline justify-between gap-1.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5">
           <strong className="flex min-w-0 items-center gap-1.5 truncate text-body font-semibold text-fg-primary">
             <span className="truncate">{entry.name}</span>
             {isCurrent ? (

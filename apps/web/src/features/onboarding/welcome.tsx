@@ -15,6 +15,8 @@ import { Loading, Problem } from "../../app/ui";
 import { FocusShell } from "../../shell/FocusShell";
 import {
   ArrowLeft,
+  ArrowRight,
+  Check,
   Badge,
   Button,
   Calendar,
@@ -48,6 +50,8 @@ import { tutorGreeting } from "../tutors/use-active-tutor";
 import { useTutorSpeech } from "../voice/use-tutor-speech";
 import t from "../../locales/zh-CN.json";
 import { newDraftId, persistFirstCourseDraft, readFirstCourseDraft, type FirstCourseDraft } from "./first-course-draft";
+
+import "./welcome.css";
 
 const copy = t.onboarding;
 const trackCopy = t.tracks;
@@ -97,6 +101,11 @@ export default function Welcome() {
     () => tracks.find((entry) => entry.id === activeTrackId) ?? null,
     [tracks, activeTrackId],
   );
+
+  useEffect(() => {
+    // The next step can be much shorter than the tutor list on phones.
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step, tutorConfirmed]);
 
   useEffect(() => {
     if (selectedTrack) {
@@ -330,6 +339,7 @@ export default function Welcome() {
 
   return (
     <FocusShell
+      className="welcome-shell"
       flowName={copy.flowName}
       onExit={() => void handleExit()}
       exitLabel={t.app.exit}
@@ -352,78 +362,89 @@ export default function Welcome() {
       {tracksQuery.isError ? <Problem error={tracksQuery.error} onRetry={() => void tracksQuery.refetch()} /> : null}
 
       {!isLoading && !roster.isError && !settings.isError && !tracksQuery.isError ? (
-        <div className="grid gap-6" data-testid="onboarding-flow" data-step={step}>
-          {/* Step 1: Pick Track ("你在准备什么？") */}
-          {step === 1 ? (
-            <div className="grid gap-5" data-testid="welcome-step-track">
-              <div className="cs-bento-card flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-5 sm:px-6">
-                <div className="grid gap-1">
-                  <h1 className="text-headline font-semibold tracking-tight text-fg-primary">{trackCopy.title}</h1>
-                  <p className="text-body text-fg-secondary">{trackCopy.subtitle}</p>
-                </div>
-                {sample.data ? (
-                  <div className="grid w-full justify-items-stretch gap-1 sm:w-auto sm:justify-items-end">
-                    <Link
-                      className="button primary w-full sm:w-auto min-h-11 shadow-1"
-                      to="/sample-lesson"
-                      data-testid="welcome-flagship-sample-link"
-                    >
-                      <Play size={15} aria-hidden="true" />
-                      <span>{copy.trySampleNoConfig}</span>
-                    </Link>
-                    <span className="text-caption text-fg-tertiary">{copy.trySampleHint}</span>
-                  </div>
-                ) : null}
-              </div>
+        <div className="welcome-flow" data-testid="onboarding-flow" data-step={step}>
+          {step !== 3 ? (
+            <aside className="welcome-art" aria-hidden={step !== 1 || !sample.data}>
+              <img
+                className="welcome-plate"
+                src={step === 1 ? "/atelier/lecture.webp" : step === 2 ? "/atelier/hourglass.webp" : "/atelier/notebook.webp"}
+                alt=""
+                fetchPriority="high"
+              />
+              {step === 1 && sample.data ? (
+                <Link
+                  className="welcome-lesson"
+                  to="/sample-lesson"
+                  data-testid="welcome-flagship-sample-link"
+                >
+                  <span className="welcome-lesson-title">{copy.sampleTitle}</span>
+                  <span className="welcome-lesson-action">
+                    <span className="welcome-play">
+                      <Play size={16} aria-hidden="true" />
+                    </span>
+                    <span>{copy.trySampleNoConfig}</span>
+                    <span>{copy.trySampleHint}</span>
+                  </span>
+                </Link>
+              ) : null}
+            </aside>
+          ) : null}
 
-              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label={trackCopy.title}>
-                {tracks.map((track) => {
+          {step === 1 ? (
+            <section className="welcome-setup" data-testid="welcome-step-track">
+              <div className="welcome-question">
+                <h1>{trackCopy.title}</h1>
+                <p>{trackCopy.subtitle}</p>
+              </div>
+              <div className="welcome-tracks" role="radiogroup" aria-label={trackCopy.title}>
+                {tracks.map((track, index) => {
                   const isSelected = selectedTrack?.id === track.id;
                   const bandLabel =
                     trackCopy.themeBandLabels[track.theme_band as keyof typeof trackCopy.themeBandLabels] ??
                     track.theme_band;
+                  const duration = trackCopy.sessionDefaultHint.replace("{min}", String(track.session_minutes_default));
                   return (
                     <button
                       key={track.id}
                       type="button"
                       role="radio"
+                      className="welcome-track"
                       aria-checked={isSelected}
+                      tabIndex={isSelected || (!selectedTrack && index === 0) ? 0 : -1}
                       data-testid={`track-card-${track.id}`}
                       data-theme-band={track.theme_band}
                       onClick={() => selectTrack(track)}
-                      className={clsx(
-                        "grid content-between gap-3 rounded-lg border p-4 text-left transition-[border-color,background-color,box-shadow] duration-fast ease-out",
-                        isSelected
-                          ? "border-accent bg-accent-soft/45 shadow-2"
-                          : "border-line-subtle bg-surface-card hover:border-line-default hover:bg-surface-sunken/35",
-                      )}
+                      onKeyDown={(event) => {
+                        if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+                        event.preventDefault();
+                        const offset = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1;
+                        const next = (index + offset + tracks.length) % tracks.length;
+                        selectTrack(tracks[next]);
+                        const peers = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+                        peers?.[next]?.focus();
+                      }}
                     >
-                      <div className="grid gap-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <strong className="text-title font-semibold text-fg-primary">{track.name}</strong>
-                          <span className={clsx("shrink-0 text-caption font-medium", isSelected ? "text-accent-strong" : "text-fg-tertiary")}>
-                            {bandLabel}
-                          </span>
-                        </div>
-                        {track.subtitle || track.description ? (
-                          <p className="text-ui text-fg-secondary">{track.subtitle ?? track.description}</p>
-                        ) : null}
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle/70 pt-2.5 text-caption text-fg-tertiary">
-                        <span className="tabular-nums">
-                          {trackCopy.sessionDefaultHint.replace("{min}", String(track.session_minutes_default))}
-                        </span>
+                      <span className="track-no" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                      <span className="track-name">
+                        <strong>{track.name}</strong>
                         <span>{track.subjects.slice(0, 3).map((s) => s.name).join(" · ")}</span>
-                      </div>
+                      </span>
+                      <span className="track-time">{duration}</span>
+                      <span className="track-mark" aria-hidden="true">{isSelected && <Check size={14} />}</span>
+                      {isSelected ? (
+                        <span className="track-description">
+                          {track.subtitle ?? track.description}<span>{bandLabel}</span>
+                        </span>
+                      ) : null}
                     </button>
                   );
                 })}
               </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-3">
+              <div className="welcome-next">
                 <Button
                   variant="primary"
                   size="lg"
+                  rightIcon={<ArrowRight size={17} aria-hidden="true" />}
                   disabled={!selectedTrack}
                   onClick={handleStep1Continue}
                   data-testid="welcome-track-continue"
@@ -431,12 +452,12 @@ export default function Welcome() {
                   {copy.continue}
                 </Button>
               </div>
-            </div>
+            </section>
           ) : null}
 
           {/* Step 2: Grade / Region / Variant / Exam Date + Nickname */}
           {step === 2 && selectedTrack ? (
-            <Card padding="lg" className="cs-featured-card grid gap-5" data-testid="welcome-step-details">
+            <Card padding="lg" className="welcome-form grid gap-5" data-testid="welcome-step-details">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Button
                   variant="ghost"
@@ -580,10 +601,10 @@ export default function Welcome() {
             </Card>
           ) : null}
 
-          {/* Step 3: Suggested Tutors first, ALL 16 tutors freely selectable */}
+          {/* The complete roster remains available below the recommendations. */}
           {step === 3 && candidate ? (
             tutorConfirmed ? (
-              <Card padding="lg" className="grid gap-6 text-center sm:text-left" data-testid="welcome-tutor-confirmed">
+              <Card padding="lg" className="welcome-confirm grid gap-6 text-center sm:text-left" data-testid="welcome-tutor-confirmed">
                 <div className="grid items-center gap-6 sm:grid-cols-[200px_1fr]">
                   <div className="mx-auto w-44 sm:w-full" data-testid="teacher-stage">
                     <TeacherPreview key={candidate.id} character={candidate} />
@@ -607,8 +628,8 @@ export default function Welcome() {
                 </div>
               </Card>
             ) : (
-              <div className="grid gap-4" data-testid="welcome-step-tutor">
-                <div className="cs-bento-card flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 sm:px-5">
+              <div className="welcome-tutors grid gap-4" data-testid="welcome-step-tutor">
+                <div className="welcome-tutor-heading flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <Button
                       variant="ghost"
@@ -687,7 +708,7 @@ export default function Welcome() {
           {/* Step 4: Optional AI Connection + First Course */}
           {step === 4 ? (
             <div className="grid gap-5" data-testid="welcome-step-ready">
-              <Card padding="lg" className="cs-featured-card grid gap-5">
+              <Card padding="lg" className="welcome-form grid gap-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <Button
                     variant="ghost"
