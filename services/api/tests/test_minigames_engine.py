@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from uuid import uuid4
 
 import pytest
@@ -338,6 +341,79 @@ def test_instant_bank_assembly_and_blitz_grading_updates_bkt_fsrs_and_xp(
     assert clean_res.xp_awarded > 0
     assert clean_res.mastery_delta is not None
     assert clean_res.mastery_delta.p_after > clean_res.mastery_delta.p_before
+
+
+@pytest.mark.parametrize("correct", [True, False])
+def test_minigame_grade_rolls_back_if_session_update_fails(
+    isolated_settings: Settings,
+    correct: bool,
+) -> None:
+    container = get_container()
+    repository = container.repository
+    space_id, kp_id = _seed_course_with_kp(repository, with_bank_items=False)
+    engine = MinigameEngine(repository, container.gateway)
+    game_id = str(uuid4())
+    expected = {"l1": "r1", "l2": "r2"}
+    repository.create_minigame_session(
+        game_id=game_id,
+        space_id=space_id,
+        kp_id=kp_id,
+        mechanic="concept_match",
+        verify_status="verified",
+        public_spec={
+            "title": "Match each organelle with its role",
+            "left_items": [{"id": "l1", "text": "Ribosome"}, {"id": "l2", "text": "Lysosome"}],
+            "right_items": [{"id": "r1", "text": "Protein synthesis"}, {"id": "r2", "text": "Digestion"}],
+        },
+        private_ref={"pairs": expected},
+    )
+    submitted = expected if correct else {"l1": "r2", "l2": "r1"}
+    request = MinigameSubmitRequest(submission={"pairs": submitted})
+
+    with repository.connection() as conn:
+        conn.execute(
+            """CREATE TRIGGER reject_test_grade BEFORE UPDATE ON minigame_sessions
+               BEGIN SELECT RAISE(ABORT, 'test session update failed'); END""",
+        )
+
+    def stored_effects() -> tuple[int, int, int, int]:
+        with repository.connection() as conn:
+            return (
+                conn.execute("SELECT COUNT(*) FROM evidence WHERE space_id = ?", (space_id,)).fetchone()[0],
+                conn.execute("SELECT COUNT(*) FROM kp_mastery WHERE space_id = ?", (space_id,)).fetchone()[0],
+                conn.execute("SELECT COUNT(*) FROM review_cards WHERE space_id = ?", (space_id,)).fetchone()[0],
+                conn.execute("SELECT COALESCE(SUM(delta), 0) FROM xp_events WHERE space_id = ?", (space_id,)).fetchone()[0],
+            )
+
+    with pytest.raises(sqlite3.IntegrityError, match="test session update failed"):
+        engine.submit(game_id, request)
+    assert stored_effects() == (0, 0, 0, 0)
+    assert engine.get_view(game_id).status == "active"
+
+    with repository.connection() as conn:
+        conn.execute("DROP TRIGGER reject_test_grade")
+    start = Barrier(2, timeout=10)
+
+    def retry():
+        start.wait()
+        return engine.submit(game_id, request)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(retry)
+        second = executor.submit(retry)
+        results = [first.result(), second.result()]
+
+    assert sum(result.mastery_delta is not None for result in results) == 1
+    attempts = sorted(result.attempts for result in results)
+    awarded = sum(result.xp_awarded for result in results)
+    assert stored_effects() == (1, 1, int(not correct), awarded)
+    if correct:
+        assert attempts == [1, 1]
+        assert awarded > 0
+        assert all(result.status == "completed" for result in results)
+    else:
+        assert attempts == [1, 2]
+        assert all(result.status == "active" for result in results)
 
 
 def test_blind_verifier_accepts_consistent_game_and_rejects_unverified_game(

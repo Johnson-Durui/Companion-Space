@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import nullcontext
 from typing import Any
 
 from app.repositories.mixins.common import utcnow
@@ -119,8 +120,14 @@ def locate_minigame_space(repository: Any, game_id: str) -> str | None:
         return str(row["space_id"]) if row is not None else None
 
 
-def load_minigame_session(repository: Any, space_id: str, game_id: str) -> dict[str, Any] | None:
-    with repository.connection() as conn:
+def load_minigame_session(
+    repository: Any,
+    space_id: str,
+    game_id: str,
+    *,
+    transaction: sqlite3.Connection | None = None,
+) -> dict[str, Any] | None:
+    with (repository.connection() if transaction is None else nullcontext(transaction)) as conn:
         ensure_minigame_table(conn)
         row = conn.execute(
             "SELECT * FROM minigame_sessions WHERE space_id = ? AND id = ?",
@@ -153,8 +160,9 @@ def persist_minigame_update(
     combo_max: int,
     verdict: str | None,
     completed_at: str | None = None,
+    transaction: sqlite3.Connection | None = None,
 ) -> dict[str, Any] | None:
-    with repository.connection() as conn:
+    with (repository.connection() if transaction is None else nullcontext(transaction)) as conn:
         ensure_minigame_table(conn)
         conn.execute(
             """UPDATE minigame_sessions

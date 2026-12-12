@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import math
+import sqlite3
 from collections import defaultdict
+from contextlib import nullcontext
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from uuid import uuid4
@@ -134,8 +136,9 @@ def award_xp(
     beats_ratio: float | None = None,
     metadata: dict[str, Any] | None = None,
     now: datetime | None = None,
+    transaction: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
-    """Deterministically award XP according to Appendix D & levels.json rules."""
+    """Award deterministic XP, using the caller's write transaction when supplied."""
     catalog = get_rewards_catalog()
     xp_rules = catalog.levels.xp_rules
     zero_activities = set(xp_rules.get("zero_xp_activities") or [])
@@ -148,7 +151,7 @@ def award_xp(
     default_goal = int(exp["weekly_goal_days_default"])
 
     if canonical in zero_activities:
-        with repository.connection() as conn:
+        with (repository.connection() if transaction is None else nullcontext(transaction)) as conn:
             state = _ensure_rewards_row(conn, default_weekly_goal=default_goal, now_iso=now_iso)
         level_info = compute_level(state["total_xp"], catalog)
         return {
@@ -168,7 +171,7 @@ def award_xp(
     if canonical == "lesson_complete":
         min_ratio = float(rule.get("min_plan_beats_ratio", 0.6))
         if beats_ratio is not None and float(beats_ratio) < min_ratio:
-            with repository.connection() as conn:
+            with (repository.connection() if transaction is None else nullcontext(transaction)) as conn:
                 state = _ensure_rewards_row(conn, default_weekly_goal=default_goal, now_iso=now_iso)
             level_info = compute_level(state["total_xp"], catalog)
             return {
@@ -191,8 +194,9 @@ def award_xp(
     cap_reached = False
     event_id: str | None = None
 
-    with repository.connection() as conn:
-        conn.execute("BEGIN IMMEDIATE")
+    with (repository.connection() if transaction is None else nullcontext(transaction)) as conn:
+        if transaction is None:
+            conn.execute("BEGIN IMMEDIATE")
         state = _ensure_rewards_row(conn, default_weekly_goal=default_goal, now_iso=now_iso)
         delta = base_xp
 

@@ -527,6 +527,19 @@ def test_engine_anti_tamper_replay_grading_bkt_fsrs_xp_and_http_routes(
     assert win_body["xp_awarded"] > 0
     assert win_body["mastery_delta"]["p_after"] > win_body["mastery_delta"]["p_before"]
 
+    settled = container.repository.get_minigame_session(space_id, child_id)
+    assert settled is not None
+    assert settled["state"]["telemetry"]["status"] == "won"
+    late_tel = client.post(
+        f"/api/v2/minigames/{child_id}/telemetry",
+        json={"status": "playing", "action_tags": ["K1:violate"], "violated_rules": {"K1": 1}},
+        headers=headers,
+    )
+    assert late_tel.status_code == 200
+    assert late_tel.json()["ok"] is True
+    assert late_tel.json()["coaching_nudge"] is None
+    assert container.repository.get_minigame_session(space_id, child_id) == settled
+
 
 def test_classroom_director_runtime_and_ws_playable_world_telemetry_loop(
     isolated_settings: Settings,

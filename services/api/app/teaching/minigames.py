@@ -2013,11 +2013,27 @@ class MinigameEngine:
         space_id = expected_space_id or locate_minigame_space(self.repository, game_id)
         if space_id is None:
             raise ResourceNotFoundError("Mini-game session not found.", code="minigame_not_found")
-        session = load_minigame_session(self.repository, space_id, game_id)
+        with self.repository.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            return self._record_telemetry(conn, space_id, game_id, request, expected_lesson_id=expected_lesson_id)
+
+    def _record_telemetry(
+        self,
+        conn: sqlite3.Connection,
+        space_id: str,
+        game_id: str,
+        request: MinigameTelemetryRequest,
+        *,
+        expected_lesson_id: str | None,
+    ) -> MinigameTelemetryResponse:
+        session = load_minigame_session(self.repository, space_id, game_id, transaction=conn)
         if session is None:
             raise ResourceNotFoundError("Mini-game session not found.", code="minigame_not_found")
         if expected_lesson_id is not None and session.get("lesson_id") != expected_lesson_id:
             raise ResourceNotFoundError("Mini-game session not found.", code="minigame_not_found")
+
+        if session["status"] != "active":
+            return MinigameTelemetryResponse(ok=True)
 
         public_spec = session.get("public_spec") or {}
         state = dict(session.get("state") or {})
@@ -2074,6 +2090,7 @@ class MinigameEngine:
             max_score=int(session.get("max_score", 100) or 100),
             combo_max=int(session.get("combo_max", 0) or 0),
             verdict=session.get("verdict"),
+            transaction=conn,
         )
         return MinigameTelemetryResponse(ok=True, coaching_nudge=nudge)
 
@@ -2164,7 +2181,21 @@ class MinigameEngine:
         space_id = expected_space_id or locate_minigame_space(self.repository, game_id)
         if space_id is None:
             raise ResourceNotFoundError("Mini-game session not found.", code="minigame_not_found")
-        session = load_minigame_session(self.repository, space_id, game_id)
+        # Read the session under the same write lock as its evidence, rewards, and final state.
+        with self.repository.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            return self._grade_session(conn, space_id, game_id, request, expected_lesson_id, now_dt)
+
+    def _grade_session(
+        self,
+        conn: sqlite3.Connection,
+        space_id: str,
+        game_id: str,
+        request: MinigameSubmitRequest,
+        expected_lesson_id: str | None,
+        now_dt: datetime,
+    ) -> MinigameGradeResult:
+        session = load_minigame_session(self.repository, space_id, game_id, transaction=conn)
         if session is None:
             raise ResourceNotFoundError("Mini-game session not found.", code="minigame_not_found")
         if expected_lesson_id is not None and session.get("lesson_id") != expected_lesson_id:
@@ -2231,6 +2262,7 @@ class MinigameEngine:
                 max_score=int(session.get("max_score", 100) or 100),
                 combo_max=int(session.get("combo_max", 0) or 0),
                 verdict=session.get("verdict"),
+                transaction=conn,
             )
             return MinigameGradeResult(
                 game_id=game_id,
@@ -2332,102 +2364,88 @@ class MinigameEngine:
         )
 
         if should_record_first or should_record_retry_clear:
-            with self.repository.connection() as conn:
-                conn.execute("BEGIN IMMEDIATE")
-                ensure_minigame_table(conn)
-                if mechanic == "speed_blitz":
-                    bank_ids = private_ref.get("bank_ids") or {}
-                    round_results = graded.get("round_results") or {}
-                    rounds_by_id = {r["id"]: r for r in public_spec.get("rounds") or []}
-                    solutions = private_ref.get("solutions") or {}
-                    answers = private_ref.get("answers") or {}
-                    for rid, r_info in round_results.items():
-                        r_spec = rounds_by_id.get(rid) or {}
-                        r_verdict: Literal["correct", "incorrect", "dont_know"] = (
-                            "correct" if r_info.get("correct")
-                            else ("dont_know" if r_info.get("choice") is None else "incorrect")
-                        )
-                        ref_id = str(bank_ids.get(rid) or f"{game_id}:{rid}")
-                        mastery_delta = _record_verified_mastery(
-                            conn,
-                            space_id=space_id,
-                            kp_id=session["kp_id"],
-                            lesson_id=session.get("lesson_id"),
-                            item_ref=ref_id,
-                            verdict=r_verdict,
-                            hint_level=hint_level,
-                            n_options=max(2, len(r_spec.get("options") or [])),
-                            retry=False,
-                            detail={"game_id": game_id, "mechanic": mechanic, "round_id": rid, "choice": r_info.get("choice")},
-                            now=now_dt,
-                        )
-                        if r_verdict != "correct":
-                            _schedule_fsrs_card(
-                                conn,
-                                space_id=space_id,
-                                kp_id=session["kp_id"],
-                                lesson_id=session.get("lesson_id"),
-                                item_ref=bank_ids.get(rid),
-                                front=str(r_spec.get("stem") or public_spec.get("prompt") or ""),
-                                back=str(solutions.get(rid) or answers.get(rid) or ""),
-                                now=now_dt,
-                            )
-                else:
-                    is_retry = should_record_retry_clear
+            if mechanic == "speed_blitz":
+                bank_ids = private_ref.get("bank_ids") or {}
+                round_results = graded.get("round_results") or {}
+                rounds_by_id = {r["id"]: r for r in public_spec.get("rounds") or []}
+                solutions = private_ref.get("solutions") or {}
+                answers = private_ref.get("answers") or {}
+                for rid, r_info in round_results.items():
+                    r_spec = rounds_by_id.get(rid) or {}
+                    r_verdict: Literal["correct", "incorrect", "dont_know"] = (
+                        "correct" if r_info.get("correct")
+                        else ("dont_know" if r_info.get("choice") is None else "incorrect")
+                    )
+                    ref_id = str(bank_ids.get(rid) or f"{game_id}:{rid}")
                     mastery_delta = _record_verified_mastery(
                         conn,
                         space_id=space_id,
                         kp_id=session["kp_id"],
                         lesson_id=session.get("lesson_id"),
-                        item_ref=game_id,
-                        verdict=verdict,
+                        item_ref=ref_id,
+                        verdict=r_verdict,
                         hint_level=hint_level,
-                        n_options=_combinatorial_option_count(mechanic, public_spec),
-                        retry=is_retry,
-                        detail={
-                            "game_id": game_id,
-                            "mechanic": mechanic,
-                            "hits": graded["hits"],
-                            "total": graded["total"],
-                        },
+                        n_options=max(2, len(r_spec.get("options") or [])),
+                        retry=False,
+                        detail={"game_id": game_id, "mechanic": mechanic, "round_id": rid, "choice": r_info.get("choice")},
                         now=now_dt,
                     )
-                    if not is_retry and mechanic == "playable_world":
-                        violated_map = graded.get("violated_rules") if isinstance(graded.get("violated_rules"), dict) else {}
-                        rules_by_id = {
-                            str(r["id"]): r
-                            for r in (public_spec.get("knowledge_rules") or [])
-                            if isinstance(r, dict) and r.get("id")
-                        }
-                        scheduled_any = False
-                        for rid, count in violated_map.items():
-                            if int(count) <= 0:
-                                continue
-                            rule_obj = rules_by_id.get(str(rid))
-                            if rule_obj is not None:
-                                _schedule_fsrs_card(
-                                    conn,
-                                    space_id=space_id,
-                                    kp_id=session["kp_id"],
-                                    lesson_id=session.get("lesson_id"),
-                                    item_ref=None,
-                                    front=f"{public_spec.get('title', '')} ({rid}): Avoid {rule_obj.get('misconception', '')}",
-                                    back=f"{rule_obj.get('statement', '')} — {rule_obj.get('visible_consequence', '')}",
-                                    now=now_dt,
-                                )
-                                scheduled_any = True
-                        if not scheduled_any and verdict != "correct":
+                    if r_verdict != "correct":
+                        _schedule_fsrs_card(
+                            conn,
+                            space_id=space_id,
+                            kp_id=session["kp_id"],
+                            lesson_id=session.get("lesson_id"),
+                            item_ref=bank_ids.get(rid),
+                            front=str(r_spec.get("stem") or public_spec.get("prompt") or ""),
+                            back=str(solutions.get(rid) or answers.get(rid) or ""),
+                            now=now_dt,
+                        )
+            else:
+                is_retry = should_record_retry_clear
+                mastery_delta = _record_verified_mastery(
+                    conn,
+                    space_id=space_id,
+                    kp_id=session["kp_id"],
+                    lesson_id=session.get("lesson_id"),
+                    item_ref=game_id,
+                    verdict=verdict,
+                    hint_level=hint_level,
+                    n_options=_combinatorial_option_count(mechanic, public_spec),
+                    retry=is_retry,
+                    detail={
+                        "game_id": game_id,
+                        "mechanic": mechanic,
+                        "hits": graded["hits"],
+                        "total": graded["total"],
+                    },
+                    now=now_dt,
+                )
+                if not is_retry and mechanic == "playable_world":
+                    violated_map = graded.get("violated_rules") if isinstance(graded.get("violated_rules"), dict) else {}
+                    rules_by_id = {
+                        str(r["id"]): r
+                        for r in (public_spec.get("knowledge_rules") or [])
+                        if isinstance(r, dict) and r.get("id")
+                    }
+                    scheduled_any = False
+                    for rid, count in violated_map.items():
+                        if int(count) <= 0:
+                            continue
+                        rule_obj = rules_by_id.get(str(rid))
+                        if rule_obj is not None:
                             _schedule_fsrs_card(
                                 conn,
                                 space_id=space_id,
                                 kp_id=session["kp_id"],
                                 lesson_id=session.get("lesson_id"),
                                 item_ref=None,
-                                front=f"{public_spec.get('title', '')}: {public_spec.get('prompt', '')}",
-                                back=_format_solution_summary(mechanic, public_spec, private_ref),
+                                front=f"{public_spec.get('title', '')} ({rid}): Avoid {rule_obj.get('misconception', '')}",
+                                back=f"{rule_obj.get('statement', '')} — {rule_obj.get('visible_consequence', '')}",
                                 now=now_dt,
                             )
-                    elif not is_retry and verdict != "correct":
+                            scheduled_any = True
+                    if not scheduled_any and verdict != "correct":
                         _schedule_fsrs_card(
                             conn,
                             space_id=space_id,
@@ -2438,6 +2456,17 @@ class MinigameEngine:
                             back=_format_solution_summary(mechanic, public_spec, private_ref),
                             now=now_dt,
                         )
+                elif not is_retry and verdict != "correct":
+                    _schedule_fsrs_card(
+                        conn,
+                        space_id=space_id,
+                        kp_id=session["kp_id"],
+                        lesson_id=session.get("lesson_id"),
+                        item_ref=None,
+                        front=f"{public_spec.get('title', '')}: {public_spec.get('prompt', '')}",
+                        back=_format_solution_summary(mechanic, public_spec, private_ref),
+                        now=now_dt,
+                    )
 
             if should_record_first:
                 state["evidence_recorded"] = True
@@ -2453,6 +2482,7 @@ class MinigameEngine:
                     kp_id=session["kp_id"],
                     metadata={"game_id": game_id, "mechanic": mechanic},
                     now=now_dt,
+                    transaction=conn,
                 )
                 xp_awarded = int(xp_res.get("awarded_xp", 0) or 0)
                 state["xp_granted"] = True
@@ -2468,6 +2498,7 @@ class MinigameEngine:
             combo_max=int(graded["combo_max"]),
             verdict=verdict if completed else session.get("verdict"),
             completed_at=now_dt.isoformat() if completed else None,
+            transaction=conn,
         )
 
         ack_key = (
