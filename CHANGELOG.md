@@ -4,6 +4,15 @@ All notable changes to Companion Space are documented here.
 
 ## [Unreleased]
 
+### Classroom and sample lesson updates
+
+- The built-in sample lessons now pause for practice. The session recap shows your own results and lets you reopen a skipped or missed exercise. Switching tracks, restarting or refreshing clears those results.
+- Sample worlds replay your actions locally to calculate the result. The probability lesson keeps its own recorded narration, and phone users can switch between the tutor and the board.
+- The tutor varies explanations across topics and asks learners to summarize every second segment that meets the progress criteria. Summaries receive feedback without changing mastery. Explanations use linked source excerpts and exclude passages matching pending questions.
+- Exercises launched from a slide use that slide's topic. Concurrent board updates preserve the tutor's notes and student activities. Retried submissions no longer duplicate grading evidence, review cards or rewards.
+- Ending a class immediately after seeing a verdict now waits for the current answer to be saved. Tutor previews keep the selected clip while its video loads.
+- Codex app-server clients now use separate processes for different working directories so independent evaluation can run alongside lesson preparation.
+
 ### Added
 
 - **Flagship 19-Tutor Roster Consolidation & 11×720p Flow HD + 4×2.5D Rig Upgrade**:
