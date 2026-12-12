@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#faf9f4">
+  <meta name="theme-color" content="#e6e7d9">
   <title>一杯水里的物理课 · 伴学空间</title>
   <meta name="description" content="水温没变，热量还在流动吗？跟着伴学空间的 38 秒短片，从一张课件走进一场控温实验。">
-  <meta property="og:image" content="https://johnson-durui.github.io/Companion-Space/images/hero-demo.webp">
+  <meta property="og:image" content="https://johnson-durui.github.io/Companion-Space/images/hero-demo.webp?v=refraction">
   <link rel="icon" href="../demo/assets/star.svg" type="image/svg+xml">
   <script>
     const url = new URL(location.href);
     if (url.searchParams.get('lang') === 'en') document.documentElement.lang = 'en';
   </script>
   <style>
-    :root{color-scheme:light;--ink:#183b44;--muted:#4e6469;--accent:#94591b;--rule:#d6ded8}
+    :root{color-scheme:light;--ink:#153534;--muted:#405958;--accent:#7a4119;--rule:#b7c4b9}
     html[lang=en] [lang=zh-CN],html[lang=zh-CN] [lang=en],[hidden]{display:none!important}
     *{box-sizing:border-box}
-    body{margin:0;background:radial-gradient(ellipse at 5% 15%,#fff0d67a,transparent 45%),linear-gradient(126deg,#fdfbf5 10%,#f5f9f8);min-height:100svh;color:var(--ink);font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+    body{margin:0;background:radial-gradient(ellipse at 4% 0%,#ebd5a887,transparent 49%),linear-gradient(135deg,#eceadf 22%,#dce7dd 80%,#d0dfd5);min-height:100svh;color:var(--ink);font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
     main{width:min(94%,1160px);width:min(94%,1160px,max(780px,calc((100svh - 216px)*16/9)));margin:auto;padding-bottom:48px}
     header,.intro,nav,.brand,.links{display:flex;align-items:center}
     header,.intro{justify-content:space-between;gap:16px}
@@ -28,15 +28,15 @@
     header a,.cta,.links a{text-decoration:none}
     a:hover,summary:hover{color:var(--accent);text-decoration:underline}
     a:focus-visible,summary:focus-visible,button:focus-visible,video:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-    .screen{position:relative;aspect-ratio:16/9;background:#fffbf4;box-shadow:0 19px 45px -24px #65503159;border-radius:15px}
+    .screen{position:relative;aspect-ratio:16/9;background:#bac9b3;box-shadow:0 20px 55px -28px #13372cc2;border-radius:12px}
     video,#poster{border-radius:inherit}
     .screen:has(:focus-visible){outline:2px solid #146b6a;outline-offset:4px}
     video,#poster{display:block;width:100%;height:100%;border:0;padding:0}
     video::cue{color:#183b44;background-color:rgba(255,253,245,.94);font-family:system-ui,sans-serif}
     button,summary{cursor:pointer}
-    .captions{padding:10px 14px;text-align:center;min-height:3.9em;font:500 16px/1.35 system-ui,sans-serif;color:var(--ink);background:#fffdf6;border-bottom:1px solid var(--rule);text-wrap:balance}
-    #poster{position:absolute;inset:0;background:#fcfaf3 url(../images/hero-demo.webp) center/cover}
-    html[lang=en] #poster{background-image:url(cover-en.webp)}
+    .captions{padding:10px 14px;text-align:center;min-height:3.9em;font:500 16px/1.35 system-ui,sans-serif;color:var(--ink);background:#f1eddf;border-bottom:1px solid var(--rule);text-wrap:balance}
+    #poster{position:absolute;inset:0;background:#bfceb6 url(../images/hero-demo.webp?v=refraction) center/cover}
+    html[lang=en] #poster{background-image:url(cover-en.webp?v=refraction)}
     #poster[aria-busy=true]::after{content:"正在加载短片…";position:absolute;top:14px;right:14px;background:#fffdf6f7;padding:6px 13px;border-radius:22px;color:var(--ink);font-size:14px}
     html[lang=en] #poster[aria-busy=true]::after{content:"Loading film…"}
     #sound{position:absolute;right:14px;top:14px;padding:8px 15px;border-radius:24px;background:#fffef7f5;color:var(--ink);border:1px solid #8a70455e;font:600 14px system-ui,sans-serif}
@@ -80,9 +80,9 @@
     </header>
     <div class="screen">
       <video id="film" controls playsinline preload="none" aria-labelledby="title">
-        <source src="one-cup-720p.mp4" type="video/mp4" media="(max-width: 760px)">
-        <source src="one-cup-1080p.mp4" type="video/mp4">
-        <track kind="captions" src="en.vtt" srclang="en" label="English">
+        <source src="one-cup-720p.mp4?v=refraction" type="video/mp4" media="(max-width: 760px)">
+        <source src="one-cup-1080p.mp4?v=refraction" type="video/mp4">
+        <track kind="captions" src="en.vtt?v=refraction" srclang="en" label="English">
       </video>
       <button type="button" id="poster" aria-label="播放宣传片 · 38 秒" hidden></button>
       <button type="button" id="sound" hidden><span lang="zh-CN">开启声音</span><span lang="en">Sound on</span></button>
@@ -97,10 +97,10 @@
         <h1 id="title"><span lang="zh-CN">一杯水里的物理课</span><span lang="en">A Physics Lesson in a Cup of Tea</span></h1>
         <div class="links">
           <span>00:38</span>
-          <a href="one-cup-1080p.mp4">1080p MP4</a>
-          <a href="one-cup-720p.mp4">720p MP4</a>
+          <a href="one-cup-1080p.mp4?v=refraction">1080p MP4</a>
+          <a href="one-cup-720p.mp4?v=refraction">720p MP4</a>
           <a href="../demo/assets/lesson.pptx" download="一杯水里的物理课.pptx"><span lang="zh-CN">配套课件</span><span lang="en">Lesson slides (Chinese)</span> ↓</a>
-          <a href="en.vtt" download="companion-space.en.vtt"><span lang="zh-CN">英文字幕</span><span lang="en">English CC</span> ↓</a>
+          <a href="en.vtt?v=refraction" download="companion-space.en.vtt"><span lang="zh-CN">英文字幕</span><span lang="en">English CC</span> ↓</a>
         </div>
       </div>
       <a class="cta" href="../demo/"><span lang="zh-CN">进入这节课</span><span lang="en">Try the lesson in Chinese</span> &nbsp;→</a>
@@ -122,8 +122,8 @@
     </details>
     <details id="credits">
       <summary><span lang="zh-CN">制作与素材来源</span><span lang="en">Credits and sources</span></summary>
-      <p lang="zh-CN">课堂画面剪自<a href="../demo/">预制互动示范课</a>，部分镜头经裁切和加注。片中的导师形象和课件插画由 AI 生成。短片使用原创配乐和音效，素材各自适用原许可。</p>
-      <p lang="en">The classroom scenes use cropped, annotated recordings of the <a href="../demo/">prebuilt interactive lesson</a>. Tutor portraits and lesson illustrations are AI-generated. The film features an original score and sound design. Source materials retain their respective licenses.</p>
+      <p lang="zh-CN">课堂画面剪自<a href="../demo/">预制互动示范课</a>，部分镜头经裁切和加注。片中的导师形象和课件插画由 AI 生成。原创配乐《折光》使用钢琴和弦乐采样编写。水滴、笔尖和按键的声音逐段合成。素材各自适用原许可。</p>
+      <p lang="en">The classroom scenes use cropped, annotated recordings of the <a href="../demo/">prebuilt interactive lesson</a>. Tutor portraits and lesson illustrations are AI-generated. The original score, <i>Refraction</i>, pairs sampled piano and strings with synthesized sounds of water, pencil strokes and clicks. Source materials retain their respective licenses.</p>
       <ul>
         <li><a href="https://svs.gsfc.nasa.gov/3980/">The Active Sun from SDO</a> — NASA/Goddard Space Flight Center Scientific Visualization Studio, the SDO Science Team, and the Virtual Solar Observatory.</li>
         <li><a href="https://www.pexels.com/license/">Pexels</a> · Film Composite (<a href="https://www.pexels.com/video/a-close-up-of-a-water-drop-with-a-circular-shape-16478160/">ripple</a>, <a href="https://www.pexels.com/video/a-water-drop-is-shown-in-the-water-16478020/">splash</a>),
@@ -131,6 +131,7 @@
           <a href="https://www.pexels.com/video/water-boiling-in-a-glass-electric-kettle-10974794/">Engin Akyurt</a>,
           MART PRODUCTION (<a href="https://www.pexels.com/video/blue-ink-in-water-7565814/">ink</a>, <a href="https://www.pexels.com/video/droplets-falling-on-water-surface-7565821/">droplets</a>).</li>
         <li><a href="https://mixkit.co/license/#videoFree">Mixkit Free License</a> · <a href="https://mixkit.co/free-stock-video/close-up-a-hand-writing-notes-on-a-notebook-with-99890/">Notebook</a> · <a href="https://mixkit.co/free-stock-video/demonstration-video-of-a-steaming-cup-of-coffee-43935/">Steam</a>.</li>
+        <li><a href="https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404">Salamander Grand Piano v3</a> · Alexander Holm · SFZ/FLAC remap by kinwie · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. <span lang="zh-CN">选用部分单音，调整音高、时值和均衡，加入混响后混入配乐。</span><span lang="en">Selected notes were trimmed, retuned, equalized and mixed with reverb for the score.</span></li>
         <li><a href="https://github.com/sgossner/VSCO-2-CE">Versilian Studios Chamber Orchestra 2, Community Edition</a> · CC0.</li>
         <li><a href="https://github.com/Johnson-Durui/Companion-Space/blob/main/assets/avatars/LICENSES.md"><span lang="zh-CN">伴学空间导师素材许可</span><span lang="en">Companion Space tutor artwork licenses</span></a></li>
       </ul>

@@ -6,9 +6,10 @@ by their respective license terms. Keep this notice with redistributed copies.
 
 ## A Physics Lesson in a Cup of Tea (2026-12-12)
 
-- OpenAI image generation produced nine illustrations for Companion Space. The cover interprets the project’s existing artwork of tutor Ji Mingge. A sunlit classroom, a glass cup, a brass gauge, a pendulum, water, a satellite, an hourglass and a notebook appear across the set.
+- OpenAI image generation produced the lesson illustrations and three film images featuring Ji Mingge, amber tea and refracted light on a celadon surface. The portrait reinterprets the project’s existing artwork of Ji Mingge. A sunlit classroom, a glass cup, a brass gauge, a pendulum, water, a satellite, an hourglass and a notebook appear across the set.
 - The web illustrations are in `apps/web/public/atelier/` and `docs/demo/assets/slides/`. The sample course uses labeled versions in `content/sample-course/flagship-showcase/slides/`. The editable PowerPoint is `docs/demo/assets/lesson.pptx`. The two promotional covers are `docs/images/hero-demo.webp` and `docs/film/cover-en.webp`.
 - The film includes recordings of the interactive lesson, original music, existing tutor art, and footage credited in [the film player](../docs/film/index.html#credits). The player lists the source links and credits for NASA, Pexels, Mixkit and the VSCO 2 Community Edition samples. Keep those credits and the [character notices](avatars/LICENSES.md) with the media. The repository's code license does not replace the separate media terms.
+- The original score *Refraction* uses piano notes from [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404) by Alexander Holm, remapped by kinwie, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Companion Space trimmed, retuned, equalized and mixed selected samples with reverb in an original arrangement for the film. The piano samples retain their license. Bowed strings use Versilian Studios' VSCO 2 Community Edition samples (CC0).
 
 ## Original observatory room background
 
