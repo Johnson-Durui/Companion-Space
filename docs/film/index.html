@@ -8,6 +8,7 @@
   <meta name="description" content="水温没变，热量还在流动吗？跟着伴学空间的 38 秒短片，从一张课件走进一场控温实验。">
   <meta property="og:image" content="https://johnson-durui.github.io/Companion-Space/images/hero-demo.webp?v=refraction">
   <link rel="icon" href="../demo/assets/star.svg" type="image/svg+xml">
+  <script defer src="captions.js"></script>
   <script>
     const url = new URL(location.href);
     if (url.searchParams.get('lang') === 'en') document.documentElement.lang = 'en';
@@ -35,8 +36,20 @@
     video::cue{color:#183b44;background-color:rgba(255,253,245,.94);font-family:system-ui,sans-serif}
     button,summary{cursor:pointer}
     .captions{padding:10px 14px;text-align:center;min-height:3.9em;font:500 16px/1.35 system-ui,sans-serif;color:var(--ink);background:#f1eddf;border-bottom:1px solid var(--rule);text-wrap:balance}
-    #poster{position:absolute;inset:0;background:#bfceb6 url(../images/hero-demo.webp?v=refraction) center/cover}
-    html[lang=en] #poster{background-image:url(cover-en.webp?v=refraction)}
+    /* The illustrated cover already contains the title and play mark. Keep a usable
+       title card underneath while the artwork is in flight or unavailable. */
+    #poster{position:absolute;inset:0;color:var(--ink);text-align:left;container-type:inline-size;
+      background:
+        radial-gradient(circle at 79% 46%,#491308,#9b3106 12%,#fba542 15.7%,#672507 16%,#ffedbc 16.35%,#814c26 16.55%,transparent 16.8%),
+        radial-gradient(circle at 79% 46%,transparent 19%,#fff3ba99 19.2%,transparent 19.45% 23%,#fff5cb80 23.2%,transparent 23.4% 28%,#ffecb761 28.15%,transparent 28.3%),
+        radial-gradient(circle at 81% 52%,#052824af 9%,transparent 22%),radial-gradient(ellipse at 90% 95%,#276d64,transparent 54%),
+        linear-gradient(115deg,#ebc792,#e1e5cd 39%,#76a58e)}
+    #poster strong{display:block;width:54%;margin-left:7%;font:600 5.6cqw/1.22 Georgia,"Noto Serif SC","Songti SC",SimSun,serif;text-wrap:balance}
+    html[lang=en] #poster strong{font-size:5cqw}
+    #poster small{display:flex;align-items:center;gap:1.5cqw;margin:4cqw 0 0 7%;font:600 clamp(12px,2cqw,19px) system-ui,sans-serif}
+    #poster small::before{content:"";border-block:0.49em solid transparent;border-left:0.8em solid currentColor}
+    #poster::before{content:"";position:absolute;inset:0;border-radius:inherit;background:url(../images/hero-demo.webp?v=refraction) center/cover}
+    html[lang=en] #poster::before{background-image:url(cover-en.webp?v=refraction)}
     #poster[aria-busy=true]::after{content:"正在加载短片…";position:absolute;top:14px;right:14px;background:#fffdf6f7;padding:6px 13px;border-radius:22px;color:var(--ink);font-size:14px}
     html[lang=en] #poster[aria-busy=true]::after{content:"Loading film…"}
     #sound{position:absolute;right:14px;top:14px;padding:8px 15px;border-radius:24px;background:#fffef7f5;color:var(--ink);border:1px solid #8a70455e;font:600 14px system-ui,sans-serif}
@@ -84,7 +97,10 @@
         <source src="one-cup-1080p.mp4?v=refraction" type="video/mp4">
         <track kind="captions" src="en.vtt?v=refraction" srclang="en" label="English">
       </video>
-      <button type="button" id="poster" aria-label="播放宣传片 · 38 秒" hidden></button>
+      <button type="button" id="poster" aria-label="播放宣传片 · 38 秒" hidden>
+        <strong><span lang="zh-CN">一杯水里的物理课</span><span lang="en">A Physics Lesson in a Cup of Tea</span></strong>
+        <small><span lang="zh-CN">播放短片</span><span lang="en">Play film</span> 00:38</small>
+      </button>
       <button type="button" id="sound" hidden><span lang="zh-CN">开启声音</span><span lang="en">Sound on</span></button>
     </div>
     <div class="captions" lang="en" hidden></div>
@@ -137,7 +153,6 @@
       </ul>
     </details>
   </main>
-  <script src="captions.js"></script>
   <script>
     const film = document.getElementById('film');
     const poster = document.getElementById('poster');
@@ -147,7 +162,13 @@
     const credits = document.getElementById('credits');
     const error = document.getElementById('error');
 
-    const setCaptions = attachFilmCaptions(film, document.querySelector('.captions'));
+    // Keep playback available even if the mobile caption helper is delayed.
+    let setCaptions = english => { film.textTracks[0].mode = english ? 'showing' : 'disabled'; };
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof attachFilmCaptions !== 'function') return;
+      setCaptions = attachFilmCaptions(film, document.querySelector('.captions'));
+      setCaptions(document.documentElement.lang === 'en');
+    });
     const connection = navigator.connection;
     if (connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType)) {
       film.src = film.querySelector('source').src;

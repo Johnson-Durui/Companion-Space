@@ -122,8 +122,12 @@ try {
     await checkFit();
     assert.deepEqual(errors, []);
     if (width === 390 || width === 1366) {
+      // The title and play control must work without a successful image request.
+      if (width === 390) await page.route(/(?:hero-demo|cover-en)\.webp/, route => route.abort());
       await page.goto(origin + "/film/");
+      assert.match(await button("#poster").innerText(), /一杯水里的物理课/);
       await click("#language");
+      assert.match(await button("#poster").innerText(), /A Physics Lesson in a Cup of Tea/);
       await click("#poster");
       await page.waitForFunction(() => {
         const film = document.querySelector("video");
