@@ -297,11 +297,11 @@ describe("mobile-study ergonomics and core workflows", () => {
       "/courses/c1/materials/m1/read",
       "/courses/:courseId/materials/:materialId/read",
     );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40));
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(readerHost.querySelector('[data-testid="reader-mobile-tabs"]')).not.toBeNull();
+      expect(readerHost.querySelector('[data-testid="reader-sections-trigger"]')).not.toBeNull();
     });
-    expect(readerHost.querySelector('[data-testid="reader-mobile-tabs"]')).not.toBeNull();
-    expect(readerHost.querySelector('[data-testid="reader-sections-trigger"]')).not.toBeNull();
 
     act(() => root!.unmount());
     root = null;
@@ -309,8 +309,10 @@ describe("mobile-study ergonomics and core workflows", () => {
     container = null;
 
     const notesHost = mountRouted(<NotesPage />, "/courses/c1/notes", "/courses/:courseId/notes");
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40));
+    // The list can render before the selected note's detail and actions have loaded.
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(notesHost.querySelector('[data-testid="note-block-add-btn"]')).not.toBeNull();
     });
     expect(notesHost.querySelector('[data-testid="notes-mobile-switcher"]')?.textContent).toContain("矩阵笔记");
     expect(notesHost.querySelector('[data-testid="notes-drawer-trigger"]')).not.toBeNull();
