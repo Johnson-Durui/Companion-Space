@@ -15,12 +15,28 @@ const mime = {
 const server = createServer((req, res) => {
   const url = new URL(req.url, "http://localhost/");
   const filename = resolve(root, "." + decodeURIComponent(url.pathname), url.pathname.endsWith("/") ? "index.html" : "");
-  if (!filename.startsWith(resolve(root) + sep) || !statSync(filename, {throwIfNoEntry: false})?.isFile()) {
+  const stat = filename.startsWith(resolve(root) + sep) && statSync(filename, {throwIfNoEntry: false});
+  if (!stat?.isFile()) {
     res.writeHead(404).end();
     return;
   }
-  res.writeHead(200, {"Content-Type": mime[extname(filename)] ?? "application/octet-stream"});
-  createReadStream(filename).pipe(res);
+  const { size } = stat;
+  const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
+  const start = range ? Number(range[1]) : 0;
+  const end = range?.[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+  if (range && start > end) {
+    res.writeHead(416, {"Content-Range": `bytes */${size}`}).end();
+    return;
+  }
+  const headers = {
+    "Content-Type": mime[extname(filename)] ?? "application/octet-stream",
+    "Content-Length": end - start + 1, "Accept-Ranges": "bytes",
+  };
+  if (range) headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+  res.writeHead(range ? 206 : 200, headers);
+  const stream = createReadStream(filename, range ? {start, end} : {});
+  res.on("close", () => stream.destroy());
+  stream.pipe(res);
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let browser;
@@ -122,9 +138,42 @@ try {
     await checkFit();
     assert.deepEqual(errors, []);
     if (width === 390 || width === 1366) {
-      // The title and play control must work without a successful image request.
       if (width === 390) await page.route(/(?:hero-demo|cover-en)\.webp/, route => route.abort());
+      // A broken poster must leave a playable, localized title in its place.
+      if (width === 390) await page.route(/light-(?:zh|en)\.webp/, route => route.abort());
       await page.goto(origin + "/film/");
+      await page.waitForSelector(width === 390 ? "#fallback" : "#poster");
+      assert.equal(await button("#quality").inputValue(), width === 390 ? "720" : "1080");
+      await click("#lang");
+      assert.equal(await page.locator("html").getAttribute("lang"), "en");
+      if (width === 390) assert.match(await button("#fallback").innerText(), /The Other End of Light/);
+      await click("#play");
+      const feature = page.locator("#film");
+      await page.waitForFunction(() => document.querySelector("video").currentTime > 0);
+      const info = await feature.evaluate(v => ({width:v.videoWidth, duration:v.duration, source:v.currentSrc}));
+      assert.equal(info.width, width === 390 ? 1280 : 1920);
+      assert.equal(info.duration, 86);
+      assert.equal(info.source, await button("#download").evaluate(a => a.href));
+      await click(".chapters button:last-child");
+      await page.waitForFunction(() => {
+        const v = document.querySelector("video");
+        return !v.seeking && v.currentTime >= 79 && v.readyState >= 2;
+      });
+      const at = await feature.evaluate(v => { v.pause(); return v.currentTime; });
+      await click("#lang");
+      await page.waitForFunction(old => {
+        const v = document.querySelector("video");
+        return v.currentSrc !== old && v.readyState >= 2 && !v.seeking;
+      }, info.source);
+      assert.ok(await feature.evaluate((v, pos) => v.paused && Math.abs(v.currentTime - pos) < .1, at));
+      assert.equal(await button(".chapters button:last-child").getAttribute("aria-current"), "true");
+      const before = await button("#incidence").textContent();
+      await button("#angle").press("ArrowRight");
+      assert.notEqual(await button("#incidence").textContent(), before);
+      await click('[data-lab="stars"]');
+      await click('[data-gas="H"]');
+      assert.equal(await button('[data-gas="H"]').getAttribute("aria-pressed"), "true");
+      await click("#previous");
       assert.match(await button("#poster").innerText(), /一杯水里的物理课/);
       await click("#language");
       assert.match(await button("#poster").innerText(), /A Physics Lesson in a Cup of Tea/);

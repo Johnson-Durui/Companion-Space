@@ -4,17 +4,27 @@
 
 **把自己的教材和课件带进一对一 AI 课堂，从没看懂的那一页开始。**
 
-[**在线试课**](https://johnson-durui.github.io/Companion-Space/demo/)　·　[看 38 秒短片](https://johnson-durui.github.io/Companion-Space/film/?play=1)　·　[下载可编辑课件](docs/demo/assets/lesson.pptx)　·　[本地运行](#本地运行)　·　[English](README.en.md)
+[**在线试课**](https://johnson-durui.github.io/Companion-Space/demo/)　·　[看 86 秒双语短片](https://johnson-durui.github.io/Companion-Space/film/?play=1)　·　[下载可编辑课件](docs/demo/assets/lesson.pptx)　·　[本地运行](#本地运行)　·　[English](README.en.md)
 
-[![播放《一杯水里的物理课》短片。导师纪明歌坐在窗边，面前是一杯热茶和一本摊开的笔记。](docs/images/hero-demo.webp)](https://johnson-durui.github.io/Companion-Space/film/?play=1)
+[![播放《光的另一端》。两人站在云海之上的山脊，望向天文台和星空。](docs/film/light-zh.webp)](https://johnson-durui.github.io/Companion-Space/film/?play=1)
 
 </div>
+
+## 光的另一端
+
+水里的铅笔为什么看起来像折断了？跟着这个问题，从书桌走到显微镜、星空和海底光缆。86 秒短片提供中英文版本，片尾与 19 位导师见面。**不管你想学什么，我们都陪着你。**
+
+[动手试折射与光谱](https://johnson-durui.github.io/Companion-Space/film/#experiment) · [短片制作与素材署名](https://johnson-durui.github.io/Companion-Space/film/#credits)
+
+## 一杯水里的物理课
+
+[重看原版 38 秒热学短片《一杯水里的物理课》](https://johnson-durui.github.io/Companion-Space/film/one-cup.html)
 
 **水温没变，热量还在流动吗？** 加热板一直开着，杯口还在冒热气。假设水每秒吸收 60 焦耳的热量，又散出 60 焦耳，温度计的读数就能保持不变。把散热风阀再开大一点，曲线会怎么走？
 
 先听导师讲解，再接手控温实验。配套的六页 PowerPoint 可以直接修改问题、公式和讲者备注。
 
-## 试试片中的控温实验
+## 试试示范课里的控温实验
 
 [打开互动示范课](https://johnson-durui.github.io/Companion-Space/demo/)，无需安装或 API Key。课程内容已预先生成，白板、实验和答题都可以自己操作。
 
@@ -23,7 +33,7 @@
 3. **接手控温。** [控温实验](https://johnson-durui.github.io/Companion-Space/demo/#game-world)从 76°C 开始。试着让它连续三步保持在 42–62°C 之间。
 
 <details>
-<summary>看看短片里是怎么做到的</summary>
+<summary>看看怎样把水温从 76°C 降到 56°C</summary>
 
 在「热负荷动态平衡台」的导学关，点两次「微调散热风阀」，接着点两次「开启恒温补偿」。温度依次为 **76 → 68 → 60 → 58 → 56°C**，最后三步都在绿色区域内。
 

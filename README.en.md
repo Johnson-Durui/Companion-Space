@@ -4,17 +4,27 @@
 
 **Bring your own textbooks and slides to a one-on-one AI lesson. Start with the page that stumped you.**
 
-[**Try a lesson**](https://johnson-durui.github.io/Companion-Space/demo/) · [Watch the 38-second film with English captions](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1) · [Editable slides](docs/demo/assets/lesson.pptx) · [Run locally](#run-locally) · [简体中文](README.md)
+[**Try a lesson**](https://johnson-durui.github.io/Companion-Space/demo/) · [Watch the 86-second film in English](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1) · [Editable slides](docs/demo/assets/lesson.pptx) · [Run locally](#run-locally) · [简体中文](README.md)
 
-[![Play A Physics Lesson in a Cup of Tea. Tutor Ji Mingge sits by a window with a cup of tea and an open notebook.](docs/film/cover-en.webp)](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1)
+[![Play The Other End of Light. Two figures look toward a mountain observatory and a starry sky above the clouds.](docs/film/light-en.webp)](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1)
 
 </div>
+
+## The Other End of Light
+
+Why does a pencil look broken in water? Follow that question from a desk to a microscope, the stars, and fiber-optic cables beneath the ocean. The 86-second film is available in Chinese and English and ends with all 19 tutors together. **Whatever you want to learn, we’re all here with you.**
+
+[Try the refraction and spectrum activities](https://johnson-durui.github.io/Companion-Space/film/?lang=en#experiment) · [Film credits](https://johnson-durui.github.io/Companion-Space/film/?lang=en#credits)
+
+## A Physics Lesson in a Cup of Tea
+
+[Rewatch the original 38-second film with English captions](https://johnson-durui.github.io/Companion-Space/film/one-cup.html?lang=en)
 
 **If the temperature stays the same, is heat still flowing?** The heater is on and steam is rising from the cup. Suppose the water takes in 60 joules of heat every second and loses just as much. The thermometer holds steady. What would happen if you opened the cooling vent a little wider?
 
 Listen to the tutor, then take over the temperature controls. The six-slide PowerPoint includes editable questions, equations and speaker notes in Chinese.
 
-## Try the experiment from the film
+## Try the temperature experiment
 
 [Open the browser lesson](https://johnson-durui.github.io/Companion-Space/demo/). It runs in Chinese with prewritten explanations and interactive exercises. You don’t need an account, an API key, or a local installation.
 
@@ -23,7 +33,7 @@ Listen to the tutor, then take over the temperature controls. The six-slide Powe
 3. **Take control.** The [temperature experiment](https://johnson-durui.github.io/Companion-Space/demo/#game-world) starts at 76°C. Keep it between 42°C and 62°C for three consecutive turns.
 
 <details>
-<summary>How did the film get from 76°C to 56°C?</summary>
+<summary>How can you get from 76°C to 56°C?</summary>
 
 In the first round, press **微调散热风阀** (Adjust vent) twice, then **开启恒温补偿** (Enable compensation) twice. The readings are **76 → 68 → 60 → 58 → 56°C**. The last three are all in the green band.
 

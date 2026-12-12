@@ -1,257 +1,148 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#e6e7d9">
-  <title>一杯水里的物理课 · 伴学空间</title>
-  <meta name="description" content="水温没变，热量还在流动吗？跟着伴学空间的 38 秒短片，从一张课件走进一场控温实验。">
-  <meta property="og:image" content="https://johnson-durui.github.io/Companion-Space/images/hero-demo.webp?v=refraction">
-  <link rel="icon" href="../demo/assets/star.svg" type="image/svg+xml">
-  <script defer src="captions.js"></script>
-  <script>
-    const url = new URL(location.href);
-    if (url.searchParams.get('lang') === 'en') document.documentElement.lang = 'en';
-  </script>
-  <style>
-    :root{color-scheme:light;--ink:#153534;--muted:#405958;--accent:#7a4119;--rule:#b7c4b9}
-    html[lang=en] [lang=zh-CN],html[lang=zh-CN] [lang=en],[hidden]{display:none!important}
-    *{box-sizing:border-box}
-    body{margin:0;background:radial-gradient(ellipse at 4% 0%,#ebd5a887,transparent 49%),linear-gradient(135deg,#eceadf 22%,#dce7dd 80%,#d0dfd5);min-height:100svh;color:var(--ink);font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
-    main{width:min(94%,1160px);width:min(94%,1160px,max(780px,calc((100svh - 216px)*16/9)));margin:auto;padding-bottom:48px}
-    header,.intro,nav,.brand,.links{display:flex;align-items:center}
-    header,.intro{justify-content:space-between;gap:16px}
-    header{height:76px}
-    .brand{font-weight:650;gap:10px;letter-spacing:.04em}
-    .brand svg{color:var(--accent)}
-    nav,.links{gap:24px;color:var(--muted);font-size:14px}
-    a{color:inherit;text-underline-offset:4px}
-    header a,.cta,.links a{text-decoration:none}
-    a:hover,summary:hover{color:var(--accent);text-decoration:underline}
-    a:focus-visible,summary:focus-visible,button:focus-visible,video:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-    .screen{position:relative;aspect-ratio:16/9;background:#bac9b3;box-shadow:0 20px 55px -28px #13372cc2;border-radius:12px}
-    video,#poster{border-radius:inherit}
-    .screen:has(:focus-visible){outline:2px solid #146b6a;outline-offset:4px}
-    video,#poster{display:block;width:100%;height:100%;border:0;padding:0}
-    video::cue{color:#183b44;background-color:rgba(255,253,245,.94);font-family:system-ui,sans-serif}
-    button,summary{cursor:pointer}
-    .captions{padding:10px 14px;text-align:center;min-height:3.9em;font:500 16px/1.35 system-ui,sans-serif;color:var(--ink);background:#f1eddf;border-bottom:1px solid var(--rule);text-wrap:balance}
-    /* The illustrated cover already contains the title and play mark. Keep a usable
-       title card underneath while the artwork is in flight or unavailable. */
-    #poster{position:absolute;inset:0;color:var(--ink);text-align:left;container-type:inline-size;
-      background:
-        radial-gradient(circle at 79% 46%,#491308,#9b3106 12%,#fba542 15.7%,#672507 16%,#ffedbc 16.35%,#814c26 16.55%,transparent 16.8%),
-        radial-gradient(circle at 79% 46%,transparent 19%,#fff3ba99 19.2%,transparent 19.45% 23%,#fff5cb80 23.2%,transparent 23.4% 28%,#ffecb761 28.15%,transparent 28.3%),
-        radial-gradient(circle at 81% 52%,#052824af 9%,transparent 22%),radial-gradient(ellipse at 90% 95%,#276d64,transparent 54%),
-        linear-gradient(115deg,#ebc792,#e1e5cd 39%,#76a58e)}
-    #poster strong{display:block;width:54%;margin-left:7%;font:600 5.6cqw/1.22 Georgia,"Noto Serif SC","Songti SC",SimSun,serif;text-wrap:balance}
-    html[lang=en] #poster strong{font-size:5cqw}
-    #poster small{display:flex;align-items:center;gap:1.5cqw;margin:4cqw 0 0 7%;font:600 clamp(12px,2cqw,19px) system-ui,sans-serif}
-    #poster small::before{content:"";border-block:0.49em solid transparent;border-left:0.8em solid currentColor}
-    #poster::before{content:"";position:absolute;inset:0;border-radius:inherit;background:url(../images/hero-demo.webp?v=refraction) center/cover}
-    html[lang=en] #poster::before{background-image:url(cover-en.webp?v=refraction)}
-    #poster[aria-busy=true]::after{content:"正在加载短片…";position:absolute;top:14px;right:14px;background:#fffdf6f7;padding:6px 13px;border-radius:22px;color:var(--ink);font-size:14px}
-    html[lang=en] #poster[aria-busy=true]::after{content:"Loading film…"}
-    #sound{position:absolute;right:14px;top:14px;padding:8px 15px;border-radius:24px;background:#fffef7f5;color:var(--ink);border:1px solid #8a70455e;font:600 14px system-ui,sans-serif}
-    .intro{padding:22px 0 24px}
-    h1{font:600 clamp(25px,3.1vw,35px)/1.3 Georgia,"Noto Serif SC","Songti SC",SimSun,serif;margin:0 0 7px}
-    .links{flex-wrap:wrap;gap:4px 18px;font-variant-numeric:tabular-nums}
-    .cta{flex-shrink:0;background:#146b6a;color:#ffffff;border-radius:10px;padding:12px 23px;font-weight:600}
-    .cta:hover{background:#0b5557;color:#ffffff;text-decoration:none}
-    details{border-top:1px solid var(--rule);color:var(--muted);font-size:15px}
-    summary{padding:15px 0;color:var(--ink);width:fit-content}
-    p,ul{max-width:80ch;margin:0 0 20px}
-    ul{padding-left:20px}
-    li+li{margin-top:7px}
-    @media(max-width:700px){
-      main{width:100%}
-      .screen{border-radius:0}
-      header,.intro,details,#error{margin-inline:5%}
-      header{height:62px;font-size:15px}
-      nav{gap:16px}
-      .intro{align-items:flex-start;flex-direction:column;padding-block:19px}
-      .links{gap:4px 14px;font-size:13px}
-      .cta{padding:11px 20px;font-size:15px}
-      video::cue{font-size:clamp(13px,3.7vw,22px)}
-      #sound{top:7px;right:7px;padding:6px 10px;font-size:12px}
-    }
-    @media(max-width:370px){.brand{gap:5px;font-size:13px;letter-spacing:0}nav{gap:10px;font-size:13px}}
-    @media(orientation:landscape) and (max-height:510px){main{width:min(100%,177.77svh)}header{height:46px}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f2e9">
+<title>光的另一端 · 伴学空间</title>
+<meta name="description" content="从水中折断的铅笔，到星光里的元素。观看 86 秒双语短片，和伴学空间的 AI 导师一起试试折射与光谱实验。">
+<meta property="og:title" content="光的另一端 · The Other End of Light">
+<meta property="og:description" content="一支铅笔，能带我们走多远？ · How far can a pencil take us?">
+<meta property="og:image" content="https://johnson-durui.github.io/Companion-Space/film/light-zh.webp">
+<link rel="icon" href="../demo/assets/star.svg">
+<link rel="stylesheet" href="light.css">
+
 </head>
 <body>
-  <main>
-    <header>
-      <a class="brand" href="https://github.com/Johnson-Durui/Companion-Space">
-        <svg aria-hidden="true" width="24" height="24" viewBox="12 12 40 40" fill="currentColor"><path d="M32 13C33 23 41 31 51 32C41 33 33 41 32 51C31 41 23 33 13 32C23 31 31 23 32 13Z"/></svg>
-        <span lang="zh-CN">伴学空间</span><span lang="en">Companion Space</span>
-      </a>
-      <nav>
-        <a id="language" href="?lang=en"><span lang="zh-CN">English</span><span lang="en">中文</span></a>
-        <a id="repo" href="https://github.com/Johnson-Durui/Companion-Space">GitHub ↗</a>
-      </nav>
-    </header>
-    <div class="screen">
-      <video id="film" controls playsinline preload="none" aria-labelledby="title">
-        <source src="one-cup-720p.mp4?v=refraction" type="video/mp4" media="(max-width: 760px)">
-        <source src="one-cup-1080p.mp4?v=refraction" type="video/mp4">
-        <track kind="captions" src="en.vtt?v=refraction" srclang="en" label="English">
-      </video>
-      <button type="button" id="poster" aria-label="播放宣传片 · 38 秒" hidden>
-        <strong><span lang="zh-CN">一杯水里的物理课</span><span lang="en">A Physics Lesson in a Cup of Tea</span></strong>
-        <small><span lang="zh-CN">播放短片</span><span lang="en">Play film</span> 00:38</small>
-      </button>
-      <button type="button" id="sound" hidden><span lang="zh-CN">开启声音</span><span lang="en">Sound on</span></button>
+<a class="skip" href="#title" data-en="Skip to the film">跳到正片</a>
+<a class="skip" href="#experiment" data-en="Skip to experiments">跳到片后实验</a>
+<header id="top" class="wrap">
+  <a class="brand" id="repo" href="https://github.com/Johnson-Durui/Companion-Space" translate="no"><span aria-hidden="true">✦</span><b data-en="Companion Space">伴学空间</b></a>
+  <nav aria-label="观影选项" data-aria="Film options">
+    <a href="#experiment" data-en="Try it yourself">片后实验</a>
+    <button type="button" id="lang" lang="en" aria-label="Switch to English">English</button>
+  </nav>
+</header>
+<main>
+<section class="wrap screening" aria-labelledby="title">
+  <h1 class="sr" tabindex="-1" id="title" data-en="The Other End of Light">光的另一端</h1>
+  <div id="theater">
+    <video id="film" width="1920" height="1080" aria-label="播放《光的另一端》" data-aria="Play The Other End of Light" preload="metadata" playsinline controls>
+      <a href="light-zh-1080p.mp4">打开影片 / Open movie</a>
+    </video>
+    <button id="sound" hidden type="button" data-en="Sound on">开启声音</button>
+    <div id="cover">
+      <span id="farewell" class="sr" hidden data-en="All 19 AI tutors. Whatever you want to learn, we’re all here with you.">19 位 AI 导师的照片墙。不管你想学什么，我们都陪着你。</span>
+      <div id="fallback"><b data-en="The Other End of Light">光的另一端</b><span data-en="How far can a pencil take us?">一支铅笔，能带我们走多远？</span></div>
+      <img id="poster" hidden alt="两人并肩站在天文台外，远山、云海与银河在眼前展开。" data-alt="Two figures stand beneath the Milky Way by a mountain observatory." fetchpriority="high" width="1920" height="1080">
+      <button type="button" id="play"><span id="playtext">播放短片</span><time datetime="PT1M26S">01:26</time></button>
     </div>
-    <div class="captions" lang="en" hidden></div>
-    <p id="error" role="alert" hidden>
-      <span lang="zh-CN">视频暂时无法播放。请试试下方的 720p 链接。</span>
-      <span lang="en">The film couldn’t load. Try the direct 720p link below.</span>
-    </p>
-    <div class="intro">
-      <div>
-        <h1 id="title"><span lang="zh-CN">一杯水里的物理课</span><span lang="en">A Physics Lesson in a Cup of Tea</span></h1>
-        <div class="links">
-          <span>00:38</span>
-          <a href="one-cup-1080p.mp4?v=refraction">1080p MP4</a>
-          <a href="one-cup-720p.mp4?v=refraction">720p MP4</a>
-          <a href="../demo/assets/lesson.pptx" download="一杯水里的物理课.pptx"><span lang="zh-CN">配套课件</span><span lang="en">Lesson slides (Chinese)</span> ↓</a>
-          <a href="en.vtt?v=refraction" download="companion-space.en.vtt"><span lang="zh-CN">英文字幕</span><span lang="en">English CC</span> ↓</a>
-        </div>
-      </div>
-      <a class="cta" href="../demo/"><span lang="zh-CN">进入这节课</span><span lang="en">Try the lesson in Chinese</span> &nbsp;→</a>
+  </div>
+  <div id="problem" role="alert" hidden><span data-en="The film could not be opened. Check your connection or try a different quality.">暂时无法播放。请检查网络，或切换清晰度重试。</span> <button id="retry" type="button" data-en="Retry">重新载入</button></div>
+  <div class="controls">
+    <nav class="chapters" aria-label="跳转章节" data-aria="Jump to chapter"><button type="button" data-time="0"><time datetime="PT0S">00:00</time><span data-en="Pencil">铅笔</span></button>
+<button type="button" data-time="17.5"><time datetime="PT17.5S">00:17</time><span data-en="A drop">一滴水</span></button>
+<button type="button" data-time="32.95"><time datetime="PT32.95S">00:32</time><span data-en="Stars">星光</span></button>
+<button type="button" data-time="53.84"><time datetime="PT53.84S">00:53</time><span data-en="Ocean">越洋</span></button>
+<button type="button" data-time="68.04"><time datetime="PT68.04S">01:08</time><span data-en="Home">再画</span></button>
+<button type="button" data-time="79"><time datetime="PT79S">01:19</time><span data-en="Tutors">导师</span></button></nav>
+    <label class="quality"><span class="sr" data-en="Video quality">清晰度</span><select id="quality" name="quality"><option value="1080">1080p</option><option value="720">720p</option></select></label>
+  </div>
+  <div class="subnav">
+    <details id="transcript"><summary data-en="Transcript">阅读对白</summary><ol id="lines"><li><button type="button" data-time="0.83"><time datetime="PT0.83S">00:00</time><span data-en="Why does my pencil look broken in water?">水里的铅笔，怎么像断了？</span></button></li>
+<li><button type="button" data-time="4.7"><time datetime="PT4.7S">00:04</time><span data-en="Ji Mingge · Leave it in the water.">纪明歌　先别拿出来。</span></button></li>
+<li><button type="button" data-time="6.95"><time datetime="PT6.95S">00:06</time><span data-en="Let’s draw the path the light takes.">我们把光走的路画下来。</span></button></li>
+<li><button type="button" data-time="10.21"><time datetime="PT10.21S">00:10</time><span data-en="Light bends as it leaves the water at an angle.">光斜着穿出水面，就拐了个弯。</span></button></li>
+<li><button type="button" data-time="13.71"><time datetime="PT13.71S">00:13</time><span data-en="But your eye traces it back in a straight line.">眼睛却沿着直线，往回找笔尖。</span></button></li>
+<li><button type="button" data-time="17.94"><time datetime="PT17.94S">00:17</time><span data-en="Can we bring these rays to a single point?">能让这些光，聚到一点吗？</span></button></li>
+<li><button type="button" data-time="23.14"><time datetime="PT23.14S">00:23</time><span data-en="Lu Zhixing · Look at this drop of pond water under a microscope.">陆知行　用显微镜看看这滴池塘水。</span></button></li>
+<li><button type="button" data-time="27.43"><time datetime="PT27.43S">00:27</time><span data-en="All this life, in just one drop.">一滴水里，竟然这么热闹。</span></button></li>
+<li><button type="button" data-time="33.23"><time datetime="PT33.23S">00:33</time><span data-en="How far can we see?">那，能看多远呢？</span></button></li>
+<li><button type="button" data-time="36.23"><time datetime="PT36.23S">00:36</time><span data-en="Xuechuan · Want to know what stars are made of?">雪川　想知道星星里有什么吗？</span></button></li>
+<li><button type="button" data-time="39.5"><time datetime="PT39.5S">00:39</time><span data-en="Let’s split starlight into its colors.">我们把星光分开看看。</span></button></li>
+<li><button type="button" data-time="43.18"><time datetime="PT43.18S">00:43</time><span data-en="See the dark lines in the spectrum?">看，星光里有几道暗线。</span></button></li>
+<li><button type="button" data-time="46.01"><time datetime="PT46.01S">00:46</time><span data-en="They match the lines of hydrogen!">和氢的谱线对上了！</span></button></li>
+<li><button type="button" data-time="49.3"><time datetime="PT49.3S">00:49</time><span data-en="If light can bring us news from the stars…">光能带来星星的消息……</span></button></li>
+<li><button type="button" data-time="51.61"><time datetime="PT51.61S">00:51</time><span data-en="could it carry my voice, too?">也能帮我捎句话吗？</span></button></li>
+<li><button type="button" data-time="54.2"><time datetime="PT54.2S">00:54</time><span data-en="We can encode your voice in pulses of light.">把声音变成一串光脉冲，</span></button></li>
+<li><button type="button" data-time="59.46"><time datetime="PT59.46S">00:59</time><span data-en="They cross the ocean through fiber-optic cables.">沿着海底光缆，穿过大洋。</span></button></li>
+<li><button type="button" data-time="63.91"><time datetime="PT63.91S">01:03</time><span data-en="Can you hear me?">听得见吗？</span></button></li>
+<li><button type="button" data-time="66.02"><time datetime="PT66.02S">01:06</time><span data-en="Yes, I can.">听得见。</span></button></li>
+<li><button type="button" data-time="68.44"><time datetime="PT68.44S">01:08</time><span data-en="But… I still want to understand the pencil.">可是……我想先弄懂那支铅笔。</span></button></li>
+<li><button type="button" data-time="73.05"><time datetime="PT73.05S">01:13</time><span data-en="Ji Mingge · Of course. You draw it this time. I’m right here.">纪明歌　好啊。这次你来画，我陪你。</span></button></li>
+<li><button type="button" data-time="76.24"><time datetime="PT76.24S">01:16</time><span data-en="The pencil’s fine. It’s the light that bends!">铅笔没断。拐弯的是光！</span></button></li>
+<li><button type="button" data-time="81.78"><time datetime="PT81.78S">01:21</time><span data-en="Whatever you want to learn, we’re all here with you.">不管你想学什么，我们都陪着你。</span></button></li></ol></details>
+    <a href="light-zh-1080p.mp4" download id="download" data-en="Save film">保存影片</a>
+    <a href="light-score.mp3" download data-en="Score">原声音乐</a>
+  </div>
+</section>
+<div class="wrap workbook" id="experiment" tabindex="-1">
+  <div class="switch" role="group" aria-label="选择片后实验" data-aria="Choose an experiment">
+    <button type="button" data-lab="pencil" aria-controls="pencil" aria-pressed="true"><i>01</i><span data-en="A pencil in water">水里的铅笔</span></button>
+    <button type="button" data-lab="stars" aria-controls="stars" aria-pressed="false"><i>02</i><span data-en="Reading starlight">读懂星光</span></button>
+  </div>
+<section class="lab" id="pencil" aria-labelledby="question">
+  <div class="intro">
+    <div class="folio"><i aria-hidden="true">✦</i> <span data-en="From your notebook">回到你的笔记</span></div>
+    <h2 id="question" data-en="Where do you see the pencil tip?">笔尖真的变浅了吗？</h2>
+    <p data-en="Move the gold dot along the water. Follow the solid ray from the pencil to your eye, then trace it backwards along the dotted line.">拖动水面上的金色圆点。沿着实线，看光怎么从笔尖走到眼睛。再沿着虚线往回看。</p>
+    <p class="values"><span data-en="Angle in water">水中入射角</span> <output for="angle" id="incidence"></output><span data-en="Angle in air">空气中折射角</span> <output for="angle" id="refraction"></output></p>
+    <label for="angle" class="sr" data-en="Change the angle in water">调整水中入射角</label>
+    <input id="angle" name="incidence" type="range" min="7" max="46" step="0.5" value="37" aria-describedby="reading">
+    <div class="labbuttons">
+      <label><input id="extension" name="extension" type="checkbox" checked> <span data-en="Show the line of sight">显示视线延长线</span></label>
+      <button type="button" id="reset" data-en="Reset">复原</button>
     </div>
-    <details>
-      <summary><span lang="zh-CN">短片文字版</span><span lang="en">Film transcript</span></summary>
-      <div lang="zh-CN">
-        <p>一滴水落下，涟漪变成太阳，又变成桌上的一杯茶。水温没变，热量还在流动吗？</p>
-        <p>就从这一页讲起。点一下「请老师讲这一页」，老师从杯底讲到杯口。假设杯中的水每秒吸收 60 焦耳的热量，也散出 60 焦耳。热量在流动，水温保持不变。</p>
-        <p>如果平衡被打破呢？拖动白板上的滑块，改变阻尼比，观察摆锤的位移曲线。再到控温实验里，调风阀、开补偿，把温度从 76°C 降到 56°C，连续三步留在目标区间内。现在，换你把「动态平衡」和它的定义连起来。</p>
-        <p>下一次，想和谁一起上课？19 位原创 AI 导师。从你没看懂的那一页开始。伴学空间。</p>
-      </div>
-      <div lang="en">
-        <p>A drop hits the water. The ripple becomes the Sun, then a cup of tea. The temperature hasn’t changed. Is heat still flowing?</p>
-        <p>Let’s start with this page. A click brings up the tutor’s explanation of heat flow. Suppose the water takes in 60 joules of heat every second and loses just as much. Heat flows. The temperature holds.</p>
-        <p>What if that balance shifts? Drag the slider to change the damping ratio and watch the pendulum’s displacement curve. In the simulation, adjust the vent and switch on compensation. The temperature falls from 76°C to 56°C, staying in the target band for three turns. Now match “dynamic equilibrium” to its definition.</p>
-        <p>Who will you study with next? Choose from 19 AI tutors. Start with the page that stumped you. Companion Space.</p>
-      </div>
+    <p class="answer" id="reading" aria-live="polite"></p>
+  </div>
+  <div class="drawing">
+    <canvas id="experimentCanvas" width="1460" height="1080" role="img" aria-label="水下的笔尖发出一束光，在水面折射进入眼睛。虚线沿视线反向延伸。" data-aria="Light from the pencil tip bends at the surface on its way to the eye. A dashed line traces the ray backwards."></canvas>
+    <details><summary data-en="How the drawing works">这张图怎么算？</summary>
+      <p data-en="Snell’s law gives the angles, measured from the normal. Here the refractive index is 1.333 in water and 1 in air. The apparent depth shown is where this one ray, traced back, meets the vertical through the real tip. We ignore the glass walls.">按斯涅尔定律计算，两个角度都从水面的法线量起。水的折射率取 1.333，空气取 1。这里把折射光线向后延长，与实际笔尖上方竖线的交点作为示意视深，忽略杯壁的影响。</p>
+      <p class="formula">1.333 sin θ₁ = sin θ₂</p>
     </details>
-    <details id="credits">
-      <summary><span lang="zh-CN">制作与素材来源</span><span lang="en">Credits and sources</span></summary>
-      <p lang="zh-CN">课堂画面剪自<a href="../demo/">预制互动示范课</a>，部分镜头经裁切和加注。片中的导师形象和课件插画由 AI 生成。原创配乐《折光》使用钢琴和弦乐采样编写。水滴、笔尖和按键的声音逐段合成。素材各自适用原许可。</p>
-      <p lang="en">The classroom scenes use cropped, annotated recordings of the <a href="../demo/">prebuilt interactive lesson</a>. Tutor portraits and lesson illustrations are AI-generated. The original score, <i>Refraction</i>, pairs sampled piano and strings with synthesized sounds of water, pencil strokes and clicks. Source materials retain their respective licenses.</p>
-      <ul>
-        <li><a href="https://svs.gsfc.nasa.gov/3980/">The Active Sun from SDO</a> — NASA/Goddard Space Flight Center Scientific Visualization Studio, the SDO Science Team, and the Virtual Solar Observatory.</li>
-        <li><a href="https://www.pexels.com/license/">Pexels</a> · Film Composite (<a href="https://www.pexels.com/video/a-close-up-of-a-water-drop-with-a-circular-shape-16478160/">ripple</a>, <a href="https://www.pexels.com/video/a-water-drop-is-shown-in-the-water-16478020/">splash</a>),
-          <a href="https://www.pexels.com/video/macro-shot-of-a-boiling-water-7681589/">Jill Burrow</a>,
-          <a href="https://www.pexels.com/video/water-boiling-in-a-glass-electric-kettle-10974794/">Engin Akyurt</a>,
-          MART PRODUCTION (<a href="https://www.pexels.com/video/blue-ink-in-water-7565814/">ink</a>, <a href="https://www.pexels.com/video/droplets-falling-on-water-surface-7565821/">droplets</a>).</li>
-        <li><a href="https://mixkit.co/license/#videoFree">Mixkit Free License</a> · <a href="https://mixkit.co/free-stock-video/close-up-a-hand-writing-notes-on-a-notebook-with-99890/">Notebook</a> · <a href="https://mixkit.co/free-stock-video/demonstration-video-of-a-steaming-cup-of-coffee-43935/">Steam</a>.</li>
-        <li><a href="https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404">Salamander Grand Piano v3</a> · Alexander Holm · SFZ/FLAC remap by kinwie · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. <span lang="zh-CN">选用部分单音，调整音高、时值和均衡，加入混响后混入配乐。</span><span lang="en">Selected notes were trimmed, retuned, equalized and mixed with reverb for the score.</span></li>
-        <li><a href="https://github.com/sgossner/VSCO-2-CE">Versilian Studios Chamber Orchestra 2, Community Edition</a> · CC0.</li>
-        <li><a href="https://github.com/Johnson-Durui/Companion-Space/blob/main/assets/avatars/LICENSES.md"><span lang="zh-CN">伴学空间导师素材许可</span><span lang="en">Companion Space tutor artwork licenses</span></a></li>
-      </ul>
+  </div>
+</section>
+<section class="lab" id="stars" aria-labelledby="starQuestion" hidden>
+  <div class="intro">
+    <div class="folio"><i aria-hidden="true">✦</i> <span data-en="At the observatory with Xuechuan">和雪川一起观星</span></div>
+    <h2 id="starQuestion" data-en="Which element left those lines?">星光里藏着哪种元素？</h2>
+    <p data-en="Choose a gas. Do all four bright lines in the lab line up with the dark lines in this star’s spectrum?">选一种气体。看看它在实验室里发出的四条亮线，能不能和星光中的四道暗线全部对齐。</p>
+    <div class="choices" role="group" aria-label="比对实验室谱线" data-aria="Select a reference spectrum">
+      <button type="button" data-gas="He" aria-pressed="false"><i>He</i><span data-en="Helium">氦</span></button>
+      <button type="button" data-gas="Hg" aria-pressed="false"><i>Hg</i><span data-en="Mercury">汞</span></button>
+      <button type="button" data-gas="H" aria-pressed="false"><i>H</i><span data-en="Hydrogen">氢</span></button>
+    </div>
+    <p class="answer" id="feedback" aria-live="polite"></p>
+    <div class="labbuttons"><span id="sampleNumber"></span><button type="button" id="nextStar" data-en="Try another star">换一颗星</button></div>
+  </div>
+  <div class="drawing">
+    <canvas id="skyChart" width="1460" height="1080" role="img" aria-label="模拟星光与实验室谱线对比"></canvas>
+    <details><summary data-en="What do the lines tell us?">暗线为什么会出现？</summary>
+      <p data-en="A cooler gas absorbs certain wavelengths from the light passing through it. The same atoms can emit light at those wavelengths. Our simulated spectra show four selected lines per element. A real spectrum contains many more lines, and their positions can shift with motion.">星光穿过温度较低的气体时，一些波长的光会被吸收。同种原子也能在这些波长发光。这里每种元素只选了四条线，用模拟星光演示。真实恒星的谱线更多，还可能因运动而整体偏移。</p>
+      <p id="lineValues"></p>
+      <p class="sources"><span data-en="NIST air wavelengths">NIST 空气波长表</span>　<a href="https://physics.nist.gov/PhysRefData/Handbook/Tables/hydrogentable2.htm" target="_blank" rel="noopener noreferrer">H</a> · <a href="https://physics.nist.gov/PhysRefData/Handbook/Tables/heliumtable2.htm" target="_blank" rel="noopener noreferrer">He</a> · <a href="https://physics.nist.gov/PhysRefData/Handbook/Tables/mercurytable2.htm" target="_blank" rel="noopener noreferrer">Hg</a></p>
     </details>
-  </main>
-  <script>
-    const film = document.getElementById('film');
-    const poster = document.getElementById('poster');
-    const sound = document.getElementById('sound');
-    const language = document.getElementById('language');
-    const repo = document.getElementById('repo');
-    const credits = document.getElementById('credits');
-    const error = document.getElementById('error');
-
-    // Keep playback available even if the mobile caption helper is delayed.
-    let setCaptions = english => { film.textTracks[0].mode = english ? 'showing' : 'disabled'; };
-    document.addEventListener('DOMContentLoaded', () => {
-      if (typeof attachFilmCaptions !== 'function') return;
-      setCaptions = attachFilmCaptions(film, document.querySelector('.captions'));
-      setCaptions(document.documentElement.lang === 'en');
-    });
-    const connection = navigator.connection;
-    if (connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType)) {
-      film.src = film.querySelector('source').src;
-    }
-
-    function setLanguage(english) {
-      document.documentElement.lang = english ? 'en' : 'zh-CN';
-      document.title = document.getElementById('title').innerText + (english ? ' · Companion Space' : ' · 伴学空间');
-      poster.setAttribute('aria-label', english ? 'Play film, 38 seconds' : '播放宣传片，38 秒');
-      language.href = english ? './' : '?lang=en';
-      repo.href = 'https://github.com/Johnson-Durui/Companion-Space' + (english ? '/blob/main/README.en.md' : '');
-      setCaptions(english);
-    }
-
-    setLanguage(document.documentElement.lang === 'en');
-    language.addEventListener('click', event => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      const english = document.documentElement.lang !== 'en';
-      setLanguage(english);
-      const next = new URL(location.href);
-      if (english) next.searchParams.set('lang', 'en');
-      else next.searchParams.delete('lang');
-      history.replaceState(null, '', next);
-    });
-
-    function updateSound() {
-      sound.hidden = !film.muted || film.paused;
-    }
-    sound.addEventListener('click', () => { film.muted = false; });
-    for (const event of ['volumechange', 'play', 'pause']) film.addEventListener(event, updateSound);
-    film.addEventListener('error', () => { error.hidden = false; });
-    async function play(autostart) {
-      error.hidden = true;
-      const timer = setTimeout(() => poster.setAttribute('aria-busy','true'), 500);
-      try {
-        await film.play();
-      } catch (reason) {
-        if (reason.name !== 'NotAllowedError' || !autostart) {
-          if (reason.name !== 'AbortError') error.hidden = false;
-          return;
-        }
-        film.muted = true;
-        try { await film.play(); }
-        catch { film.muted = false; return; }
-      } finally {
-        clearTimeout(timer);
-        poster.removeAttribute('aria-busy');
-      }
-      updateSound();
-      if (!autostart) film.focus({preventScroll:true});
-    }
-    film.tabIndex = -1;
-    film.addEventListener('playing', () => {
-      film.removeAttribute('tabindex');
-      poster.hidden = true;
-      error.hidden = true;
-    });
-    poster.hidden = false;
-    // The first decodable frame can arrive well ahead of the rest of the opening shot.
-    // Allow a short buffer on a README visit. A direct click keeps its audio gesture.
-    let pendingStart;
-    if (url.searchParams.get('play') === '1') {
-      film.preload = 'auto';
-      const requestedAt = performance.now();
-      const startWhenReady = () => {
-        const elapsed = performance.now() - requestedAt;
-        const buffered = film.buffered.length && film.buffered.end(0) >= 2;
-        const idle = film.networkState !== HTMLMediaElement.NETWORK_LOADING;
-        if (film.error || buffered || (idle && elapsed >= 1600) || elapsed >= 5000) {
-          play(true);
-          return;
-        }
-        if (elapsed >= 450) poster.setAttribute('aria-busy', 'true');
-        pendingStart = setTimeout(startWhenReady, 80);
-      };
-      startWhenReady();
-    }
-    poster.addEventListener('click', () => {
-      clearTimeout(pendingStart);
-      play(false);
-    });
-    if (location.hash === '#credits') credits.open = true;
-  </script>
+  </div>
+</section>
+</div>
+<section class="wrap invitation">
+  <div><p class="folio" data-en="Companion Space  /  19 AI tutors">伴学空间　/　19 位 AI 导师</p>
+  <h2 data-en="Whatever you want to learn, we’re all here with you.">不管你想学什么，我们都陪着你。</h2></div>
+  <div class="linkout"><a href="../demo/" target="_blank" rel="noopener noreferrer" data-en="Try the heat control lesson ↗">去试试控温课 ↗</a><small data-en="Online lesson · Opens in a new tab">在线示范课 · 新窗口打开</small></div>
+</section>
+</main>
+<footer class="wrap">
+  <span data-en="The Other End of Light · 86 s · Animated short">光的另一端　·　86 秒　·　动画短片</span>
+  <details id="credits"><summary data-en="Credits">制作与署名</summary>
+  <p data-en="Original AI-assisted artwork, 3D animation, music and sound design. Six tutors appear in close-up before the camera pulls back to show all 19. Both experiments were made for this film.">影片采用 AI 辅助绘制的原画、三维动画、原创音乐和拟音。片尾中，陆知行、初棠、青衡、虞晚瓷、雪川和纪明歌依次出现，随后镜头拉远，19 位 AI 导师在照片墙上相聚。两项实验为短片配套内容。</p>
+  <p lang="en">Companion Space © 2026 Johnson Du (Johnson-Durui). AI tutor portraits adapted under <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache 2.0</a>. Adapted piano samples from <a href="https://sfzinstruments.github.io/pianos/salamander/" target="_blank" rel="noopener noreferrer">Salamander Grand Piano v3 by Alexander Holm</a> (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>). Strings from VSCO 2 Community Edition by Versilian Studios (CC0).</p>
+  <p><a href="https://github.com/Johnson-Durui/Companion-Space/blob/main/assets/THIRD_PARTY_NOTICES.md" data-en="Full source and license notes">完整素材来源与许可</a>　·　<a download id="captions" href="light-zh.vtt" data-en="Download subtitles (VTT)">下载字幕（VTT）</a></p>
+  </details>
+  <a id="previous" href="one-cup.html" data-en="Previous film · A Physics Lesson in a Cup of Tea">上一部短片 · 一杯水里的物理课</a>
+</footer>
+<noscript><p class="wrap"><a href="light-zh-1080p.mp4">播放中文版</a> · <a href="light-en-1080p.mp4">Watch in English</a></p></noscript>
+<script src="light.js"></script>
+<script src="experiments.js"></script>
 </body>
 </html>
