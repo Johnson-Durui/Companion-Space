@@ -8,7 +8,7 @@
 
 <br />
 
-**[▶ 观看 86 秒宣传片《光的另一端》](https://johnson-durui.github.io/Companion-Space/film/?play=1)**　·　**[在线试课（免 API Key）](https://johnson-durui.github.io/Companion-Space/demo/)**　·　**[下载 6 页示范课件](docs/demo/assets/lesson.pptx)**　·　**[本地快速启动](#本地快速启动)**　·　**[English](README.en.md)**
+**[▶ 观看 86 秒宣传片《光的另一端》](https://johnson-durui.github.io/Companion-Space/film/?play=1)** · **[在线试课（免 Key）](https://johnson-durui.github.io/Companion-Space/demo/)** · **[下载示范课件](docs/demo/assets/lesson.pptx)** · **[本地运行](#本地快速启动)** · **[English](README.en.md)**
 
 <br />
 

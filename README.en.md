@@ -8,7 +8,7 @@
 
 <br />
 
-**[▶ Watch the 86s Film: *The Other End of Light*](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1)** · **[Try Live in Browser (No API Key)](https://johnson-durui.github.io/Companion-Space/demo/)** · **[Editable 6-Slide Deck](docs/demo/assets/lesson.pptx)** · **[Run Locally](#local-first-quick-start)** · **[简体中文](README.md)**
+**[▶ Watch *The Other End of Light* (86s)](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1)** · **[Try Live (No Key)](https://johnson-durui.github.io/Companion-Space/demo/)** · **[Editable Slides](docs/demo/assets/lesson.pptx)** · **[Run Locally](#local-first-quick-start)** · **[简体中文](README.md)**
 
 <br />
 
