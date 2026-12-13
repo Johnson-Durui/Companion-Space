@@ -1,131 +1,228 @@
 <div align="center">
 
-# Companion Space · 伴学空间
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-en-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/readme/hero-en-light.svg" />
+  <img alt="Companion Space — Bring your own textbooks and slides to a one-on-one AI lesson." src="docs/images/readme/hero-en-light.svg" width="100%" />
+</picture>
 
-**Bring your own textbooks and slides to a one-on-one AI lesson. Start with the page that stumped you.**
+<br />
 
-[**Try a lesson**](https://johnson-durui.github.io/Companion-Space/demo/) · [Watch the 86-second film in English](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1) · [Editable slides](docs/demo/assets/lesson.pptx) · [Run locally](#run-locally) · [简体中文](README.md)
+**[▶ Watch the 86s Film: *The Other End of Light*](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1)** · **[Try Live in Browser (No API Key)](https://johnson-durui.github.io/Companion-Space/demo/)** · **[Editable 6-Slide Deck](docs/demo/assets/lesson.pptx)** · **[Run Locally](#local-first-quick-start)** · **[简体中文](README.md)**
 
-[![Play The Other End of Light. Two figures look toward a mountain observatory and a starry sky above the clouds.](docs/film/light-en.webp)](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1)
+<br />
+
+[![Play The Other End of Light — 86-second bilingual animated short featuring two figures looking toward a mountain observatory and starry sky.](docs/film/light-en.webp)](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1)
+
+*Click the poster to watch the 86-second bilingual short **The Other End of Light** (1080p / 720p, English & Chinese cuts with captions and original piano & strings score), ending with all 19 original AI tutors together.*
 
 </div>
 
-## The Other End of Light
+---
 
-Why does a pencil look broken in water? Follow that question from a desk to a microscope, the stars, and fiber-optic cables beneath the ocean. The 86-second film is available in Chinese and English and ends with all 19 tutors together. **Whatever you want to learn, we’re all here with you.**
+**Companion Space** is a **local-first, single-user, open-source (Apache-2.0) one-on-one AI tutoring app** that runs on your own computer. Import your own PDFs, PPTX slide decks, DOCX files, Markdown, plain text, or problem screenshots to build a source-linked course map—then study slide by slide with **19 original AI tutors**, experiment on interactive whiteboards and **5 playable sandboxed worlds**, and lock in weak points with **FSRS spaced repetition**.
 
-[Try the refraction and spectrum activities](https://johnson-durui.github.io/Companion-Space/film/?lang=en#experiment) · [Film credits](https://johnson-durui.github.io/Companion-Space/film/?lang=en#credits)
+---
 
-## A Physics Lesson in a Cup of Tea
+## Watch the Film and Try Live
 
-[Rewatch the original 38-second film with English captions](https://johnson-durui.github.io/Companion-Space/film/one-cup.html?lang=en)
+### ✦ *The Other End of Light* (86-Second Bilingual Short)
 
-**If the temperature stays the same, is heat still flowing?** The heater is on and steam is rising from the cup. Suppose the water takes in 60 joules of heat every second and loses just as much. The thermometer holds steady. What would happen if you opened the cooling vent a little wider?
+> **"Why does my pencil look broken in water?"**
+> Follow one question from a study desk to a drop of water, a mountain observatory beneath the stars, and fiber-optic cables crossing the ocean. Six tutors appear in close-up—Lu Zhixing, Chutang, Qingheng, Yu Wanci, Xuechuan, and Ji Mingge—before the camera pulls back to reveal **all 19 original AI tutors together**: **Whatever you want to learn, we’re all here with you.**
 
-Listen to the tutor, then take over the temperature controls. The six-slide PowerPoint includes editable questions, equations and speaker notes in Chinese.
+| Premiere & Companion Activities | What’s Inside | Direct Links |
+| :--- | :--- | :--- |
+| ***The Other End of Light* (Full Film)** | 86-second English & Chinese cuts (`1080p` / `720p`), 6 jumpable chapters: `Pencil → A drop → Stars → Ocean → Home → Tutors` | [Watch in English](https://johnson-durui.github.io/Companion-Space/film/?lang=en&play=1) · [中文版](https://johnson-durui.github.io/Companion-Space/film/?play=1) |
+| **Two Interactive Optics Labs** | Explore water refraction with Ji Mingge (`1.333 sin θ₁ = sin θ₂`), then match H / He / Hg NIST laboratory spectra to starlight absorption lines with Xuechuan | [Try Refraction & Spectra](https://johnson-durui.github.io/Companion-Space/film/?lang=en#experiment) · [Film Credits](https://johnson-durui.github.io/Companion-Space/film/?lang=en#credits) |
+| **Original Short: *A Physics Lesson in a Cup of Tea*** | The earlier 38-second thermal physics short introducing dynamic equilibrium and negative feedback | [Rewatch 38s Short (EN Captions)](https://johnson-durui.github.io/Companion-Space/film/one-cup.html?lang=en) |
 
-## Try the temperature experiment
+### ✦ Try a Live Lesson in Your Browser (Zero Installation, No API Key)
 
-[Open the browser lesson](https://johnson-durui.github.io/Companion-Space/demo/). It runs in Chinese with prewritten explanations and interactive exercises. You don’t need an account, an API key, or a local installation.
+Open the [**interactive browser lesson**](https://johnson-durui.github.io/Companion-Space/demo/) with no account, installation, or API key. It runs in Chinese with pre-authored explanations and live interactive controls:
 
-1. **Follow the heat.** On the first slide, click **请老师讲这一页** (Explain this slide). Follow the heat from the heater to the air. Switch to **卡片精讲** to revisit each point.
-2. **Change one variable.** Open the [whiteboard](https://johnson-durui.github.io/Companion-Space/demo/#board) and drag the damping ratio slider **阻尼比** from 0.30 to 1.00. Does the pendulum still swing past the midpoint?
-3. **Take control.** The [temperature experiment](https://johnson-durui.github.io/Companion-Space/demo/#game-world) starts at 76°C. Keep it between 42°C and 62°C for three consecutive turns.
+1. **Walk Through the Slides**: Start with *A Physics Lesson in a Cup of Tea* and click **请老师讲这一页** (*Explain this slide*) to trace heat flow from the heater to the air, or switch to **卡片精讲** (*Card view*). Download the [editable 6-slide PowerPoint](docs/demo/assets/lesson.pptx) to customize questions, equations, and speaker notes (in Chinese).
+2. **Tune a Parameter**: Open the [**function whiteboard**](https://johnson-durui.github.io/Companion-Space/demo/#board) and drag the damping ratio slider **阻尼比** from `0.30` to `1.00` to see when the pendulum stops overshooting equilibrium.
+3. **Take Over the Controls**: The [**temperature lab**](https://johnson-durui.github.io/Companion-Space/demo/#game-world) starts at `76°C`. Keep the water inside `42–62°C` for three consecutive steps, then finish the [**in-class concept blitz**](https://johnson-durui.github.io/Companion-Space/demo/#minigames).
+4. **Switch Tutors & Subjects**: Switch live among [**7 playable tutors and browse all 19 characters**](https://johnson-durui.github.io/Companion-Space/demo/#roster), or switch tabs to the [**40-minute Grade-1 robotics class**](https://johnson-durui.github.io/Companion-Space/demo/#robotics) with [15 interactive activities](content/courses/robotics-intro-40min/README.md) (plus a 3-minute express mode).
 
 <details>
-<summary>How can you get from 76°C to 56°C?</summary>
+<summary>Walkthrough hint: How do you bring the water from 76°C down to 56°C?</summary>
 
-In the first round, press **微调散热风阀** (Adjust vent) twice, then **开启恒温补偿** (Enable compensation) twice. The readings are **76 → 68 → 60 → 58 → 56°C**. The last three are all in the green band.
+In the guided round of the thermal balance console, press **微调散热风阀** (*Adjust vent*) twice, then **开启恒温补偿** (*Enable compensation*) twice. The temperature sequence reads **`76 → 68 → 60 → 58 → 56°C`**, holding inside the green band for the final three steps.
 
-Why does the first click lower the temperature by only 8°C when the button says −12°C? The heat source adds 4°C every turn. It gets stronger in the next round. Will the same sequence still work?
+Why does the first click drop only `8°C` when the vent is labeled `−12°C`? Because the heat source still adds `+4°C` each turn. The next round increases thermal drift, forcing you to rethink the sequence.
 
 </details>
 
-The browser lesson lets you switch between seven tutors and browse [all 19 original characters](docs/images/all-19-tutors-roster.jpg). For a different subject, open the [40-minute robotics class](https://johnson-durui.github.io/Companion-Space/demo/#robotics) with [15 activities](content/courses/robotics-intro-40min/README.md).
+---
 
-## Study with your own materials
+## Core Learning Experience
 
-Companion Space is a single-user application with 19 original AI tutors. It runs on your computer. Once you connect a model, go to **课程** (Courses) → **新建课程** (New course) → **创建并导入资料** (Create and import). Start with one document and pick a topic from the course map.
+### 1. 19 Original Animated AI Tutors
 
-| Local app · Slide walkthrough | Local app · Interactive lab |
+Companion Space ships with **19 original tutor characters** spanning experimental science, humanities synthesis, Feynman-style recall, math derivations, debugging, exam sprints, and early-learning storytelling:
+
+- **11 × 720p Flow HD Tutors**: Each packs 27 seamless silent classroom motion clips, a real-time lip-sync mouth atlas, and 7 expression stills—with **4 flagship tutors (Lu Zhixing, Yu Wanci, Ji Mingge, and Xuechuan)** also featuring lightweight 13-layer 2.5D rigs.
+- **4 × 576p VP9 Dynamic Tutors** (Gu Qingyan, Tang Ling, Lu Mian, Su Feiyu): Full 27-slot motion loops plus 7 expression stills.
+- **4 × Apache-2.0 Layered Puppets** (Tuantuan, Rongrong, Starshield, Tick-Tock): Lightweight 13-layer vector rigs that run effortlessly on any laptop.
+- **Graceful 4-Tier Visual Fallback & Custom Tutors**: Automatically adapts across static stills, 27-slot loop packs, local GPU real-time streams, and cloud real-time streams based on your hardware and `prefers-reduced-motion`. Create or import your own tutors from a single portrait or via the [`.tutorpack` toolchain](tools/tutorpack/README.md).
+
+[![Full roster of all 19 original animated AI tutors in Companion Space](docs/images/all-19-tutors-roster.jpg)](docs/images/all-19-tutors-roster.jpg)
+
+### 2. Turn Your Own Study Materials Into a 1-on-1 Classroom
+
+Once you connect a model, open **课程** (*Courses*) → **新建课程** (*New course*) → **创建并导入资料** (*Create and import*):
+
+| Study Stage | What You Can Do |
+| :--- | :--- |
+| **Structure a Course** | Import `PDF`, `PPTX`, `DOCX`, `Markdown`, plain text, or images. Trace any concept back to its original page on the [**course map**](docs/images/course-map-showcase.png), and add past papers to inspect exam frequency and weight. No files handy? Try the [**7 built-in CC0 original practice packs**](content/sample-course/representative/README.md) (primary/middle/high school, CET-4, CET-6, IELTS, and law exam practice). |
+| **Untangle the Hard Step** | Follow [**slide-by-slide explanations**](docs/images/ppt-classroom-showcase.png) or progressive derivations on the [**interactive whiteboard**](docs/images/classroom-showcase.png). Whenever a line loses you, click *"lost from this line"* to unpack that exact step. |
+| **Practice & Active Reading** | Paste a problem or screenshot into [**问一题** (*Ask a problem*)](docs/images/solve-showcase.png) for independently verified, step-by-step hints—or highlight passages inside the [**reader**](docs/images/reader-showcase.png) to ask questions in context. |
+| **Remember What You Learned** | Save whiteboard derivations and excerpts into [**course notes**](docs/images/notes-showcase.png) (exportable to **Markdown** and **Anki**), convert mistakes into flashcards, and review on schedule via **FSRS** from the [**Today**](docs/images/today-showcase.png) workspace. |
+
+### 3. Five Playable Whiteboard Worlds × Five Visual Styles
+
+Instead of passive text walls, the classroom turns tricky rules into interactive Canvas experiments inside sandboxed iframes—structured around a **Teach → Practice → Twist → Test** progression with deterministic rule verification:
+
+- **5 Playable Archetypes**: `system_balancer` (Dynamic Balance) · `flow_router` (Feedback Routing) · `conveyor_triage` (Sample Triage) · `spatial_forge` (Spatial Synthesis) · `trajectory_lab` (Trajectory Lab)
+- **5 Switchable Visual Styles**: `Flat Vector` · `Ink & Paper` · `Brass Instrument` · `Cozy Pixel` · `Paper-Cut Theatre`
+
+[![Overview of all five playable whiteboard world archetypes and five visual styles](docs/images/game-world-5-styles.png)](docs/images/game-world-5-styles.png)
+
+---
+
+## Real Visual Walkthrough
+
+| Slide-by-Slide Classroom | Interactive Function Whiteboard |
 | :---: | :---: |
-| [![A tutor beside the highlighted slide and slide thumbnails](docs/images/ppt-classroom-showcase.png)](docs/images/ppt-classroom-showcase.png) | [![Three linked gauges and controls for the temperature experiment](docs/images/game-world-showcase.png)](docs/images/game-world-showcase.png) |
+| [![Tutor beside highlighted slide and filmstrip thumbnails](docs/images/ppt-classroom-showcase.png)](docs/images/ppt-classroom-showcase.png) | [![Ji Mingge guiding a damped oscillation curve with live sliders](docs/images/classroom-showcase.png)](docs/images/classroom-showcase.png) |
+| **Sandboxed Thermal Control World** | **In-Class Concept Matching Blitz** |
+| [![Three linked gauges and deterministic 100/100 verified controls](docs/images/game-world-showcase.png)](docs/images/game-world-showcase.png) | [![Interactive classroom concept matching activity](docs/images/minigames-showcase.png)](docs/images/minigames-showcase.png) |
 
-| Goal | What to try |
-| --- | --- |
-| Plan a course | Import PDFs, PPTX slides, DOCX files, Markdown, plain text, or images. Use the [course map](docs/images/course-map-showcase.png) to trace a topic back to the source page. Add past papers to see which topics come up often. |
-| Work through a difficult step | Pick a tutor and follow a slide or a derivation on the [whiteboard](docs/images/classroom-showcase.png). Point to the line where you lost the thread and ask the tutor to break it down. |
-| Practice a problem | Paste a question or screenshot into [问一题](docs/images/solve-showcase.png) for step-by-step guidance. In the [reader](docs/images/reader-showcase.png), highlight a passage to ask about it in context. |
-| Pick up tomorrow | Turn board work into [notes](docs/images/notes-showcase.png) and tricky points into flashcards. FSRS schedules reviews from your answers. [Today](docs/images/today-showcase.png) shows the cards due and your next lesson. |
+<details>
+<summary>More screenshots: Course Map · Step-by-Step Solver · Today &amp; FSRS · LAN Mobile Classroom</summary>
 
-Need a starting point? Import one of the [seven original practice sets](content/sample-course/representative/README.md). The [simulations](docs/images/game-world-5-styles.png), [short exercises](docs/images/minigames-showcase.png), and speech features available in a lesson depend on its content, your models, and the installed media.
+| Course Map &amp; Exam Weighting | Ask a Problem (Independent Verification) |
+| :---: | :---: |
+| [![Course map with prerequisites and past-exam weights](docs/images/course-map-showcase.png)](docs/images/course-map-showcase.png) | [![Step-by-step guided calculus proof with independent verification](docs/images/solve-showcase.png)](docs/images/solve-showcase.png) |
+| **Today Workspace &amp; FSRS Review Queue** | **LAN Mobile Classroom (`--mobile`)** |
+| [![Daily briefing from Xuechuan with due FSRS cards](docs/images/today-showcase.png)](docs/images/today-showcase.png) | [![Three mobile classroom screens: slides, curves, and temperature controls](docs/images/mobile-classroom-showcase.png)](docs/images/mobile-classroom-showcase.png) |
 
-## Run locally
+Additional previews: [Welcome Screen](docs/images/welcome-showcase.png) · [AI Auto-Detection](docs/images/ai-connect-showcase.png) · [Document Reader](docs/images/reader-showcase.png) · [Course Notes & Export](docs/images/notes-showcase.png) · [Phone Pairing](docs/images/mobile-connect-showcase.png)
 
-**Use the source from this revision for the classroom shown here.** The [Windows x64 portable release, v1.0.0](https://github.com/Johnson-Durui/Companion-Space/releases/tag/v1.0.0), is an earlier build with six tutors. To try that version, extract the ZIP and double-click `start.bat`.
+</details>
 
-### Start from source
+---
 
-Install Git, Python 3.12 or later, and Node.js 24. The first launch needs internet access to install dependencies and build the web app. The repository includes classroom media, so allow time for the download.
+## Local-First Quick Start
+
+> **Release note**: To experience the 19-tutor classroom and interactive worlds shown on this page, launch from the current `main` branch source. The earlier [Windows x64 Portable v1.0.0](https://github.com/Johnson-Durui/Companion-Space/releases/tag/v1.0.0) build ships 6 tutors (extract and double-click `start.bat`) and predates these updates.
+
+### 1. Launch from Source (Windows / macOS / Linux)
+
+Prerequisites: **Git**, **Python 3.12+**, and **Node.js 24+**. First launch requires internet access to install dependencies and build the frontend. Because the repository includes classroom media, a shallow clone is fastest:
 
 ```sh
 git clone --depth 1 https://github.com/Johnson-Durui/Companion-Space.git
 cd Companion-Space
 ```
 
-| System | Run from the repository root |
-| --- | --- |
-| Windows PowerShell | `.\start.bat` |
-| macOS or Linux | `sh ./start.sh` |
+| Operating System | Run from Repo Root | Useful Flags |
+| :--- | :--- | :--- |
+| **Windows (PowerShell / CMD)** | `.\start.bat` | `--port 8001` · `--mirror cn` · `--mobile` · `--offline` |
+| **macOS / Linux** | `sh ./start.sh` | `--port 8001` · `--mirror cn` · `--mobile` · `--no-browser` |
 
-Open [127.0.0.1:8000](http://127.0.0.1:8000/) and select **进入示范课** on the [welcome screen](docs/images/welcome-showcase.png) to try a sample lesson before connecting a model. Keep the terminal open. Press `Ctrl+C` to stop the server.
+Open [`http://127.0.0.1:8000/`](http://127.0.0.1:8000/) and click **进入示范课** on the [welcome screen](docs/images/welcome-showcase.png) to explore the local sample classroom even before connecting a model. Keep the terminal open and press `Ctrl+C` to stop.
 
-### Connect a model
+### 2. Connect AI Models (Mix & Match Per Role)
 
-Open [连接 AI 服务](docs/images/ai-connect-showcase.png) (Connect AI services) on the welcome screen or in Settings.
+Open [**连接 AI 服务** (*Connect AI services*)](docs/images/ai-connect-showcase.png) from the welcome screen or Settings. **Tutoring, document analysis, answer verification, vision, speech synthesis, and transcription can each use a separate model**:
 
-- **Existing CLI login.** Scan your computer for a signed-in Codex, Claude Code, Gemini CLI, Copilot CLI, or Antigravity installation. Access and usage limits depend on your provider.
-- **Local inference.** Start Ollama or LM Studio, load a model, then select the service and model in Settings.
-- **Cloud API.** Select a provider, enter your key, and choose **保存并测试** (Save and test). Connection tests make real requests and may incur charges.
+- **Existing Local CLI Logins (No API Key)**: Auto-detects signed-in **Codex, Claude Code, Gemini CLI, Copilot CLI, or Antigravity** installations on your machine, supporting cross-model independent answer verification (access and limits follow your provider).
+- **Local Inference**: Start **Ollama** or **LM Studio**, load a model, and select it in Settings—works offline alongside Windows `--offline`.
+- **Cloud APIs**: Choose a provider, enter your key, and click **保存并测试** (*Save and test*). Tests send a real request and may incur charges; keys stay encrypted in local `vault.json`.
 
-You can assign different models to tutoring, document analysis, answer checking, and image recognition. If text works but screenshots fail, check that the image recognition model supports vision. Speech synthesis and transcription have separate settings.
+> If text chat works but screenshots fail, verify that the image-recognition role is bound to a vision-capable model.
 
-<details>
-<summary>Phone access, offline mode and startup options</summary>
-
-- **Phone access.** On a trusted network, run `.\start.bat --mobile` or `sh ./start.sh --mobile`. Follow the [pairing screen](docs/images/mobile-connect-showcase.png) to open the [mobile classroom](docs/images/mobile-classroom-showcase.png). Mobile browsers generally require trusted HTTPS for microphone access. You can also type your answers.
-- **Windows offline mode.** Prepare the dependencies, web build, and local models first. Then run `.\start.bat --offline`. Cloud APIs and subscriptions that require a network connection will be unavailable.
-- **Port in use.** Add `--port 8001` to the launch command and open `http://127.0.0.1:8001/`.
-- **Slow Python downloads.** Add `--mirror cn` to use the Tsinghua PyPI mirror.
-
-</details>
+### 3. Docker, Phone Access & Optional Local GPU Sidecars
 
 <details>
 <summary>Run with Docker Compose</summary>
 
-From the repository root, start the service. Once it has finished starting, check the health endpoint.
+From the repository root:
 
 ```sh
 docker compose up --build -d
 curl http://127.0.0.1:8000/healthz
 ```
 
-The default configuration binds to port `8000` on the loopback interface. The `companion_data` volume is mounted at `/data`. The container does not automatically inherit CLI logins from your host. Use `docker compose down` to stop the service and keep the data volume.
+By default, the container binds only to loopback `127.0.0.1:8000` with a read-only root filesystem and `no-new-privileges`, storing data in the `companion_data` volume mounted at `/data`. Containers do not inherit host CLI logins. Stop while keeping your data:
+
+```sh
+docker compose down
+```
 
 </details>
 
-## Data and privacy
+<details>
+<summary>Phone LAN classroom, Windows offline mode, and startup flags</summary>
 
-By default, course files, progress, and encrypted credentials live in `storage/` on your computer. Set `COMPANION_DATA_DIR` to choose another location. On Windows, close the app before running `课程备份与恢复.bat` to back up a course. Keep those archives private.
+- **Phone on the same Wi-Fi**: On a trusted network, launch with `.\start.bat --mobile` or `sh ./start.sh --mobile` and follow the [pairing screen](docs/images/mobile-connect-showcase.png) to open the [mobile classroom](docs/images/mobile-classroom-showcase.png). Mobile browsers typically require trusted HTTPS (`--tls-cert` / `--tls-key`) for microphone input; typing always works.
+- **Windows offline mode**: Prepare dependencies, frontend build, and local models online first, then run `.\start.bat --offline`.
+- **Custom port & PyPI mirror**: Pass `--port 8001` if port `8000` is busy, or `--mirror cn` to use the Tsinghua PyPI mirror.
 
-**Your choice of provider determines where requests go.** A cloud service or networked CLI may receive relevant excerpts, questions, images, or audio. Check each service before importing sensitive materials. AI tutors can make mistakes, so verify important claims against the original source.
+</details>
 
-[Privacy and data](docs/privacy-and-data.md) · [Security model](docs/security-model.md) · [Teaching and content safety](docs/safety-policy.md) · [Report a vulnerability privately](SECURITY.md)
+<details>
+<summary>Optional Local GPU Sidecars: Neural Voice Cloning (Qwen3-TTS) &amp; Talking-Head Avatar (Ditto-TalkingHead)</summary>
 
-## Development and contributions
+On machines with a CUDA-capable NVIDIA GPU, you can run optional local sidecars (loopback `127.0.0.1` by default):
 
-[React](apps/web/) and [FastAPI](services/api/) share a local server, with SQLite for learning records. The [whiteboard](packages/board/), [avatar engine](packages/avatar-engine/), and [API client](packages/api-client/) are separate packages. To build your own tutor, see the [`.tutorpack` tools](tools/tutorpack/README.md) and the [optional local GPU avatar service](sidecars/local-gpu-avatar/README.md).
+- **Local Neural TTS (`127.0.0.1:8001`)**:
+  - Native Windows CUDA: `.\START-LOCAL-TTS.ps1` (`Qwen/Qwen3-TTS-12Hz-0.6B-Base` zero-shot voice cloning; supports `-CachedOnly` offline mode);
+  - Or launch a prebuilt Docker image via `.\START-NEURAL-TTS-HOST.ps1` ([`docker-compose.neural-host.yml`](docker-compose.neural-host.yml)).
+- **Local Real-Time Talking-Head Avatar (`127.0.0.1:8090`)**:
+  - Native Windows CUDA: `.\START-LOCAL-AVATAR.ps1` (`Ditto-TalkingHead` PyTorch CUDA FP16), or connect any custom driver implementing the Apache-2.0 protocol in [`sidecars/local-gpu-avatar/README.md`](sidecars/local-gpu-avatar/README.md). If VRAM runs low or the sidecar disconnects, the frontend falls back to built-in loop packs or stills in under 1 second with zero interruption to audio or board state.
 
-[Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Johnson-Durui/Companion-Space/issues) · [Tests and builds](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml) · [Changelog](CHANGELOG.md)
+</details>
 
-Source code is licensed under [Apache-2.0](LICENSE). [DeepTutor](https://github.com/HKUDS/DeepTutor) inspired parts of the learning workflow. Tutor artwork includes AI-generated content. Video, voice, and other media have separate terms, including redistribution and regional restrictions. See [NOTICE](NOTICE), [tutor licenses](assets/avatars/LICENSES.md), [third-party notices](assets/THIRD_PARTY_NOTICES.md), and [film credits](https://johnson-durui.github.io/Companion-Space/film/?lang=en#credits).
+---
+
+## Architecture and Privacy
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/arch-en-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/readme/arch-en-light.svg" />
+  <img alt="Companion Space local-first architecture and privacy boundary diagram" src="docs/images/readme/arch-en-light.svg" width="100%" />
+</picture>
+
+### Codebase Layout
+
+- **Frontend & Modular Packages**: [`apps/web/`](apps/web/) (React + Vite SPA) backed by [`packages/board/`](packages/board/) (whiteboard & 5 sandboxed playable worlds), [`packages/avatar-engine/`](packages/avatar-engine/) (lip-sync & gesture choreography), and [`packages/api-client/`](packages/api-client/).
+- **Single-Process Backend**: [`services/api/`](services/api/) (FastAPI + SQLite serving API, built web app, and local assets), plus [`tools/tutorpack/`](tools/tutorpack/README.md) and [`sidecars/local-gpu-avatar/`](sidecars/local-gpu-avatar/README.md).
+
+### Privacy Posture & Honest Boundaries
+
+- **Local Storage & Isolation**: Course files, FSRS progress, and encrypted credentials (`vault.json`) live locally in `storage/` (configurable via `COMPANION_DATA_DIR`), strictly partitioned per course by `space_id`. On Windows, close the app and run [`课程备份与恢复.bat`](课程备份与恢复.bat) (or cross-platform `python -m scripts.course_backup`) to archive courses without copying the credential vault.
+- **Zero Telemetry & Ephemeral Voice**: Loopback-only (`127.0.0.1:8000`) with zero telemetry. Raw `16 kHz` microphone audio and the live classroom transcript drawer (`Shift+T`) stay strictly in memory and are never written to disk.
+- **Your Provider Determines Data Routing**: Cloud APIs and networked CLI logins receive relevant excerpts, questions, images, or audio when you study. Review each role’s provider before importing sensitive materials, and verify critical AI explanations against your original textbook.
+
+Further reading: [Privacy & Data](docs/privacy-and-data.md) · [Security Model](docs/security-model.md) · [Teaching & Content Safety](docs/safety-policy.md) · [Report a Vulnerability Privately](SECURITY.md)
+
+---
+
+## Roadmap and Contributing
+
+### Release Evolution & Open Areas
+
+- **`v1.0.0` Baseline**: Single-process local 1-on-1 classroom, 6 original tutors, course maps, FSRS review, and Windows portable build.
+- **Current `main` Flagship Upgrade**: Expanded to **19 original tutors** (11× 720p Flow HD + 4× 2.5D rigs + 4× 576p dynamic + 4× Apache-2.0 puppets), 5 sandboxed playable world archetypes × 5 visual styles, dual zero-API-key browser demos (thermal physics + 40-min robotics), and the 86-second bilingual short *The Other End of Light* with interactive optics labs.
+- **Where Contributions Help Most**: Community `.tutorpack` tutors, additional local GPU voice & talking-head sidecar adapters, original CC0 cross-subject sample courses, and broader multilingual UI/lesson localization.
+
+[Contributing Guide](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/Johnson-Durui/Companion-Space/issues) · [CI & Tests](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml)
+
+### License & Media Provenance
+
+- **Source Code**: Licensed under [**Apache-2.0**](LICENSE). Parts of the learning workflow were inspired by [DeepTutor](https://github.com/HKUDS/DeepTutor).
+- **Media Assets**: Tutor artwork includes AI-generated content; video clips, voice references, and film audio carry separate provenance and license terms (including redistribution and regional restrictions). See [**NOTICE**](NOTICE), [**Tutor Asset Licenses**](assets/avatars/LICENSES.md), [**Third-Party Notices**](assets/THIRD_PARTY_NOTICES.md), and [**Film Credits**](https://johnson-durui.github.io/Companion-Space/film/?lang=en#credits).

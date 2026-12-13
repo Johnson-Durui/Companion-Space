@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 250" width="1200" height="250" role="img" aria-label="Companion Space — Bring your own textbooks and slides to a one-on-one AI lesson">
+  <defs>
+    <linearGradient id="bg-ed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#091b25"/>
+      <stop offset="56%" stop-color="#0d2631"/>
+      <stop offset="100%" stop-color="#142930"/>
+    </linearGradient>
+    <radialGradient id="glow-jade-ed" cx="84%" cy="30%" r="38%">
+      <stop offset="0%" stop-color="#38b2ac" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38b2ac" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-amber-ed" cx="92%" cy="76%" r="34%">
+      <stop offset="0%" stop-color="#f2b561" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#f2b561" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam-jade-ed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#5eead4" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#5eead4" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="beam-amber-ed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffdfa4" stop-opacity="0.90"/>
+      <stop offset="100%" stop-color="#f2b561" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="rule-ed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4fd1c5" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#ffdfa4" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#ffdfa4" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="248" rx="16" fill="url(#bg-ed)" stroke="#214650" stroke-width="1.5"/>
+  <rect x="1" y="1" width="1198" height="248" rx="16" fill="url(#glow-jade-ed)"/>
+  <rect x="1" y="1" width="1198" height="248" rx="16" fill="url(#glow-amber-ed)"/>
+
+  <g opacity="0.22" stroke="#487580" stroke-width="0.8">
+    <line x1="820" y1="24" x2="820" y2="226"/>
+    <line x1="910" y1="24" x2="910" y2="226"/>
+    <line x1="1000" y1="24" x2="1000" y2="226"/>
+    <line x1="1090" y1="24" x2="1090" y2="226"/>
+    <line x1="780" y1="70" x2="1160" y2="70"/>
+    <line x1="780" y1="125" x2="1160" y2="125"/>
+    <line x1="780" y1="180" x2="1160" y2="180"/>
+  </g>
+
+  <g transform="translate(970, 125)">
+    <circle cx="0" cy="0" r="94" fill="none" stroke="#5eead4" stroke-opacity="0.20" stroke-width="1.2"/>
+    <circle cx="0" cy="0" r="68" fill="none" stroke="#ffdfa4" stroke-opacity="0.28" stroke-width="1.2" stroke-dasharray="4 6"/>
+    <ellipse cx="0" cy="0" rx="116" ry="38" transform="rotate(-18)" fill="none" stroke="#5eead4" stroke-opacity="0.24" stroke-width="1.2"/>
+    <line x1="-155" y1="36" x2="-14" y2="0" stroke="#ffdfa4" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.82"/>
+    <polygon points="-24,26 0,-30 28,26" fill="#0d2631" fill-opacity="0.92" stroke="#5eead4" stroke-width="1.8" stroke-linejoin="round"/>
+    <polygon points="0,-30 28,26 4,14" fill="#5eead4" fill-opacity="0.16"/>
+    <line x1="10" y1="-2" x2="148" y2="-44" stroke="url(#beam-jade-ed)" stroke-width="2.6" stroke-linecap="round"/>
+    <line x1="13" y1="5" x2="152" y2="-6" stroke="url(#beam-amber-ed)" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="16" y1="12" x2="136" y2="34" stroke="url(#beam-jade-ed)" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.65"/>
+    <circle cx="88" cy="-58" r="2.2" fill="#5eead4" fill-opacity="0.85"/>
+    <circle cx="122" cy="-24" r="2.6" fill="#ffdfa4" fill-opacity="0.90"/>
+    <circle cx="104" cy="46" r="2" fill="#5eead4" fill-opacity="0.65"/>
+    <circle cx="-72" cy="-56" r="2" fill="#ffdfa4" fill-opacity="0.7"/>
+    <circle cx="-94" cy="52" r="1.8" fill="#5eead4" fill-opacity="0.6"/>
+    <circle cx="145" cy="-74" r="1.4" fill="#f5efe2" fill-opacity="0.55"/>
+    <circle cx="-120" cy="-78" r="1.4" fill="#f5efe2" fill-opacity="0.5"/>
+    <g transform="translate(64, -52)">
+      <path d="M0,-14 Q2,-2 14,0 Q2,2 0,14 Q-2,2 -14,0 Q-2,-2 0,-14 Z" fill="#ffdfa4"/>
+      <circle cx="0" cy="0" r="3" fill="#ffffff"/>
+    </g>
+  </g>
+
+  <g transform="translate(64, 62)">
+    <rect x="-22" y="-22" width="44" height="44" rx="11" fill="#14494a" stroke="#4fd1c5" stroke-opacity="0.45" stroke-width="1.2"/>
+    <path d="M0,-13 Q2.2,-2.2 13,0 Q2.2,2.2 0,13 Q-2.2,2.2 -13,0 Q-2.2,-2.2 0,-13 Z" fill="#ffdfa4"/>
+  </g>
+
+  <text x="106" y="71" fill="#f7f1e3" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="700" letter-spacing="-0.3">Companion Space<tspan dx="14" fill="#5eead4" font-family="'Noto Serif SC', 'Songti SC', serif" font-size="23" font-weight="600" letter-spacing="0.8">· 伴学空间</tspan></text>
+
+  <text x="44" y="128" fill="#edf4f2" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif" font-size="19.5" font-weight="600">Bring your own textbooks and slides to a one-on-one AI lesson.</text>
+  <text x="44" y="161" fill="#a9c6c4" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif" font-size="14.5" font-weight="400">Start with the page that stumped you — local-first, open source, and guided by 19 original AI tutors.</text>
+
+  <rect x="44" y="185" width="700" height="1.5" fill="url(#rule-ed)"/>
+
+  <text x="44" y="216" fill="#cde0dd" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif" font-size="13.5" font-weight="500"><tspan fill="#ffdfa4" font-weight="600">19 Original Tutors</tspan><tspan dx="12" fill="#5eead4" font-family="Georgia, serif">✦</tspan><tspan dx="12">5 Playable Worlds</tspan><tspan dx="12" fill="#5eead4" font-family="Georgia, serif">✦</tspan><tspan dx="12">FSRS Spaced Repetition</tspan><tspan dx="12" fill="#5eead4" font-family="Georgia, serif">✦</tspan><tspan dx="12">Local-First · Apache-2.0</tspan></text>
+</svg>
