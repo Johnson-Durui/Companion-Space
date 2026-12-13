@@ -217,7 +217,7 @@ docker compose down
 ### 版本演进与开放方向
 
 - **已发布基线（`v1.0.0`）**：单进程本地 1v1 课堂、6 位原创导师、课程地图、FSRS 复习与 Windows 便携打包。
-- **当前 `main` 分支旗舰升级**：扩展至 **19 位原创导师**（11× 720p Flow HD + 4× 2.5D 立体骨骼 + 4× 576p 动态 + 4× Apache-2.0 木偶）、5 类沙箱可交互白板世界 × 5 套风格、双模式零后端在线示范课（物理控温 + 40 分钟机器人启蒙），以及 86 秒双语宣传片《光的另一端》与光学实验。
+- **当前 `main` 分支旗舰升级**：扩展至 **19 位原创导师**（11× 720p Flow HD，含 4 位 2.5D 立体骨骼 + 4× 576p 动态 + 4× Apache-2.0 木偶）、5 类沙箱可交互白板世界 × 5 套风格、双模式零后端在线示范课（物理控温 + 40 分钟机器人启蒙），以及 86 秒双语宣传片《光的另一端》与光学实验。
 - **欢迎共同推进的方向**：社区自制 `.tutorpack` 导师角色、更多本地 GPU 语音与实时形象驱动适配器、跨学科原创 CC0 示范课包，以及界面与示范课的多语言适配。
 
 [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [提交 Issue](https://github.com/Johnson-Durui/Companion-Space/issues) · [CI 测试与构建](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml)

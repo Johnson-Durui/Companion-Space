@@ -217,7 +217,7 @@ Further reading: [Privacy & Data](docs/privacy-and-data.md) · [Security Model](
 ### Release Evolution & Open Areas
 
 - **`v1.0.0` Baseline**: Single-process local 1-on-1 classroom, 6 original tutors, course maps, FSRS review, and Windows portable build.
-- **Current `main` Flagship Upgrade**: Expanded to **19 original tutors** (11× 720p Flow HD + 4× 2.5D rigs + 4× 576p dynamic + 4× Apache-2.0 puppets), 5 sandboxed playable world archetypes × 5 visual styles, dual zero-API-key browser demos (thermal physics + 40-min robotics), and the 86-second bilingual short *The Other End of Light* with interactive optics labs.
+- **Current `main` Flagship Upgrade**: Expanded to **19 original tutors** (11× 720p Flow HD incl. 4 with 2.5D rigs + 4× 576p dynamic + 4× Apache-2.0 puppets), 5 sandboxed playable world archetypes × 5 visual styles, dual zero-API-key browser demos (thermal physics + 40-min robotics), and the 86-second bilingual short *The Other End of Light* with interactive optics labs.
 - **Where Contributions Help Most**: Community `.tutorpack` tutors, additional local GPU voice & talking-head sidecar adapters, original CC0 cross-subject sample courses, and broader multilingual UI/lesson localization.
 
 [Contributing Guide](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/Johnson-Durui/Companion-Space/issues) · [CI & Tests](https://github.com/Johnson-Durui/Companion-Space/actions/workflows/ci.yml)
