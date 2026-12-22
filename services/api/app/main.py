@@ -37,6 +37,7 @@ from app.services.vault import (
     VaultPayloadError,
     VaultStateError,
 )
+from app.version import APP_ID, VERSION
 
 _HTTP_CODES = {400: "invalid_request", 401: "unauthorized", 403: "forbidden", 404: "not_found",
                405: "method_not_allowed", 409: "conflict", 413: "payload_too_large", 415: "unsupported_media"}
@@ -189,7 +190,7 @@ def create_app(gateway_factory: GatewayFactory | None = None, *, settings: Setti
                     aclose_all_copilot_clients(current_loop_only=True),
                 )
 
-    application = FastAPI(title="Companion Space API", version="1.0.0", lifespan=lifespan)
+    application = FastAPI(title="Companion Space API", version=VERSION, lifespan=lifespan)
     if container_factory is not get_container:
         application.dependency_overrides[get_container] = container_factory
 
@@ -212,8 +213,8 @@ def create_app(gateway_factory: GatewayFactory | None = None, *, settings: Setti
     application.include_router(v2_router)
 
     @application.get("/healthz")
-    async def healthz() -> dict[str, bool]:
-        return {"ok": True}
+    async def healthz() -> dict[str, bool | str]:
+        return {"ok": True, "app": APP_ID, "version": VERSION}
 
     _serve_web(application, app_settings.repo_root)
     return application
