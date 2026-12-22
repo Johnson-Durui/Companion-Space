@@ -135,8 +135,9 @@ function parseEye(value: unknown, where: string, bounds: Bounds): PortraitEye {
   }
   const open = [upper, lower, fold, brow].map((points) => smoothCurve(points)) as [Curve, Curve, Curve, Curve];
   const [upperAt, lowerAt, foldAt, browAt] = open;
-  if (y <= upperAt(x) || y >= lowerAt(x)) {
-    throw new PortraitLandmarkError(`${where}.iris`, "centre must lie between the lids");
+  // The centre of a narrow eye can hide behind the lid; some of the iris has to show.
+  if (y <= browAt(x) || y >= lowerAt(x) || y + radius <= upperAt(x)) {
+    throw new PortraitLandmarkError(`${where}.iris`, "must show between the lids");
   }
   for (const share of [0.25, 0.5, 0.75]) {
     const at = left + (right - left) * share;
@@ -281,9 +282,12 @@ export const MAX_STRANDS = 6;
 export interface EyeGeometry {
   /** Four values per sample: brow, fold, upper lid, lower lid. */
   curves: Float32Array;
-  /** Four values per sample: how far the lashes and the fold come down to close the eye; two unused. */
+  /**
+   * Four values per sample, for the closed eye: how far the lashes and the fold come down, how far
+   * the lower lid comes up, and whether the sample lies outside the corners (0 to 1).
+   */
   travel: Float32Array;
-  /** Left and right end of the curves, highest and lowest value that can change. */
+  /** Left and right end of the curves, highest and lowest point that moves with the lids. */
   box: readonly [left: number, right: number, top: number, bottom: number];
   /** Centre and radius of the iris, and how far it may wander sideways. */
   iris: readonly [x: number, y: number, radius: number, reach: number];
@@ -323,7 +327,25 @@ export interface PortraitGeometry extends FaceGeometry {
 
 const TYPICAL_EYE_DISTANCE = 205;
 /** Share of the opening that the upper lid closes; the lower lid does the rest. */
-const LID_SHARE = 0.86;
+const LID_SHARE = 0.7;
+/** Highest point of the closed lash line, from the inner corner (0) to the outer one (1). */
+const CREST = 0.55;
+/** How far above its lower edge the brow still follows the lid. */
+export const BROW_REACH = 38;
+
+function softMax(a: number, b: number, round: number): number {
+  return (a + b + Math.hypot(a - b, round)) / 2;
+}
+
+function softMin(a: number, b: number, round: number): number {
+  return -softMax(-a, -b, round);
+}
+
+/** 1 at zero, 0 from one onwards. */
+function smoothFade(t: number): number {
+  const u = Math.max(0, Math.min(1, t));
+  return 1 - u * u * (3 - 2 * u);
+}
 
 function rgb(hex: string): [number, number, number] {
   return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as [number, number, number];
@@ -346,7 +368,7 @@ export function compilePortrait(landmarks: PortraitLandmarks): PortraitGeometry 
   };
   const inFace = (points: readonly PortraitPoint[]) => points.map(toFace);
 
-  const compileEye = (eye: PortraitEye): EyeGeometry => {
+  const compileEye = (eye: PortraitEye, outer: -1 | 1): EyeGeometry => {
     const upper = inFace(eye.upper);
     const lower = inFace(eye.lower);
     const left = Math.max(upper[0]![0], lower[0]![0]);
@@ -356,20 +378,35 @@ export function compilePortrait(landmarks: PortraitLandmarks): PortraitGeometry 
     const foldAt = smoothCurve(inFace(eye.fold));
     const browAt = smoothCurve(inFace(eye.brow));
     const opening = (x: number) => (x <= left || x >= right ? 0 : Math.max(0, lowerAt(x) - upperAt(x)));
-    // The lid is one soft piece: it cannot follow the corners as sharply as the opening does.
-    const averaged = (x: number, reach: number) => {
-      let sum = 0;
-      let weights = 0;
-      for (let k = -8; k <= 8; k += 1) {
-        const weight = 9 - Math.abs(k);
-        sum += weight * opening(x + (reach * k) / 8);
-        weights += weight;
-      }
-      return sum / weights;
+    const width = right - left;
+
+    // The closed eye is a clean arch, as the illustrators draw it: the lash line comes down as a
+    // whole, wing of lashes included, and the lower lid rises to meet it.
+    const fromInner = (x: number) => (outer > 0 ? x - left : right - x) / width;
+    const middle = outer > 0 ? left + CREST * width : right - CREST * width;
+    const fall = LID_SHARE * opening(middle);
+    const crest = upperAt(middle) + fall;
+    const lashDrop = (x: number) => {
+      const s = fromInner(x);
+      const at = Math.max(0, Math.min(1, s));
+      const closed = crest + width * (at < CREST ? 0.075 * ((CREST - at) / CREST) ** 2 : 0.045 * ((at - CREST) / (1 - CREST)) ** 2);
+      const wanted = closed - upperAt(Math.max(left, Math.min(right, x)));
+      const aside = at < CREST ? (CREST - at) / CREST : (at - CREST) / (1 - CREST);
+      const least = fall * (at < CREST ? 0.2 : 0.4);
+      const most = fall * (at < CREST ? 1.05 + 0.9 * aside - 1.4 * aside * aside : 1.05 - 0.42 * aside * aside);
+      const drop = softMin(softMax(wanted, least, 3 * scale), most, 3 * scale);
+      const outside = s < 0 ? (-s * width) / (22 * scale) : s > 1 ? ((s - 1) * width) / (48 * scale) : 0;
+      return drop * smoothFade(outside);
     };
-    const margin = 24 * scale;
-    const start = left - margin;
-    const end = right + margin;
+    // The fold above it follows more softly.
+    const foldDrop = (x: number) => {
+      let sum = 0;
+      for (let k = -8; k <= 8; k += 1) sum += (9 - Math.abs(k)) * lashDrop(x + 2.2 * scale * k);
+      return (0.88 * sum) / 81;
+    };
+    const start = left - (outer < 0 ? 48 : 22) * scale;
+    const end = right + (outer > 0 ? 48 : 22) * scale;
+
     const curves = new Float32Array(CURVE_SAMPLES * 4);
     const travel = new Float32Array(CURVE_SAMPLES * 4);
     let top = Infinity;
@@ -377,13 +414,17 @@ export function compilePortrait(landmarks: PortraitLandmarks): PortraitGeometry 
     for (let i = 0; i < CURVE_SAMPLES; i += 1) {
       const x = start + ((end - start) * i) / (CURVE_SAMPLES - 1);
       const lash = upperAt(x);
-      const lid = lash + opening(x);
+      const height = opening(x);
       const fold = Math.min(foldAt(x), lash - 3);
       const brow = Math.min(browAt(x), fold - 3);
-      curves.set([brow, fold, lash, lid], i * 4);
-      travel.set([LID_SHARE * averaged(x, 9 * scale), LID_SHARE * averaged(x, 24 * scale), 0, 0], i * 4);
-      top = Math.min(top, brow);
-      bottom = Math.max(bottom, lid);
+      const drop = lashDrop(x);
+      // The rim of the lower lid disappears under the lashes.
+      const tucked = 2.5 * scale * Math.min(1, height / (6 * scale));
+      const outside = Math.min(1, Math.max(left - x, x - right, 0) / (10 * scale));
+      curves.set([brow, fold, lash, lash + height], i * 4);
+      travel.set([drop, foldDrop(x), Math.max(0, height - drop) + tucked, outside], i * 4);
+      top = Math.min(top, brow - BROW_REACH * scale);
+      bottom = Math.max(bottom, lash + height, lash + drop);
     }
     const iris = toFace([eye.iris[0], eye.iris[1]]);
     const radius = eye.iris[2];
@@ -416,7 +457,7 @@ export function compilePortrait(landmarks: PortraitLandmarks): PortraitGeometry 
   };
 
   const compileFace = (face: PortraitFace): FaceGeometry => ({
-    eyes: [compileEye(face.eyes[0]), compileEye(face.eyes[1])],
+    eyes: [compileEye(face.eyes[0], -1), compileEye(face.eyes[1], 1)],
     mouth: face.mouth ? compileMouth(face.mouth) : null,
   });
 

@@ -5,6 +5,7 @@
  * there. Nothing is cut out of the picture. The inside of an open mouth is the only thing painted.
  */
 import {
+  BROW_REACH,
   CURVE_SAMPLES,
   MAX_STRANDS,
   SHOULDER_SAMPLES,
@@ -195,41 +196,50 @@ vec3 paintEye(sampler2D picture, int index, int row, vec2 q) {
   float along = (q.x - box.x) / (box.y - box.x);
   vec4 at = curveAt(row, along);
   float brow = at.x, fold = at.y, lash = at.z, lid = at.w;
-  vec2 travel = curveAt(row + 1, along).xy * uLook[index].x;
+  vec4 travel = curveAt(row + 1, along) * vec4(vec3(uLook[index].x), 1.0);
   float drop = travel.x;
-  float lift = max(0.0, uLook[index].x * (lid - lash) - drop);
+  float lift = travel.z;
 
   // Upper lid: the lashes travel down as they are, the skin between them and the brow stretches.
+  // The brow sinks a little with it.
   vec2 upper = vec2(q.x, q.y - drop);
   float band = max(fold, lash - 11.0 * uScale);
-  if (q.y < fold + travel.y) {
-    float skin = fold - brow;
-    float u = clamp((q.y - brow) / (skin + travel.y), 0.0, 1.0);
-    upper.y = q.y - travel.y * mix(u, ease(u), 0.25);
+  float sink = 0.13 * travel.y;
+  if (q.y < brow + sink) {
+    upper.y = q.y - sink * smoothstep(brow - ${BROW_REACH.toFixed(1)} * uScale, brow + sink, q.y);
+  } else if (q.y < fold + travel.y) {
+    float u = clamp((q.y - brow - sink) / (fold - brow + travel.y - sink), 0.0, 1.0);
+    upper.y = q.y - mix(sink, travel.y, mix(u, ease(u), 0.25));
   } else if (q.y < band + drop) {
     float u = (q.y - fold - travel.y) / max(0.5, band - fold + drop - travel.y);
     upper.y = q.y - mix(travel.y, drop, clamp(u, 0.0, 1.0));
   }
 
-  // Lower lid: comes up a little.
-  float rim = lid - lift;
-  vec2 lower = vec2(q.x, q.y + lift * (1.0 - smoothstep(0.0, 30.0 * uScale, q.y - rim)));
+  // The last row of the lashes already holds some of the eyeball; it stays behind.
+  float edge = lash + drop - 1.5 * uScale * uLook[index].x;
 
-  // Eyeball: the iris moves as one piece, the white gives way towards the corners.
+  // Lower lid: comes up to meet the lashes. Outside the corners the skin below simply gives way.
+  float rim = lid - lift;
+  vec2 lower = q;
+  lower.y += lift * (1.0 - smoothstep(0.0, 22.0 * uScale + 2.4 * lift, q.y - rim));
+  lower.y -= travel.w * drop * (1.0 - smoothstep(0.0, 8.0 * uScale + 2.4 * drop, q.y - edge));
+
+  // Eyeball: the iris moves as one piece, the white gives way towards the corners. What the lids
+  // throw on the white, their shadow, stays with the lids.
   vec3 iris = uIris[index];
   vec2 look = uLook[index].yz;
-  vec2 ball = q;
-  float aside = q.x - (iris.x + look.x);
+  float aside = q.x - iris.x - look.x;
   float reach = aside < 0.0 ? iris.x + look.x - iris.z - box.x : box.y - iris.x - look.x - iris.z;
-  float slide = 1.0 - smoothstep(0.0, 1.0, (abs(aside) - iris.z - 1.0) / max(4.0, reach - 2.0));
-  ball -= look * slide;
+  float slide = 1.0 - smoothstep(0.0, 1.0, (abs(aside) - iris.z - 1.0) / max(4.0, reach - 22.0 * uScale));
+  vec2 ball = q - look * slide;
   vec4 there = curveAt(row, (ball.x - box.x) / (box.y - box.x));
-  ball.y = clamp(ball.y, min(there.z + 1.5, there.w), max(there.w - 1.5, there.z));
+  float open = max(0.001, lid - lash);
+  float height = clamp((q.y - lash) / open, 0.0, 1.0);
+  float white = smoothstep(0.0, 9.0 * uScale, abs(aside) - iris.z);
+  ball.y = mix(clamp(ball.y, min(there.z + 1.5, there.w), max(there.w - 1.5, there.z)), mix(there.z, there.w, height), white);
 
-  float edge = lash + drop;
-  vec3 still = pick(picture, q);
   float inside = smoothstep(0.0, 2.5, q.y - lash) * smoothstep(0.0, 2.5, lid - q.y);
-  vec3 eyeball = mix(still, pick(picture, ball), inside);
+  vec3 eyeball = mix(pick(picture, q), pick(picture, ball), inside);
   eyeball *= 1.0 - 0.3 * smoothstep(0.0, 8.0, drop) * exp(-max(0.0, q.y - edge) / (5.0 * uScale));
 
   float half_ = 0.6 * uPixel;
@@ -267,17 +277,22 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
   float top = mix(line, smoothLine, parted * shape.w) - shape.x * bow;
   float bottom = max(top, mix(line, smoothLine, parted) + shape.y * bow);
 
+  // The lips keep their own drawing; only the edge itself follows the shape of the opening. Round
+  // lips lose the dots that mark the corners of a closed mouth.
   vec2 source = vec2(middle + t * halfWidth, y);
+  float dot_ = 5.0 * uScale * shape.w * smoothstep(0.7, 0.92, abs(t)) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
   if (y < 0.5 * (top + bottom)) {
     float s = max(0.0, top - y);
-    source.y = min(y, top) + (line - top) * (1.0 - smoothstep(0.0, 1.0, s / (0.72 * (line - uNose.y))));
+    float way = mix(line - top, shape.x * bow, smoothstep(0.0, 10.0 * uScale, s));
+    source.y = top - max(s, dot_ * (1.0 - smoothstep(0.0, 9.0 * uScale, s))) + way * (1.0 - smoothstep(0.0, 1.0, s / (0.72 * (line - uNose.y))));
   } else {
     // The lip drops as one piece; between lip and chin its way shortens to that of the jaw.
     float s = max(0.0, y - bottom);
     float side = 1.0 - smoothstep(0.35, 1.0, abs(q.x - uChin.x) / (190.0 * uScale));
     float toChin = uChin.y - line;
-    float way = mix(bottom - line, jaw * side, smoothstep(span.z + 2.0, 0.92 * toChin, s));
-    source.y = max(y, bottom) - way * (1.0 - smoothstep(uChin.y - 4.0, uChin.y + 95.0 * uScale, y));
+    float way = mix(bottom - line, shape.y * bow, smoothstep(0.0, 10.0 * uScale, s));
+    way = mix(way, jaw * side, smoothstep(span.z + 2.0, 0.92 * toChin, s));
+    source.y = bottom + max(s, dot_ * (1.0 - smoothstep(0.0, 9.0 * uScale, s))) - way * (1.0 - smoothstep(uChin.y - 4.0, uChin.y + 95.0 * uScale, y));
   }
   vec3 skin = pick(picture, source);
 
@@ -318,7 +333,7 @@ vec3 paintFace(sampler2D picture, int face, vec2 q) {
   for (int side = 0; side < 2; side++) {
     int index = face * 2 + side;
     vec4 box = uEyeBox[index];
-    if (q.x > box.x && q.x < box.y && q.y > box.z && q.y < box.w + 32.0 * uScale && uLook[index] != vec3(0.0)) {
+    if (q.x > box.x && q.x < box.y && q.y > box.z && q.y < box.w + 75.0 * uScale && uLook[index] != vec3(0.0)) {
       return paintEye(picture, index, face * 5 + side * 2, q);
     }
   }
