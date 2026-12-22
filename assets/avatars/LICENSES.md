@@ -85,19 +85,19 @@ for full provenance and regional restriction notes.
 | `packs/tutor-guqingyan/stills/praise.webp` | Gemini Nano Banana 3 (AI-generated) | Companion Space single-step expression still (顾清晏 / `praise`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-guqingyan/stills/thinking.webp` | Gemini Nano Banana 3 (AI-generated) | Companion Space single-step expression still (顾清晏 / `thinking`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-hero/anchor.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space original anchor portrait (tutor-hero / tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
-| `packs/tutor-hero/layers/accessory.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/arm_l.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/arm_r.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/body.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/ear_l.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/ear_r.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/eyes_caring.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/eyes_closed.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/eyes_happy.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/eyes_open.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/head.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/mouth_closed.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-hero/layers/mouth_open.webp` | Companion Space | Pack asset (tutor-hero). | See pack manifest (`allow_redistribution: false`). |
+| `packs/tutor-hero/layers/accessory.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/arm_l.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/arm_r.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/body.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/ear_l.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/ear_r.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/eyes_caring.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/eyes_closed.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/eyes_happy.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/eyes_open.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/head.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/mouth_closed.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-hero/layers/mouth_open.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-hero). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-hero/stills/caring.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-hero / `caring`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-hero/stills/cheerful.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-hero / `cheerful`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-hero/stills/curious.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-hero / `curious`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
@@ -516,19 +516,19 @@ for full provenance and regional restriction notes.
 | `packs/tutor-luzhixing/stills/praise.webp` | Gemini Nano Banana 3 (AI-generated) | Companion Space Flagship V2 single-step expression still (陆知行 / `praise`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-luzhixing/stills/thinking.webp` | Gemini Nano Banana 3 (AI-generated) | Companion Space Flagship V2 single-step expression still (陆知行 / `thinking`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-panda/anchor.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space original anchor portrait (tutor-panda / tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
-| `packs/tutor-panda/layers/accessory.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/arm_l.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/arm_r.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/body.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/ear_l.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/ear_r.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/eyes_caring.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/eyes_closed.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/eyes_happy.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/eyes_open.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/head.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/mouth_closed.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-panda/layers/mouth_open.webp` | Companion Space | Pack asset (tutor-panda). | See pack manifest (`allow_redistribution: false`). |
+| `packs/tutor-panda/layers/accessory.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/arm_l.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/arm_r.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/body.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/ear_l.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/ear_r.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/eyes_caring.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/eyes_closed.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/eyes_happy.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/eyes_open.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/head.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/mouth_closed.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-panda/layers/mouth_open.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-panda). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-panda/stills/caring.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-panda / `caring`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-panda/stills/cheerful.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-panda / `cheerful`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-panda/stills/curious.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-panda / `curious`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
@@ -573,19 +573,19 @@ for full provenance and regional restriction notes.
 | `packs/tutor-qingheng/stills/praise.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (青衡 / `praise`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-qingheng/stills/thinking.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (青衡 / `thinking`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-rabbit/anchor.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space original anchor portrait (tutor-rabbit / tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
-| `packs/tutor-rabbit/layers/accessory.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/arm_l.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/arm_r.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/body.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/ear_l.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/ear_r.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/eyes_caring.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/eyes_closed.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/eyes_happy.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/eyes_open.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/head.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/mouth_closed.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-rabbit/layers/mouth_open.webp` | Companion Space | Pack asset (tutor-rabbit). | See pack manifest (`allow_redistribution: false`). |
+| `packs/tutor-rabbit/layers/accessory.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/arm_l.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/arm_r.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/body.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/ear_l.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/ear_r.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/eyes_caring.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/eyes_closed.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/eyes_happy.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/eyes_open.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/head.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/mouth_closed.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-rabbit/layers/mouth_open.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-rabbit). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-rabbit/stills/caring.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-rabbit / `caring`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-rabbit/stills/cheerful.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-rabbit / `cheerful`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-rabbit/stills/curious.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-rabbit / `curious`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
@@ -594,19 +594,19 @@ for full provenance and regional restriction notes.
 | `packs/tutor-rabbit/stills/praise.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-rabbit / `praise`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-rabbit/stills/thinking.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-rabbit / `thinking`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-robot/anchor.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space original anchor portrait (tutor-robot / tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
-| `packs/tutor-robot/layers/accessory.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/arm_l.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/arm_r.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/body.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/ear_l.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/ear_r.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/eyes_caring.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/eyes_closed.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/eyes_happy.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/eyes_open.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/head.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/mouth_closed.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
-| `packs/tutor-robot/layers/mouth_open.webp` | Companion Space | Pack asset (tutor-robot). | See pack manifest (`allow_redistribution: false`). |
+| `packs/tutor-robot/layers/accessory.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/arm_l.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/arm_r.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/body.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/ear_l.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/ear_r.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/eyes_caring.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/eyes_closed.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/eyes_happy.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/eyes_open.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/head.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/mouth_closed.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
+| `packs/tutor-robot/layers/mouth_open.webp` | OpenAI Images 2.6 (AI-generated) + Companion Space puppet tools | Companion Space original puppet layer (tutor-robot). | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-robot/stills/caring.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-robot / `caring`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-robot/stills/cheerful.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-robot / `cheerful`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |
 | `packs/tutor-robot/stills/curious.webp` | OpenAI Images 2.6 (AI-generated) | Companion Space expression still (tutor-robot / `curious`), registered to anchor. | Apache-2.0 (`allow_redistribution: true`; disclose AI-generated). |

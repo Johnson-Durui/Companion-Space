@@ -2,7 +2,14 @@
 
 All notable changes to Companion Space are documented here.
 
-## [Unreleased]
+## [2.0.0] - 2026-12-22
+
+### A download that runs
+
+- The Windows download needs neither Python nor Node.js nor Git. Unpack it, double-click `启动 Start.bat`, study. All 19 tutors are inside; study data stays in the `data` folder next to the program.
+- One launcher behind the download, `start.ps1` and `start.sh`: a busy port 8000 moves to the next free one, a second start opens the copy that is already running, an explicitly requested busy port is refused before any data is touched.
+- Which tutor media go into a download is decided from the licence table (`assets/avatars/LICENSES.md`). Clips whose terms do not allow it stay out; the four tutors with a layered rig use it instead of clips, the others show their expression stills. An optional motion pack next to the app is unpacked into the data folder at the next start.
+- Python packages are installed from lock files with hashes.
 
 ### Classroom and sample lesson updates
 

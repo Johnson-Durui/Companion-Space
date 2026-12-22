@@ -35,8 +35,6 @@ if (-not (Test-Path (Join-Path $ServiceDir "app.py"))) {
 if (-not $CacheRoot) {
     if ($env:COMPANION_CACHE_ROOT) {
         $CacheRoot = $env:COMPANION_CACHE_ROOT
-    } elseif (Test-Path "F:\Gemini") {
-        $CacheRoot = "F:\Gemini\caches"
     } else {
         $CacheRoot = Join-Path $RepoRoot ".caches"
     }
@@ -64,8 +62,6 @@ $env:TTS_WARMUP_VOICES = if ($env:TTS_WARMUP_VOICES) { $env:TTS_WARMUP_VOICES } 
 
 $VenvRoot = if ($env:COMPANION_TTS_VENV) {
     $env:COMPANION_TTS_VENV
-} elseif (Test-Path "F:\Gemini") {
-    "F:\Gemini\envs\local-tts-venv"
 } else {
     Join-Path $RepoRoot ".venv-tts"
 }

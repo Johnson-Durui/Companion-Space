@@ -7,6 +7,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+$runtime = Join-Path $PSScriptRoot 'runtime\python.exe'
+$portable = Test-Path -LiteralPath $runtime -PathType Leaf
 
 function Open-CourseDirectory([string]$Path) {
     $folder = (Get-Item -LiteralPath $Path -ErrorAction Stop).FullName
@@ -16,7 +18,13 @@ function Open-CourseDirectory([string]$Path) {
     $previous = $env:COMPANION_DATA_DIR
     try {
         $env:COMPANION_DATA_DIR = $folder
-        & (Join-Path $PSScriptRoot 'start.ps1') -Mode Offline -NoLocalTts -Port $Port -NoBrowser:$NoBrowser
+        if ($portable) {
+            $options = @('-m', 'app.launch', '--offline', '--no-local-tts', '--port', "$Port")
+            if ($NoBrowser) { $options += '--no-browser' }
+            & $runtime @options
+        } else {
+            & (Join-Path $PSScriptRoot 'start.ps1') -Mode Offline -NoLocalTts -Port $Port -NoBrowser:$NoBrowser
+        }
     } finally {
         $env:COMPANION_DATA_DIR = $previous
     }
@@ -28,11 +36,11 @@ if ($PSBoundParameters.ContainsKey('OpenDataDir')) {
 }
 
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
-if (-not (Test-Path -LiteralPath $python)) { $python = Join-Path $PSScriptRoot 'runtime\python.exe' }
+if (-not (Test-Path -LiteralPath $python)) { $python = $runtime }
 if (-not (Test-Path -LiteralPath $python)) { throw 'Start the application once to prepare Python.' }
 if (-not $DataDir) {
-    $folder = if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'runtime\python.exe')) { 'data' } else { 'storage' }
-    $DataDir = Join-Path $PSScriptRoot $folder
+    # The download keeps study data next to the program folder, a source checkout inside it.
+    $DataDir = if ($portable) { Join-Path (Split-Path -Parent $PSScriptRoot) 'data' } else { Join-Path $PSScriptRoot 'storage' }
 }
 Add-Type -AssemblyName System.Windows.Forms
 $form = New-Object Windows.Forms.Form

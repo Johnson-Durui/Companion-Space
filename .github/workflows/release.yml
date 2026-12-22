@@ -1,0 +1,76 @@
+# Builds the Windows download when a version tag is pushed, proves that it works on a PC
+# without Python, Node.js or Git, and attaches it to the release together with its SHA-256.
+name: release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.*"
+  # A run by hand builds and tests the files and keeps them as a workflow artifact only.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.14"
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Check that the tag names this version
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          PYTHONPATH: services/api
+        run: test "${GITHUB_REF_NAME}" = "v$(python -c 'from app.version import VERSION; print(VERSION)')"
+
+      - name: Build the app download
+        run: python scripts/build_portable.py --output outputs
+
+      # Only clips whose terms allow it go in. While the table allows none, no file is made.
+      - name: Build the motion pack
+        run: python scripts/build_portable.py --motion --output outputs
+
+      - name: Prove the download
+        shell: bash
+        run: |
+          motion=$(ls outputs/*-motion.zip 2>/dev/null || true)
+          python scripts/smoke_portable.py outputs/*-windows-x64.zip ${motion:+--motion "$motion"}
+
+      - name: Keep the files
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-download
+          path: |
+            outputs/*.zip
+            outputs/*.sha256
+          compression-level: 0
+
+      - name: Attach them to the release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file .github/release-notes.md
+          gh release upload "$GITHUB_REF_NAME" outputs/*.zip outputs/*.sha256 --clobber

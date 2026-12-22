@@ -30,12 +30,9 @@ if (-not (Test-Path (Join-Path $SidecarDir "server.py"))) {
     throw "Cannot locate sidecars\local-gpu-avatar\server.py under $RepoRoot"
 }
 
-$hasGeminiDrive = Test-Path "F:\Gemini"
 if (-not $CacheRoot) {
     $CacheRoot = if ($env:COMPANION_CACHE_ROOT) {
         $env:COMPANION_CACHE_ROOT
-    } elseif ($hasGeminiDrive) {
-        "F:\Gemini\caches"
     } else {
         Join-Path $RepoRoot ".caches"
     }
@@ -43,8 +40,6 @@ if (-not $CacheRoot) {
 if (-not $DittoRepoDir) {
     $DittoRepoDir = if ($env:DITTO_REPO_DIR) {
         $env:DITTO_REPO_DIR
-    } elseif ($hasGeminiDrive) {
-        "F:\Gemini\tools\ditto-talkinghead"
     } else {
         Join-Path $SidecarDir "ditto-talkinghead"
     }
@@ -52,8 +47,6 @@ if (-not $DittoRepoDir) {
 if (-not $DittoCkptDir) {
     $DittoCkptDir = if ($env:DITTO_CKPT_DIR) {
         $env:DITTO_CKPT_DIR
-    } elseif ($hasGeminiDrive) {
-        "F:\Gemini\models\ditto-talkinghead\checkpoints"
     } else {
         Join-Path $DittoRepoDir "checkpoints"
     }
@@ -85,8 +78,6 @@ $env:DITTO_JPEG_QUALITY = if ($env:DITTO_JPEG_QUALITY) { $env:DITTO_JPEG_QUALITY
 
 $VenvPython = if ($env:COMPANION_AVATAR_VENV) {
     Join-Path $env:COMPANION_AVATAR_VENV "Scripts\python.exe"
-} elseif ($hasGeminiDrive) {
-    "F:\Gemini\envs\local-avatar-venv\Scripts\python.exe"
 } else {
     Join-Path $RepoRoot ".venv-avatar\Scripts\python.exe"
 }
