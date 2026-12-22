@@ -74,7 +74,8 @@
     "stop": "停止",
     "cancel": "取消",
     "keep": "保留",
-    "remove": "移除"
+    "remove": "移除",
+    "copyFailed": "浏览器没有允许复制。请选中文字，再手动复制。"
   },
   "courses": {
     "heading": "我的课程",

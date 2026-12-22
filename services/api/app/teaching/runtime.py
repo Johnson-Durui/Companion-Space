@@ -34,7 +34,7 @@ from app.teaching.realizer import Realizer
 from app.teaching.speech_text import clean_speech
 from app.teaching.slide_decks import build_slide_block_spec
 from app.teaching.understanding import InvalidAnswer, canonical_item_type, grade_objective, understand
-from app.teaching.validators import build_forbidden, validate_board
+from app.teaching.validators import board_lines, build_forbidden, validate_board
 
 _INTRO = {"OPEN", "CHECK", "PRACTICE_ITEM", "VERIFY_SKIP", "BACKFILL"}
 _FOCUS_EVENTS = frozenset({"focus_event", "micro_check_due"})
@@ -103,19 +103,7 @@ def _resolve_selected_step(
                 payload["student_question"] = student_question
             return payload
         return None
-    content = str(block.get("content") or "")
-    lines = content.splitlines()
-    if block.get("type") == "slide":
-        try:
-            spec = json.loads(content)
-            if isinstance(spec, dict) and isinstance(spec.get("bullets"), list):
-                lines = [
-                    str(entry.get("text") or "")
-                    for entry in spec["bullets"]
-                    if isinstance(entry, dict) and str(entry.get("text") or "").strip()
-                ]
-        except ValueError:
-            pass
+    lines = board_lines(block)
     payload = {
         "target": clean_target,
         "block_id": block_id,
@@ -134,7 +122,7 @@ def _resolve_selected_step(
             payload["line_no"] = idx + 1
             payload["selected_line"] = selected_text
     else:
-        payload["selected_line"] = selected_text or content[:500]
+        payload["selected_line"] = selected_text or "\n".join(lines)[:500]
     if student_question:
         payload["student_question"] = student_question
     return payload
@@ -546,8 +534,11 @@ class LessonRuntime:
                     context["selected_step"] = step_info
                 if validate_board(point, board):
                     block_id, _, line = target.partition(".")
-                    block_text = board[block_id]["content"]
-                    context["selected_passage"] = block_text.splitlines()[int(line) - 1] if line else block_text
+                    lines = board_lines(board[block_id])
+                    if line:
+                        context["selected_passage"] = lines[int(line) - 1] if int(line) <= len(lines) else ""
+                    else:
+                        context["selected_passage"] = "\n".join(lines)
                     add("point", point.data)
                     if on_visual is not None:
                         await on_visual(point)

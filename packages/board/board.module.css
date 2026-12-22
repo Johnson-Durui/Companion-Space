@@ -277,6 +277,38 @@
   color: var(--text-tertiary);
 }
 
+/* A table of the tutor: quiet lines, words that start where the column starts, sideways scrolling on a phone. */
+.block table:not([class]) {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+}
+
+.block :is(th, td) {
+  padding: 0.4rem 0.9rem;
+  border-block-end: 1px solid var(--border-subtle);
+  text-align: start;
+  vertical-align: baseline;
+}
+
+.block :is(th, td):first-child {
+  padding-inline-start: 0.15rem;
+}
+
+.block th {
+  border-block-end-color: var(--border-default);
+  color: var(--text-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.block tbody tr:last-child td {
+  border-block-end: 0;
+}
+
 /* Between lines of words a formula starts where the words start. */
 .block[data-kind="steps"] .math :global(.katex-display > .katex),
 .block[data-kind="text"] .math :global(.katex-display > .katex) {

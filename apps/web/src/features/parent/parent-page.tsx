@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { ApiError, errorCodeOf, publicMessage } from "../../app/api";
 import { Button } from "../../ui/button";
 import { ExportImageButton } from "../../ui/export-image-button";
+import { useCopy } from "../../ui/use-copy";
 import {
   Award,
   Check,
@@ -116,7 +117,7 @@ function QrMatrixSvg({ modules }: { modules: string[] }) {
 
 function FeedbackPosterCard({ card }: { card: LessonFeedbackCard }) {
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const [copiedText, setCopiedText] = useState(false);
+  const { copied: copiedText, copy: copyToClipboard } = useCopy(2200);
 
   const mastered = Array.isArray(card.metrics.mastered_kps)
     ? card.metrics.mastered_kps.filter(Boolean)
@@ -134,15 +135,7 @@ function FeedbackPosterCard({ card }: { card: LessonFeedbackCard }) {
 
   const handleCopyWeChat = async () => {
     const text = formatFeedbackCardForWeChat(card);
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        await navigator.clipboard.writeText(text);
-      }
-      setCopiedText(true);
-      window.setTimeout(() => setCopiedText(false), 2200);
-    } catch {
-      setCopiedText(false);
-    }
+    await copyToClipboard(text);
   };
 
   return (
@@ -357,7 +350,7 @@ export function ParentPage({
   const [sendingPraise, setSendingPraise] = useState(false);
 
   const [pairingBusy, setPairingBusy] = useState(false);
-  const [copiedPairUrl, setCopiedPairUrl] = useState(false);
+  const { copied: copiedPairUrl, copy: copyPairUrl } = useCopy();
 
   const isReadOnly =
     session?.role === "parent_ro" || Boolean(session?.read_only);
@@ -544,16 +537,7 @@ export function ParentPage({
   };
 
   const handleCopyPairUrl = async () => {
-    if (!pairing?.pair_url) return;
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        await navigator.clipboard.writeText(pairing.pair_url);
-      }
-      setCopiedPairUrl(true);
-      window.setTimeout(() => setCopiedPairUrl(false), 2000);
-    } catch {
-      setCopiedPairUrl(false);
-    }
+    if (pairing?.pair_url) await copyPairUrl(pairing.pair_url);
   };
 
   if (loading && !overview) {

@@ -97,6 +97,22 @@ def answer_leaks(text: str, forbidden: dict, *, visible_text: str = "") -> bool:
     )
 
 
+def board_lines(block: Mapping[str, Any]) -> list[str]:
+    """The lines of a block as the page shows and numbers them, so that both sides point at the same one."""
+    content = str(block.get("content") or "")
+    if block.get("type") == "slide":
+        try:
+            spec = json.loads(content)
+        except ValueError:
+            return []
+        bullets = spec.get("bullets") if isinstance(spec, dict) else None
+        return [
+            str(entry.get("text") or "") for entry in bullets if isinstance(entry, dict)
+        ] if isinstance(bullets, list) else []
+    lines = content.splitlines()
+    return lines if block.get("type") == "code" else [line for line in lines if line.strip()]
+
+
 def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
     """Validate against and advance a copy of the visible board for this generation."""
     data = event.data
@@ -235,13 +251,7 @@ def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
     if not (line.isascii() and line.isdecimal() and len(line) < 8):
         return False
     line_num = int(line)
-    if block.get("type") == "slide":
-        try:
-            spec = json.loads(block.get("content", "{}"))
-            bullet_count = len(spec.get("bullets") or ()) if isinstance(spec, dict) else 0
-        except (TypeError, ValueError):
-            bullet_count = 0
-        return 1 <= line_num <= max(1, bullet_count)
     if block.get("type") == "minigame":
         return 1 <= line_num <= 16
-    return 1 <= line_num <= len(block["content"].splitlines())
+    # A slide without a single bullet can still be pointed at as a whole.
+    return 1 <= line_num <= max(1 if block.get("type") == "slide" else 0, len(board_lines(block)))

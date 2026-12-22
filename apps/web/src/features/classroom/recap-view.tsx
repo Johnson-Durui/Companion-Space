@@ -21,6 +21,7 @@ import {
   TutorAvatar,
 } from "../../ui";
 import { ExportImageButton } from "../../ui/export-image-button";
+import { useCopy } from "../../ui/use-copy";
 import { TeacherPreview } from "../characters/teacher-preview";
 import { resolveCharacterStill } from "../characters/video-config";
 import { isLessonItem, isTimedPracticeItem, planItemDisplayTitle } from "../plan/item-kind";
@@ -105,7 +106,7 @@ export function RecapView({
   const celebrateRef = useRef<TutorVideoBoxHandle>(null);
   const celebratedRef = useRef(false);
   const posterRef = useRef<HTMLDivElement>(null);
-  const [copiedSummary, setCopiedSummary] = useState(false);
+  const { copied: copiedSummary, copy: copySummary } = useCopy();
 
   const detail = useQuery({
     queryKey: ["lesson-recap-summary", lessonId],
@@ -193,15 +194,7 @@ export function RecapView({
       masteredNames: masteredEntries.map((e) => e.kp_name),
       nextTitle: nextItem ? planItemDisplayTitle(nextItem) : undefined,
     });
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        await navigator.clipboard.writeText(plain);
-      }
-      setCopiedSummary(true);
-      window.setTimeout(() => setCopiedSummary(false), 2000);
-    } catch {
-      setCopiedSummary(false);
-    }
+    await copySummary(plain);
   };
 
   const hasFocusMetrics = Boolean(
