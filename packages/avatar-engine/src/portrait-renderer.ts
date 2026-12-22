@@ -1,0 +1,562 @@
+/**
+ * Draws a portrait through a smooth warp: one picture, one rectangle, one fragment shader.
+ *
+ * For every pixel of the canvas the shader asks which point of the untouched picture belongs
+ * there. Nothing is cut out of the picture. The inside of an open mouth is the only thing painted.
+ */
+import {
+  CURVE_SAMPLES,
+  MAX_STRANDS,
+  SHOULDER_SAMPLES,
+  type EyeGeometry,
+  type FaceGeometry,
+  type MouthGeometry,
+  type PortraitGeometry,
+} from "./portrait-landmarks";
+
+export interface EyePose {
+  /** 0 as painted, 1 closed. */
+  closed: number;
+  /** Shift of the iris in pixels of the picture. */
+  lookX: number;
+  lookY: number;
+}
+
+export interface MouthPose {
+  /** How far the upper lip rises and the lower lip drops, in pixels of the picture. */
+  rise: number;
+  drop: number;
+  /** Width of the mouth compared to the painted one. */
+  width: number;
+  /** 0 pointed corners, 1 round like an o. */
+  round: number;
+  /** How much of the upper teeth shows, 0 to 1. */
+  teeth: number;
+  /** How far the chin follows, in pixels of the picture. */
+  jaw: number;
+}
+
+/** One moment of the portrait. The rest pose draws the picture exactly as it is. */
+export interface PortraitPose {
+  /** How far the shoulders have risen, in pixels of the picture. */
+  breath: number;
+  /** Shift of the whole head. */
+  headX: number;
+  headY: number;
+  /** Shift of the nose against the outline of the head: the turn and the nod. */
+  yaw: number;
+  pitch: number;
+  /** Tilt around the neck in radians. */
+  roll: number;
+  /** Shift of the tip of every strand, x and y in turn. */
+  strands: Float32Array;
+  eyes: readonly [EyePose, EyePose];
+  mouth: MouthPose;
+  /** Share of the expression still laid over the portrait, 0 to 1. */
+  still: number;
+}
+
+export function restPose(): PortraitPose {
+  return {
+    breath: 0,
+    headX: 0,
+    headY: 0,
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    strands: new Float32Array(MAX_STRANDS * 2),
+    eyes: [
+      { closed: 0, lookX: 0, lookY: 0 },
+      { closed: 0, lookX: 0, lookY: 0 },
+    ],
+    mouth: { rise: 0, drop: 0, width: 1, round: 0, teeth: 0, jaw: 0 },
+    still: 0,
+  };
+}
+
+/** Part of the picture to draw: left, top, width, height in its pixels. */
+export type PortraitView = readonly [x: number, y: number, width: number, height: number];
+
+const VERTEX_SHADER = `#version 300 es
+uniform vec4 uView;
+out vec2 vPoint;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vPoint = uView.xy + corner * uView.zw;
+  gl_Position = vec4(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
+}`;
+
+const FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+
+in vec2 vPoint;
+out vec4 color;
+
+uniform sampler2D uPortrait;
+uniform sampler2D uStill;
+uniform sampler2D uCurves;      // rows of samples: two for each eye, one for the mouth; portrait first, then still
+uniform vec2 uSize;             // of the picture
+uniform float uPixel;           // size of a canvas pixel, in pixels of the picture
+uniform float uLod;
+uniform float uScale;
+
+uniform vec4 uFrame;            // point between the eyes, cosine and sine of the tilt of the face
+uniform vec2 uNose;
+uniform vec2 uChin;
+uniform vec2 uNeck;
+uniform vec4 uHead;             // nose to edge of the head: left, right, top, bottom
+uniform float uShoulders[${SHOULDER_SAMPLES}];
+uniform vec4 uStrands[${MAX_STRANDS}];       // root, tip
+uniform vec3 uSway[${MAX_STRANDS}];          // shift of the tip, radius
+
+uniform float uBreath;
+uniform vec2 uShift;
+uniform vec2 uTurn;
+uniform float uRoll;
+uniform float uMix;
+
+uniform vec4 uEyeBox[4];        // left, right, top, bottom
+uniform vec3 uIris[4];
+uniform vec3 uLook[4];          // closed, shift of the iris
+uniform bool uHasMouth[2];
+uniform vec4 uMouthSpan[2];     // left, right, height of the lower lip
+uniform vec3 uMouthArch[2];
+uniform vec3 uMouthColors[8];   // inside, tongue, teeth, line
+uniform vec4 uMouth[2];         // rise, drop, width, round
+uniform vec2 uMouthMore[2];     // teeth, jaw
+
+float ease(float t) { return t * t * (3.0 - 2.0 * t); }
+
+vec2 toFace(vec2 p) {
+  p -= uFrame.xy;
+  return vec2(p.x * uFrame.z + p.y * uFrame.w, p.y * uFrame.z - p.x * uFrame.w);
+}
+
+vec3 pick(sampler2D picture, vec2 q) {
+  vec2 p = uFrame.xy + vec2(q.x * uFrame.z - q.y * uFrame.w, q.x * uFrame.w + q.y * uFrame.z);
+  return textureLod(picture, p / uSize, uLod).rgb;
+}
+
+vec4 curveAt(int row, float along) {
+  float at = clamp(along, 0.0, 1.0) * ${(CURVE_SAMPLES - 1).toFixed(1)};
+  int i = min(int(at), ${CURVE_SAMPLES - 2});
+  return mix(texelFetch(uCurves, ivec2(i, row), 0), texelFetch(uCurves, ivec2(i + 1, row), 0), at - float(i));
+}
+
+// The chest rises; the head, the frame and the bottom edge of the picture stay.
+vec2 breathe(vec2 p) {
+  float at = clamp(p.x / uSize.x, 0.0, 1.0) * ${(SHOULDER_SAMPLES - 1).toFixed(1)};
+  int i = min(int(at), ${SHOULDER_SAMPLES - 2});
+  float contour = mix(uShoulders[i], uShoulders[i + 1], at - float(i));
+  float above = smoothstep(contour - 130.0 * uScale, contour + 40.0 * uScale, p.y);
+  float below = 1.0 - smoothstep(contour + 0.3 * (uSize.y - contour), uSize.y, p.y);
+  float side = p.x / uSize.x * 2.0 - 1.0;
+  float widen = 0.42 * side * (1.0 - side * side);
+  return p + uBreath * above * below * vec2(-widen, 1.0);
+}
+
+// The head tilts and shifts as one piece around the neck. Its middle moves against its outline.
+vec2 turnHead(vec2 q) {
+  vec2 from = q - uNose;
+  float edge = length(from / vec2(from.x < 0.0 ? uHead.x : uHead.y, from.y < 0.0 ? uHead.z : uHead.w));
+  float held = (1.0 - smoothstep(0.96, 1.7, edge)) * (1.0 - smoothstep(uChin.y, uNeck.y, q.y));
+  float angle = -uRoll * held;
+  float s = sin(angle);
+  float c = cos(angle);
+  vec2 arm = q - uNeck;
+  q = uNeck + vec2(arm.x * c - arm.y * s, arm.x * s + arm.y * c) - uShift * held;
+
+  from = q - uNose;
+  edge = length(from / vec2(from.x < 0.0 ? uHead.x : uHead.y, from.y < 0.0 ? uHead.z : uHead.w));
+  float depth = max(0.0, 1.0 - edge * edge);
+  depth *= sqrt(depth);
+  float tip = 0.14 * exp(-dot(from, from) / (1800.0 * uScale * uScale));
+  return q - uTurn * (depth + tip);
+}
+
+vec2 swayStrands(vec2 q) {
+  vec2 moved = q;
+  for (int i = 0; i < ${MAX_STRANDS}; i++) {
+    float radius = uSway[i].z;
+    if (radius <= 0.0) continue;
+    vec2 root = uStrands[i].xy;
+    vec2 axis = uStrands[i].zw - root;
+    float along = clamp(dot(q - root, axis) / dot(axis, axis), 0.0, 1.0);
+    float apart = distance(q, root + axis * along);
+    moved -= uSway[i].xy * along * along * (1.0 - smoothstep(radius * 0.35, radius, apart));
+  }
+  return moved;
+}
+
+vec3 paintEye(sampler2D picture, int index, int row, vec2 q) {
+  vec4 box = uEyeBox[index];
+  float along = (q.x - box.x) / (box.y - box.x);
+  vec4 at = curveAt(row, along);
+  float brow = at.x, fold = at.y, lash = at.z, lid = at.w;
+  vec2 travel = curveAt(row + 1, along).xy * uLook[index].x;
+  float drop = travel.x;
+  float lift = max(0.0, uLook[index].x * (lid - lash) - drop);
+
+  // Upper lid: the lashes travel down as they are, the skin between them and the brow stretches.
+  vec2 upper = vec2(q.x, q.y - drop);
+  float band = max(fold, lash - 11.0 * uScale);
+  if (q.y < fold + travel.y) {
+    float skin = fold - brow;
+    float u = clamp((q.y - brow) / (skin + travel.y), 0.0, 1.0);
+    upper.y = q.y - travel.y * mix(u, ease(u), 0.25);
+  } else if (q.y < band + drop) {
+    float u = (q.y - fold - travel.y) / max(0.5, band - fold + drop - travel.y);
+    upper.y = q.y - mix(travel.y, drop, clamp(u, 0.0, 1.0));
+  }
+
+  // Lower lid: comes up a little.
+  float rim = lid - lift;
+  vec2 lower = vec2(q.x, q.y + lift * (1.0 - smoothstep(0.0, 30.0 * uScale, q.y - rim)));
+
+  // Eyeball: the iris moves as one piece, the white gives way towards the corners.
+  vec3 iris = uIris[index];
+  vec2 look = uLook[index].yz;
+  vec2 ball = q;
+  float aside = q.x - (iris.x + look.x);
+  float reach = aside < 0.0 ? iris.x + look.x - iris.z - box.x : box.y - iris.x - look.x - iris.z;
+  float slide = 1.0 - smoothstep(0.0, 1.0, (abs(aside) - iris.z - 1.0) / max(4.0, reach - 2.0));
+  ball -= look * slide;
+  vec4 there = curveAt(row, (ball.x - box.x) / (box.y - box.x));
+  ball.y = clamp(ball.y, min(there.z + 1.5, there.w), max(there.w - 1.5, there.z));
+
+  float edge = lash + drop;
+  vec3 still = pick(picture, q);
+  float inside = smoothstep(0.0, 2.5, q.y - lash) * smoothstep(0.0, 2.5, lid - q.y);
+  vec3 eyeball = mix(still, pick(picture, ball), inside);
+  eyeball *= 1.0 - 0.3 * smoothstep(0.0, 8.0, drop) * exp(-max(0.0, q.y - edge) / (5.0 * uScale));
+
+  float half_ = 0.6 * uPixel;
+  vec3 below = mix(eyeball, pick(picture, lower), smoothstep(rim - half_, rim + half_, q.y));
+  return mix(pick(picture, upper), below, smoothstep(edge - half_, edge + half_, q.y));
+}
+
+vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
+  vec4 span = uMouthSpan[face];
+  vec4 shape = uMouth[face];
+  vec3 arch = uMouthArch[face];
+  float jaw = uMouthMore[face].y;
+  float middle = 0.5 * (span.x + span.y);
+  float halfWidth = 0.5 * (span.y - span.x);
+
+  // Narrower, wider or rounder: the corners slide, the cheeks give way.
+  float x = q.x - middle;
+  float y = q.y;
+  float near = 1.0 - smoothstep(0.0, 1.0, abs(y - arch.x) / ((y < arch.x ? 42.0 : 62.0) * uScale));
+  float width = mix(1.0, shape.z, near);
+  float outer = halfWidth * 1.9;
+  float corner = halfWidth * width;
+  float away = abs(x);
+  float beyond = clamp((away - corner) / (outer - corner), 0.0, 1.0);
+  away = away < corner ? away / width : mix(halfWidth, outer, beyond) + max(0.0, away - outer);
+  float t = sign(x) * away / halfWidth;
+  y += shape.w * arch.z * min(t * t, 1.0) * near * (1.0 - ease(beyond));
+
+  float line = curveAt(row, 0.5 + 0.5 * t).x;
+  float smoothLine = arch.x + arch.y * t + arch.z * t * t;
+  float bow = max(0.0, 1.0 - t * t);
+  bow = mix(bow, sqrt(bow), shape.w);
+  // Once open, the lips no longer follow every bend of the closed line.
+  float parted = step(abs(t), 1.0) * smoothstep(0.0, 9.0 * uScale, shape.x + shape.y);
+  float top = mix(line, smoothLine, parted * shape.w) - shape.x * bow;
+  float bottom = max(top, mix(line, smoothLine, parted) + shape.y * bow);
+
+  vec2 source = vec2(middle + t * halfWidth, y);
+  if (y < 0.5 * (top + bottom)) {
+    float s = max(0.0, top - y);
+    source.y = min(y, top) + (line - top) * (1.0 - smoothstep(0.0, 1.0, s / (0.72 * (line - uNose.y))));
+  } else {
+    // The lip drops as one piece; between lip and chin its way shortens to that of the jaw.
+    float s = max(0.0, y - bottom);
+    float side = 1.0 - smoothstep(0.35, 1.0, abs(q.x - uChin.x) / (190.0 * uScale));
+    float toChin = uChin.y - line;
+    float way = mix(bottom - line, jaw * side, smoothstep(span.z + 2.0, 0.92 * toChin, s));
+    source.y = max(y, bottom) - way * (1.0 - smoothstep(uChin.y - 4.0, uChin.y + 95.0 * uScale, y));
+  }
+  vec3 skin = pick(picture, source);
+
+  float gap = bottom - top;
+  if (gap < 0.05) return skin;
+
+  // The inside of the mouth.
+  int at = face * 4;
+  float depth = y - top;
+  float h = clamp(depth / gap, 0.0, 1.0);
+  vec3 inside = uMouthColors[at] * (0.78 + 0.3 * h);
+
+  float across = t / 0.8;
+  float tongueTop = bottom - gap * mix(0.52, 0.42, shape.w) * sqrt(max(0.0, 1.0 - across * across));
+  float tongue = smoothstep(-1.5 * uScale, 3.0 * uScale, y - tongueTop) * (1.0 - smoothstep(0.75, 1.0, abs(across)));
+  inside = mix(inside, uMouthColors[at + 1] * (0.86 + 0.14 * h), tongue * smoothstep(4.0, 12.0, gap));
+
+  float show = uMouthMore[face].x;
+  float teethEnd = max(0.0, 1.0 - (t / 0.84) * (t / 0.84));
+  float teethLow = min(line, smoothLine) - shape.x * bow + show * min(0.5 * gap, 8.5 * uScale) * sqrt(teethEnd);
+  float teeth = 1.0 - smoothstep(teethLow - 0.7 * uPixel - 0.35, teethLow + 0.7 * uPixel + 0.35, y);
+  teeth *= smoothstep(0.0, 0.25, teethEnd) * smoothstep(1.5, 5.0, gap) * smoothstep(0.0, 0.15, show);
+  inside = mix(inside, uMouthColors[at + 2] * (0.82 + 0.13 * smoothstep(0.0, 5.0 * uScale, depth)), teeth);
+
+  float soft = 0.6 * uPixel + 0.15;
+  float cover = smoothstep(-soft, soft, y - top) * smoothstep(-soft, soft, bottom - y);
+  vec3 result = mix(skin, inside, cover);
+
+  // The drawn line runs around the opening, stronger above and towards the corners.
+  float strong = smoothstep(0.5, 4.0, gap);
+  float upperLine = 1.0 - smoothstep(0.45, 1.25 + 0.5 * uPixel, abs(y - top) / uScale);
+  float lowerLine = 1.0 - smoothstep(0.25, 1.0 + 0.5 * uPixel, abs(y - bottom) / uScale);
+  float ink = max(upperLine * 0.8, lowerLine * mix(0.42, 0.85, smoothstep(0.55, 1.0, abs(t))));
+  return mix(result, uMouthColors[at + 3], ink * strong * step(abs(t), 1.0));
+}
+
+vec3 paintFace(sampler2D picture, int face, vec2 q) {
+  for (int side = 0; side < 2; side++) {
+    int index = face * 2 + side;
+    vec4 box = uEyeBox[index];
+    if (q.x > box.x && q.x < box.y && q.y > box.z && q.y < box.w + 32.0 * uScale && uLook[index] != vec3(0.0)) {
+      return paintEye(picture, index, face * 5 + side * 2, q);
+    }
+  }
+  if (uHasMouth[face] && uMouth[face] != vec4(0.0, 0.0, 1.0, 0.0)) {
+    vec4 span = uMouthSpan[face];
+    float middle = 0.5 * (span.x + span.y);
+    if (abs(q.x - middle) < max(0.95 * (span.y - span.x), 230.0 * uScale) && q.y > uNose.y && q.y < uChin.y + 96.0 * uScale) {
+      return paintMouth(picture, face, face * 5 + 4, q);
+    }
+  }
+  return pick(picture, q);
+}
+
+void main() {
+  vec2 q = swayStrands(turnHead(toFace(breathe(vPoint))));
+  vec3 result = vec3(0.0);
+  if (uMix < 1.0) result += (1.0 - uMix) * paintFace(uPortrait, 0, q);
+  if (uMix > 0.0) result += uMix * paintFace(uStill, 1, q);
+  color = vec4(result, 1.0);
+}`;
+
+const UNIFORMS = [
+  "uView", "uPortrait", "uStill", "uCurves", "uSize", "uPixel", "uLod", "uScale", "uFrame", "uNose", "uChin", "uNeck",
+  "uHead", "uShoulders", "uStrands", "uSway", "uBreath", "uShift", "uTurn", "uRoll", "uMix", "uEyeBox", "uIris", "uLook",
+  "uHasMouth", "uMouthSpan", "uMouthArch", "uMouthColors", "uMouth", "uMouthMore",
+] as const;
+type UniformName = (typeof UNIFORMS)[number];
+
+const CURVE_ROWS = 10;
+
+function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
+  const shader = gl.createShader(type)!;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  return shader;
+}
+
+/** Owns the WebGL objects of one portrait. */
+export class PortraitRenderer {
+  private program: WebGLProgram | null = null;
+  private vertices: WebGLVertexArrayObject | null = null;
+  private portrait: WebGLTexture | null = null;
+  private still: WebGLTexture | null = null;
+  private curves: WebGLTexture | null = null;
+  private uniforms = {} as Record<UniformName, WebGLUniformLocation | null>;
+  private readonly curveData = new Float32Array(CURVE_SAMPLES * 4 * CURVE_ROWS);
+  private stillFace: FaceGeometry | null = null;
+  private readonly sway = new Float32Array(MAX_STRANDS * 3);
+  private readonly look = new Float32Array(12);
+  private readonly mouth = new Float32Array(8);
+  private readonly mouthMore = new Float32Array(4);
+
+  private constructor(
+    private readonly gl: WebGL2RenderingContext,
+    private readonly geometry: PortraitGeometry,
+    private readonly size: { width: number; height: number },
+  ) {}
+
+  /** Null when the browser cannot draw it; the caller then keeps showing the plain picture. */
+  static create(
+    canvas: HTMLCanvasElement,
+    geometry: PortraitGeometry,
+    size: { width: number; height: number },
+    picture: TexImageSource,
+  ): PortraitRenderer | null {
+    const gl = canvas.getContext("webgl2", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: "low-power",
+    });
+    if (!gl) return null;
+    const renderer = new PortraitRenderer(gl, geometry, size);
+    if (renderer.build(picture)) return renderer;
+    renderer.dispose();
+    return null;
+  }
+
+  /** Create all WebGL objects; also used after the browser has given a lost context back. */
+  build(picture: TexImageSource): boolean {
+    const { gl, geometry } = this;
+    const program = gl.createProgram();
+    const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+    const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      if (!gl.isContextLost()) {
+        console.warn("Portrait shader:", gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment), gl.getProgramInfoLog(program));
+      }
+      return false;
+    }
+    gl.deleteShader(vertex);
+    gl.deleteShader(fragment);
+    this.program = program;
+    this.vertices = gl.createVertexArray();
+    for (const name of UNIFORMS) this.uniforms[name] = gl.getUniformLocation(program, name);
+
+    gl.useProgram(program);
+    gl.bindVertexArray(this.vertices);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DITHER);
+    const u = this.uniforms;
+    gl.uniform1i(u.uPortrait, 0);
+    gl.uniform1i(u.uStill, 1);
+    gl.uniform1i(u.uCurves, 2);
+    gl.uniform2f(u.uSize, this.size.width, this.size.height);
+    gl.uniform1f(u.uScale, geometry.scale);
+    gl.uniform4f(u.uFrame, ...geometry.frame);
+    gl.uniform2f(u.uNose, ...geometry.nose);
+    gl.uniform2f(u.uChin, ...geometry.chin);
+    gl.uniform2f(u.uNeck, ...geometry.neck);
+    gl.uniform4f(u.uHead, ...geometry.head);
+    gl.uniform1fv(u.uShoulders, geometry.shoulders);
+    gl.uniform4fv(u.uStrands, geometry.strands);
+
+    this.portrait = this.upload(0, picture);
+    this.curves = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.curves);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.still = null;
+    this.stillFace = null;
+    this.describeFace(0, geometry);
+    this.describeFace(1, geometry);
+    return gl.getError() === gl.NO_ERROR;
+  }
+
+  /** Give the shader the still to fade to, with its own face if it has been measured. */
+  setStill(picture: TexImageSource | null, face: FaceGeometry | null): void {
+    const { gl } = this;
+    if (this.still) gl.deleteTexture(this.still);
+    this.still = picture ? this.upload(1, picture) : null;
+    this.stillFace = face;
+    this.describeFace(1, face ?? this.geometry);
+  }
+
+  draw(pose: PortraitPose, view?: PortraitView): void {
+    const { gl, uniforms: u } = this;
+    if (!this.program || gl.isContextLost()) return;
+    const { width, height } = gl.canvas;
+    const [left, top, across, down] = view ?? [0, 0, this.size.width, this.size.height];
+    gl.viewport(0, 0, width, height);
+    gl.uniform4f(u.uView, left, top, across, down);
+    const pixel = across / width;
+    gl.uniform1f(u.uPixel, pixel);
+    gl.uniform1f(u.uLod, Math.max(0, Math.log2(pixel) - 0.4));
+    gl.uniform1f(u.uBreath, pose.breath);
+    gl.uniform2f(u.uShift, pose.headX, pose.headY);
+    gl.uniform2f(u.uTurn, pose.yaw, pose.pitch);
+    gl.uniform1f(u.uRoll, pose.roll);
+    for (let i = 0; i < MAX_STRANDS; i += 1) {
+      this.sway[i * 3] = pose.strands[i * 2]!;
+      this.sway[i * 3 + 1] = pose.strands[i * 2 + 1]!;
+      this.sway[i * 3 + 2] = this.geometry.strandRadius[i]!;
+    }
+    gl.uniform3fv(u.uSway, this.sway);
+
+    const mix = this.still ? pose.still : 0;
+    gl.uniform1f(u.uMix, mix);
+    // A still without a measured face keeps its painted eyes and mouth.
+    for (let face = 0; face < 2; face += 1) {
+      const measured = face === 0 || this.stillFace !== null;
+      for (let side = 0; side < 2; side += 1) {
+        const eye = pose.eyes[side]!;
+        this.look.set(measured ? [eye.closed, eye.lookX, eye.lookY] : [0, 0, 0], (face * 2 + side) * 3);
+      }
+      const { rise, drop, width: wide, round, teeth, jaw } = pose.mouth;
+      this.mouth.set(measured ? [rise, drop, wide, round] : [0, 0, 1, 0], face * 4);
+      this.mouthMore.set(measured ? [teeth, jaw] : [0, 0], face * 2);
+    }
+    gl.uniform3fv(u.uLook, this.look);
+    gl.uniform4fv(u.uMouth, this.mouth);
+    gl.uniform2fv(u.uMouthMore, this.mouthMore);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  /** Free every WebGL object and give the context back; browsers allow only a few at a time. */
+  dispose(): void {
+    const { gl } = this;
+    for (const texture of [this.portrait, this.still, this.curves]) {
+      if (texture) gl.deleteTexture(texture);
+    }
+    if (this.vertices) gl.deleteVertexArray(this.vertices);
+    if (this.program) gl.deleteProgram(this.program);
+    this.portrait = this.still = this.curves = null;
+    this.vertices = null;
+    this.program = null;
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+
+  private upload(unit: number, picture: TexImageSource): WebGLTexture | null {
+    const { gl } = this;
+    const texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, picture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return texture;
+  }
+
+  private describeFace(index: 0 | 1, face: FaceGeometry): void {
+    const { gl, curveData } = this;
+    const row = CURVE_SAMPLES * 4;
+    const setEye = (eye: EyeGeometry, side: number) => {
+      curveData.set(eye.curves, (index * 5 + side * 2) * row);
+      curveData.set(eye.travel, (index * 5 + side * 2 + 1) * row);
+      // An array element has a location of its own.
+      gl.uniform4f(this.element("uEyeBox", index * 2 + side), ...eye.box);
+      gl.uniform3f(this.element("uIris", index * 2 + side), eye.iris[0], eye.iris[1], eye.iris[2]);
+    };
+    setEye(face.eyes[0], 0);
+    setEye(face.eyes[1], 1);
+    const mouth: MouthGeometry | null = face.mouth;
+    gl.uniform1i(this.element("uHasMouth", index), mouth ? 1 : 0);
+    if (mouth) {
+      mouth.line.forEach((y, i) => {
+        curveData[(index * 5 + 4) * row + i * 4] = y;
+      });
+      gl.uniform4f(this.element("uMouthSpan", index), ...mouth.span);
+      gl.uniform3f(this.element("uMouthArch", index), ...mouth.arch);
+      gl.uniform3fv(this.element("uMouthColors", index * 4), mouth.colors);
+    }
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.curves);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, CURVE_SAMPLES, CURVE_ROWS, 0, gl.RGBA, gl.FLOAT, curveData);
+  }
+
+  private element(name: UniformName, index: number): WebGLUniformLocation | null {
+    return this.gl.getUniformLocation(this.program!, `${name}[${index}]`);
+  }
+}
