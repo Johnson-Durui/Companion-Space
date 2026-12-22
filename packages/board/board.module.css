@@ -13,6 +13,13 @@
   margin: 0.06rem 0;
 }
 
+/* A formula that cannot be set is still worth reading. */
+.formulaSource {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--text-primary);
+}
+
 .code {
   margin: 0;
   border-radius: var(--radius-md);
@@ -146,13 +153,6 @@
   pointer-events: auto;
 }
 
-@media (hover: none) {
-  .blockToolsFloating {
-    opacity: 0.85;
-    pointer-events: auto;
-  }
-}
-
 .toolBtn {
   display: inline-flex;
   align-items: center;
@@ -262,6 +262,27 @@
   margin: 0;
 }
 
+.block ul:not([class]),
+.block ol:not([class]) {
+  margin: 0;
+  padding-inline-start: 1.35rem;
+  list-style: disc;
+}
+
+.block ol:not([class]) {
+  list-style: decimal;
+}
+
+.block li::marker {
+  color: var(--text-tertiary);
+}
+
+/* Between lines of words a formula starts where the words start. */
+.block[data-kind="steps"] .math :global(.katex-display > .katex),
+.block[data-kind="text"] .math :global(.katex-display > .katex) {
+  text-align: start;
+}
+
 .locateBtn {
   flex: 0 0 auto;
   display: inline-flex;
@@ -295,9 +316,29 @@
   color: var(--accent-strong);
 }
 
+/* Nothing hovers on a phone. The board stays clean until the student taps a line. */
 @media (hover: none) {
-  .locateBtn {
-    opacity: 0.72;
+  .lineRow > .locateBtn,
+  .codeLine > .locateBtn,
+  .toolBtn:not([data-tool="zoom"]),
+  .blockTools:not(:has([data-tool="zoom"])) {
+    display: none;
+  }
+
+  .block:has([data-selected-line="true"]) .blockTools,
+  .block:has([data-selected-line="true"]) .toolBtn,
+  [data-selected-line="true"] > .block .blockTools,
+  [data-selected-line="true"] > .block .toolBtn {
+    display: inline-flex;
+  }
+
+  .block:has([data-selected-line="true"]) > .blockToolsFloating,
+  [data-selected-line="true"] > .block > .blockToolsFloating {
+    position: static;
+    order: 1;
+    justify-self: end;
+    opacity: 1;
+    pointer-events: auto;
   }
 }
 
@@ -389,6 +430,10 @@
   animation: board-loading 1.2s linear infinite;
 }
 
+.plot svg :global(.graph path.line) {
+  stroke-width: 2.25px;
+}
+
 .plotLegend {
   display: flex;
   flex-wrap: wrap;
@@ -440,7 +485,14 @@
 
 .plotParamRow {
   display: grid;
-  gap: 0.25rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.plotParamRow > .plotSlider {
+  grid-column: 1 / -1;
+  order: 3;
 }
 
 .plotParamHeader {
@@ -696,7 +748,7 @@
   }
 
   .block[data-compact="true"] .plotParamRow {
-    grid-template-columns: auto minmax(120px, 1fr) auto;
+    grid-template-columns: auto minmax(120px, 1fr) auto auto;
     align-items: center;
     gap: 0.5rem;
   }
@@ -711,7 +763,12 @@
     font-size: 0.72rem;
   }
 
-  .block[data-compact="true"] .plotSlider {
+  .block[data-compact="true"] .plotParamRow > .plotResetBtn {
+    order: 4;
+  }
+
+  .block[data-compact="true"] .plotParamRow > .plotSlider {
+    grid-column: auto;
     order: 2;
     min-height: 20px;
     padding-block: 0;

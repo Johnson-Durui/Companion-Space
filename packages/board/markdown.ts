@@ -1,3 +1,4 @@
+import { boardLines, dollarFormulas, wholeFormula } from "./lines";
 import { parseMinigameSpec } from "./minigame-validation";
 import type { Block } from "./types";
 import { parseSlideSpec } from "./validation";
@@ -34,10 +35,11 @@ export function boardMarkdown(blocks: readonly Block[]): string {
       return before + fence(content, language);
     }
     if (type === "math" || type === "steps") {
-      return before + content.split("\n").filter(Boolean)
-        .map((line) => `$$\n${line.replace(/^\$+|\$+$/g, "")}\n$$`).join("\n\n");
+      return before + boardLines(content).map(({ text }) => {
+        const formula = wholeFormula(text);
+        return formula === null ? dollarFormulas(text) : `$$\n${formula}\n$$`;
+      }).join("\n\n");
     }
     return before + content;
   }).join("\n\n") + "\n";
 }
-

@@ -15,6 +15,13 @@ All notable changes to Companion Space are documented here.
 
 - Moving, renaming or copying the app folder no longer locks you out of your courses. The key that protects saved API keys has a name of its own now, not one made from the path of the folder. Keys saved by 1.0.0 are found and carried over. If a key is gone for good, the app opens with all courses and says which API key to enter again.
 
+### The board
+
+- Graphs are large enough to read on a laptop and on a phone, and their axes show the whole curve. While a slider moves the axes stay still, so the curve is what changes.
+- Formulas over several lines, words with formulas in them and nested lists are drawn as written. They used to end in "这张图没画出来".
+- On a phone a page of the board stays where the reader left it, and its lines are free of buttons until you tap one.
+- Copy buttons say "copied" only when the text is on the clipboard. Pictures from addresses in a model's text are never loaded.
+
 ### Classroom and sample lesson updates
 
 - The built-in sample lessons now pause for practice. The session recap shows your own results and lets you reopen a skipped or missed exercise. Switching tracks, restarting or refreshing clears those results.

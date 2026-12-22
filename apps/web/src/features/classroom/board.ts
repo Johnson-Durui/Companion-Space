@@ -1,6 +1,8 @@
 import {
   applyBoardEvent as applyPaginatedBoardEvent,
   applyVisibleBoardEvent,
+  boardLines,
+  boardPlotSize,
   canSplitTextLines,
   type Block,
   type Board,
@@ -64,6 +66,8 @@ export interface ViewportMeasurement {
 
 export interface SlidePinState {
   pinnedSlideIndex: number | null;
+  /** First item of the page the student went back to. Pages are numbered anew when heights become known. */
+  pinnedItemKey?: string;
   pinnedAtPointSeq: number;
   latestAtMutationSeq?: number;
 }
@@ -175,7 +179,7 @@ export function estimateDeckItemHeight(item: DeckItem, containerWidth = 680): nu
     }
     case "plot": {
       const hasParams = /"params"\s*:\s*\[/.test(block.content);
-      return chrome + (hasParams ? 172 : 148);
+      return chrome + 18 + boardPlotSize(safeWidth).height + (hasParams ? 36 : 0);
     }
     case "diagram":
       return chrome + 128;
@@ -194,20 +198,20 @@ export function estimateDeckItemHeight(item: DeckItem, containerWidth = 680): nu
   }
 }
 
-function getSplittableLines(block: Block): string[] | null {
-  if (block.type === "steps") {
-    const lines = splitNonEmptyLines(block.content);
-    return lines.length >= 3 ? lines : null;
-  }
+type SplittableLine = { text: string; first: number; last: number };
+
+function getSplittableLines(block: Block): SplittableLine[] | null {
   if (block.type === "code") {
-    const lines = block.content.split("\n");
+    const lines = block.content.split("\n").map((text, index) => ({ text, first: index + 1, last: index + 1 }));
     return lines.length >= 4 ? lines : null;
   }
-  if (block.type === "text" && canSplitTextLines(block.content)) {
-    const lines = splitNonEmptyLines(block.content);
-    return lines.length >= 4 ? lines : null;
-  }
-  return null;
+  if (block.type !== "steps" && !(block.type === "text" && canSplitTextLines(block.content))) return null;
+  const lines = boardLines(block.content).map(({ text, indent, number, last }) => ({
+    text: "  ".repeat(indent) + text,
+    first: number,
+    last,
+  }));
+  return lines.length >= (block.type === "steps" ? 3 : 4) ? lines : null;
 }
 
 function makeBlockDeckItem(
@@ -242,6 +246,8 @@ export function buildBoardDeckSlides(input: {
   slideBudgetPx: number;
   containerWidth?: number;
   measuredHeights?: Readonly<Record<string, number>>;
+  /** Items that begin a page the student has already seen. They go on doing so. */
+  pageStarts?: ReadonlySet<string>;
 }): readonly BoardDeckSlide[] {
   const {
     pages,
@@ -252,6 +258,7 @@ export function buildBoardDeckSlides(input: {
     slideBudgetPx,
     containerWidth = 680,
     measuredHeights = {},
+    pageStarts,
   } = input;
 
   const normalizedPages: readonly Page[] =
@@ -353,11 +360,11 @@ export function buildBoardDeckSlides(input: {
 
       for (let start = 0; start < splittableLines.length; start += linesPerSlide) {
         const chunk = splittableLines.slice(start, start + linesPerSlide);
-        const lineStart = start + 1;
-        const lineEnd = start + chunk.length;
+        const lineStart = chunk[0]!.first;
+        const lineEnd = chunk[chunk.length - 1]!.last;
         const slicedBlock: Block = {
           ...item.sourceBlock,
-          content: chunk.join("\n"),
+          content: chunk.map(({ text }) => text).join("\n"),
         };
         expandedStream.push(
           makeBlockDeckItem(
@@ -406,7 +413,7 @@ export function buildBoardDeckSlides(input: {
       }
 
       const addedHeight = currentItems.length === 0 ? itemH : SLIDE_ITEM_GAP_PX + itemH;
-      if (currentItems.length > 0 && currentHeight + addedHeight > budget) {
+      if (currentItems.length > 0 && (currentHeight + addedHeight > budget || pageStarts?.has(item.key))) {
         flushSlide();
         currentItems.push(item);
         currentHeight = itemH;
@@ -504,7 +511,8 @@ export function resolveActiveSlideIndex(input: {
 
   // 1. Respect student's manual slide pin unless a newer teacher point/mark arrived after pinning
   if (pin.pinnedSlideIndex !== null && pointSeq <= pin.pinnedAtPointSeq) {
-    return Math.max(0, Math.min(latestSlideIndex, pin.pinnedSlideIndex));
+    const kept = slides.findIndex((slide) => slide.items.some(({ key }) => key === pin.pinnedItemKey));
+    return kept >= 0 ? kept : Math.max(0, Math.min(latestSlideIndex, pin.pinnedSlideIndex));
   }
 
   // 2. Auto-switch to the slide containing activePoint when teacher points to or marks a block/line,

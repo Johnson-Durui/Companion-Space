@@ -1,5 +1,5 @@
 import type { BoardTargetDirective, BoardTargetMode } from "@companion-space/avatar-engine/types";
-import { parseSlideSpec } from "@companion-space/board";
+import { boardLines, parseSlideSpec } from "@companion-space/board";
 import type { Page } from "./board";
 
 export type ResponsiveLayoutKind = "split" | "board-first" | "mobile";
@@ -25,6 +25,9 @@ export interface RectLike {
   width: number;
   height: number;
 }
+
+/** Their content is a description for the program, not something to read out. */
+const DRAWN_BLOCKS = new Set(["plot", "diagram", "image", "minigame", "sketch"]);
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -87,18 +90,11 @@ export function extractSelectedBoardLine(
           source,
         };
       }
-      const lines = block.content
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0);
-      let lineText = "";
-      if (parsed.line !== undefined && parsed.line >= 1 && parsed.line <= lines.length) {
-        lineText = lines[parsed.line - 1] ?? "";
-      } else if (lines.length > 0) {
-        lineText = lines[0]!;
-      } else if (block.title) {
-        lineText = block.title.trim();
-      }
+      const lines = DRAWN_BLOCKS.has(block.type) ? [] : boardLines(block.content);
+      const lineText = (
+        lines.find(({ number, last }) => parsed.line !== undefined && parsed.line >= number && parsed.line <= last)
+        ?? (parsed.line === undefined && block.title ? undefined : lines[0])
+      )?.text ?? block.title?.trim() ?? "";
       return {
         target: parsed.line !== undefined ? `${parsed.blockId}.${parsed.line}` : parsed.blockId,
         block_id: parsed.blockId,

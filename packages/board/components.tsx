@@ -8,7 +8,9 @@ import python from "highlight.js/lib/languages/python";
 import sql from "highlight.js/lib/languages/sql";
 import xml from "highlight.js/lib/languages/xml";
 import { useEffect, useMemo, useState } from "react";
+import { copyText } from "./clipboard";
 import { DiagramBlock } from "./diagram";
+import { boardLines, wholeFormula, type BoardLine } from "./lines";
 import { boardMarkdown } from "./markdown";
 import { LessonText, MathBlock } from "./math";
 import { MinigameBlock } from "./minigame";
@@ -39,6 +41,7 @@ export type BoardLabels = {
   imageAlt?: string;
   copy?: string;
   copied?: string;
+  copyFailed?: string;
   saveToNote?: string;
   savedToNote?: string;
   zoom?: string;
@@ -60,13 +63,14 @@ const defaults: Required<BoardLabels> = {
   imageAlt: "课程资料原页",
   copy: "复制",
   copied: "已复制",
+  copyFailed: "没能复制",
   saveToNote: "收进笔记",
   savedToNote: "已收进笔记",
   zoom: "放大查看",
   plotReset: "恢复默认",
   plotPlay: "演示变化",
   plotPause: "暂停演示",
-  plotSaveParam: "保存{name}",
+  plotSaveParam: "给老师看",
   slideBadge: "课件",
   slideTakeaway: "重点",
   slidePitfall: "易错",
@@ -98,15 +102,26 @@ function markToneClass(color?: string): string {
   return styles.markToneAccent;
 }
 
-function findLatestMark(marks: readonly BoardMark[] | undefined, line?: number): BoardMark | undefined {
+function findLatestMark(
+  marks: readonly BoardMark[] | undefined,
+  line?: number,
+  last = line,
+): BoardMark | undefined {
   if (!marks?.length) return undefined;
   let match: BoardMark | undefined;
   for (const mark of marks) {
-    if (line === undefined ? mark.line === undefined : mark.line === line) {
+    if (line === undefined
+      ? mark.line === undefined
+      : mark.line !== undefined && mark.line >= line && mark.line <= last!) {
       match = mark;
     }
   }
   return match;
+}
+
+function pointsAt(block: Block, line: number, last: number): boolean {
+  return block.point !== undefined && block.pointLine !== undefined
+    && block.pointLine >= line && block.pointLine <= last;
 }
 
 function isMarkStale(
@@ -138,6 +153,19 @@ function ErrorSource({ source, label, viewSource }: { source: string; label: str
         <summary>{viewSource}</summary>
         <pre><code>{source}</code></pre>
       </details>
+    </div>
+  );
+}
+
+/** A line that is one formula stands as a formula; words with formulas in them stay words. */
+function LineBody({ line, formula }: { line: BoardLine; formula: boolean }) {
+  const expression = formula || /^\s*(?:\$\$|\\\[)/.test(line.text) ? wholeFormula(line.text) : null;
+  return (
+    <div
+      className={styles.lineBody}
+      style={line.indent ? { paddingInlineStart: `${line.indent * 0.8}rem` } : undefined}
+    >
+      {expression === null ? <LessonText source={line.text} /> : <MathBlock expression={expression} />}
     </div>
   );
 }
@@ -233,6 +261,8 @@ export interface BoardBlockProps {
   showTools?: boolean;
   lineStart?: number;
   compact?: boolean;
+  /** Height in px that the page of the board leaves for this block. */
+  room?: number;
   minigameLabels?: Partial<MinigameLabels>;
   onZoom?: (block: Block) => void;
   onSaveToNote?: (block: Block) => void;
@@ -258,6 +288,7 @@ export function BoardBlock({
   showTools = false,
   lineStart = 1,
   compact = false,
+  room,
   minigameLabels,
   onZoom,
   onSaveToNote,
@@ -267,13 +298,10 @@ export function BoardBlock({
   onMinigameTelemetry,
 }: BoardBlockProps) {
   const labels: Required<BoardLabels> = { ...defaults, ...provided };
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"copy" | "copied" | "copyFailed">("copy");
   const [savedToNote, setSavedToNote] = useState(false);
 
-  const lines = useMemo(
-    () => block.content.split("\n").filter((line) => line.length > 0),
-    [block.content],
-  );
+  const lines = useMemo(() => boardLines(block.content), [block.content]);
   const isSteps = block.type === "steps";
   const isMath = isSteps || block.type === "math";
   const isText = block.type === "text" && canSplitTextLines(block.content);
@@ -313,12 +341,10 @@ export function BoardBlock({
   const zoomable = block.type === "plot" || block.type === "diagram" || block.type === "image" || block.type === "slide";
 
   const handleCopy = () => {
-    const textToCopy = boardMarkdown([block]).trim();
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(textToCopy).catch(() => undefined);
-    }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    void copyText(boardMarkdown([block]).trim()).then((done) => {
+      setCopyState(done ? "copied" : "copyFailed");
+      window.setTimeout(() => setCopyState("copy"), 1600);
+    });
   };
 
   const handleSaveToNote = () => {
@@ -345,15 +371,17 @@ export function BoardBlock({
       <button
         type="button"
         className={styles.toolBtn}
-        aria-label={copied ? labels.copied : labels.copy}
+        data-tool="copy"
+        aria-label={labels[copyState]}
         onClick={handleCopy}
       >
-        {copied ? labels.copied : labels.copy}
+        {labels[copyState]}
       </button>
       {onSaveToNote ? (
         <button
           type="button"
           className={styles.toolBtn}
+          data-tool="note"
           aria-label={savedToNote ? labels.savedToNote : labels.saveToNote}
           data-testid={`save-note-block-${block.id}`}
           onClick={handleSaveToNote}
@@ -365,6 +393,7 @@ export function BoardBlock({
         <button
           type="button"
           className={styles.toolBtn}
+          data-tool="zoom"
           aria-label={labels.zoom}
           data-testid={`zoom-block-${block.id}`}
           onClick={() => onZoom(block)}
@@ -405,10 +434,11 @@ export function BoardBlock({
 
       {isMath
         ? visibleLines.map((line, index) => {
-            const number = lineStart + index;
-            const mark = findLatestMark(block.marks, number);
+            const number = lineStart - 1 + line.number;
+            const last = lineStart - 1 + line.last;
+            const mark = findLatestMark(block.marks, number, last);
             const stale = isMarkStale(mark, block.marks, latestMarkSeq);
-            const isPointed = block.point !== undefined && block.pointLine === number;
+            const isPointed = pointsAt(block, number, last);
             const isActiveStep =
               isSteps &&
               index === visibleLines.length - 1 &&
@@ -430,13 +460,7 @@ export function BoardBlock({
                 {isPointed ? (
                   <span key={String(block.point)} className={styles.linePointer} aria-hidden="true" />
                 ) : null}
-                <div className={styles.lineBody}>
-                  <MathBlock
-                    expression={line.replace(/^\$+|\$+$/g, "")}
-                    errorLabel={labels.renderError}
-                    viewSourceLabel={labels.viewSource}
-                  />
-                </div>
+                <LineBody line={line} formula />
                 {locate ? (
                   <button
                     type="button"
@@ -485,6 +509,7 @@ export function BoardBlock({
           paramSeq={block.paramSeq}
           reducedMotion={reducedMotion}
           compact={compact}
+          room={room}
         />
       ) : null}
 
@@ -523,11 +548,12 @@ export function BoardBlock({
       ) : null}
 
       {isText
-        ? lines.map((line, index) => {
-            const number = lineStart + index;
-            const mark = findLatestMark(block.marks, number);
+        ? lines.map((line) => {
+            const number = lineStart - 1 + line.number;
+            const last = lineStart - 1 + line.last;
+            const mark = findLatestMark(block.marks, number, last);
             const stale = isMarkStale(mark, block.marks, latestMarkSeq);
-            const isPointed = block.point !== undefined && block.pointLine === number;
+            const isPointed = pointsAt(block, number, last);
             const rowClasses = [styles.lineRow, mark ? markToneClass(mark.color) : ""]
               .filter(Boolean)
               .join(" ");
@@ -544,9 +570,7 @@ export function BoardBlock({
                 {isPointed ? (
                   <span key={String(block.point)} className={styles.linePointer} aria-hidden="true" />
                 ) : null}
-                <div className={styles.lineBody}>
-                  <LessonText source={line} />
-                </div>
+                <LineBody line={line} formula={false} />
                 {locate ? (
                   <button
                     type="button"

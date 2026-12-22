@@ -5,19 +5,10 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { useMemo } from "react";
+import { dollarFormulas } from "./lines";
 import styles from "./board.module.css";
 
-export function MathBlock({
-  expression,
-  display = true,
-  errorLabel = "这张图没画出来",
-  viewSourceLabel = "查看原始内容",
-}: {
-  expression: string;
-  display?: boolean;
-  errorLabel?: string;
-  viewSourceLabel?: string;
-}) {
+export function MathBlock({ expression, display = true }: { expression: string; display?: boolean }) {
   const rendered = useMemo(() => {
     try {
       return { html: katex.renderToString(expression.slice(0, 4000), {
@@ -25,22 +16,17 @@ export function MathBlock({
       }) };
     } catch { return { html: "", error: true }; }
   }, [display, expression]);
-  if (rendered.error) {
-    return (
-      <span className={styles.fallback}>
-        <span className={styles.fallbackTitle}>{errorLabel}</span>
-        <details className={styles.fallbackDetails}>
-          <summary>{viewSourceLabel}</summary>
-          <code>{expression}</code>
-        </details>
-      </span>
-    );
-  }
+  if (rendered.error) return <code className={styles.formulaSource}>{expression}</code>;
   return <span className={display ? styles.math : undefined} dangerouslySetInnerHTML={{ __html: rendered.html }} />;
 }
 
+// A picture address in the text comes from a model or a document. Loading it would tell a stranger who reads here.
+function Picture({ src, alt }: { src?: unknown; alt?: string }) {
+  return typeof src === "string" && /^\/(?!\/)/.test(src) ? <img src={src} alt={alt ?? ""} loading="lazy" /> : alt;
+}
+
 export function LessonText({ source }: { source: string }) {
-  return <Markdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[[rehypeKatex, {
+  return <Markdown components={{ img: Picture }} remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[[rehypeKatex, {
     throwOnError: false, trust: false, strict: "ignore", maxExpand: 128, maxSize: 20,
-  }]]}>{source}</Markdown>;
+  }]]}>{dollarFormulas(source)}</Markdown>;
 }

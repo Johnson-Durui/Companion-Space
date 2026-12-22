@@ -201,6 +201,10 @@ export function BoardPanel({
   const [windowHeight, setWindowHeight] = useState<number>(() =>
     typeof window !== "undefined" && window.innerHeight > 0 ? window.innerHeight : 768,
   );
+  const [seenPages, setSeenPages] = useState<{ layout: string; starts: ReadonlySet<string> }>({
+    layout: "",
+    starts: new Set(),
+  });
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -239,6 +243,10 @@ export function BoardPanel({
     [measuredViewport, trayOpen, windowHeight],
   );
 
+  // Another width or height is another layout: its pages may begin elsewhere.
+  const layout = `${widthBucketOf(effectiveContainerWidth)}:${Math.round(slideBudgetPx / 60)}`;
+  const pageStarts = seenPages.layout === layout ? seenPages.starts : undefined;
+
   const slides = useMemo(
     () =>
       buildBoardDeckSlides({
@@ -250,6 +258,7 @@ export function BoardPanel({
         slideBudgetPx,
         containerWidth: effectiveContainerWidth,
         measuredHeights,
+        pageStarts,
       }),
     [
       normalizedPages,
@@ -260,6 +269,7 @@ export function BoardPanel({
       slideBudgetPx,
       effectiveContainerWidth,
       measuredHeights,
+      pageStarts,
     ],
   );
 
@@ -277,6 +287,7 @@ export function BoardPanel({
     maxMutationSeq,
   });
   const activeSlide = slides[activeSlideIndex] ?? slides[0]!;
+  const activeSlideStart = activeSlide.items[0]?.key;
   const isHistoricalSlide = activeSlideIndex < latestSlideIndex;
   const isLatestLogicalPage = activeSlide.pageIndex === latestPageIndex;
 
@@ -291,6 +302,17 @@ export function BoardPanel({
   useEffect(() => {
     autoFollowRef.current = effectiveFollow.autoFollow;
   }, [effectiveFollow.autoFollow]);
+
+  // Heights are measured as pages are shown. What a page begins with must not change under the reader.
+  useEffect(() => {
+    if (hideBoardStack || !activeSlideStart) return;
+    setSeenPages((seen) => {
+      if (seen.layout !== layout) return { layout, starts: new Set([activeSlideStart]) };
+      return seen.starts.has(activeSlideStart)
+        ? seen
+        : { layout, starts: new Set([...seen.starts, activeSlideStart]) };
+    });
+  }, [activeSlideStart, hideBoardStack, layout]);
 
   // Reset scroll offset to top only when container actually scrolled, guarding programmatic scroll
   useEffect(() => {
@@ -452,10 +474,9 @@ export function BoardPanel({
       if (targetEl.closest("button, a, input, textarea, select, summary, [role='slider']")) {
         return;
       }
-      const lineRow = targetEl.closest<HTMLElement>("[data-board-line]");
-      if (lineRow?.dataset.boardLine) {
-        onSelectLine(lineRow.dataset.boardLine);
-      }
+      const line = targetEl.closest<HTMLElement>("[data-board-line]")?.dataset.boardLine;
+      const target = line ?? targetEl.closest<HTMLElement>("[data-block-id]")?.dataset.blockId;
+      if (target) onSelectLine(target);
     },
     [isLatestLogicalPage, onSelectLine, ready],
   );
@@ -466,6 +487,7 @@ export function BoardPanel({
       const nextPinned = clamped === latestSlideIndex ? null : clamped;
       setPin({
         pinnedSlideIndex: nextPinned,
+        pinnedItemKey: nextPinned === null ? undefined : slides[nextPinned]?.items[0]?.key,
         pinnedAtPointSeq: activePoint?.seq ?? -1,
         latestAtMutationSeq: nextPinned === null ? maxMutationSeq : undefined,
       });
@@ -473,7 +495,7 @@ export function BoardPanel({
         setFollow(jumpToLatestFollow(totalDeckItems));
       }
     },
-    [activePoint?.seq, latestSlideIndex, maxMutationSeq, totalDeckItems],
+    [activePoint?.seq, latestSlideIndex, maxMutationSeq, slides, totalDeckItems],
   );
 
   const handleJumpLatest = useCallback(() => {
@@ -686,7 +708,7 @@ export function BoardPanel({
             <div
               data-testid="board-selected-line-bar"
               data-selected-target={selectedLine.target}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/40 bg-accent-soft px-3 py-1.5 text-caption"
+              className="sticky top-0 z-sticky flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/40 bg-accent-soft px-3 py-1.5 text-caption"
             >
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <Badge tone="accent">
@@ -695,7 +717,9 @@ export function BoardPanel({
                     : copy.selectedBlockLabel}
                 </Badge>
                 {selectedLine.text ? (
-                  <span className="truncate font-medium text-fg-primary">{selectedLine.text}</span>
+                  <div className="truncate font-medium text-fg-primary max-sm:hidden [&_p]:m-0 [&_p]:truncate">
+                    <LessonText source={selectedLine.text} />
+                  </div>
                 ) : null}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -802,6 +826,7 @@ export function BoardPanel({
                     showTools={showTools}
                     lineStart={item.lineStart}
                     compact
+                    room={slideBudgetPx - (item.sourceBlock.title ? 26 : 8)}
                     onZoom={() => setZoomBlock(item.sourceBlock)}
                     onSaveToNote={onSaveToNote ? () => onSaveToNote(item.sourceBlock) : undefined}
                     onSavePlotParam={ready && isLatestLogicalPage && onSavePlotParam

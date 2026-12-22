@@ -8,6 +8,7 @@ export {
   type NormalizedMarkStyle,
 } from "./components";
 export { DiagramBlock } from "./diagram";
+export { boardLines, dollarFormulas, wholeFormula, type BoardLine } from "./lines";
 export { boardMarkdown } from "./markdown";
 export { LessonText, MathBlock } from "./math";
 export { MinigameBlock, type MinigameBlockProps } from "./minigame";
@@ -98,6 +99,7 @@ export {
   type SpotErrorSpec,
 } from "./minigame-validation";
 export { PlotBlock } from "./plot";
+export { boardPlotSize, plotYDomain } from "./plot-domain";
 export { SlideBlock, type SlideBlockLabels } from "./slide";
 export { applyBoardEvent, applyVisibleBoardEvent } from "./reducer";
 export { blockTypes, type Block, type BlockType, type Board, type BoardEvent, type BoardMark, type Page } from "./types";

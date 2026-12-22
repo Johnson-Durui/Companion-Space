@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { boardPlotSize, plotYDomain } from "./plot-domain";
 import { parsePlotSpec, type PlotParam, type PlotSpec } from "./validation";
 import styles from "./board.module.css";
 
@@ -69,6 +70,7 @@ export function PlotBlock({
   paramSeq,
   reducedMotion = false,
   compact = false,
+  room,
 }: {
   source: string;
   errorLabel: string;
@@ -82,10 +84,12 @@ export function PlotBlock({
   paramSeq?: number;
   reducedMotion?: boolean;
   compact?: boolean;
+  room?: number;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [spec, setSpec] = useState<PlotSpec | null>();
+  const [yDomain, setYDomain] = useState<[number, number]>();
   const [failed, setFailed] = useState(false);
   const [containerWidth, setContainerWidth] = useState(0);
   const [palette, setPalette] = useState<string[]>([]);
@@ -101,11 +105,13 @@ export function PlotBlock({
     setFailed(false);
     setPlaying(false);
     setActiveKeyframe(-1);
-    void parsePlotSpec(source).then((value) => {
+    void parsePlotSpec(source).then(async (value) => {
+      const range = value ? value.y ?? await plotYDomain(value) : undefined;
       if (!active) return;
+      setYDomain(range);
       setSpec(value);
       setParamValues(buildInitialParams(value?.params, externalParamsRef.current));
-    });
+    }).catch(() => active && setFailed(true));
     return () => { active = false; };
   }, [source]);
 
@@ -180,6 +186,12 @@ export function PlotBlock({
     };
   }, [spec]);
 
+  const params = spec?.params ?? [];
+  const keyframes = spec?.keyframes ?? [];
+  // What stands under the graph: the sliders, the buttons and the legend.
+  const below = 26 + params.length * 30 + (keyframes.length ? 30 : 0);
+  const graphRoom = room === undefined ? undefined : Math.max(0, room - below);
+
   useEffect(() => {
     if (!spec || !host.current) return;
     let active = true;
@@ -198,22 +210,20 @@ export function PlotBlock({
 
       host.current.replaceChildren();
       const measured = containerWidth || host.current.clientWidth || 640;
-      const width = Math.max(240, Math.min(820, measured));
-      const plotHeight = compact
-        ? hasParams
-          ? Math.max(96, Math.min(110, Math.round(width * 0.15)))
-          : Math.max(122, Math.min(146, Math.round(width * 0.21)))
-        : Math.round(width * 0.52);
+      const wide = Math.max(240, Math.min(820, measured));
+      const { width, height } = compact
+        ? boardPlotSize(measured, graphRoom)
+        : { width: wide, height: Math.round(wide * 0.52) };
 
       const instance = functionPlot({
         target: host.current,
         width,
         // A dedicated chart can reserve more space without repaginating mixed boards.
-        height: Math.max(plotHeight, host.current.clientHeight),
+        height: Math.max(height, host.current.clientHeight),
         grid: true,
         disableZoom: true,
         xAxis: { domain: spec.x },
-        yAxis: spec.y ? { domain: spec.y } : undefined,
+        yAxis: { domain: yDomain },
         data: [
           ...spec.fn.map((fn, idx) => ({
             fn,
@@ -305,7 +315,7 @@ export function PlotBlock({
       setFailed(false);
     }).catch(() => setFailed(true));
     return () => { active = false; };
-  }, [spec, containerWidth, hasParams, scopeKey, compact]);
+  }, [spec, yDomain, containerWidth, hasParams, scopeKey, compact, graphRoom]);
 
   if (spec === null || failed) {
     return (
@@ -320,8 +330,6 @@ export function PlotBlock({
   }
   if (!spec) return <div className={styles.pending} aria-busy="true" />;
 
-  const params = spec.params ?? [];
-  const keyframes = spec.keyframes ?? [];
   const isModified = params.some((param) => paramValues[param.name] !== param.default);
 
   function handleSliderChange(param: PlotParam, raw: string) {
@@ -388,10 +396,10 @@ export function PlotBlock({
                       type="button"
                       className={styles.plotResetBtn}
                       disabled={playing || current === (externalParams?.[param.name] ?? param.default)}
-                      aria-label={saveLabel.replace("{name}", param.label)}
+                      aria-label={`${saveLabel}: ${param.label}`}
                       onClick={() => onSaveParam(param.name, current)}
                     >
-                      {saveLabel.replace("{name}", param.label)}
+                      {saveLabel}
                     </button>
                   ) : null}
                 </div>

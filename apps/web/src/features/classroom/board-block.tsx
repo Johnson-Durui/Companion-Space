@@ -19,6 +19,7 @@ export interface ClassroomBoardBlockProps {
   showTools?: boolean;
   lineStart?: number;
   compact?: boolean;
+  room?: number;
   onZoom?: (block: Block) => void;
   onSaveToNote?: (block: Block) => void;
   onSavePlotParam?: (name: string, value: number) => void;
@@ -45,6 +46,7 @@ export function BoardBlock({
   showTools,
   lineStart,
   compact,
+  room,
   onZoom,
   onSaveToNote,
   onSavePlotParam,
@@ -63,6 +65,7 @@ export function BoardBlock({
       showTools={showTools}
       lineStart={lineStart}
       compact={compact}
+      room={room}
       minigameLabels={t.minigame}
       onZoom={onZoom}
       onSaveToNote={onSaveToNote}
@@ -77,6 +80,7 @@ export function BoardBlock({
         imageAlt: t.classroom.boardImageAlt,
         copy: t.classroom.boardCopy,
         copied: t.classroom.boardCopied,
+        copyFailed: t.classroom.boardCopyFailed,
         saveToNote: t.classroom.boardSaveToNote,
         savedToNote: t.classroom.boardSavedToNote,
         zoom: t.classroom.boardZoom,
