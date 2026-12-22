@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import base64
 import json
+import os
+from pathlib import Path
+from time import perf_counter
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -115,6 +119,89 @@ def test_spa_fallback_revalidates_index_and_keeps_api_404(tmp_path):
         assert browser.get("/api/v2/missing").status_code == 404
         assert browser.get("/assets/nonexistent.js").status_code == 404
         assert browser.get("/static/unknown/info").status_code == 404
+
+
+@pytest.fixture()
+def looked_up(monkeypatch):
+    """Every path the operating system is asked about, before it answers."""
+    seen: list[str] = []
+
+    def record(module, name):
+        original = getattr(module, name)
+
+        def spy(path, *args, **kwargs):
+            # Python opens its own source files when it writes a traceback.
+            if not isinstance(path, int) and not os.fsdecode(path).endswith(".py"):
+                seen.append(os.fsdecode(path))
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(module, name, spy)
+
+    record(os.path, "realpath")
+    record(os, "stat")
+    return seen
+
+
+# 192.0.2.0/24 is reserved for documentation: nobody answers there, so a single lookup takes about 20 seconds.
+@pytest.mark.parametrize("address", [
+    "/%5C%5C192.0.2.11%5Cshare%5Cx.png",
+    "/%5c%5c192.0.2.12%5cshare%5cx.png",
+    "/\\\\192.0.2.13\\share\\x.png",
+    "///192.0.2.14/share/x.png",
+    "/%2F%2F192.0.2.15%2Fshare%2Fx.png",
+    "/%2f%5C192.0.2.16%5Cshare%2fx.png",
+    "/%5C%5C192.0.2.17%40SSL%40443%5Cshare%5Cx.png",
+    "/%5C%5C%3F%5CUNC%5C192.0.2.18%5Cshare%5Cx.png",
+    "/%2F%2F%3F/UNC/192.0.2.19/share/x.png",
+    "/%5C%5C.%5CUNC%5C192.0.2.20%5Cshare%5Cx.png",
+    "/%5C%3F%3F%5CUNC%5C192.0.2.21%5Cshare%5Cx.png",
+    "/assets/..%5C..%5C%5C192.0.2.22%5Cshare%5Cx.png",
+    "/%5C%5C.%5CCOM1",
+    "/%5CWindows%5Cwin.ini",
+    "/C:/Windows/win.ini",
+    "/C%3A%5CWindows%5Cwin.ini",
+    "/C:win.ini",
+    "/Z:/x.png",
+    "/index.html::$DATA",
+    "/index.html%3Aother",
+    "/%2e%2e/%2e%2e/outside.txt",
+    "/assets/%2E%2E/%2E%2E/outside.txt",
+    "/index.html%00.png",
+    "/CON", "/con", "/NUL", "/nul.txt", "/PRN.", "/assets/AUX", "/assets/aux%20.js", "/AUX/x",
+    "/COM1", "/com9.js", "/COM0", "/COM%C2%B9", "/LPT1", "/lpt%C2%B2.txt", "/CONIN$", "/conout$.txt",
+])
+def test_an_address_cannot_make_the_app_look_outside_its_pages(tmp_path, looked_up, address):
+    dist = tmp_path / "apps/web/dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<title>Companion Space</title>", encoding="utf-8")
+    (tmp_path / "outside.txt").write_text("private", encoding="utf-8")
+    application = FastAPI()
+    _serve_web(application, tmp_path)
+
+    with TestClient(application, raise_server_exceptions=False) as browser:
+        for method in ("GET", "HEAD"):
+            looked_up.clear()
+            started = perf_counter()
+            answer = browser.request(method, f"http://127.0.0.1:8000{address}")
+            assert perf_counter() - started < 1
+            assert answer.status_code == 404
+            assert [path for path in looked_up if not Path(path).is_relative_to(dist)] == []
+
+
+@pytest.mark.parametrize("address", [
+    "/console", "/null", "/auxiliary", "/com", "/com10", "/lessons/nul-1", "/courses/3f0c-con/plan",
+    "/settings/ai?tab=C:/x", "/tutors/%E6%A5%9A%E6%A3%A0",
+])
+def test_page_addresses_that_only_resemble_a_device_still_open(tmp_path, address):
+    dist = tmp_path / "apps/web/dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<title>Companion Space</title>", encoding="utf-8")
+    application = FastAPI()
+    _serve_web(application, tmp_path)
+
+    with TestClient(application) as browser:
+        page = browser.get(address)
+        assert page.status_code == 200 and "<title>Companion Space</title>" in page.text
 
 
 def test_windows_launcher_is_ascii_compatible(isolated_settings):

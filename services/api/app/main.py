@@ -52,6 +52,23 @@ _VAULT_ERRORS = {
 }
 _HASHED_ASSET = re.compile(r"^assets/.+-[A-Za-z0-9_-]{8,}\.[^/]+$")
 _PWA_ICON_ASSET = re.compile(r"^(?:icons/[^/]+\.(?:png|svg|webp)|apple-touch-icon\.png|favicon\.svg)$")
+# Names that Windows opens as a device in every folder, whatever ending follows.
+_DEVICE_NAME = re.compile(
+    r"(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9\u00b9\u00b2\u00b3]) *(?:\.|$)", re.IGNORECASE,
+)
+
+
+def _stays_below(path: str) -> bool:
+    """Judge a requested path by its text alone.
+
+    Windows signs in to a file server as soon as a path like \\\\host\\share is looked up, so a path that
+    names another computer, a drive or a device has to be refused before anything touches the disk.
+    """
+    return not (
+        path.startswith("/")
+        or any(mark in path for mark in "\\:\0")
+        or any(part == ".." or _DEVICE_NAME.match(part) for part in path.split("/"))
+    )
 
 
 def _error(status: int, code: str, message: str, *, headers=None, **extra) -> JSONResponse:
@@ -118,6 +135,8 @@ def _serve_web(app: FastAPI, root: Path) -> None:
 
     @router.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def web(path: str):
+        if not _stays_below(path):
+            raise HTTPException(404, "Not found")
         file = (dist / path).resolve()
         if file.is_relative_to(dist) and file.is_file():
             normalized = path.lstrip("/")
