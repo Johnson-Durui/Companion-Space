@@ -170,10 +170,11 @@ def looked_up(monkeypatch):
     "/CON", "/con", "/NUL", "/nul.txt", "/PRN.", "/assets/AUX", "/assets/aux%20.js", "/AUX/x",
     "/COM1", "/com9.js", "/COM0", "/COM%C2%B9", "/LPT1", "/lpt%C2%B2.txt", "/CONIN$", "/conout$.txt",
 ])
-def test_an_address_cannot_make_the_app_look_outside_its_pages(tmp_path, looked_up, address):
-    dist = tmp_path / "apps/web/dist"
-    (dist / "assets").mkdir(parents=True)
-    (dist / "index.html").write_text("<title>Companion Space</title>", encoding="utf-8")
+@pytest.mark.parametrize(("prefix", "folder"), [("", "apps/web/dist"), ("/static/avatars", "assets/avatars")])
+def test_an_address_cannot_make_the_app_look_outside_its_folders(tmp_path, looked_up, prefix, folder, address):
+    root = tmp_path / folder
+    (root / "assets").mkdir(parents=True)
+    (root / "index.html").write_text("<title>Companion Space</title>", encoding="utf-8")
     (tmp_path / "outside.txt").write_text("private", encoding="utf-8")
     application = FastAPI()
     _serve_web(application, tmp_path)
@@ -182,10 +183,10 @@ def test_an_address_cannot_make_the_app_look_outside_its_pages(tmp_path, looked_
         for method in ("GET", "HEAD"):
             looked_up.clear()
             started = perf_counter()
-            answer = browser.request(method, f"http://127.0.0.1:8000{address}")
+            answer = browser.request(method, f"http://127.0.0.1:8000{prefix}{address}")
             assert perf_counter() - started < 1
             assert answer.status_code == 404
-            assert [path for path in looked_up if not Path(path).is_relative_to(dist)] == []
+            assert [path for path in looked_up if not Path(path).is_relative_to(root)] == []
 
 
 @pytest.mark.parametrize("address", [

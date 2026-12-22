@@ -126,10 +126,17 @@ async def missing_resource(_: Request, exc: ResourceNotFoundError) -> JSONRespon
     return _error(404, getattr(exc, "code", "not_found"), str(exc))
 
 
+class _AvatarFiles(StaticFiles):
+    def get_path(self, scope) -> str:
+        if not _stays_below(scope["path"].partition("/static/avatars/")[2]):
+            raise HTTPException(404, "Not found")
+        return super().get_path(scope)
+
+
 def _serve_web(app: FastAPI, root: Path) -> None:
     avatars = root / "assets/avatars"
     dist = (root / "apps/web/dist").resolve()
-    app.mount("/static/avatars", StaticFiles(directory=avatars, check_dir=False), name="avatars")
+    app.mount("/static/avatars", _AvatarFiles(directory=avatars, check_dir=False), name="avatars")
 
     router = APIRouter(route_class=_WebRoute)
 
