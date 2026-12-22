@@ -35,16 +35,20 @@ interface TutorAssetTierInfo {
   isHd720: boolean;
   hasRig25d: boolean;
   isSd576: boolean;
+  isBuiltin: boolean;
   shortLabel: string;
   fullLabel: string;
 }
 
 function inspectTutorTier(character: Character): TutorAssetTierInfo {
   const video = character.video_avatar;
-  const isPuppet = video?.preferred_tier === "puppet";
+  const isBuiltin = character.pack_metadata?.source_kind === "builtin";
+  // The layered rig stands in for a tutor whose clips are not installed.
+  const usesRig = video?.preferred_tier === "puppet" && Boolean(video.puppet?.manifest_url?.includes("rig25d"));
+  const isPuppet = video?.preferred_tier === "puppet" && !usesRig;
   const clips = (video?.loop_pack?.clips ?? {}) as Record<string, string | undefined>;
   const clipUrls = Object.values(clips).filter((u): u is string => Boolean(u));
-  const hasClips = clipUrls.length > 0;
+  const hasClips = !usesRig && clipUrls.length > 0;
   const canvasWidth = video?.loop_pack?.canvas?.width ?? 0;
   const isHd720 =
     !isPuppet &&
@@ -53,59 +57,23 @@ function inspectTutorTier(character: Character): TutorAssetTierInfo {
   const hasRig25d =
     !isPuppet &&
     (Boolean(video?.puppet?.manifest_url?.includes("rig25d")) ||
-      (character.pack_metadata?.source_kind === "builtin" &&
-        isHd720 &&
-        BUILTIN_RIG25D_IDS.has(character.id)));
+      (isBuiltin && isHd720 && BUILTIN_RIG25D_IDS.has(character.id)));
   const isSd576 = !isPuppet && hasClips && !isHd720;
-
-  if (isPuppet) {
-    return {
-      isPuppet,
-      isHd720: false,
-      hasRig25d: false,
-      isSd576: false,
-      shortLabel: t.richUi.tutorTierShortPuppet,
-      fullLabel: t.richUi.tutorTierFullPuppet,
-    };
-  }
-  if (isHd720 && hasRig25d) {
-    return {
-      isPuppet: false,
-      isHd720: true,
-      hasRig25d: true,
-      isSd576: false,
-      shortLabel: t.richUi.tutorTierShortHd25d,
-      fullLabel: t.richUi.tutorTierFullHd25d,
-    };
-  }
-  if (isHd720) {
-    return {
-      isPuppet: false,
-      isHd720: true,
-      hasRig25d: false,
-      isSd576: false,
-      shortLabel: t.richUi.tutorTierShortHd,
-      fullLabel: t.richUi.tutorTierFullHd,
-    };
-  }
-  if (isSd576) {
-    return {
-      isPuppet: false,
-      isHd720: false,
-      hasRig25d: false,
-      isSd576: true,
-      shortLabel: t.richUi.tutorTierShortSd,
-      fullLabel: t.richUi.tutorTierFullSd,
-    };
-  }
-  return {
-    isPuppet: false,
-    isHd720: false,
-    hasRig25d: false,
-    isSd576: false,
-    shortLabel: t.richUi.tutorTierShortCustom,
-    fullLabel: t.richUi.tutorTierFullCustom,
-  };
+  const labels = t.richUi;
+  const [shortLabel, fullLabel] = isPuppet
+    ? [labels.tutorTierShortPuppet, labels.tutorTierFullPuppet]
+    : isHd720 && hasRig25d
+      ? [labels.tutorTierShortHd25d, labels.tutorTierFullHd25d]
+      : isHd720
+        ? [labels.tutorTierShortHd, labels.tutorTierFullHd]
+        : isSd576
+          ? [labels.tutorTierShortSd, labels.tutorTierFullSd]
+          : hasRig25d
+            ? [labels.tutorTierRig25d, labels.tutorTierFullRig25d]
+            : isBuiltin
+              ? [labels.tutorTierShortStill, labels.tutorTierFullStill]
+              : [labels.tutorTierShortCustom, labels.tutorTierFullCustom];
+  return { isPuppet, isHd720, hasRig25d, isSd576, isBuiltin, shortLabel, fullLabel };
 }
 
 function prefersReducedMotion(): boolean {
@@ -188,7 +156,9 @@ export function TutorShowcase({
       ? t.richUi.tutorMotionReady
           .replace("{ready}", String(readyClipCount))
           .replace("{total}", String(totalClipSlots))
-      : t.richUi.tutorCustomAvatar;
+      : tierInfo.isBuiltin
+        ? null
+        : t.richUi.tutorCustomAvatar;
 
   // Choreographed showcase on tutor selection:
   // Keep closed-mouth attentive nod while TTS synthesizes; switch to lecturing ONLY once audio is audible!
@@ -450,10 +420,14 @@ export function TutorShowcase({
             <span className="tabular-nums text-fg-tertiary">
               {tierInfo.fullLabel}
             </span>
-            <span aria-hidden="true" className="text-line-default">·</span>
-            <span data-testid="tutor-motion-badge" className="tabular-nums text-fg-tertiary">
-              {motionBadgeLabel}
-            </span>
+            {motionBadgeLabel ? (
+              <>
+                <span aria-hidden="true" className="text-line-default">·</span>
+                <span data-testid="tutor-motion-badge" className="tabular-nums text-fg-tertiary">
+                  {motionBadgeLabel}
+                </span>
+              </>
+            ) : null}
           </p>
           <p className="max-w-[58ch] text-body text-fg-secondary">{character.persona.relationship}</p>
         </div>

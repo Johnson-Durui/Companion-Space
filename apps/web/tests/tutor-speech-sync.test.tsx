@@ -665,6 +665,7 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
 
     const customCharacter: Character = {
       ...sampleCharacter,
+      pack_metadata: { ...sampleCharacter.pack_metadata, source_kind: "imported_image" } as Character["pack_metadata"],
       video_avatar: {
         ...sampleCharacter.video_avatar!,
         loop_pack: {
@@ -684,6 +685,43 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
     expect(partialHost.querySelector('[data-testid="tutor-motion-badge"]')?.textContent).toBe(
       t.richUi.tutorCustomAvatar,
     );
+  });
+
+  it("names what a built-in tutor shows when the clips are not installed", async () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true } as Response)));
+    const withoutClips = (tier: "static" | "puppet", manifestUrl: string | null): Character => ({
+      ...sampleCharacter,
+      pack_metadata: { ...sampleCharacter.pack_metadata, source_kind: "builtin" } as Character["pack_metadata"],
+      video_avatar: {
+        ...sampleCharacter.video_avatar!,
+        preferred_tier: tier,
+        puppet: { manifest_url: manifestUrl },
+        loop_pack: { ...sampleCharacter.video_avatar!.loop_pack!, clips: {} },
+      },
+    });
+    const still = mount(
+      <MemoryRouter>
+        <TutorShowcase character={withoutClips("static", null)} isCurrent={false} onChoose={() => {}} />
+      </MemoryRouter>,
+    );
+    await act(async () => { await Promise.resolve(); });
+    expect(still.textContent).toContain(t.richUi.tutorTierFullStill);
+    expect(still.textContent).not.toContain(t.richUi.tutorCustomAvatar);
+    await act(async () => {
+      root!.render(
+        <MemoryRouter>
+          <TutorShowcase
+            character={withoutClips("puppet", "/static/avatars/packs/tutor-a/rig25d/puppet.json")}
+            isCurrent={false}
+            onChoose={() => {}}
+          />
+        </MemoryRouter>,
+      );
+      await Promise.resolve();
+    });
+    expect(still.textContent).toContain(t.richUi.tutorTierFullRig25d);
+    expect(still.textContent).not.toContain(t.richUi.tutorPuppetReady);
   });
 
   it("TutorShowcase shows unavailable when browser speechSynthesis is missing or errors, and cleans up on cancel/unmount", async () => {

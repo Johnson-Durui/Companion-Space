@@ -221,6 +221,34 @@ describe("PuppetVideoDriver (G5 Canvas 2D procedural rig & G-I12 reduced motion)
     await manager.unmount();
   });
 
+  it("draws only as many pixels as the screen shows and follows a change of size", async () => {
+    const { container, canvases } = setupPuppetDom();
+    let resized = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resized = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    (window as unknown as { devicePixelRatio: number }).devicePixelRatio = 1.5;
+    const driver = new PuppetVideoDriver();
+    await driver.mount(container, makePuppetConfig());
+    const canvas = canvases[0]! as unknown as { width: number; height: number; clientWidth: number; clientHeight: number };
+    expect([canvas.width, canvas.height]).toEqual([1080, 1920]);
+
+    // 240 x 427 CSS pixels at density 1.5 need a third of the painted size.
+    Object.assign(canvas, { clientWidth: 240, clientHeight: 427 });
+    resized();
+    driver.advanceFrame(0.02);
+    expect([canvas.width, canvas.height]).toEqual([405, 720]);
+
+    // Never more than the painted size.
+    Object.assign(canvas, { clientWidth: 1200, clientHeight: 2134 });
+    resized();
+    driver.advanceFrame(0.02);
+    expect([canvas.width, canvas.height]).toEqual([1080, 1920]);
+    await driver.unmount();
+  });
+
   it("drives squash-and-stretch speech bounce, mouth opening, blink, mood eyes, and procedural reactions for correct/wrong/confused/transform/sleepy", async () => {
     const { container } = setupPuppetDom();
     const driver = new PuppetVideoDriver();

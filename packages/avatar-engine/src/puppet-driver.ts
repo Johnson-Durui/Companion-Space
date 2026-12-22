@@ -334,6 +334,8 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
   private reducedMotion = false;
   private suspended = false;
   private visible = true;
+  private renderScale = 1;
+  private sizeObserver: ResizeObserver | null = null;
   private showingStillOverride = false;
   private currentGen = 0;
   private random: () => number = Math.random;
@@ -507,6 +509,11 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     this.scheduleNextBlink(0);
     this.preloadLayerImages();
     this.attachVisibilityObserver(root);
+    this.measureCanvas();
+    if (typeof ResizeObserver !== "undefined") {
+      this.sizeObserver = new ResizeObserver(() => this.measureCanvas());
+      this.sizeObserver.observe(root);
+    }
 
     this.advanceFrame(0);
     if (!this.reducedMotion) {
@@ -527,6 +534,8 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     }
     this.observer?.disconnect();
     this.observer = null;
+    this.sizeObserver?.disconnect();
+    this.sizeObserver = null;
     this.loadedImages.clear();
     this.orderedLayers = [];
     this.layerMap.clear();
@@ -1596,23 +1605,23 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     }
     if (!ctx) return;
 
+    const { width, height } = this.manifest.canvas;
+    const drawnWidth = Math.round(width * this.renderScale);
+    const drawnHeight = Math.round(height * this.renderScale);
+    if (this.canvas.width !== drawnWidth || this.canvas.height !== drawnHeight) {
+      this.canvas.width = drawnWidth;
+      this.canvas.height = drawnHeight;
+    }
+    // Everything below keeps drawing in the units of the manifest.
+    ctx.save();
+    if (this.renderScale !== 1) ctx.scale(this.renderScale, this.renderScale);
+
     if (this.rig25d && snapshot.rig25d) {
-      const { width, height } = this.manifest.canvas;
-      if (this.canvas.width !== width || this.canvas.height !== height) {
-        this.canvas.width = width;
-        this.canvas.height = height;
-      }
       this.rig25d.render(ctx, snapshot, this.loadedImages);
+      ctx.restore();
       return;
     }
 
-    const { width, height } = this.manifest.canvas;
-    if (this.canvas.width !== width || this.canvas.height !== height) {
-      this.canvas.width = width;
-      this.canvas.height = height;
-    }
-
-    ctx.save();
     ctx.clearRect(0, 0, width, height);
 
     const moodFilter =
@@ -1650,6 +1659,19 @@ export class PuppetVideoDriver implements ITutorVideoDriver {
     }
 
     ctx.restore();
+  }
+
+  /**
+   * Draw no more pixels than the screen shows. The rigs are painted at 1080 x 1920; at the size of
+   * a classroom tutor that is ten times what is visible, too much for a laptop without a fast GPU.
+   */
+  private measureCanvas(): void {
+    if (!this.canvas || !this.manifest) return;
+    const { width, height } = this.manifest.canvas;
+    const covered = Math.max((this.canvas.clientWidth || 0) / width, (this.canvas.clientHeight || 0) / height);
+    const shown = covered * (window.devicePixelRatio || 1);
+    // Steps of one eighth, so that a small change of size does not reallocate the canvas.
+    this.renderScale = shown > 0 ? Math.min(1, Math.ceil(shown * 8) / 8) : 1;
   }
 
   private ancestorChain(layerId: string): string[] {

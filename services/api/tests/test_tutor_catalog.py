@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import shutil
 import sys
 import zipfile
 
@@ -10,7 +11,9 @@ from PIL import Image
 
 from app.api.deps import get_container
 from app.core.config import APP_ROOT
+from app.services.repository import SQLiteRepository
 from app.services.settings_store import put_setting
+from app.services.tutor_catalog import TutorCatalog
 from app.teaching.lsp_parser import LspEvent
 from app.teaching.runtime import LessonRuntime
 
@@ -638,6 +641,30 @@ def test_builtin_pack_discovery_from_data_dir(client, owner_token):
     asset_resp = client.get(lp["clips"]["greet_wave"], headers=auth)
     assert asset_resp.status_code == 200
     assert asset_resp.content == _MINIMAL_WEBM
+
+
+def test_layered_rig_stands_in_until_the_clips_are_installed(isolated_settings, monkeypatch, tmp_path):
+    """The download leaves the clips out; a tutor with a rig must still move, and clips win once they are there."""
+    root = tmp_path / "download"
+    shutil.copytree(APP_ROOT / "content" / "characters", root / "content" / "characters")
+    source = APP_ROOT / "assets" / "avatars" / "packs" / "tutor-xuechuan"
+    pack = root / "assets" / "avatars" / "packs" / "tutor-xuechuan"
+    shutil.copytree(source, pack, ignore=shutil.ignore_patterns("clips", "mouth_atlas.webp"))
+    monkeypatch.setattr(type(isolated_settings), "repo_root", property(lambda _: root))
+
+    catalog = TutorCatalog(SQLiteRepository(isolated_settings))
+    catalog.seed()
+
+    def tutor():
+        return next(character for character in catalog.list_characters() if character.id == "tutor-xuechuan")
+
+    video = tutor().video_avatar
+    assert video.preferred_tier == "puppet"
+    assert video.puppet.manifest_url == "/static/avatars/packs/tutor-xuechuan/rig25d/puppet.json"
+    assert not video.loop_pack.clips
+
+    shutil.copytree(source / "clips", pack / "clips")
+    assert tutor().video_avatar.preferred_tier == "loop_pack"
 
 
 def test_builtin_packs_i22a_invariants():

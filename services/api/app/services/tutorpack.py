@@ -411,7 +411,10 @@ def _discover_pack_from_dir(pack_dir: Path, url_prefix: str) -> DiscoveredBuilti
         slot: meta for slot, meta in manifest.clip_meta.items() if slot in resolved_clips
     }
     license_info = manifest.license if "license" in raw else None
-    puppet_manifest_url = f"{url_prefix}/puppet.json" if (pack_dir / "puppet.json").is_file() else None
+    # Tutors with clips may also bring a layered rig; it takes over where the clips are not installed.
+    puppet_manifest_url = next(
+        (f"{url_prefix}/{name}" for name in ("puppet.json", "rig25d/puppet.json") if (pack_dir / name).is_file()), None,
+    )
     lipsync_url = f"{url_prefix}/lipsync.json" if (pack_dir / "lipsync.json").is_file() else None
     anchor_url: str | None = None
     try:
