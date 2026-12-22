@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from uuid import uuid4
 
 from app.repositories.mixins.common import utcnow
@@ -26,6 +26,33 @@ def _decode(row: sqlite3.Row) -> dict:
             value = result.pop(key)
             result[key.removesuffix("_json")] = json.loads(value) if value is not None else None
     return result
+
+
+def _add_verified_questions(conn: sqlite3.Connection, space_id: str, entries: Sequence[dict], now: str) -> None:
+    for entry in entries:
+        item = entry["item"]
+        if (item.get("verify") or {}).get("status") != "verified":
+            raise ValueError("Generated questions must be verified before saving a lesson plan.")
+        inserted = conn.execute(
+            """INSERT INTO item_bank(id, space_id, kp_id, origin, purpose, type, difficulty, variant_of,
+                                     item_json, verify_status, created_at)
+               SELECT ?, space_id, id, 'generated', ?, ?, ?, ?, ?, 'verified', ?
+               FROM knowledge_points WHERE space_id = ? AND id = ? AND status = 'active'""",
+            (entry["id"], entry["purpose"], entry["type"], entry.get("difficulty"), entry.get("variant_of"),
+             _encode(item), now, space_id, entry["kp_id"]),
+        )
+        if inserted.rowcount != 1:
+            raise ValueError("A generated question must reference an active knowledge point in the course.")
+
+
+def _require_bank_questions(conn: sqlite3.Connection, space_id: str, plan: dict) -> None:
+    for item in plan.get("items", {}).values():
+        if item.get("verify", {}).get("status") != "verified" or not conn.execute(
+            """SELECT 1 FROM item_bank
+               WHERE id = ? AND space_id = ? AND kp_id = ? AND verify_status = 'verified' AND reserved = 0""",
+            (item["bank_id"], space_id, item["kp_id"]),
+        ).fetchone():
+            raise ValueError("A ready lesson cannot include a question outside the course's verified bank.")
 
 
 class TeachingMixin:
@@ -99,28 +126,36 @@ class TeachingMixin:
             ).fetchone()
             if row is None:
                 return None
-            for entry in generated_items:
-                item = entry["item"]
-                if (item.get("verify") or {}).get("status") != "verified":
-                    raise ValueError("Generated questions must be verified before saving a lesson plan.")
-                inserted = conn.execute(
-                    """INSERT INTO item_bank(id, space_id, kp_id, origin, purpose, type, difficulty, variant_of,
-                                             item_json, verify_status, created_at)
-                       SELECT ?, space_id, id, 'generated', ?, ?, ?, ?, ?, 'verified', ?
-                       FROM knowledge_points WHERE space_id = ? AND id = ? AND status = 'active'""",
-                    (entry["id"], entry["purpose"], entry["type"], entry.get("difficulty"), entry.get("variant_of"),
-                     _encode(item), now, space_id, entry["kp_id"]),
-                )
-                if inserted.rowcount != 1:
-                    raise ValueError("A generated question must reference an active knowledge point in the course.")
-            for item in plan.get("items", {}).values():
-                if item.get("verify", {}).get("status") != "verified" or not conn.execute(
-                    """SELECT 1 FROM item_bank
-                       WHERE id = ? AND space_id = ? AND kp_id = ? AND verify_status = 'verified' AND reserved = 0""",
-                    (item["bank_id"], space_id, item["kp_id"]),
-                ).fetchone():
-                    raise ValueError("A ready lesson cannot include a question outside the course's verified bank.")
+            _add_verified_questions(conn, space_id, generated_items, now)
+            _require_bank_questions(conn, space_id, plan)
         return _decode(row)
+
+    def revise_lesson_plan(
+        self, space_id: str, lesson_plan_id: str, change: Callable[[dict], dict],
+        *, generated_items: Sequence[dict] = (),
+    ) -> dict | None:
+        """Improve a stored plan while its lesson runs, under the same rules as a new one.
+
+        Questions that are already in the plan stay in it: the lesson may have asked them.
+        """
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT plan_json FROM lesson_plans WHERE space_id = ? AND id = ? AND status = 'ready'",
+                (space_id, lesson_plan_id),
+            ).fetchone()
+            if row is None:
+                return None
+            plan = change(json.loads(row["plan_json"]))
+            if set(json.loads(row["plan_json"]).get("items", {})) - set(plan.get("items", {})):
+                raise ValueError("A running lesson must keep the questions it already has.")
+            _add_verified_questions(conn, space_id, generated_items, utcnow().isoformat())
+            _require_bank_questions(conn, space_id, plan)
+            conn.execute(
+                "UPDATE lesson_plans SET plan_json = ? WHERE space_id = ? AND id = ?",
+                (_encode(plan), space_id, lesson_plan_id),
+            )
+        return plan
 
     def get_lesson_plan(
         self, space_id: str, plan_item_id: str, *, lesson_plan_id: str | None = None,

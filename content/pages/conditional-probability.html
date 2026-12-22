@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>条件概率</title><link rel="stylesheet" href="page.css"></head>
+<body>
+<header><span>数学 · 概率</span><span>条件概率</span></header>
+<h1><small>7.1</small>条件概率</h1>
+<h2>一、定义</h2>
+<p>设 <span class="v">A</span>、<span class="v">B</span> 是两个随机事件，且 <span class="v">P</span>(<span class="v">B</span>) &gt; 0。在事件 <span class="v">B</span> 发生的条件下，事件 <span class="v">A</span> 发生的<b>条件概率</b>为</p>
+<p class="formula"><i>P</i>(<i>A</i> | <i>B</i>) = <i>P</i>(<i>AB</i>) ÷ <i>P</i>(<i>B</i>)</p>
+<p>求条件概率，就是把考虑的范围缩小到 <span class="v">B</span>，再看其中 <span class="v">A</span> 占多少。一般来说，<span class="v">P</span>(<span class="v">A</span> | <span class="v">B</span>) 与 <span class="v">P</span>(<span class="v">B</span> | <span class="v">A</span>) 并不相等。</p>
+<h2>二、例题</h2>
+<p>某种疾病在人群中的患病率为 1%。有一种检测方法：患病的人接受检测，99% 呈阳性；没有患病的人接受检测，也有 5% 呈阳性。现从人群中随机抽取一人做检测，结果为阳性。这个人患病的概率是多少？</p>
+<p><b>解</b>　设想人群中恰有 10 000 人，按题目给出的比例，各类人数如下表。</p>
+<table>
+<thead><tr><th></th><th>检测为阳性</th><th>检测为阴性</th><th>合计</th></tr></thead>
+<tbody>
+<tr><th>患病</th><td>99</td><td>1</td><td>100</td></tr>
+<tr><th>没有患病</th><td>495</td><td>9 405</td><td>9 900</td></tr>
+<tr><th>合计</th><td>594</td><td>9 406</td><td>10 000</td></tr>
+</tbody>
+</table>
+<p>已知结果为阳性，范围就缩小到 594 人，其中患病的有 99 人，所以</p>
+<p class="formula"><i>P</i>(患病 | 阳性) = 99 ÷ 594 = 1 ÷ 6 ≈ 16.7%</p>
+<p>检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。</p>
+<h2>三、小结</h2>
+<p>“患病的人有 99% 呈阳性”说的是 <span class="v">P</span>(阳性 | 患病)，“阳性的人有多大可能患病”问的是 <span class="v">P</span>(患病 | 阳性)。两句话的条件不同，分母也不同。</p>
+<div class="think"><p><b>想一想</b>　如果对这个人独立地再检测一次，结果仍为阳性，他患病的概率会变大还是变小？</p></div>
+<footer><span>伴学空间示例页，CC0 1.0，可自由使用</span><span>47</span></footer>
+</body>
+</html>

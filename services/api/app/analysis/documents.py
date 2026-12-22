@@ -15,6 +15,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
+from app.analysis.pdf_pages import PDFIUM_LOCK
+from app.core.errors import CodedValueError
 from app.services.material_storage import SUPPORTED_MATERIAL_SUFFIXES
 
 
@@ -100,7 +102,7 @@ def decode_text_bytes(data: bytes) -> str:
             continue
         _validate_text_content(text)
         return text
-    raise ValueError("Text material encoding is not supported")
+    raise CodedValueError("material_text_unreadable", "Text material encoding is not supported")
 
 
 def validate_upload(
@@ -111,13 +113,13 @@ def validate_upload(
 ) -> tuple[str, int]:
     _validate_filename(filename)
     if not data:
-        raise ValueError("Material file is empty")
+        raise CodedValueError("material_empty", "Material file is empty")
     if len(data) > file_limit:
-        raise ValueError("Document exceeds configured size limit")
+        raise CodedValueError("material_too_large", "Document exceeds configured size limit", status_code=413)
 
     suffix = Path(filename).suffix.lower()
     if suffix not in SUPPORTED_MATERIAL_SUFFIXES:
-        raise ValueError("Document type is not supported")
+        raise CodedValueError("material_type_unsupported", "Document type is not supported")
     if suffix == ".pdf":
         return _validate_pdf(data, max_pdf_pages=max_pdf_pages)
     elif suffix in {".pptx", ".docx"}:
@@ -193,7 +195,7 @@ class DocumentParser:
         self._ensure_text_limit("".join(markdown_pages))
 
         parsed_pages: list[ParsedPage] = []
-        with pdfium.PdfDocument(path) as document:
+        with PDFIUM_LOCK, pdfium.PdfDocument(path) as document:
             if len(document) != page_count:
                 raise ValueError("PDF render page count does not match text layer")
             for index, markdown in enumerate(markdown_pages):
@@ -421,18 +423,18 @@ def _validate_filename(filename: str) -> None:
 
 def _validate_pdf(data: bytes, *, max_pdf_pages: int) -> tuple[str, int]:
     if not data.startswith(b"%PDF-"):
-        raise ValueError("PDF signature does not match the file extension")
+        raise CodedValueError("material_damaged", "PDF signature does not match the file extension")
     try:
         reader = PdfReader(BytesIO(data), strict=False)
         if reader.is_encrypted:
-            raise ValueError("Encrypted PDFs are not supported")
+            raise CodedValueError("material_pdf_locked", "Encrypted PDFs are not supported")
         page_count = len(reader.pages)
     except ValueError:
         raise
     except Exception as exc:
-        raise ValueError("PDF file is damaged or unsupported") from exc
+        raise CodedValueError("material_damaged", "PDF file is damaged or unsupported") from exc
     if page_count > max_pdf_pages:
-        raise ValueError(f"PDF exceeds {max_pdf_pages} page limit")
+        raise CodedValueError("material_too_long", f"PDF exceeds {max_pdf_pages} page limit")
     first_page = _normalize_extracted_text(reader.pages[0].extract_text() or "")
     return first_page[:500], page_count
 
@@ -444,15 +446,15 @@ def _validate_office_archive(data: bytes, *, suffix: str, max_size: int) -> None
             members = archive.infolist()
             names = {member.filename for member in members}
             if expected_member not in names or "[Content_Types].xml" not in names:
-                raise ValueError("Office document content does not match its extension")
+                raise CodedValueError("material_damaged", "Office document content does not match its extension")
             if len(members) > MAX_ARCHIVE_MEMBERS:
-                raise ValueError("Office document contains too many files")
+                raise CodedValueError("material_damaged", "Office document contains too many files")
             if any(_unsafe_archive_name(member.filename) for member in members):
-                raise ValueError("Office document contains an unsafe path")
+                raise CodedValueError("material_damaged", "Office document contains an unsafe path")
             if sum(member.file_size for member in members) > max_size * 8:
-                raise ValueError("Office document expands beyond the safety limit")
+                raise CodedValueError("material_damaged", "Office document expands beyond the safety limit")
     except (zipfile.BadZipFile, OSError) as exc:
-        raise ValueError("Office document is damaged or unsupported") from exc
+        raise CodedValueError("material_damaged", "Office document is damaged or unsupported") from exc
 
 
 def _unsafe_archive_name(name: str) -> bool:
@@ -472,12 +474,12 @@ def _validate_image(data: bytes, *, expected_suffix: str) -> None:
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(BytesIO(data)) as image:
                 if image.format != expected_formats[expected_suffix]:
-                    raise ValueError("Image content does not match its extension")
+                    raise CodedValueError("material_damaged", "Image content does not match its extension")
                 image.verify()
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
-        raise ValueError("Image dimensions exceed the safety limit") from exc
+        raise CodedValueError("material_image_too_large", "Image dimensions exceed the safety limit") from exc
     except (UnidentifiedImageError, OSError) as exc:
-        raise ValueError("Image is damaged or unsupported") from exc
+        raise CodedValueError("material_damaged", "Image is damaged or unsupported") from exc
 
 
 def _office_upload_sample(data: bytes, *, suffix: str) -> tuple[str, int]:
@@ -516,15 +518,15 @@ def _office_upload_sample(data: bytes, *, suffix: str) -> tuple[str, int]:
 
 def _validate_text_content(text: str) -> None:
     if not text.strip():
-        raise ValueError("Text material is empty")
+        raise CodedValueError("material_empty", "Text material is empty")
     if "\x00" in text:
-        raise ValueError("Text material contains binary data")
+        raise CodedValueError("material_text_unreadable", "Text material contains binary data")
     control_count = sum(
         ord(character) < 32 and character not in {"\n", "\r", "\t"}
         for character in text
     )
     if control_count > max(2, len(text) // 100):
-        raise ValueError("Text material contains binary data")
+        raise CodedValueError("material_text_unreadable", "Text material contains binary data")
 
 
 def _normalize_extracted_text(text: str) -> str:

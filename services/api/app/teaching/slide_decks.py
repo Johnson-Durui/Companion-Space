@@ -20,7 +20,6 @@ from app.analysis.documents import (
     validate_upload,
 )
 from app.analysis.indexing import INDEX_LAYOUT_VERSION, chunk_document
-from app.analysis.item_verifier import ItemVerifier
 from app.analysis.retrieval import retrieve_for_kp
 from app.analysis.structure import build_sections
 from app.core.config import APP_ROOT
@@ -32,8 +31,9 @@ from app.providers.errors import MissingRoleError, ProviderError, provider_error
 from app.repositories.mixins.common import utcnow
 from app.services.jobs import Job, JobFailure, JobProgress, JobRunner, ReportProgress
 from app.services.repository import SQLiteRepository
+from app.teaching.check_items import prepare_question, solve_again
 from app.teaching.planner import LessonPlanner, _valid_fallback_hints
-from app.teaching.understanding import canonical_item_difficulty, canonical_item_type
+from app.teaching.understanding import canonical_item_difficulty
 from app.teaching.validators import answer_leaks, build_forbidden
 
 _DECK_SUFFIXES = frozenset({".pptx", ".pdf"})
@@ -211,7 +211,10 @@ def build_slide_block_spec(
         "subtitle": str(spec.get("subtitle") or ""),
         "layout_kind": str(slide_row.get("layout_kind") or spec.get("layout_kind") or "bullets"),
         "bullets": [
-            {"level": int(b.get("level", 0) or 0), "text": str(b.get("text") or "")}
+            {
+                "level": int(b.get("level", 0) or 0), "text": str(b.get("text") or ""),
+                **({"bbox": b["bbox"]} if b.get("bbox") else {}),
+            }
             for b in (spec.get("bullets") or ())
             if isinstance(b, dict) and str(b.get("text") or "").strip()
         ][:12],
@@ -551,7 +554,6 @@ async def _verify_and_store_candidate_checks(
     """Independently verify candidate check items via ItemVerifier and persist ONLY verified items."""
     if not candidates or not default_kp_id:
         return {}
-    verifier = ItemVerifier(gateway)
     by_slide: dict[int, list[str]] = {}
     accepted_rows: list[tuple[str, str, str, int, dict[str, Any], int]] = []
 
@@ -562,47 +564,12 @@ async def _verify_and_store_candidate_checks(
         kp_id = ref_map.get(raw_kp) or (raw_kp if raw_kp in ref_map.values() else default_kp_id)
         if not kp_id:
             continue
-        item = dict(raw)
-        if isinstance(item.get("options"), dict):
-            item["options"] = [
-                {"key": str(k).strip(), "text": str(v).strip()}
-                for k, v in item["options"].items()
-                if str(k).strip()
-            ]
-        item["kp_id"] = kp_id
-        item["type"] = canonical_item_type(str(item.get("type") or "choice"))
-        item["difficulty"] = canonical_item_difficulty(item.get("difficulty"))
-        if not item.get("stem") or item.get("answer") is None or not item.get("solution"):
+        item = prepare_question(raw, kp_id)
+        stored_item = await solve_again(gateway, item) if item else None
+        if stored_item is None:
             continue
-        if not LessonPlanner._canonicalize_objective(item):
-            continue
-        hints = _valid_fallback_hints(item.get("fallback_hints"))
-        if hints is None:
-            continue
-        item["fallback_hints"] = hints
-        item["forbidden"] = build_forbidden(item)
-        if any(answer_leaks(hints[level], item["forbidden"]) for level in ("1", "2")):
-            continue
-        verify_payload = {
-            key: item[key]
-            for key in ("type", "stem", "options", "answer", "accepted")
-            if key in item
-        }
-        try:
-            verdict = await verifier.verify(verify_payload)
-        except (LLMOutputError, ProviderError, ValueError):
-            continue
-        if verdict.get("status") != "verified":
-            continue
-        bank_id = str(uuid4())
         slide_no = max(1, int(raw.get("slide_no") or 1))
-        stored_item = {
-            key: item[key]
-            for key in ("type", "difficulty", "stem", "options", "answer", "accepted", "solution", "fallback_hints")
-            if key in item
-        }
-        stored_item["verify"] = verdict
-        accepted_rows.append((bank_id, kp_id, item["type"], item["difficulty"], stored_item, slide_no))
+        accepted_rows.append((str(uuid4()), kp_id, item["type"], item["difficulty"], stored_item, slide_no))
 
     if accepted_rows:
         now = utcnow().isoformat()

@@ -12,6 +12,7 @@ from pydantic import TypeAdapter, ValidationError
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
+from app.analysis.course_data import PAGE_DESK_ID
 from app.analysis.documents import validate_upload
 from app.analysis.models import (
     Course, CourseCreateInput, CourseInput, CourseMap, CourseMaterial, ExamItem, KnowledgePoint, MaterialMetadata,
@@ -179,7 +180,9 @@ def course_dashboard(container: Container) -> list[CourseDashboard]:
     today = date.today()
     now = datetime.now(timezone.utc).isoformat()
     with container.repository.connection() as conn:
-        space_rows = [dict(row) for row in conn.execute("SELECT id, track_id, subject_id FROM study_spaces")]
+        space_rows = [dict(row) for row in conn.execute(
+            "SELECT id, track_id, subject_id FROM study_spaces WHERE id != ?", (PAGE_DESK_ID,),
+        )]
         course_ids = [row["id"] for row in space_rows]
         space_meta = {row["id"]: row for row in space_rows}
         planned = {

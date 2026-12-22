@@ -46,6 +46,7 @@ class Course(BaseModel):
     id: str
     name: str
     goal: str
+    kind: Literal["course", "pages"] = "course"
     brief: dict | None = None
     track_id: str | None = None
     subject_id: str | None = None

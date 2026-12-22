@@ -4486,6 +4486,12 @@ export interface components {
             goal: string;
             /** Id */
             id: string;
+            /**
+             * Kind
+             * @default course
+             * @enum {string}
+             */
+            kind: "course" | "pages";
             /** Name */
             name: string;
             /** Subject Id */

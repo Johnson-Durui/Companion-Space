@@ -183,17 +183,35 @@ def compute_text_hash(text: str) -> str:
     return compute_content_hash([{"page_no": 1, "markdown": text}])
 
 
+# Single pages live in a course of their own, the same one on every start and after a restore.
+PAGE_DESK_ID = str(uuid5(NAMESPACE_URL, "companion:page-desk"))
+
+
 class CourseData:
     def __init__(self, repository: SQLiteRepository) -> None:
         self.repository = repository
         self.root = repository.settings.storage_root
 
     def courses(self) -> list[Course]:
+        """List the planned courses. The page desk has no plan, goal or placement, so it is not one of them."""
         with self.repository.connection() as conn:
             rows = conn.execute(
-                "SELECT id, name, goal, brief_json, track_id, subject_id FROM study_spaces ORDER BY updated_at DESC, id",
+                """SELECT id, name, goal, brief_json, track_id, subject_id FROM study_spaces
+                   WHERE id != ? ORDER BY updated_at DESC, id""",
+                (PAGE_DESK_ID,),
             ).fetchall()
         return [self._course(row) for row in rows]
+
+    def open_page_desk(self, name: str) -> Course:
+        """Return the course that keeps single pages, and create it with the first page."""
+        now = utcnow().isoformat()
+        with self.repository.connection() as conn:
+            conn.execute(
+                """INSERT INTO study_spaces(id, name, topic, goal, created_at, updated_at)
+                   VALUES (?, ?, '', '', ?, ?) ON CONFLICT(id) DO NOTHING""",
+                (PAGE_DESK_ID, name, now, now),
+            )
+        return self.course(PAGE_DESK_ID)
 
     def create_course(self, payload: CourseInput, *, draft_id: UUID | None = None) -> Course:
         now = utcnow()
@@ -340,6 +358,7 @@ class CourseData:
             id=row["id"],
             name=row["name"],
             goal=row["goal"],
+            kind="pages" if row["id"] == PAGE_DESK_ID else "course",
             brief=json.loads(row["brief_json"] or "null"),
             track_id=row["track_id"] if "track_id" in keys else None,
             subject_id=row["subject_id"] if "subject_id" in keys else None,
@@ -583,6 +602,37 @@ class CourseData:
                   page["image_path"]) for page in pages],
             )
             self._save_parse_state(conn, material, "needs_vision" if scanned else "parsed", changes)
+
+    def save_page(self, material: dict, page: dict, passages: list[str]) -> None:
+        """Keep one page of a document whose other pages have not been read."""
+        material_id, space_id, page_no = material["id"], material["space_id"], page["page_no"]
+        now = _to_db(utcnow())
+        with self.repository.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                """INSERT INTO material_pages(material_id, space_id, page_no, markdown, source, quality, image_path)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(material_id, page_no) DO UPDATE SET
+                       markdown = excluded.markdown, source = excluded.source,
+                       quality = excluded.quality, image_path = excluded.image_path""",
+                (material_id, space_id, page_no, page["markdown"], page["source"], page["quality"], page["image_path"]),
+            )
+            conn.execute(
+                "DELETE FROM chunks WHERE space_id = ? AND material_id = ? AND page_no = ?",
+                (space_id, material_id, page_no),
+            )
+            conn.executemany(
+                """INSERT INTO chunks(id, space_id, material_id, title, locator, content, sparse_terms, dense_vector,
+                   metadata_json, created_at, page_no) VALUES (?, ?, ?, ?, ?, ?, '[]', '{}', '{}', ?, ?)""",
+                [(str(uuid4()), space_id, material_id, material["title"], str(page_no), text, now, page_no)
+                 for text in passages],
+            )
+            conn.execute(
+                """UPDATE materials SET chunk_count =
+                       (SELECT COUNT(*) FROM chunks WHERE space_id = ? AND material_id = ?)
+                   WHERE id = ? AND space_id = ?""",
+                (space_id, material_id, material_id, space_id),
+            )
 
     def save_sections(self, material: dict, sections: list[dict]) -> None:
         material_id, space_id = material["id"], material["space_id"]
