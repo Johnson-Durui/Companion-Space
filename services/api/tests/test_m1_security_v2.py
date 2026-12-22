@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 
 import pytest
 
 from app.core.config import Settings
+from app.providers.errors import MissingKeyError, provider_error_code
+from app.services.provider_registry import ProviderRegistryService
 from app.services.repository import SQLiteRepository
 from app.services.vault import InvalidVaultPasswordError, VaultDependencyError, VaultLockedError, VaultPayloadError, VaultService
 
@@ -149,6 +153,131 @@ def test_enabling_password_retires_external_key_and_disabling_restores_zero_pass
     reopened = _reopen(temp_config)
     assert reopened.bootstrap().unlocked
     assert reopened.get_provider_secret("connection") == SECRET
+
+
+def _settings_in(folder: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
+    monkeypatch.setenv("COMPANION_DATA_DIR", str(folder))
+    return Settings()
+
+
+def test_a_moved_app_folder_keeps_its_saved_keys(
+    tmp_path: Path, credential_store: IsolatedCredentialStore, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    old, new = tmp_path / "Companion-Space-2.0.0" / "data", tmp_path / "elsewhere" / "renamed" / "data"
+    vault = _reopen(_settings_in(old, monkeypatch))
+    vault.bootstrap()
+    vault.put_provider_secret("connection", SECRET)
+    new.parent.mkdir(parents=True)
+    shutil.copytree(old, new)
+
+    moved = _reopen(_settings_in(new, monkeypatch))
+    assert moved.bootstrap().unlocked
+    assert moved.get_provider_secret("connection") == SECRET
+
+
+def _as_version_1_0(settings: Settings, store: IsolatedCredentialStore) -> None:
+    """Up to 1.0 the credential was named after the full path of the key file."""
+    document = json.loads(settings.vault_path.read_text(encoding="utf-8"))
+    path = os.path.normcase(str(settings.storage_root / "key.bin"))
+    store.values = {
+        (service, hashlib.sha256(path.encode("utf-8")).hexdigest()): value
+        for (service, _), value in store.values.items()
+    }
+    del document["key_id"]
+    settings.vault_path.write_text(json.dumps(document), encoding="utf-8")
+
+
+@pytest.mark.parametrize("place", ["same", "neighbour"])
+def test_keys_saved_by_version_1_0_are_found_and_get_a_name_of_their_own(
+    tmp_path: Path, credential_store: IsolatedCredentialStore, monkeypatch: pytest.MonkeyPatch, place: str,
+) -> None:
+    first = _settings_in(tmp_path / "Companion-Space-1.0.0-windows-x64" / "data", monkeypatch)
+    vault = _reopen(first)
+    vault.bootstrap()
+    vault.put_provider_secret("connection", SECRET)
+    _as_version_1_0(first, credential_store)
+    settings = first
+    if place == "neighbour":
+        folder = tmp_path / "Companion-Space-2.0.0" / "data"
+        folder.parent.mkdir()
+        shutil.copytree(first.storage_root, folder)
+        settings = _settings_in(folder, monkeypatch)
+
+    upgraded = _reopen(settings)
+    assert upgraded.bootstrap().unlocked
+    assert upgraded.get_provider_secret("connection") == SECRET
+    assert json.loads(settings.vault_path.read_text(encoding="utf-8"))["key_id"]
+    if place == "neighbour":
+        # The old copy of the app can still open its own data.
+        assert len(credential_store.values) == 2
+    else:
+        upgraded.set_password(PASSWORD)
+        assert credential_store.values == {}
+
+
+@pytest.mark.parametrize("damage", ["key gone", "file damaged", "only the backup left"])
+def test_a_vault_that_cannot_be_opened_never_locks_the_courses_away(
+    temp_config: Settings, credential_store: IsolatedCredentialStore, damage: str,
+) -> None:
+    vault = _reopen(temp_config)
+    vault.bootstrap()
+    vault.put_provider_secret("connection", SECRET)
+    vault.put_provider_secret("other", SECRET)
+    if damage == "key gone":
+        credential_store.values.clear()
+    elif damage == "file damaged":
+        temp_config.vault_path.write_bytes(b"{not json")
+    else:
+        temp_config.vault_path.unlink()
+
+    reopened = _reopen(temp_config)
+    status = reopened.bootstrap()
+    assert status.unlocked
+    reopened.issue_owner_token()
+    kept = list(temp_config.storage_root.glob("vault.unreadable-*"))
+    if damage == "only the backup left":
+        assert reopened.get_provider_secret("connection") == SECRET and not kept
+        return
+    assert len(kept) == 2 and reopened.provider_secret_ids() == set()
+    reopened.put_provider_secret("connection", "entered again")
+    assert _reopen(temp_config).bootstrap().unlocked
+    assert reopened.provider_secret_ids() == {"connection"}
+
+
+def test_a_credential_store_that_does_not_answer_is_not_taken_for_a_lost_key(
+    temp_config: Settings, credential_store: IsolatedCredentialStore, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vault = _reopen(temp_config)
+    vault.bootstrap()
+    vault.put_provider_secret("connection", SECRET)
+    _no_credential_store(monkeypatch)
+    with pytest.raises(VaultDependencyError):
+        _reopen(temp_config).bootstrap()
+    monkeypatch.setattr("app.services.vault_keys._keyring_backend", lambda: credential_store)
+    back = _reopen(temp_config)
+    assert back.bootstrap().unlocked and back.get_provider_secret("connection") == SECRET
+
+
+def test_a_connection_says_that_its_key_has_to_be_entered_again(
+    temp_config: Settings, credential_store: IsolatedCredentialStore,
+) -> None:
+    repository = SQLiteRepository(temp_config)
+    vault = VaultService(temp_config, repository)
+    vault.bootstrap()
+    created = ProviderRegistryService(repository, vault).save_connection(preset_id="deepseek", api_key=SECRET)
+    credential_store.values.clear()
+
+    vault = _reopen(temp_config)
+    vault.bootstrap()
+    providers = ProviderRegistryService(repository, vault)
+    assert [row["key_missing"] for row in providers.list_connections()] == [True]
+    with pytest.raises(MissingKeyError) as raised:
+        providers.resolve_role("live")
+    assert provider_error_code(raised.value) == "provider_key_missing"
+
+    providers.update_connection(created["id"], api_key="entered again")
+    assert [row["key_missing"] for row in providers.list_connections()] == [False]
+    assert providers.resolve_role("live").connection.id == created["id"]
 
 
 def _write_legacy(settings: Settings, vault: VaultService) -> bytes:

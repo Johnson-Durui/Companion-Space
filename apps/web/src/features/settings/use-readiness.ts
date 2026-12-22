@@ -1,5 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, bodyOf, fetchRoles, rolesKey, voiceStatusKey } from "../../app/api";
+import {
+  api,
+  bodyOf,
+  connectionsKey,
+  fetchConnections,
+  fetchRoles,
+  rolesKey,
+  voiceStatusKey,
+} from "../../app/api";
 import { deriveReadiness, type ReadinessState } from "./readiness-logic";
 
 export { voiceStatusKey };
@@ -25,10 +33,18 @@ export function useReadiness(enabled = true): UseReadinessResult {
     queryFn: fetchVoiceStatus,
     enabled,
   });
+  const connections = useQuery({
+    queryKey: connectionsKey,
+    queryFn: fetchConnections,
+    enabled: enabled && Boolean(roles.data && Object.keys(roles.data).length),
+  });
 
   const derived = deriveReadiness(
     roles.data as Record<string, unknown> | undefined,
     voice.data?.stt_configured,
+    Array.isArray(connections.data)
+      ? connections.data.filter((entry) => entry.key_missing).map((entry) => entry.id)
+      : [],
   );
 
   return {
@@ -38,6 +54,7 @@ export function useReadiness(enabled = true): UseReadinessResult {
     refetch: () => {
       void roles.refetch();
       void voice.refetch();
+      void connections.refetch();
     },
   };
 }

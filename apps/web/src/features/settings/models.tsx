@@ -354,6 +354,15 @@ function ConnectionRow({
         </div>
       </div>
 
+      {connection.key_missing ? (
+        <p
+          className="rounded-md border border-warn/30 bg-warn-soft px-3.5 py-2.5 text-ui text-warn-text"
+          role="status"
+          data-testid="key-missing"
+        >
+          {t.settings.keyMissing}
+        </p>
+      ) : null}
       {test.data?.length === 0 ? (
         <p role="status" className="text-caption text-fg-secondary">
           {t.settings.testedNone}
@@ -406,7 +415,10 @@ function ConnectionRow({
         />
       ) : null}
 
-      <details className="rounded-md border border-line-subtle bg-surface-card px-3.5 py-2.5">
+      <details
+        className="rounded-md border border-line-subtle bg-surface-card px-3.5 py-2.5"
+        open={connection.key_missing || undefined}
+      >
         <summary className="cursor-pointer select-none text-ui font-medium text-accent-strong">
           {t.settings.edit}
         </summary>

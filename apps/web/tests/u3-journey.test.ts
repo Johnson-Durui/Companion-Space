@@ -126,4 +126,15 @@ describe("U3 coarse analysis stages, ETA, file size, and readiness", () => {
     expect(assigned.checkerSource).toBe("assigned");
     expect(assigned.readyForLessons).toBe(true);
   });
+
+  it("does not call a connection ready when its key can no longer be read", () => {
+    const roles = {
+      live: { connection_id: "cloud", model: "a" },
+      analysis: { connection_id: "local", model: "b" },
+    };
+    expect(deriveReadiness(roles).readyForLessons).toBe(true);
+    const lost = deriveReadiness(roles, false, ["cloud"]);
+    expect(lost.readyForLessons).toBe(false);
+    expect(lost.missingCore).toEqual(["live"]);
+  });
 });

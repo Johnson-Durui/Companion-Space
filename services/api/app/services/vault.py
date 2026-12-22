@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import secrets
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from threading import RLock
 from typing import Any, Literal
@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from app.core.config import Settings
 from app.repositories.mixins.common import OwnerSession
 from app.services.repository import SQLiteRepository
-from app.services.vault_keys import KeyStorageError, VaultKeyStore, atomic_write
+from app.services.vault_keys import KeyMissingError, KeyStorageError, VaultKeyStore, atomic_write
 
 _VAULT_VERSION = 2
 KeyStorage = Literal["credential_store", "key_file", "password", "legacy"]
@@ -110,21 +110,51 @@ class VaultService:
 
     def bootstrap(self) -> VaultStatus:
         with self._mutex:
+            if not self.settings.vault_path.exists() and self._backup_path.exists():
+                self._backup_path.replace(self.settings.vault_path)
             if not self.settings.vault_path.exists():
                 self.initialize()
             else:
-                document = self._read_payload()
-                storage = self._storage(document)
-                if storage == "password":
-                    self._finish_password_transition(document)
-                elif storage != "legacy" and self._session_key is None:
-                    try:
-                        key = self.keys.load(storage)
-                    except KeyStorageError as exc:
-                        raise VaultDependencyError(str(exc)) from exc
-                    self._read_secrets(key, document)
-                    self._session_key = key
+                try:
+                    self._open()
+                except (KeyMissingError, VaultPayloadError):
+                    # Only saved API keys are in the vault. The courses are not, so the app opens without them.
+                    self._set_aside()
+                    self._initialize_empty(None)
+                except KeyStorageError as exc:
+                    raise VaultDependencyError(str(exc)) from exc
             return self.status()
+
+    def _open(self) -> None:
+        document = self._read_payload()
+        storage = self._storage(document)
+        if storage == "password":
+            self._finish_password_transition(document)
+        elif storage != "legacy" and self._session_key is None:
+            self._session_key = self._external_key(document)
+
+    def _external_key(self, document: dict[str, Any]) -> bytes:
+        storage, key_id = self._storage(document), document.get("key_id")
+        if storage == "key_file" or key_id:
+            key = self.keys.load(storage, key_id or "")
+            self._read_secrets(key, document)
+            return key
+        for key in self.keys.former_keys():
+            try:
+                self._read_secrets(key, document)
+            except VaultPayloadError:
+                continue
+            document["key_id"] = uuid4().hex
+            document["key_storage"] = self.keys.save(key, document["key_id"])
+            self._write_payload(document)
+            return key
+        raise KeyMissingError("The saved encryption key is not on this computer")
+
+    def _set_aside(self) -> None:
+        name = f"vault.unreadable-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}.json"
+        for path, target in ((self._backup_path, f"{name}.bak"), (self.settings.vault_path, name)):
+            if path.exists():
+                path.rename(path.with_name(target))
 
     def initialize(self, password: str | None = None) -> None:
         with self._mutex:
@@ -202,7 +232,9 @@ class VaultService:
             if password is not None and storage != "password":
                 # Publish the password-wrapped key first. Reopen removes any
                 # stale external copy if the process stopped during cleanup.
-                next_document = self._save_document(key, payload, password, retire_storage=storage)
+                next_document = self._save_document(
+                    key, payload, password, retire=(storage, previous.get("key_id", "")),
+                )
                 try:
                     self._finish_password_transition(next_document)
                 except VaultError:
@@ -395,6 +427,10 @@ class VaultService:
             payload = self._read_secrets(self._require_key(), self._read_payload())
             return payload["provider_secrets"].get(connection_id)
 
+    def provider_secret_ids(self) -> set[str]:
+        with self._mutex:
+            return set(self._read_secrets(self._require_key(), self._read_payload())["provider_secrets"])
+
     def delete_provider_secret(self, connection_id: str) -> None:
         with self._mutex:
             key = self._require_key()
@@ -413,20 +449,22 @@ class VaultService:
         storage = document.get("retire_storage")
         if storage in ("credential_store", "key_file"):
             try:
-                self.keys.delete(storage)
+                self.keys.delete(storage, document.get("retire_key_id", ""))
             except KeyStorageError as exc:
                 raise VaultDependencyError(str(exc)) from exc
             del document["retire_storage"]
+            document.pop("retire_key_id", None)
             self._write_payload(document, backup=False)
 
     def _save_document(
         self, key: bytes, payload: dict[str, Any], password: str | None,
-        *, retire_storage: KeyStorage | None = None,
+        *, retire: tuple[KeyStorage, str] | None = None,
     ) -> dict[str, Any]:
         base: dict[str, Any] = {"version": _VAULT_VERSION, **self._encrypt_payload(key, payload)}
         if password is None:
             try:
-                base["key_storage"] = self.keys.save(key)
+                base["key_id"] = uuid4().hex
+                base["key_storage"] = self.keys.save(key, base["key_id"])
             except KeyStorageError as exc:
                 raise VaultDependencyError(str(exc)) from exc
         else:
@@ -436,8 +474,8 @@ class VaultService:
                 "salt": self._b64(salt),
                 **self._encrypt_payload(password_key, {"dek": self._b64(key)}),
             }
-        if retire_storage is not None:
-            base["retire_storage"] = retire_storage
+        if retire is not None:
+            base["retire_storage"], base["retire_key_id"] = retire
         self._write_payload(base)
         return base
 

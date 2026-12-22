@@ -35,6 +35,7 @@ class ConnectionView(BaseModel):
     label: str
     base_url: str | None
     capabilities: list[str]
+    key_missing: bool = False
     created_at: datetime
     updated_at: datetime
 

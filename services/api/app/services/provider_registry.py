@@ -28,6 +28,7 @@ from app.providers.cli_utils import (
     validate_custom_cli_path,
 )
 from app.providers.errors import (
+    MissingKeyError,
     MissingRoleError,
     ProviderConfigurationError,
     ProviderError,
@@ -253,7 +254,15 @@ class ProviderRegistryService:
                 connection for connection in connections
                 if provider_runs_locally(connection.provider, connection.base_url)
             ]
-        return [connection.model_dump() for connection in connections]
+        saved = self.vault.provider_secret_ids() if self.vault.status().unlocked else None
+        return [
+            {
+                **connection.model_dump(),
+                "key_missing": saved is not None and connection.id not in saved
+                and _requires_key(connection.provider, connection.base_url),
+            }
+            for connection in connections
+        ]
 
     def get_connection(self, connection_id: str) -> dict | None:
         connection = self.repository.get_provider_connection(connection_id)
@@ -742,6 +751,11 @@ class ProviderRegistryService:
             secret = None
         else:
             secret = self.vault.get_provider_secret(connection.id)
+            if secret is None and _requires_key(connection.provider, connection.base_url):
+                raise MissingKeyError(
+                    provider=connection.provider,
+                    public_detail=f"The API key of {connection.label} is not saved on this computer. Enter it again.",
+                )
         return build_provider_adapter(
             connection,
             api_key=secret,

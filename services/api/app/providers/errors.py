@@ -51,6 +51,10 @@ class MissingRoleError(ProviderConfigurationError):
     public_code = "model_role_missing"
 
 
+class MissingKeyError(ProviderConfigurationError):
+    public_code = "provider_key_missing"
+
+
 def provider_error_code(error: ProviderError) -> str:
     if error.public_code:
         return error.public_code

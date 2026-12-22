@@ -11,6 +11,10 @@ All notable changes to Companion Space are documented here.
 - Which tutor media go into a download is decided from the licence table (`assets/avatars/LICENSES.md`). Clips whose terms do not allow it stay out; the four tutors with a layered rig use it instead of clips, the others show their expression stills. An optional motion pack next to the app is unpacked into the data folder at the next start.
 - Python packages are installed from lock files with hashes.
 
+### Your data
+
+- Moving, renaming or copying the app folder no longer locks you out of your courses. The key that protects saved API keys has a name of its own now, not one made from the path of the folder. Keys saved by 1.0.0 are found and carried over. If a key is gone for good, the app opens with all courses and says which API key to enter again.
+
 ### Classroom and sample lesson updates
 
 - The built-in sample lessons now pause for practice. The session recap shows your own results and lets you reopen a skipped or missed exercise. Switching tracks, restarting or refreshing clears those results.

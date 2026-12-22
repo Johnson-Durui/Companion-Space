@@ -4420,6 +4420,11 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
+            /**
+             * Key Missing
+             * @default false
+             */
+            key_missing: boolean;
             /** Label */
             label: string;
             /** Provider */
@@ -19346,7 +19351,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: boolean;
+                        [key: string]: boolean | string;
                     };
                 };
             };
