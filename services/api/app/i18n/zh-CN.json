@@ -191,5 +191,8 @@
   "gw_tl_hazard": "误区禁区",
   "gw_tl_ob_goal": "先调参绕开红色禁区，再点击发射",
   "gw_tl_ob_prompt": "先提高「{c1}」让曲线抬升避开禁区",
-  "gw_tl_ob_confirm": "曲线已抬升！继续微调直到扫过目标区。"
+  "gw_tl_ob_confirm": "曲线已抬升！继续微调直到扫过目标区。",
+  "dictation_cue_characters": "听写：{count} 个字",
+  "dictation_cue_letters": "听写：{count} 个字母，以 {first} 开头",
+  "dictation_cue_sentence": "听写：一句话，{count} 个单词，以 {first} 开头"
 }

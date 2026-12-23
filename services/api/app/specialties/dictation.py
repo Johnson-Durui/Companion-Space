@@ -4,20 +4,21 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 from typing import Any
 from uuid import uuid4
 
 from app.core.errors import CodedValueError, ResourceNotFoundError
+from app.learning.answer_marking import capitals_missing, same_spelling, spelling
+from app.learning.dictation_cue import dictation_cue
 from app.services.repository import SQLiteRepository
 from app.specialties._common import (
     insert_specialty_review_card,
-    normalize_token_text,
     now_iso,
     register_specialty_entrypoint,
     require_course,
     resolve_course_track,
 )
+from app.specialties.dictation_sheet import read_sheet
 
 register_specialty_entrypoint(
     entrypoint_id="specialties.dictation_transcribe",
@@ -30,13 +31,12 @@ register_specialty_entrypoint(
 DEFAULT_PAUSE_MS = 4000
 DEFAULT_REPEAT = 2
 DEFAULT_UNCERTAIN_THRESHOLD = 0.75
-_UNCERTAIN_MARKERS = ("[unreadable]", "?", "\uff1f", "\u25a1", "\u25a0")
-_CLEAN_COMPARE_RE = re.compile(r"[\s,.;:!?'\-\u3001\u3002\uff0c\uff1b\uff1a\uff01\uff1f]+")
+_QUESTION_MARKS = ("?", "\uff1f")
+_UNCERTAIN_MARKERS = ("[unreadable]", *_QUESTION_MARKS, "\u25a1", "\u25a0")
 
 
 def _normalize_word(value: str) -> str:
-    cleaned = _CLEAN_COMPARE_RE.sub("", normalize_token_text(value))
-    return cleaned.casefold()
+    return spelling(value).casefold()
 
 
 def _extract_course_words(conn: Any, space_id: str, limit: int) -> list[dict[str, Any]]:
@@ -234,12 +234,19 @@ def list_dictation_sessions(
     return [_hydrate_session(row) for row in rows]
 
 
+def _markers(target: str) -> tuple[str, ...]:
+    """What a model puts where it could not read a letter. In a question, the question mark is no such sign."""
+    asks = any(mark in target for mark in _QUESTION_MARKS)
+    return tuple(mark for mark in _UNCERTAIN_MARKERS if not (asks and mark in _QUESTION_MARKS))
+
+
 def _detect_uncertain_chars(
     written: str,
     *,
     overall_confidence: float,
     char_confidences: list[dict[str, Any]],
     threshold: float,
+    markers: tuple[str, ...],
 ) -> list[dict[str, Any]]:
     flagged: list[dict[str, Any]] = []
     for idx, entry in enumerate(char_confidences):
@@ -248,7 +255,7 @@ def _detect_uncertain_chars(
         if ch and conf < threshold:
             flagged.append({"position": int(entry.get("position", idx)), "char": ch, "confidence": round(conf, 3)})
 
-    for marker in _UNCERTAIN_MARKERS:
+    for marker in markers:
         if marker in written:
             pos = written.find(marker)
             flagged.append({"position": pos, "char": marker, "confidence": round(min(overall_confidence, 0.3), 3)})
@@ -260,24 +267,32 @@ def _detect_uncertain_chars(
     return flagged
 
 
-def _parse_transcribed_lines(text: str, expected_count: int) -> list[dict[str, Any]]:
-    lines = [
-        re.sub(r"^\s*\d+[\.\)\:\u3001]\s*", "", line).strip()
-        for line in text.splitlines()
-        if line.strip()
-    ]
-    parsed: list[dict[str, Any]] = []
-    for idx in range(expected_count):
-        written = lines[idx] if idx < len(lines) else ""
-        has_marker = any(marker in written for marker in _UNCERTAIN_MARKERS)
-        parsed.append({
+def _answers_on_sheet(text: str, words: list[dict[str, Any]]) -> dict[int, dict[str, Any]]:
+    found = read_sheet(text, [str(entry["word"]) for entry in words])
+    return {
+        idx: {
             "index": idx,
-            "written": written,
-            "confidence": 0.45 if has_marker else 0.92,
+            "written": written.text,
+            "confidence": 0.45 if written.doubtful or any(mark in written.text for mark in _markers(words[idx]["word"])) else 0.92,
             "char_confidences": [],
             "confirmed": False,
-        })
-    return parsed
+        }
+        for idx, written in found.items()
+    }
+
+
+def _put_card_away(conn: Any, card_id: str, ts: str) -> None:
+    """The word turned out to be right. A card that the student has not used yet is not needed then."""
+    conn.execute(
+        """UPDATE review_cards SET state = 'archived', updated_at = ?
+           WHERE id = ? AND state = 'active' AND json_extract(fsrs_json, '$.last_review') IS NULL""",
+        (ts, card_id),
+    )
+
+
+def _meaning(conn: Any, space_id: str, kp_id: Any) -> str:
+    row = conn.execute("SELECT summary FROM knowledge_points WHERE space_id = ? AND id = ?", (space_id, kp_id)).fetchone()
+    return str(row["summary"] or "") if row else ""
 
 
 async def grade_dictation_session(
@@ -292,7 +307,7 @@ async def grade_dictation_session(
     gateway: Any = None,
     uncertain_threshold: float = DEFAULT_UNCERTAIN_THRESHOLD,
 ) -> dict[str, Any]:
-    """Grade written or transcribed dictation answers and enqueue missed words into review_cards."""
+    """Compare what was written with the words. Words that were wrong or left out come back as review cards."""
 
     def _load() -> dict[str, Any]:
         with repository.connection() as conn:
@@ -324,8 +339,7 @@ async def grade_dictation_session(
             mime=image_mime or "image/jpeg",
             entrypoint="specialties.dictation_transcribe",
         )
-        for item in _parse_transcribed_lines(transcribed, len(words)):
-            normalized_answers[item["index"]] = item
+        normalized_answers.update(await asyncio.to_thread(_answers_on_sheet, transcribed, words))
 
     if answers is not None:
         for pos, entry in enumerate(answers):
@@ -379,11 +393,11 @@ async def grade_dictation_session(
                 prior = prior_by_index.get(idx)
                 submitted = normalized_answers.get(idx)
 
-                if submitted is None and prior is not None:
+                written = str((submitted or {}).get("written") or "").strip()
+                if not written and prior is not None:  # an empty place takes nothing back
                     graded_items.append(prior)
                     continue
 
-                written = str((submitted or {}).get("written") or "")
                 confidence = float((submitted or {}).get("confidence", 1.0))
                 char_confs = list((submitted or {}).get("char_confidences") or [])
                 confirmed = bool((submitted or {}).get("confirmed", False))
@@ -391,12 +405,13 @@ async def grade_dictation_session(
 
                 uncertain_chars = (
                     []
-                    if confirmed or not confirm_uncertain_enabled
+                    if confirmed or not written or not confirm_uncertain_enabled
                     else _detect_uncertain_chars(
                         written,
                         overall_confidence=confidence,
                         char_confidences=char_confs,
                         threshold=uncertain_threshold,
+                        markers=_markers(target) if confidence < 1 else (),
                     )
                 )
 
@@ -412,17 +427,23 @@ async def grade_dictation_session(
                         "confidence": round(confidence, 3),
                         "uncertain_chars": uncertain_chars,
                         "review_card_id": existing_card_id,
+                        "note": None,
                     })
                     continue
 
-                is_correct = _normalize_word(written) == _normalize_word(target)
+                is_correct = same_spelling(written, target)
                 review_card_id = existing_card_id
+                if is_correct and review_card_id:
+                    _put_card_away(conn, review_card_id, ts)
+                    review_card_id = None
                 if not is_correct and not review_card_id:
                     review_card_id = insert_specialty_review_card(
                         conn,
                         space_id=space_id,
                         card_subtype="dictation",
-                        front=str(word_entry.get("prompt") or target),
+                        front=dictation_cue(
+                            str(word_entry.get("prompt") or ""), target, _meaning(conn, space_id, word_entry.get("kp_id")),
+                        ),
                         back=target,
                         kp_id=word_entry.get("kp_id"),
                         source_ref={
@@ -440,19 +461,21 @@ async def grade_dictation_session(
                     "index": idx,
                     "word": target,
                     "written": written,
-                    "status": "correct" if is_correct else "missed",
-                    "is_correct": is_correct,
+                    "status": "correct" if is_correct else "missed" if written else "skipped",
+                    "is_correct": is_correct if written else None,
                     "needs_confirm": False,
                     "confirmed": confirmed,
                     "confidence": round(confidence, 3),
                     "uncertain_chars": [],
                     "review_card_id": review_card_id,
+                    "note": "capitals" if is_correct and capitals_missing(written, target) else None,
                 })
 
             needs_confirm_count = sum(1 for item in graded_items if item["needs_confirm"])
             correct_count = sum(1 for item in graded_items if item["status"] == "correct")
             missed_count = sum(1 for item in graded_items if item["status"] == "missed")
-            evaluated = correct_count + missed_count
+            skipped_count = sum(1 for item in graded_items if item["status"] == "skipped")
+            evaluated = correct_count + missed_count + skipped_count
             next_status = "needs_confirm" if needs_confirm_count > 0 else "graded"
 
             conn.execute(
@@ -470,6 +493,7 @@ async def grade_dictation_session(
             "total_words": len(words),
             "correct_count": correct_count,
             "missed_count": missed_count,
+            "skipped_count": skipped_count,
             "needs_confirm_count": needs_confirm_count,
             "accuracy": round(correct_count / evaluated, 4) if evaluated > 0 else None,
             "created_review_card_ids": created_card_ids,

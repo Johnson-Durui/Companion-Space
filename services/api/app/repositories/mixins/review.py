@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+from app.learning.dictation_cue import dictation_cue
+
 
 def _card(row) -> dict:
     result = dict(row)
@@ -13,6 +15,8 @@ def _card(row) -> dict:
     except ValueError:
         parsed_ref = {}
     result["source_ref"] = parsed_ref if isinstance(parsed_ref, dict) else {}
+    if result.get("card_subtype") == "dictation":
+        result["front"] = dictation_cue(result["front"] or "", result["back"] or "")
     return result
 
 

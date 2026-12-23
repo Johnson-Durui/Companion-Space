@@ -456,6 +456,29 @@ def _same_but_for_capitals(reference: str, given: str) -> bool:
     return True
 
 
+def spelling(text: str) -> str:
+    """Every letter, space, hyphen and apostrophe of a word, but not the ways of typing them."""
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", clean(text))
+    text = re.sub(r"(?<!\d)\.|\.(?!\d)", "", text)
+    text = " ".join(re.sub(r"[^\w\s'.\-%]", " ", text).split())
+    if len(text) > 2 and text[0] == text[-1] == "'":
+        text = text[1:-1]
+    return re.sub(rf"\s*([{_HAN}])\s*", r"\1", text)
+
+
+def same_spelling(written: str, word: str) -> bool:
+    """For a dictation: "ice cream" is not "icecream", and "don't" is not "dont". Capitals don't decide."""
+    return bool(spelling(word)) and spelling(written).casefold() == spelling(word).casefold()
+
+
+def capitals_missing(written: str, word: str) -> bool:
+    """Whether a capital that belongs to the word was written small: "monday"."""
+    return any(
+        wanted.isupper() and given.islower()
+        for wanted, given in zip(spelling(word), spelling(written), strict=False)
+    )
+
+
 def _unit_changes(wanted: str, typed: str) -> bool:
     _, exact = unit_at_start(wanted)
     if not exact or unit_at_start(wanted)[0] != wanted:

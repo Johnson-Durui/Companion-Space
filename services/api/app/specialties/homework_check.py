@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from app.analysis.item_verifier import ItemVerifier, numeric_value
 from app.core.errors import CodedValueError, ResourceNotFoundError
+from app.core.fixed_copy import fixed_copy
 from app.learning.answer_marking import OBJECTIVE_TYPES, invalid_answer, mark_answer, settle
 from app.learning.answer_reader import FORMS
 from app.llm.gateway import LLMGateway
@@ -19,7 +20,6 @@ from app.providers.base import Message
 from app.providers.errors import ProviderError
 from app.services.repository import SQLiteRepository
 from app.specialties._common import (
-    fixed_copy,
     json_block,
     now_iso,
     register_specialty_entrypoint,
