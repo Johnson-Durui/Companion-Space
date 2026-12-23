@@ -183,6 +183,10 @@ export function estimateDeckItemHeight(item: DeckItem, containerWidth = 680): nu
     }
     case "diagram":
       return chrome + 128;
+    case "sketch": {
+      const notes = (block.content.match(/"note"\s*:/g) ?? []).length;
+      return safeWidth >= 560 ? chrome + Math.min(300, safeWidth * 0.39) : chrome + safeWidth * 0.6 + notes * 26;
+    }
     case "image":
       return chrome + 164;
     case "slide":

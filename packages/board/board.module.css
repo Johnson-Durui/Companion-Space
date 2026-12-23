@@ -1196,3 +1196,160 @@
     min-height: 44px;
   }
 }
+
+/* A drawing, built up in the order the tutor talks about it. */
+.sketch {
+  container-type: inline-size;
+}
+
+.sketchCanvas,
+.sketchNotes {
+  --pen-ink: var(--text-primary, #1b2126);
+  --pen-blue: #2a5f96;
+  --pen-red: #b23a2e;
+  --pen-green: #2a6e50;
+  --pen-orange: #a85a12;
+  --pen-gray: #66707a;
+}
+
+.sketchCanvas {
+  display: block;
+  width: 100%;
+  max-height: min(50vh, 21rem);
+  overflow: visible;
+}
+
+.sketchCanvas [data-color="ink"] { --pen: var(--pen-ink); }
+.sketchCanvas [data-color="blue"] { --pen: var(--pen-blue); }
+.sketchCanvas [data-color="red"] { --pen: var(--pen-red); }
+.sketchCanvas [data-color="green"] { --pen: var(--pen-green); }
+.sketchCanvas [data-color="orange"] { --pen: var(--pen-orange); }
+.sketchCanvas [data-color="gray"] { --pen: var(--pen-gray); }
+
+.sketchFill {
+  fill: var(--pen);
+  fill-opacity: 0.13;
+  transition: opacity 260ms var(--ease-out, ease-out);
+}
+
+.sketchPath {
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 0.62;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 260ms var(--ease-out, ease-out), stroke-width 260ms var(--ease-out, ease-out);
+}
+
+.sketchPath[data-dashed] {
+  stroke-width: 0.5;
+  stroke-dasharray: 1.7 1.5;
+}
+
+.sketchDot {
+  fill: var(--pen);
+  transition: opacity 260ms var(--ease-out, ease-out);
+}
+
+.sketchLabel {
+  fill: var(--pen);
+  stroke: var(--surface-paper, #fffdf6);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-family: var(--font-handwriting, "LXGW WenKai", "KaiTi", serif);
+  transition: opacity 260ms var(--ease-out, ease-out);
+}
+
+/* While one step is talked about, the others step back. */
+.sketchCanvas [data-lit="no"] { opacity: 0.36; }
+.sketchLabel[data-lit="no"] { opacity: 0.55; }
+.sketchPath[data-lit="yes"] { stroke-width: 0.9; }
+
+.sketch[data-animate] .sketchPath:not([data-dashed]) {
+  stroke-dasharray: 1;
+  animation: sketch-stroke 520ms cubic-bezier(0.4, 0.1, 0.3, 1) backwards;
+}
+
+.sketch[data-animate] :is(.sketchPath[data-dashed], .sketchFill, .sketchDot, .sketchLabel),
+.sketch[data-animate] .sketchNotes > li {
+  animation: sketch-appear 320ms ease-out backwards;
+}
+
+@keyframes sketch-stroke {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes sketch-appear {
+  from { opacity: 0; }
+}
+
+.sketchNotes {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: sketch-step;
+}
+
+.sketchNotes > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.35rem minmax(0, 1fr);
+  gap: 0.45rem;
+  align-items: baseline;
+  padding: 0.22rem 0.4rem;
+  border-radius: var(--radius-sm);
+  counter-increment: sketch-step;
+  line-height: 1.5;
+}
+
+.sketchNotes > li::before {
+  content: counter(sketch-step);
+  color: var(--text-secondary);
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.sketchNotes > li[data-pointed="true"] {
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+
+.sketchNotes > li > .locateBtn {
+  position: absolute;
+  inset-block-start: 0.1rem;
+  inset-inline-end: 0.2rem;
+}
+
+.sketchNotes > li:is(:hover, :focus-within) .locateBtn {
+  opacity: 1;
+}
+
+@container (min-width: 520px) {
+  .sketchCanvas {
+    float: left;
+    width: 62%;
+  }
+
+  .sketchNotes {
+    margin: 0;
+    padding: 0.6rem 0 0 1rem;
+  }
+}
+
+.sketch::after {
+  content: "";
+  display: block;
+  clear: both;
+}
+
+@media (hover: none) {
+  .sketchNotes > li > .locateBtn { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sketch[data-animate] * { animation: none !important; }
+}

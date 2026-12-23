@@ -10,6 +10,7 @@ from typing import Any
 
 from app.analysis.item_verifier import numeric_value
 from app.teaching.lsp_parser import LspEvent
+from app.teaching.sketch import read_sketch, sketch_lines
 from app.teaching.speech_text import clean_speech as clean_speech
 from app.teaching.speech_text import speech_terms
 
@@ -18,7 +19,8 @@ _WORD_EDGES = r"(?<![a-z0-9_]){}(?![a-z0-9_])"
 _BLOCK_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 _PARAM_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,15}")
 _BLOCK_TYPES = {
-    "title", "text", "math", "list", "table", "code", "callout", "steps", "diagram", "plot", "image", "slide", "minigame",
+    "title", "text", "math", "list", "table", "code", "callout", "steps", "diagram", "plot", "image", "sketch", "slide",
+    "minigame",
 }
 _MINIGAME_MECHANICS = frozenset({
     "concept_match", "sequence_order", "bucket_sort", "spot_error", "speed_blitz", "playable_world",
@@ -109,8 +111,29 @@ def board_lines(block: Mapping[str, Any]) -> list[str]:
         return [
             str(entry.get("text") or "") for entry in bullets if isinstance(entry, dict)
         ] if isinstance(bullets, list) else []
+    if block.get("type") == "sketch":
+        return sketch_lines(content)
     lines = content.splitlines()
     return lines if block.get("type") == "code" else [line for line in lines if line.strip()]
+
+
+def board_words(block: Mapping[str, Any]) -> str:
+    """The words a learner reads in a block, without the numbers that only say where they stand."""
+    title, content = str(block.get("title") or ""), str(block.get("content") or "")
+    if content.lstrip().startswith("{"):
+        sketch = read_sketch(content)
+        if sketch is not None:
+            labels = [stroke.get("label", "") for step in sketch["steps"] for stroke in step["draw"]]
+            return "\n".join([title, sketch.get("alt", ""), *sketch_lines(content), *labels])
+        try:
+            spec = json.loads(content)
+        except ValueError:
+            spec = None
+        if isinstance(spec, dict) and isinstance(spec.get("bullets"), list):
+            lines = [entry.get("text") for entry in spec["bullets"] if isinstance(entry, dict)]
+            beside = [text for key in ("tables", "takeaways", "misconceptions") for text in spec.get(key) or ()]
+            return "\n".join(str(text) for text in (title, spec.get("title"), spec.get("subtitle"), *lines, *beside) if text)
+    return f"{title}\n{content}"
 
 
 def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
@@ -231,12 +254,23 @@ def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
                         or any(k in spec for k in ("reference", "private_ref", "answers"))
                     ):
                         return False
+            if kind == "sketch":
+                sketch = read_sketch(data["content"])
+                if sketch is None:
+                    return False
+                data["content"] = json.dumps(sketch, ensure_ascii=False)
             blocks[block_id] = dict(data)
             return True
         target = data.get("target")
         if op not in {"append", "update"} or target not in blocks:
             return False
         block = blocks[target]
+        if block.get("type") == "sketch":
+            # A drawing is one piece. It can be drawn again, not lengthened.
+            sketch = read_sketch(data["content"]) if op == "update" else None
+            if sketch is None:
+                return False
+            data["content"] = json.dumps(sketch, ensure_ascii=False)
         if op == "append":
             block["content"] += "\n" + data["content"]
         else:

@@ -25,7 +25,7 @@ from app.teaching.lsp_parser import (
     normalize_emotion,
 )
 from app.teaching.speech_text import clean_speech
-from app.teaching.validators import answer_leaks, build_forbidden, validate_board
+from app.teaching.validators import answer_leaks, board_words, build_forbidden, validate_board
 
 _BUDGET = {"slow": 90, "normal": 140, "fast": 200}
 _SPEECH_WORD = re.compile(r"[A-Za-z0-9]+(?:['’.-][A-Za-z0-9]+)*[.,!?;:]?")
@@ -651,12 +651,8 @@ class Realizer:
                 return
             buffered = [event async for event in events]
             forbidden = build_forbidden(item)
-            visible = "\n".join(block.get("content", "") for block in board.values())
-            text = " ".join(
-                str(event.data.get(key, ""))
-                for event in buffered
-                for key in ("text", "title", "content")
-            )
+            visible = "\n".join(map(board_words, board.values()))
+            text = " ".join(f"{event.data.get('text', '')} {board_words(event.data)}" for event in buffered)
             if text.strip() and not answer_leaks(text, forbidden, visible_text=visible):
                 for event in buffered:
                     await self._notify_observer(event)

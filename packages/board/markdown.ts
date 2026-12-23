@@ -1,5 +1,6 @@
 import { boardLines, dollarFormulas, wholeFormula } from "./lines";
 import { parseMinigameSpec } from "./minigame-validation";
+import { parseSketch, sketchNotes } from "./sketch-draw";
 import type { Block } from "./types";
 import { parseSlideSpec } from "./validation";
 
@@ -30,6 +31,10 @@ export function boardMarkdown(blocks: readonly Block[]): string {
       }
     }
     const before = title ? `### ${title}\n\n` : "";
+    if (type === "sketch") {
+      const spec = parseSketch(content);
+      if (spec) return [`${before}${spec.alt}`.trim(), ...sketchNotes(spec).map((note, index) => `${index + 1}. ${note}`)].filter(Boolean).join("\n");
+    }
     if (["code", "plot", "image", "diagram"].includes(type)) {
       const language = type === "diagram" ? "mermaid" : ["plot", "image"].includes(type) ? "json" : "";
       return before + fence(content, language);

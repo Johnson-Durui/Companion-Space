@@ -25,6 +25,7 @@ import type {
   MinigameLabels,
 } from "./minigame-validation";
 import { PlotBlock } from "./plot";
+import { SketchBlock } from "./sketch";
 import { SlideBlock } from "./slide";
 import type { Block, BoardMark } from "./types";
 import { parseImageSpec } from "./validation";
@@ -338,7 +339,7 @@ export function BoardBlock({
   const blockLevelMark = findLatestMark(block.marks, undefined);
   const blockLevelStale = isMarkStale(blockLevelMark, block.marks, latestMarkSeq);
   const blockPointedWhole = block.point !== undefined && block.pointLine === undefined;
-  const zoomable = block.type === "plot" || block.type === "diagram" || block.type === "image" || block.type === "slide";
+  const zoomable = ["plot", "diagram", "sketch", "image", "slide"].includes(block.type);
 
   const handleCopy = () => {
     void copyText(boardMarkdown([block]).trim()).then((done) => {
@@ -362,7 +363,7 @@ export function BoardBlock({
     .join(" ");
 
   const hasBlockTitle = Boolean(block.title && block.type !== "slide" && block.type !== "minigame");
-  const dockToolsInHeader = hasBlockTitle || block.type === "plot" || block.type === "diagram";
+  const dockToolsInHeader = hasBlockTitle || ["plot", "diagram", "sketch"].includes(block.type);
   const toolsNode = showTools ? (
     <div
       className={dockToolsInHeader ? styles.blockTools : `${styles.blockTools} ${styles.blockToolsFloating}`}
@@ -513,6 +514,20 @@ export function BoardBlock({
         />
       ) : null}
 
+      {block.type === "sketch" ? (
+        <SketchBlock
+          id={block.id}
+          source={block.content}
+          pointedStep={block.pointLine}
+          animate={progressiveSteps && !reducedMotion}
+          compact={compact}
+          errorLabel={labels.renderError}
+          viewSourceLabel={labels.viewSource}
+          locateLabel={labels.locate}
+          onLocate={locate}
+        />
+      ) : null}
+
       {block.type === "image" ? <ImageBlock source={block.content} labels={labels} /> : null}
 
       {block.type === "slide" ? (
@@ -586,7 +601,7 @@ export function BoardBlock({
           })
         : null}
 
-      {!isMath && !isText && !["code", "diagram", "plot", "image", "slide", "minigame"].includes(block.type) ? (
+      {!isMath && !isText && !["code", "diagram", "plot", "sketch", "image", "slide", "minigame"].includes(block.type) ? (
         <LessonText source={block.content} />
       ) : null}
     </article>

@@ -24,6 +24,7 @@ from app.teaching.understanding import InvalidAnswer, grade_objective
 
 _BLOCK_TYPES = frozenset({
     "title", "text", "math", "list", "table", "code", "callout", "steps", "diagram", "plot", "image",
+    "sketch",
 })
 _OBJECTIVE_TYPES = ("choice", "numeric", "short")
 

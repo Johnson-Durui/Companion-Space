@@ -100,6 +100,8 @@ export {
 } from "./minigame-validation";
 export { PlotBlock } from "./plot";
 export { boardPlotSize, plotYDomain } from "./plot-domain";
+export { SketchBlock } from "./sketch";
+export { drawSketch, parseSketch, sketchNotes, type SketchDrawing, type SketchSpec } from "./sketch-draw";
 export { SlideBlock, type SlideBlockLabels } from "./slide";
 export { applyBoardEvent, applyVisibleBoardEvent } from "./reducer";
 export { blockTypes, type Block, type BlockType, type Board, type BoardEvent, type BoardMark, type Page } from "./types";
