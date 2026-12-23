@@ -125,8 +125,8 @@ export function LessonHistoryPage() {
       <main id="main" className="mx-auto max-w-[640px] p-8">
         <h1 className="sr-only">{t.app.titles.lessonHistory}</h1>
         <EmptyState
-          title={copy.recordingDeleted}
-          description={copy.recordingDeletedHint}
+          title={copy.noRecording}
+          description={copy.noRecordingHint}
           action={
             <Link className="button quiet min-h-11" to={`/courses/${lesson.data.course_id}/history`}>
               {copy.heading}
@@ -260,15 +260,15 @@ export function CourseHistoryPage({ embedded = false }: { embedded?: boolean } =
                               <Button
                                 variant="ghost"
                                 className="min-h-11"
+                                leftIcon={<Trash2 size={14} aria-hidden="true" />}
                                 aria-label={copy.deleteRecordingOf.replace("{title}", lesson.title)}
                                 onClick={() => setToDelete({ id: lesson.id, title: lesson.title })}
                               >
-                                <Trash2 size={14} aria-hidden="true" />
-                                <span>{copy.deleteRecording}</span>
+                                {copy.deleteRecording}
                               </Button>
                             </>
                           ) : (
-                            <span className="self-center text-caption text-fg-tertiary">{copy.recordingDeleted}</span>
+                            <span className="self-center text-caption text-fg-tertiary">{copy.noRecording}</span>
                           )}
                         </div>
                       </Card>

@@ -354,8 +354,8 @@
     "deleteRecordingOf": "删除「{title}」的课堂记录",
     "deleteRecordingTitle": "删除「{title}」的课堂记录？",
     "deleteRecordingBody": "老师说过的话和板书会从本机删除，这节课不能再回放。小结、作答、复习卡和掌握情况都会保留。",
-    "recordingDeleted": "课堂记录已删除",
-    "recordingDeletedHint": "老师说过的话和板书已从本机删除。小结、作答、复习卡和掌握情况仍然保留。"
+    "noRecording": "没有课堂记录",
+    "noRecordingHint": "本机没有这节课的老师讲话和板书，可能已被删除，因此无法回放。小结、作答、复习卡和掌握情况不受影响。"
   },
   "characters": {
     "heading": "角色库",

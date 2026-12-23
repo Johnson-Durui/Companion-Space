@@ -85,7 +85,7 @@ describe("The record of a class", () => {
     act(() => button(dialog, t.history.deleteRecording)!.click());
     await settle();
     expect(calls).toContain("DELETE /api/v2/courses/c1/history/class-1");
-    expect(host.textContent).toContain(t.history.recordingDeleted);
+    expect(host.textContent).toContain(t.history.noRecording);
     expect(host.textContent).toContain("弄清了什么是力。");
     expect(button(host, t.history.deleteRecording)).toBeUndefined();
     expect(host.querySelector('a[href="/lessons/class-1/history"]')).toBeNull();
@@ -98,7 +98,7 @@ describe("The record of a class", () => {
     });
     const host = mount("/lessons/class-1/history", <LessonHistoryPage />, "/lessons/:lessonId/history");
     await settle();
-    expect(host.textContent).toContain(t.history.recordingDeletedHint);
+    expect(host.textContent).toContain(t.history.noRecordingHint);
     expect(host.querySelector('a[href="/courses/c1/history"]')).not.toBeNull();
   });
 });
