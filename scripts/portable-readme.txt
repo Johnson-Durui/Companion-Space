@@ -6,13 +6,16 @@
    这个下载没有购买代码签名，提示是正常的。下载页列有 SHA-256，可以先核对。
 3. 浏览器会自动打开。学习时不要关掉那个黑色窗口，关掉它就停止了。
 
-你的学习数据
-全部保存在这个文件夹的 data 里。换新版本时，关闭旧版，把 data 文件夹整个复制到新版里再启动。
+你的学习数据与更新
+学习数据全部保存在这个文件夹的 data 里（压缩包里没有 data 文件夹，不会覆盖你的数据）。
+- 从 1.0.0 更新：关闭旧版，解压新版，把旧版文件夹里的 data 整个复制进这个 Companion-Space 文件夹，再启动。
+- 从 2.0.0 往后更新：先关闭应用，再把新压缩包直接解压覆盖到原来的位置就行。
 “课程备份与恢复 Backup.bat”可以把课程存成一个 zip。
 
 老师的声音和画面
-老师的立绘、表情和四位布偶老师都在里面，不联网也能看。开口说话默认用微软在线语音，
-断网时改用浏览器自带的声音。想要完全离线的声音，在“设置 · 声音”里可以下载。
+老师的立绘、表情和四位布偶老师都在里面，不联网也能看。第一次上有声音的课之前，应用会问一次
+老师的声音从哪里来：微软在线语音（每句话会发给微软转成声音）、这台电脑上的声音（什么都不发出去），
+或者只看字幕。选好之前，老师说的话不会离开这台电脑。以后随时可以在“设置 · 老师与声音”里改。
 
 连接 AI
 打开“设置 · AI 服务”，可以用电脑上已登录的 AI 订阅、本机模型，或自己的 API Key。
@@ -29,7 +32,15 @@ Start
    lists the SHA-256 so you can check the file first.
 3. The browser opens by itself. Keep the black window open while you study.
 
-Your study data is the "data" folder. For a new version, close the old one, copy that folder
-into the new one and start.
+Your study data and updating
+Your courses and progress live in the "data" folder (which is never packed into the zip).
+- From 1.0.0: close the old app, unpack the new one, copy the "data" folder from the old folder
+  into this Companion-Space folder, and start.
+- From 2.0.0 onward: close the app and unpack the new download directly over your existing folder.
+
+Voice
+Before the first lesson with sound, the app asks once where the tutor's voice should come from:
+Microsoft's online voice, a voice on this PC, or captions only. Until you choose, nothing the
+tutor says leaves your PC.
 
 Documentation and source: https://github.com/Johnson-Durui/Companion-Space

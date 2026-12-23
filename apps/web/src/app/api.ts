@@ -66,6 +66,10 @@ export function publicMessage(error: unknown) {
 /** Map classroom HTTP / WS errors strictly through zh-CN error codes (never leaks raw English text). */
 export function classroomErrorMessage(error: unknown, fallback: string = t.classroom.actionError): string {
   const code = errorCodeOf(error);
+  if (code === "invalid_answer") {
+    const hint = explainReading(error as AnswerReading);
+    if (hint) return hint;
+  }
   if (code && Object.hasOwn(t.errors, code)) {
     return t.errors[code as keyof typeof t.errors];
   }

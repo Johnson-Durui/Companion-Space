@@ -320,7 +320,12 @@ class LessonRuntime:
                 or (event["type"] == "quick_action" and event.get("kind") == "continue")
             )
         )
-        if lesson["status"] == "paused" and event["type"] != "lesson_resume" and not resumes_focus_break:
+        if (
+            lesson["status"] == "paused"
+            and event["type"] != "lesson_resume"
+            and not (event["type"] == "control" and event.get("action") == "end")
+            and not resumes_focus_break
+        ):
             if is_focus_turn:
                 return []
             raise ValueError("Resume the lesson before taking another action")
@@ -658,36 +663,53 @@ class LessonRuntime:
             generated_events = prepared.events if cached else self._speak(
                 plan, decision, context=context, board=board, item=active_or_parked,
             )
-            async for generated in _as_async(generated_events):
-                if generated.type == "say":
-                    await say(generated.data)
-                elif validate_board(generated, board):
-                    add(generated.type, generated.data)
-                    if on_visual is not None and generated.type in {"board", "mark", "board_param", "slide_step"}:
-                        await on_visual(generated)
-            if not spoken:
-                raise ValueError("The live model returned no usable classroom explanation")
-            if outbound_item and decision.move in _INTRO:
-                stem = clean_speech(outbound_item.get("stem_spoken") or outbound_item["stem"], question=True)
-                if stem:
-                    await say({"text": stem, "emotion": "neutral"})
-            if decision.move in {"OPEN", "PREDICT", "REEXPLAIN"} and (decision.ask or {}).get("purpose") in {
-                "predict", "next_step",
-            }:
-                next_state["active_ask"] = {
-                    **next_state["active_ask"],
-                    "spoken_prompt": [row["data"]["text"] for row in events if row["type"] == "say"],
-                }
-            if decision.move == "SHOW_SOLUTION" and decision_item:
-                add("judge", {"item_id": decision.args["item_id"], "correct_answer": decision_item["answer"]})
-            if decision.ask:
+            before_wrap_events = len(events) - 1
+            before_wrap_board = {key: dict(value) for key, value in board.items()} if decision.move == "WRAP" else None
+            skipped_wrap = False
+            try:
+                async for generated in _as_async(generated_events):
+                    if generated.type == "say":
+                        await say(generated.data)
+                    elif validate_board(generated, board):
+                        add(generated.type, generated.data)
+                        if on_visual is not None and generated.type in {"board", "mark", "board_param", "slide_step"}:
+                            await on_visual(generated)
+            except ProviderError:
+                if decision.move != "WRAP":
+                    raise
+                del events[before_wrap_events:]
+                if before_wrap_board is not None:
+                    board = before_wrap_board
+                gen = lesson["gen"]
+                next_state["stage"] = "done"
                 next_state.pop("playback_after_seq", None)
-            else:
-                next_state["playback_after_seq"] = lesson["seq"]
+                skipped_wrap = True
+            if not skipped_wrap:
+                if not spoken:
+                    raise ValueError("The live model returned no usable classroom explanation")
+                if outbound_item and decision.move in _INTRO:
+                    stem = clean_speech(outbound_item.get("stem_spoken") or outbound_item["stem"], question=True)
+                    if stem:
+                        await say({"text": stem, "emotion": "neutral"})
+                if decision.move in {"OPEN", "PREDICT", "REEXPLAIN"} and (decision.ask or {}).get("purpose") in {
+                    "predict", "next_step",
+                }:
+                    next_state["active_ask"] = {
+                        **next_state["active_ask"],
+                        "spoken_prompt": [row["data"]["text"] for row in events if row["type"] == "say"],
+                    }
+                if decision.move == "SHOW_SOLUTION" and decision_item:
+                    add("judge", {"item_id": decision.args["item_id"], "correct_answer": decision_item["answer"]})
+                if decision.ask:
+                    next_state.pop("playback_after_seq", None)
+                else:
+                    next_state["playback_after_seq"] = lesson["seq"]
+        else:
+            skipped_wrap = False
 
-        if decision.ask:
+        if decision.ask and not skipped_wrap:
             add("ask", _public_ask(decision.ask, plan))
-        if decision.move:
+        if decision.move and not skipped_wrap:
             add("beat.end", {"ask": bool(decision.ask)})
         if event["type"] == "interrupt":
             add("beat.cancelled", {"gen": gen, "reason": "student", "heard_seq": event.get("heard_seq", 0)})

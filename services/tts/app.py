@@ -58,11 +58,11 @@ _REF_FALLBACK_SPEAKERS = {
     "jimingge": "Vivian",
 }
 _BASE_PRESET_REF_SLUGS = {
-    "Vivian": "lumian",
-    "Serena": "chutang",
-    "Dylan": "xuechuan",
-    "Eric": "xiaxingye",
-    "Uncle_Fu": "shenyan",
+    "Vivian": "jimingge",
+    "Serena": "yuwanci",
+    "Dylan": "luzhixing",
+    "Eric": "luzhixing",
+    "Uncle_Fu": "luzhixing",
 }
 _PROMPT_CACHE_MAXSIZE = 32
 _AUDIO_CACHE_BYTES = 24 * 1024 * 1024
@@ -1073,7 +1073,7 @@ def _generate_with_model(
     model_type = getattr(getattr(model, "model", model), "tts_model_type", None)
     is_base_model = str(model_type or "").lower() == "base"
     if safe_ref is None and is_base_model:
-        fallback_slug = _BASE_PRESET_REF_SLUGS.get(speaker, "chutang")
+        fallback_slug = _BASE_PRESET_REF_SLUGS.get(speaker, "yuwanci")
         fallback_ref = resolve_studio_ref(fallback_slug)
         if fallback_ref is not None:
             safe_ref = _safe_ref_audio_path(fallback_ref[0])
@@ -1135,8 +1135,8 @@ def _select_warmup_refs() -> list[tuple[str, str, str]]:
             ordered.append((safe_ref, key[1], ref[2]))
 
     if mode.lower() == "all":
-        _add(resolve_studio_ref("xuechuan"))
-        _add(resolve_studio_ref("tangling"))
+        _add(resolve_studio_ref("luzhixing"))
+        _add(resolve_studio_ref("jimingge"))
         for record in _studio_voice_refs().values():
             _add(record)
     else:
@@ -1155,7 +1155,7 @@ def _warmup_worker_model(model: Any, prompt_cache: OrderedDict[tuple[str, str], 
         if hasattr(model, "create_voice_clone_prompt"):
             for safe_ref, prompt_text, _ in refs:
                 _get_or_create_clone_prompt(model, prompt_cache, safe_ref, prompt_text)
-        primary = refs[0] if refs else resolve_studio_ref("xuechuan") or resolve_studio_ref("tangling")
+        primary = refs[0] if refs else resolve_studio_ref("luzhixing") or resolve_studio_ref("jimingge")
         if primary is not None:
             wavs, sr = _generate_with_model(
                 model,

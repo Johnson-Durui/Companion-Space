@@ -777,26 +777,34 @@ test("I15 & U6 mobile call layout: 390x844 fixed bottom dock, visible mic, teach
 
 test("U6 classroom depth: marks, line pointer, plot legend & lightbox, transcript drawer, shortcuts, view switcher", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/lessons/browser-board-lesson");
+  await page.goto("/lessons/browser-board-u6-lesson");
   await page.getByRole("button", { name: t.classroom.startText }).click();
 
+  await expect(page.locator('[data-kind="diagram"]')).toContainText(t.classroom.boardRenderError, { timeout: 20_000 });
+  const prevBoardPage = page.getByTestId("board-pagination").getByRole("button", { name: t.classroom.boardPrevPage });
+  while ((await page.locator('[data-kind="plot"] svg').count()) === 0 && (await prevBoardPage.isVisible()) && (await prevBoardPage.isEnabled())) {
+    await prevBoardPage.click();
+  }
   await expect(page.locator('[data-kind="plot"] svg')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("plot-controls")).toBeVisible();
   await expect(page.getByTestId("plot-legend")).toBeVisible();
 
-  // Multi-step lines, 3 mark styles, and line-level pointer on line 2
-  await expect(page.locator('[data-board-line="b-steps.1"]')).toHaveAttribute("data-mark-style", "underline");
-  await expect(page.locator('[data-board-line="b-steps.2"]')).toHaveAttribute("data-mark-style", "box");
-  await expect(page.locator('[data-board-line="b-steps.2"]')).toHaveAttribute("data-pointed", "true");
-  await expect(page.locator('[data-board-line="b-steps.3"]')).toHaveAttribute("data-mark-style", "color");
-
-  // Zoom plot into lightbox dialog
+  // Zoom plot into lightbox dialog while plot slide is active
   const plotWrap = page.locator('[data-block-id="b-plot"]');
   await plotWrap.hover();
   await page.getByTestId("zoom-block-b-plot").click();
   await expect(page.getByTestId("board-lightbox")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("board-lightbox")).toHaveCount(0);
+
+  // Step back to the steps slide: multi-step lines, 3 mark styles, and line-level pointer on line 2
+  while ((await page.locator('[data-board-line="b-steps.1"]').count()) === 0 && (await prevBoardPage.isVisible()) && (await prevBoardPage.isEnabled())) {
+    await prevBoardPage.click();
+  }
+  await expect(page.locator('[data-board-line="b-steps.1"]')).toHaveAttribute("data-mark-style", "underline");
+  await expect(page.locator('[data-board-line="b-steps.2"]')).toHaveAttribute("data-mark-style", "box");
+  await expect(page.locator('[data-board-line="b-steps.2"]')).toHaveAttribute("data-pointed", "true");
+  await expect(page.locator('[data-board-line="b-steps.3"]')).toHaveAttribute("data-mark-style", "color");
 
   // View switcher: split -> board-first (remembered across reload) -> back to split
   const shell = page.getByTestId("classroom-stage-shell");

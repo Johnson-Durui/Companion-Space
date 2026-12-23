@@ -4,6 +4,8 @@ services:
       context: .
       dockerfile: infra/docker/api.Dockerfile
     environment:
+      # Set TZ to your local IANA zone so study days and review streaks turn at local midnight rather than midnight UTC.
+      TZ: ${TZ:-Asia/Shanghai}
       APP_BASE_URL: http://127.0.0.1:${COMPANION_PORT:-8000}
       API_BASE_URL: http://127.0.0.1:${COMPANION_PORT:-8000}
       COMPANION_DATA_DIR: /data

@@ -33,6 +33,8 @@ export function planItemKindLabel(kind: string): string {
 
 export function planItemDisplayTitle(item: { kind: string; title: string }): string {
   if (isPracticeItem(item.kind) && (!item.title || item.title === "Practice")) return t.practice.practice;
-  if (isExamItem(item.kind) && (!item.title || item.title === "Mock exam")) return t.practice.mock;
+  if (isExamItem(item.kind) && (!item.title || item.title === "Mock exam" || item.title === "Practice exam")) {
+    return t.practice.mock;
+  }
   return item.title;
 }

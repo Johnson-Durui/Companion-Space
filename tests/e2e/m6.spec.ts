@@ -78,9 +78,14 @@ test("WeChat-style TutorVideoBox follows teaching, pointing, and answer feedback
   const stage = page.getByTestId("lesson-stage");
   await expect(stage.getByTestId("tutor-video-box")).toBeVisible();
   await page.getByRole("button", { name: t.classroom.startText }).click();
-  await expect(page.getByText("先确认已知条件。", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("开始吧。", { exact: true }).first()).toBeVisible({ timeout: 15_000 });
   await stage.screenshot({ path: resolve(screenshots, "teaching.png") });
   await expect(page.getByRole("radio", { name: "A 按条件推导" })).toBeVisible({ timeout: 20_000 });
+  const prevBoardPage = page.getByTestId("board-pagination").getByRole("button", { name: t.classroom.boardPrevPage });
+  while ((await page.getByText("先确认已知条件。", { exact: true }).count()) === 0 && (await prevBoardPage.isVisible()) && (await prevBoardPage.isEnabled())) {
+    await prevBoardPage.click();
+  }
+  await expect(page.getByText("先确认已知条件。", { exact: true }).first()).toBeVisible();
   await stage.screenshot({ path: resolve(screenshots, "pointing.png") });
 
   await page.goto("/lessons/browser-avatar-correct-lesson");

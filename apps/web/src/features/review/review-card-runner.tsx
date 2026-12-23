@@ -83,16 +83,17 @@ export function ReviewCardRunner({
     onSuccess: (res, rating) => {
       const next: ReviewOutcome = {
         cardId: card.id,
-        kind: "flashcard",
+        kind: card.kind,
         verdict: "rated",
         rating,
-        solution: card.back,
+        answer: outcome?.answer,
+        solution: outcome?.solution ?? card.back,
         dueAt: res.due_at,
         archived: res.state === "archived",
         kpId: res.kp_id ?? card.kp_id,
         kpName: res.kp_name ?? card.kp_name,
-        beforeMastery: res.before_mastery,
-        afterMastery: res.mastery,
+        beforeMastery: outcome?.beforeMastery ?? res.before_mastery,
+        afterMastery: res.mastery ?? outcome?.afterMastery,
       };
       setOutcome(next);
       onSettled?.(next);
@@ -321,17 +322,37 @@ export function ReviewCardRunner({
             </div>
           ) : null}
 
-          <div className="pt-1">
-            <Button
-              variant="primary"
-              data-testid="review-next-btn"
-              rightIcon={<ArrowRight size={15} aria-hidden="true" />}
-              onClick={() => onAdvance(outcome)}
-              className="min-h-12 w-full sm:min-h-10 sm:w-auto"
-            >
-              {nextLabel || viz.reviewNextCard}
-            </Button>
-          </div>
+          {outcome.verdict === "unjudged" ? (
+            <div className="grid gap-2.5 pt-1" data-testid="review-self-rate">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {(["again", "hard", "good", "easy"] as const).map((rating) => (
+                  <Button
+                    key={rating}
+                    variant="secondary"
+                    pending={rate.isPending && rate.variables === rating}
+                    disabled={rate.isPending}
+                    onClick={() => rate.mutate(rating)}
+                    className="min-h-12 w-full"
+                  >
+                    {copy.ratings[rating]}
+                  </Button>
+                ))}
+              </div>
+              {rate.isError ? <Problem error={rate.error} /> : null}
+            </div>
+          ) : (
+            <div className="pt-1">
+              <Button
+                variant="primary"
+                data-testid="review-next-btn"
+                rightIcon={<ArrowRight size={15} aria-hidden="true" />}
+                onClick={() => onAdvance(outcome)}
+                className="min-h-12 w-full sm:min-h-10 sm:w-auto"
+              >
+                {nextLabel || viz.reviewNextCard}
+              </Button>
+            </div>
+          )}
         </div>
       ) : null}
     </div>

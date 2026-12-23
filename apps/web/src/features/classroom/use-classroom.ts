@@ -8,7 +8,8 @@ import type {
 } from "@companion-space/avatar-engine/types";
 import { tutorVideoCoordinator } from "@companion-space/avatar-engine/video-coordinator";
 import { SpeechOutput, parseCsa1Frame, type BrowserVoice, type SpeechFormat } from "../../audio";
-import { ApiError, bootstrapSession, classroomErrorMessage } from "../../app/api";
+import type { AnswerReading } from "../../app/answer-reading";
+import { ApiError, bootstrapSession, classroomErrorMessage, errorCodeOf } from "../../app/api";
 import t from "../../locales/zh-CN.json";
 import { toast } from "../../ui";
 import {
@@ -156,6 +157,7 @@ export function useClassroom(
   const [audioBuffering, setAudioBuffering] = useState(false);
   const [lastAudio, setLastAudio] = useState(() => readRememberedAudio(id));
   const [error, setError] = useState("");
+  const [answerReading, setAnswerReading] = useState<AnswerReading | null>(null);
   const [errorSeq, setErrorSeq] = useState(0);
   const [fatalError, setFatalError] = useState(false);
   const [conflict, setConflict] = useState<ClassroomConflict>(null);
@@ -805,9 +807,11 @@ export function useClassroom(
         output.setGeneration(event.gen);
         for (const key of formats.keys()) if (!key.startsWith(`${event.gen}:`)) formats.delete(key);
         setPrefill(undefined);
+        setAnswerReading(null);
       }
       if (event.type === "ask") {
         setPreviewVerdict(null);
+        setAnswerReading(null);
       }
       if (
         event.type === "board" ||
@@ -1068,6 +1072,9 @@ export function useClassroom(
         case "error":
           setResuming(false);
           setEnding(false);
+          setAnswerReading(
+            errorCodeOf(event.data) === "invalid_answer" ? (event.data as AnswerReading) : null,
+          );
           setError(classroomErrorMessage(event.data, copy.actionError));
           setErrorSeq((count) => count + 1);
           return;
@@ -1165,6 +1172,7 @@ export function useClassroom(
     connection.current = {
       send(type, data) {
         setError("");
+        setAnswerReading(null);
         if (
           type !== "student.activity" &&
           type !== "focus.state" &&
@@ -1425,6 +1433,7 @@ export function useClassroom(
     audioBuffering,
     lastAudio,
     error,
+    answerReading,
     errorSeq,
     fatalError,
     conflict,

@@ -52,6 +52,8 @@ register_llm_entrypoint(
 )
 
 OBJECTIVE_TYPES = ("choice", "multi", "numeric", "short")
+OPEN_TYPES = ("explain", "steps", "proof", "essay")
+_DONT_KNOW = frozenset(FORMS["dont_know_words"])
 MARKED = frozenset({"correct", "partial", "incorrect", "dont_know"})  # what may count as evidence
 Relation = Literal["same", "different", "unsure"]
 
@@ -892,10 +894,28 @@ def grade_objective(item: Mapping[str, Any], value: object, *, dont_know: bool =
     return result
 
 
+def is_dont_know(value: object) -> bool:
+    return isinstance(value, str) and _bare(clean(value)).casefold() in _DONT_KNOW
+
+
+def grade_by_rule(item: Mapping[str, Any], value: object, *, dont_know: bool = False) -> dict[str, Any]:
+    """Mark an answer by rule where possible; leave open-ended questions (`explain`, `steps`) for `settle`."""
+    verify = item.get("verify")
+    if not isinstance(verify, Mapping) or verify.get("status") != "verified":
+        raise ValueError("Only a verified item may be graded.")
+    if dont_know or is_dont_know(value):
+        return {"judged_by": "exact", "value": None, "verdict": "dont_know"}
+    if item.get("type") in OBJECTIVE_TYPES:
+        return grade_objective(item, value)
+    if item.get("type") in OPEN_TYPES:
+        return {"judged_by": "exact", "value": read_answer(item, value), "verdict": "unjudged"}
+    raise ValueError("Expected an objective item.")
+
+
 def mark_answer(item: Mapping[str, Any], value: object, *, dont_know: bool = False) -> dict[str, Any]:
     """Mark one answer among several. Whatever is wrong with one of them never stops the others."""
     try:
-        return grade_objective(item, value, dont_know=dont_know)
+        return grade_by_rule(item, value, dont_know=dont_know)
     except InvalidAnswer as problem:
         if problem.reason == "empty":
             return {"judged_by": "exact", "value": None, "verdict": "skipped"}
@@ -922,7 +942,18 @@ def _parse_check(raw: str) -> dict[str, str]:
 async def ask_about(gateway: Any, item: Mapping[str, Any], value: object) -> dict[str, str]:
     """Let the checking model compare an answer with the verified reference."""
     question = {"type": item.get("type"), "stem": item.get("stem", "")}
-    references = [str(answer) for answer in (item.get("accepted") or [item.get("answer")])]
+    references = [
+        str(answer) for answer in (item.get("accepted") or [item.get("answer")])
+        if answer is not None and str(answer).strip()
+    ]
+    if not references and item.get("type") in OPEN_TYPES:
+        for key in ("solution", "rubric"):
+            fallback = item.get(key)
+            if fallback:
+                references.append(fallback if isinstance(fallback, str) else json.dumps(fallback, ensure_ascii=False))
+                break
+    if not references:
+        return {"verdict": "unclear", "reason": ""}
     return await gateway.complete_tagged(
         "checker",
         "analysis/answer_check",
@@ -963,11 +994,11 @@ async def grade_answer(
     gateway: Any, item: Mapping[str, Any], value: object, *, dont_know: bool = False, patience: float = 45,
 ) -> dict[str, Any]:
     """Mark a single answer by rule and, where a rule cannot decide, with the model's opinion."""
-    return await settle(gateway, item, grade_objective(item, value, dont_know=dont_know), patience=patience)
+    return await settle(gateway, item, grade_by_rule(item, value, dont_know=dont_know), patience=patience)
 
 
 __all__ = [
-    "MARKED", "OBJECTIVE_TYPES", "Comparison", "InvalidAnswer", "compare_answer", "compare_texts", "expected_form",
-    "grade_answer", "grade_objective", "invalid_answer", "is_empty", "mark_answer", "question_of", "read_answer", "reading_of", "settle",
-    "text_key",
+    "MARKED", "OBJECTIVE_TYPES", "OPEN_TYPES", "Comparison", "InvalidAnswer", "compare_answer", "compare_texts",
+    "expected_form", "grade_answer", "grade_by_rule", "grade_objective", "invalid_answer", "is_dont_know", "is_empty",
+    "mark_answer", "question_of", "read_answer", "reading_of", "settle", "text_key",
 ]

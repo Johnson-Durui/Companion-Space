@@ -33,6 +33,7 @@ import type {
 import { TutorVideoBox, type TutorVideoBoxHandle } from "@companion-space/avatar-engine/video-box";
 import "@companion-space/avatar-engine/video-box.css";
 import { parseMinigameSpec } from "@companion-space/board";
+import { explainReading } from "../../app/answer-reading";
 import { api, bodyOf, sessionKey, voiceStatusKey } from "../../app/api";
 import { Loading } from "../../app/ui";
 import {
@@ -2649,20 +2650,22 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           />
         </div>
       ) : null}
-      {error && phase !== "failed" && phase !== "reconnecting" ? (
+      {error && phase !== "failed" && phase !== "reconnecting" && !(live.answerReading && showTray && ask) ? (
         <div
           role="alert"
           className="flex shrink-0 items-center justify-between gap-3 border-b border-danger/30 bg-danger-soft px-4 py-2 text-caption text-danger-text"
         >
           <span>{error}</span>
-          <Button
-            variant="secondary"
-            size="sm"
-            pending={live.resuming}
-            onClick={() => void (connected ? startLesson(live.lastAudio) : live.reconnect())}
-          >
-            {copy.retry}
-          </Button>
+          {!live.answerReading ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              pending={live.resuming}
+              onClick={() => void (connected ? startLesson(live.lastAudio) : live.reconnect())}
+            >
+              {copy.retry}
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -2856,6 +2859,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           phase={phase}
           verdict={activeVerdict}
           revealedAnswer={classroom.revealedAnswer}
+          readingHint={explainReading(live.answerReading)}
           judgingTimedOut={Boolean(
             pendingSubmit?.timedOut && pendingSubmit.askSeq === classroom.askSeq,
           )}

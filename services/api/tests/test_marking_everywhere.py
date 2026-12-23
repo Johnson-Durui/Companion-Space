@@ -321,3 +321,61 @@ def test_a_lesson_lets_the_model_compare_and_asks_again_if_nobody_can(isolated_s
     with pytest.raises(InvalidAnswer) as refused:
         asyncio.run(runtime._understand(event, {}, ask, item, {}))
     assert (refused.value.reason, refused.value.expected) == ("unjudged", {"kind": "text"})
+
+
+def test_open_question_review_cards_grade_with_model_accept_dont_know_and_allow_self_rating_when_offline(judged):
+    post, repository, course_id, judge = judged
+    stamp = datetime.now(timezone.utc).isoformat()
+    open_items = {
+        "explain-card": (
+            "explain",
+            {
+                "stem": "Explain why a pencil looks bent in water.",
+                "answer": "Light changes speed and bends at the water-air surface.",
+                "solution": "Light from under water refracts away from the normal on leaving water.",
+                "verify": {"status": "verified"},
+            },
+        ),
+        "steps-card": (
+            "steps",
+            {
+                "stem": "Show the steps to solve 2x + 4 = 10.",
+                "answer": "",
+                "solution": "Subtract 4 to get 2x = 6, then divide by 2 to get x = 3.",
+                "verify": {"status": "verified"},
+            },
+        ),
+    }
+    with repository.connection() as conn:
+        for name, (kind, payload) in open_items.items():
+            conn.execute(
+                """INSERT INTO item_bank(id,space_id,kp_id,origin,purpose,type,item_json,verify_status,created_at)
+                   VALUES (?,?,'kp-speed','generated','check',?,?,'verified',?)""",
+                (name, course_id, kind, json.dumps(payload), stamp),
+            )
+            conn.execute(
+                """INSERT INTO review_cards(id,space_id,kp_id,kind,front,back,item_ref,due_at,state,created_at,updated_at)
+                   VALUES (?,?,'kp-speed','item',?,?,?,?,'active',?,?)""",
+                (f"card-{name}", course_id, payload["stem"], payload["solution"], name, stamp, stamp, stamp),
+            )
+
+    # 1. Disconnected / unreachable model returns verdict="unjudged", rating=None, and unlocks self-rating
+    judge.opinions = [ProviderUnavailableError(provider="test", public_detail="offline")]
+    unjudged = post("/review/cards/card-explain-card/answer", {"answer": "Rays bend when leaving water."})
+    assert unjudged["verdict"] == "unjudged"
+    assert unjudged["rating"] is None
+    assert unjudged["solution"] == open_items["explain-card"][1]["solution"]
+    rated = post("/review/cards/card-explain-card/rate", {"rating": "good"})
+    assert datetime.fromisoformat(rated["due_at"]) > datetime.now(timezone.utc)
+
+    # 2. Connected model grades `steps` item (falling back to solution when answer is empty)
+    judge.opinions = ["correct"]
+    graded = post("/review/cards/card-steps-card/answer", {"answer": "2x = 6, so x = 3"})
+    assert (graded["verdict"], graded["judged_by"], graded["rating"]) == ("correct", "model", "good")
+
+    # 3. Both dont_know=True and typed "don't know" / "不会" / "不知道" succeed without calling the model
+    judge.opinions = []
+    assert post("/review/cards/card-explain-card/answer", {"answer": None, "dont_know": True})["verdict"] == "dont_know"
+    for phrase in ("don't know", "不会", "不知道"):
+        res = post("/review/cards/card-steps-card/answer", {"answer": phrase})
+        assert (res["verdict"], res["judged_by"], res["rating"]) == ("dont_know", "exact", "again")

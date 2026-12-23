@@ -67,9 +67,11 @@ def decide(state: State, event: Event, learner: Mapping[str, Any], plan: LessonP
         return Decision(None, {"judge": {"item_id": event.get("item_id"), "stale": True}}, None, {})
 
     if event_type == "time_up" or (event_type == "control" and event.get("action") == "end"):
-        if current.get("stage") in {"wrap", "done"}:
-            return Decision(None, {"finish": current.get("stage") == "done"}, None, {})
-        if active_item:
+        if current.get("stage") == "wrap":
+            return Decision(None, {"finish": True}, None, {"stage": "done"})
+        if current.get("stage") == "done":
+            return Decision(None, {"finish": True}, None, {})
+        if active_item and event_type == "time_up":
             return Decision(None, {}, deepcopy(active_ask), {"wrap_pending": True})
         return _move("WRAP", patch={"stage": "wrap", "wrap_pending": False, "active_ask": None, "queued": []})
 

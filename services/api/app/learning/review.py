@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from fsrs import Card, Rating, Scheduler
 
 from app.core.days import local_day
-from app.learning.answer_marking import grade_objective
+from app.learning.answer_marking import OBJECTIVE_TYPES, grade_by_rule
 from app.learning.evidence import option_count, record_evidence
 from app.repositories.question_bank import ANSWERABLE
 
@@ -99,17 +99,18 @@ def answer_item(
         item = json.loads(row["item_json"])
         item.update(id=row["id"], kp_id=row["kp_id"], type=row["type"])
         item["verify"] = {"status": "verified"}
-        result = graded or grade_objective(item, answer, dont_know=dont_know)
+        result = graded or grade_by_rule(item, answer, dont_know=dont_know)
         verdict = result["verdict"]
         rating = None if verdict == "unjudged" else "again" if verdict != "correct" else "hard" if hint_level else "good"
         fsrs_json, due_at = _schedule(card, rating, reviewed_at) if rating else (None, card["due_at"])
         kp_row = conn.execute(
             "SELECT name FROM knowledge_points WHERE space_id = ? AND id = ?", (card["space_id"], card["kp_id"]),
         ).fetchone() if card.get("kp_id") else None
+        item_type = {"proof": "steps", "essay": "explain"}.get(item["type"], item["type"])
         change = record_evidence(
             conn, card["space_id"], card["kp_id"], item_ref=card["item_ref"], source="review", verdict=verdict,
-            item_type=item["type"], n_options=option_count(item), hint_level=hint_level,
-            judged_by=result["judged_by"], now=reviewed_at,
+            item_type=item_type, n_options=option_count(item), hint_level=hint_level,
+            judged_by=result["judged_by"], now=reviewed_at, objective=item["type"] in OBJECTIVE_TYPES,
             detail={"answer": result.get("value"), "gap": result.get("gap", "")},
         )
         # Known on two days: the question leaves the mistake book. The schedule keeps it and asks again after a long gap.

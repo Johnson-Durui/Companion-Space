@@ -609,6 +609,14 @@ def seed_u5_loop_course(container):
                 json.dumps({"summary": "中途暂停在常见等价无穷小替换。"}, ensure_ascii=False),
             ),
         )
+        conn.executemany(
+            """INSERT INTO lesson_events(lesson_id, seq, gen, type, data_json, t_ms)
+               VALUES (?, 1, 1, 'say', ?, 0)""",
+            [
+                ("loop-lesson-done", json.dumps({"text": "今天我们先核对左右极限存在且相等的定义。"}, ensure_ascii=False)),
+                ("loop-lesson-abandoned", json.dumps({"text": "先看常见等价无穷小替换的适用条件。"}, ensure_ascii=False)),
+            ],
+        )
 
         # Due review cards (1 item card that is also a mistake card + 1 flashcard)
         due_past = "2020-01-01T00:00:00+00:00"

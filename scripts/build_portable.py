@@ -43,6 +43,7 @@ WEB_FILES = (
     "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png",
 )
 STORED = {".mp4", ".webm", ".webp", ".png", ".jpg", ".woff2", ".wav", ".zip"}
+APP_FOLDER = "Companion-Space"
 APP_NAME = f"Companion-Space-{VERSION}"
 APP_ZIP = f"{APP_NAME}-windows-x64.zip"
 MOTION_ZIP = f"{APP_NAME}-motion.zip"
@@ -146,9 +147,14 @@ def precompile(app: Path) -> None:
 
 
 def copy_files(app: Path) -> portable_media.Selection:
+    tracked_content = set(portable_media.tracked_files(ROOT, "content"))
     chosen = portable_media.select(
         portable_media.tracked_files(ROOT, *FOLDERS), portable_media.licence_table(ROOT),
     )
+    packed_content = {path for path in chosen.kept if path.startswith("content/")}
+    if packed_content != tracked_content:
+        missing_content = sorted(tracked_content - packed_content)
+        raise SystemExit(f"content/ must be packed in full; missing: {', '.join(missing_content[:10])}")
     waiting = portable_media.uncommitted_files(ROOT, *FOLDERS)
     if waiting:
         print(f"Not packed because git does not track them: {', '.join(waiting[:20])}", flush=True)
@@ -190,6 +196,8 @@ def write_front_door(home: Path, app: Path, chosen: portable_media.Selection) ->
 
 def write_zip(archive: Path, folder: Path) -> None:
     """Write a zip whose bytes depend only on the files: sorted names, fixed time."""
+    if (folder / "data").exists() or (folder / "app" / "data").exists():
+        raise SystemExit("data/ must never be packed into the download.")
     partial = archive.with_suffix(".part")
     with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         for path in sorted(folder.rglob("*"), key=lambda entry: entry.as_posix()):
@@ -231,7 +239,7 @@ def build_app(output: Path, *, skip_web: bool, keep: bool, mirror: str) -> Path:
         build_web()
     work = output / ".portable-work"
     shutil.rmtree(work, ignore_errors=True)
-    home = work / APP_NAME
+    home = work / APP_FOLDER
     app = home / "app"
     app.mkdir(parents=True)
     install_runtime(app, output / ".portable-cache", mirror)

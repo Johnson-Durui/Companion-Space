@@ -47,8 +47,7 @@ if __name__ == "__main__":
                 connect(container, "live", "analysis", "checker", "vision")
             else:
                 for connection in container.providers.list_connections():
-                    if connection["label"] == "test":
-                        container.providers.delete_connection(connection["id"])
+                    container.providers.delete_connection(connection["id"])
 
         @application.post("/__test__/disconnect-lesson/{lesson_id}", include_in_schema=False)
         async def _disconnect_lesson(lesson_id: str) -> dict[str, bool]:
@@ -78,6 +77,7 @@ if __name__ == "__main__":
 
         for scenario in (
             "board",
+            "board-u6",
             "voice",
             "today",
             "avatar-teaching",

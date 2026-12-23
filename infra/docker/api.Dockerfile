@@ -23,7 +23,8 @@ ENV APP_BASE_URL=http://127.0.0.1:8000 \
 
 WORKDIR /app
 COPY services/api/requirements.lock /tmp/requirements.lock
-RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r /tmp/requirements.lock \
+RUN (test -d /usr/share/zoneinfo || (apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*)) \
+    && python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r /tmp/requirements.lock \
     && useradd --create-home --uid 10001 companion \
     && install -d -o companion -g companion /data
 

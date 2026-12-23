@@ -461,3 +461,87 @@ def test_plot_parameter_adjustment_grounds_subsequent_tutor_question(isolated_se
         asyncio.run(run())
     finally:
         container.close()
+
+
+@pytest.mark.parametrize("trigger", [
+    {"type": "control", "action": "end"},
+    {"type": "time_up"},
+])
+def test_lesson_finishes_cleanly_when_model_is_unreachable_on_end_or_time_up(isolated_settings, trigger):
+    from app.providers.errors import ProviderRateLimitError
+
+    class OfflineOnWrapGateway(LessonTestGateway):
+        dead = False
+
+        async def stream_text(self, role, system, messages, **options):
+            if self.dead:
+                raise ProviderRateLimitError(provider="test", public_detail="quota exhausted")
+            async for chunk in super().stream_text(role, system, messages, **options):
+                yield chunk
+
+        async def complete_tagged(self, role, prompt_name, variables, *, parse, **options):
+            if self.dead:
+                raise ProviderRateLimitError(provider="test", public_detail="quota exhausted")
+            return await super().complete_tagged(role, prompt_name, variables, parse=parse, **options)
+
+    app = create_app(settings=isolated_settings, gateway_factory=OfflineOnWrapGateway)
+    container = app.dependency_overrides[get_container]()
+    repository = container.repository
+    item = {
+        "type": "numeric", "kp_id": "kp1", "bank_id": "bank-offline-1", "keypoints": [0],
+        "stem": "2 + 3 = ?", "answer": "5", "solution": "2 + 3 = 5", "verify": {"status": "verified"},
+    }
+    with repository.connection() as conn:
+        _seed_plan(conn, "course", "plan-item")
+        now = utcnow().isoformat()
+        conn.execute(
+            """INSERT INTO knowledge_points(id, space_id, name, norm_name, kind, summary, importance,
+                                            difficulty, ord, created_at, updated_at)
+               VALUES ('kp1', 'course', 'Addition', 'addition', 'skill', 'Add two integers', 'core', 1, 1, ?, ?)""",
+            (now, now),
+        )
+        conn.execute(
+            """INSERT INTO item_bank(id, space_id, kp_id, origin, purpose, type, item_json, verify_status, created_at)
+               VALUES ('bank-offline-1', 'course', 'kp1', 'generated', 'check', 'numeric', ?, 'verified', ?)""",
+            (json.dumps(item), now),
+        )
+    plan = {
+        "title": "Offline End",
+        "segments": [{
+            "id": "s1", "kp_id": "kp1", "keypoints": ["Add two integers"], "checks": ["q1"],
+            "approaches": [{"kind": "visual", "keypoint": "all", "outline": "Count forward"}],
+        }],
+        "items": {"q1": item},
+    }
+    repository.save_lesson_plan("course", "plan-item", plan=plan)
+    repository.upsert_course_enrollment("course", {})
+    initial_state = {
+        "stage": "teaching",
+        "kp_cursor": 1,
+        **(
+            {
+                "active_ask": {"kind": "item", "item_id": "q1", "purpose": "check", "nudged": False},
+                "item": {"id": "q1", "hint_level": 0, "attempts": 0, "first_verdict": None, "evidence_deferred": False},
+            }
+            if trigger["type"] == "control"
+            else {}
+        ),
+    }
+    lesson = repository.create_or_resume_lesson("course", "plan-item", state=initial_state)
+
+    async def run():
+        runtime = LessonRuntime(repository, container.gateway, "course", lesson["id"])
+        container.gateway.dead = True
+        recorded = await runtime.step(trigger)
+        assert not any(row["type"] == "beat.start" for row in recorded)
+        assert any(row["type"] == "state" and row["data"]["stage"] == "done" for row in recorded)
+
+    try:
+        asyncio.run(run())
+    finally:
+        container.close()
+
+    finished = repository.get_lesson("course", lesson["id"])
+    assert finished["status"] == "done"
+    assert finished["recap"] is not None
+    assert finished["recap"]["summary"] == ""

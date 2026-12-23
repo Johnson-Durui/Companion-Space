@@ -30,6 +30,14 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPCookieProcessor, ProxyHandler, Request, build_opener
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "services" / "api"))
+
+from app.repositories.migrations import MIGRATIONS  # noqa: E402
+from app.repositories.schema_base import BASE_SCHEMA_SQL  # noqa: E402
+from app.repositories.schema_compat import ensure_legacy_schema  # noqa: E402
+from app.version import VERSION  # noqa: E402
+
 # Every connection that would leave this PC is written down; with SMOKE_NO_NETWORK it also fails.
 NETWORK_GUARD = '''
 import os, socket
@@ -159,19 +167,72 @@ class App:
 
 def visit(browser: Browser, version: str) -> None:
     check(browser.json("/healthz")["version"] == version, f"answers as version {version}")
-    for page in ("/", "/welcome", "/sample-lesson"):
+    for page in ("/", "/welcome", "/page", "/sample-lesson"):
         check(b'<div id="root">' in browser.get(page), f"serves {page}")
     lesson = browser.json("/api/v2/sample-lesson")
     check(len(lesson["events"]) > 20, "opens the sample lesson")
     for slide in {entry["slide_no"] for entry in (lesson.get("slide_deck") or {}).get("slides", [])}:
         check(browser.get(f"/api/v2/sample-lesson/slides/{slide}")[:4] == b"RIFF", f"shows slide {slide}")
     browser.sign_in()
+    rewards = browser.json("/api/v2/rewards/state")
+    check(isinstance(rewards, dict) and "total_xp" in rewards, "reads /api/v2/rewards/state")
+    samples = browser.json("/api/v2/pages/samples")
+    check(isinstance(samples, list) and len(samples) >= 3, "lists built-in sample pages for /page")
     tutors = browser.json("/api/v2/characters")
     check(len(tutors) == 19, "lists 19 tutors")
     images = sorted(set(re.findall(r"/static/avatars/[^\"\\]+", json.dumps(tutors))))
     for image in images:
         check_quiet(browser, image)
     check(len(images) >= 19 * 2, f"has all {len(images)} pictures the tutors refer to")
+
+
+def make_v1_data(folder: Path) -> Path:
+    """Create a schema-13 (version 1.0.0) study data folder to prove upgrades when --old-data is omitted."""
+    folder.mkdir(parents=True, exist_ok=True)
+    db_path = folder / "companion.db"
+    stamp = "2026-11-01T08:00:00+00:00"
+    with contextlib.closing(sqlite3.connect(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.executescript(BASE_SCHEMA_SQL)
+        ensure_legacy_schema(conn)
+        conn.execute("PRAGMA user_version = 1")
+        for migration in MIGRATIONS:
+            if migration.target_version <= 13:
+                migration.apply(conn)
+        conn.execute(
+            "INSERT INTO study_spaces(id, name, topic, goal, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            ("space-v1", "Physics 1.0", "Optics", "Master refraction", stamp, stamp),
+        )
+        conn.execute(
+            """INSERT INTO knowledge_points(
+                   id, space_id, name, norm_name, kind, summary, importance, difficulty, ord, created_at, updated_at
+               ) VALUES (?, ?, ?, ?, 'concept', ?, 'core', 1, 1, ?, ?)""",
+            ("kp-v1", "space-v1", "Refraction", "refraction", "Light bends at a boundary.", stamp, stamp),
+        )
+        item_json = json.dumps({
+            "stem": "What causes refraction?",
+            "options": {"A": "change in wave speed", "B": "change in mass"},
+            "answer": "A",
+            "solution": "Light changes speed across media.",
+            "verify": {"status": "verified"},
+        })
+        conn.execute(
+            """INSERT INTO item_bank(
+                   id, space_id, kp_id, origin, purpose, type, item_json, verify_status, created_at
+               ) VALUES (?, ?, ?, 'generated', 'check', 'choice', ?, 'verified', ?)""",
+            ("item-v1", "space-v1", "kp-v1", item_json, stamp),
+        )
+        conn.execute(
+            """INSERT INTO review_cards(
+                   id, space_id, kp_id, kind, front, back, item_ref, due_at, state, created_at, updated_at
+               ) VALUES (?, ?, ?, 'item', ?, ?, ?, ?, 'active', ?, ?)""",
+            (
+                "card-v1", "space-v1", "kp-v1", "What causes refraction?",
+                "Light changes speed across media.", "item-v1", stamp, stamp, stamp,
+            ),
+        )
+        conn.commit()
+    return folder
 
 
 def check_quiet(browser: Browser, path: str) -> None:
@@ -191,7 +252,9 @@ def smoke(package: Path, work: Path, *, old_data: Path | None, motion: Path | No
         check(archive.testzip() is None, "is a sound zip file")
         archive.extractall(place)
     folder = next(place.iterdir())
-    version = folder.name.removeprefix("Companion-Space-")
+    check(folder.name == "Companion-Space", "unpacks into Companion-Space without a version")
+    check(not (folder / "data").exists() and not (folder / "app" / "data").exists(), "never packs a data folder")
+    version = VERSION
     names = sorted(entry.name for entry in folder.iterdir())
     check(len(names) == 4, f"shows four things to the student: {', '.join(names)}")
     (folder / "app/runtime/Lib/site-packages/sitecustomize.py").write_text(NETWORK_GUARD, encoding="utf-8")
@@ -231,20 +294,24 @@ def smoke(package: Path, work: Path, *, old_data: Path | None, motion: Path | No
             check(not browser.base.endswith(":8000"), "moves to a free port")
             visit(browser, version)
 
-    if old_data:
-        print("Study data of an earlier version")
-        shutil.rmtree(data)
-        shutil.copytree(old_data, data)
-        with contextlib.closing(sqlite3.connect(data / "companion.db")) as db:
-            before = sorted(row[0] for row in db.execute("SELECT name FROM study_spaces"))
-            schema = db.execute("PRAGMA user_version").fetchone()[0]
-        with app.running("--port", str(free_port())) as browser:
-            visit(browser, version)
-            courses = sorted(course["name"] for course in browser.json("/api/v2/courses"))
-            check(set(before) <= set(courses), f"keeps {len(before)} courses from schema {schema}")
-        with app.running("--port", str(free_port())) as browser:
-            browser.sign_in()
-            check(browser.json("/api/v2/courses"), "starts again with the upgraded data")
+    v1_source = old_data or make_v1_data(work / "v1-data")
+    print("Study data of an earlier version")
+    shutil.rmtree(data)
+    shutil.copytree(v1_source, data)
+    with contextlib.closing(sqlite3.connect(data / "companion.db")) as db:
+        before = sorted(row[0] for row in db.execute("SELECT name FROM study_spaces"))
+        schema = db.execute("PRAGMA user_version").fetchone()[0]
+    with app.running("--port", str(free_port())) as browser:
+        visit(browser, version)
+        courses = browser.json("/api/v2/courses")
+        course_names = sorted(course["name"] for course in courses)
+        check(set(before) <= set(course_names), f"keeps {len(before)} courses from schema {schema}")
+        if schema < 18:
+            check((data / f"companion.db.v{schema}.bak").is_file(), f"leaves a safety copy companion.db.v{schema}.bak")
+    with app.running("--port", str(free_port())) as browser:
+        browser.sign_in()
+        check(browser.json("/api/v2/courses"), "starts again with the upgraded data")
+        check("total_xp" in browser.json("/api/v2/rewards/state"), "reads rewards state on upgraded data")
 
     if motion:
         print("Motion pack next to the app")

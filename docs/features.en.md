@@ -27,7 +27,7 @@ The [README](../README.en.md) tells about the thing you will do most: hand in a 
 
 - **Today:** what is due, the next lesson, your last pages. [FSRS](https://github.com/open-spaced-repetition/py-fsrs) decides when to ask again.
 - **Papers:** import past papers and see which topics come up often; photograph a paper you wrote and have it marked.
-- **Notes:** keep what was on the board and what you marked, and export it to Markdown or Anki.
+- **Notes:** keep what was on the board and what you marked, and export a note to Markdown or a basic Anki text file.
 - **Before an exam:** enter the date, and the last week gets a plan of its own.
 
 ## Seven kinds of courses

@@ -97,3 +97,32 @@ def test_the_reason_for_the_audit_exception_still_holds():
     assert "GHSA-rr9w-vmjp-9cg9" in (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     for source in (ROOT / "services" / "api" / "app").rglob("*.py"):
         assert "ImageMath" not in source.read_text(encoding="utf-8"), source
+
+
+def test_readme_tables_links_and_release_notes_stay_true():
+    sys.path.insert(0, str(ROOT / "evals"))
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import build_portable
+        import page_lesson
+    finally:
+        sys.path.pop(0)
+        sys.path.pop(0)
+
+    assert build_portable.APP_FOLDER == "Companion-Space"
+    assert (ROOT / ".github" / "release-notes.md").is_file()
+
+    lesson_names = sorted(path.stem for path in (ROOT / "evals" / "students").glob("*.json"))
+    rows = page_lesson.rows_of(ROOT / "docs" / "lessons", lesson_names)
+    assert page_lesson.table(rows, "zh") in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert page_lesson.table(rows, "en") in (ROOT / "README.en.md").read_text(encoding="utf-8")
+
+    docs = ("README.md", "README.en.md", "docs/features.md", "docs/features.en.md", "docs/privacy-and-data.md")
+    for rel in docs:
+        doc_path = ROOT / rel
+        text = doc_path.read_text(encoding="utf-8")
+        targets = re.findall(r"!?\[[^\]]*\]\(([^)#\s]+)", text) + re.findall(r'src="([^"#\s]+)"', text)
+        for target in targets:
+            if target.startswith(("http://", "https://", "mailto:")):
+                continue
+            assert (doc_path.parent / target).exists(), f"{rel} links to missing {target}"

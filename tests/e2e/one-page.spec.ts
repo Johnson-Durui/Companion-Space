@@ -13,9 +13,10 @@ function clicker(page: Page) {
   return { click: async (target: ReturnType<Page["getByTestId"]>) => { clicks += 1; await target.click(); }, count: () => clicks, page };
 }
 
-test.afterAll(async ({ request }) => { await request.post("/__test__/models/off"); });
+test.afterAll(async ({ request }) => { await request.post("/__test__/models/on"); });
 
 test("without a model the page opens all the same, and the start button leads to the connection", async ({ page }) => {
+  await page.request.post("/__test__/models/off");
   await page.goto("/page");
   await page.getByTestId("sample-refraction").click();
   await expect(sheet(page).getByRole("img")).toBeVisible();

@@ -453,4 +453,118 @@ describe("Cross-day review context: original mistake, textbook citations, and va
     expect(origStemEl!.textContent).not.toContain("$y=");
     expect(origStemEl!.querySelector(".katex")).not.toBeNull();
   });
+
+  it("shows the solution and self-rating controls when an open-question review answer returns unjudged", async () => {
+    const openCard: ReviewCard = {
+      id: "card-open-explain",
+      kp_id: "kp-refraction",
+      kp_name: "光的折射",
+      kind: "item",
+      front: "为什么插在水里的铅笔看起来像折断了？",
+      due_at: "2026-11-30T08:00:00Z",
+      item: {
+        type: "explain",
+        stem: "为什么插在水里的铅笔看起来像折断了？",
+      },
+    };
+    const calls: Array<{ url: string; body: unknown }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const body = init?.body ? JSON.parse(String(init.body)) : null;
+        calls.push({ url, body });
+        if (url.endsWith("/api/v2/review/cards/card-open-explain/answer")) {
+          return new Response(
+            JSON.stringify({
+              card_id: "card-open-explain",
+              verdict: "unjudged",
+              rating: null,
+              answer: "水下射出的光在水面发生折射，人眼逆着折射光看去觉得笔尖变浅。",
+              solution: "光从水中斜射入空气时折射角大于入射角。",
+              due_at: "2026-11-30T08:00:00Z",
+              state: "active",
+              kp_id: "kp-refraction",
+              kp_name: "光的折射",
+              before_mastery: { probability: 0.4, status: "learning" },
+              mastery: { probability: 0.4, status: "learning" },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.endsWith("/api/v2/review/cards/card-open-explain/rate")) {
+          return new Response(
+            JSON.stringify({
+              id: "card-open-explain",
+              due_at: "2026-12-03T08:00:00Z",
+              state: "active",
+              kp_id: "kp-refraction",
+              kp_name: "光的折射",
+              before_mastery: { probability: 0.4, status: "learning" },
+              mastery: { probability: 0.4, status: "learning" },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify(null), { status: 404 });
+      }),
+    );
+
+    const onAdvance = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const host = mount(
+      <QueryClientProvider client={qc}>
+        <ReviewCardRunner card={openCard} onAdvance={onAdvance} />
+      </QueryClientProvider>,
+    );
+
+    const input = host.querySelector("input")!;
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setter.call(input, "光出水面拐了弯，眼睛倒推位置变浅了");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => {
+      host.querySelector('button[type="submit"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await flush(40);
+
+    const feedback = host.querySelector('[data-testid="review-feedback"]');
+    expect(feedback).not.toBeNull();
+    expect(feedback!.textContent).toContain(t.loopViz.reviewUnjudged);
+    expect(feedback!.textContent).toContain("光从水中斜射入空气时折射角大于入射角。");
+    expect(host.querySelector('[data-testid="review-next-btn"]')).toBeNull();
+
+    const selfRate = host.querySelector('[data-testid="review-self-rate"]');
+    expect(selfRate).not.toBeNull();
+    const goodBtn = Array.from(selfRate!.querySelectorAll("button")).find(
+      (btn) => btn.textContent?.trim() === t.review.ratings.good,
+    );
+    expect(goodBtn).toBeDefined();
+    act(() => {
+      goodBtn!.click();
+    });
+    await flush(40);
+
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toEqual({
+      url: "/api/v2/review/cards/card-open-explain/rate",
+      body: { rating: "good" },
+    });
+    expect(host.querySelector('[data-testid="review-self-rate"]')).toBeNull();
+    expect(feedback!.textContent).toContain(`${t.loopViz.reviewRated} · ${t.review.ratings.good}`);
+
+    const nextBtn = host.querySelector<HTMLButtonElement>('[data-testid="review-next-btn"]');
+    expect(nextBtn).not.toBeNull();
+    act(() => {
+      nextBtn!.click();
+    });
+    expect(onAdvance).toHaveBeenCalledTimes(1);
+    expect(onAdvance.mock.calls[0]![0]).toMatchObject({
+      cardId: "card-open-explain",
+      kind: "item",
+      verdict: "rated",
+      rating: "good",
+    });
+  });
 });

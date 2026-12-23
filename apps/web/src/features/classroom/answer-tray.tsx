@@ -23,6 +23,7 @@ export interface AnswerTrayProps {
   phase: LessonPhase;
   verdict?: string;
   revealedAnswer?: string;
+  readingHint?: string;
   judgingTimedOut?: boolean;
   pendingQuick?: boolean;
   onActivity: () => void;
@@ -38,6 +39,7 @@ export function AnswerTray({
   phase,
   verdict,
   revealedAnswer,
+  readingHint,
   judgingTimedOut = false,
   pendingQuick = false,
   onActivity,
@@ -204,6 +206,15 @@ export function AnswerTray({
           </Button>
         </div>
         {verdict ? <VerdictBanner verdict={verdict} /> : null}
+        {readingHint && !verdict ? (
+          <p
+            data-testid="answer-reading-hint"
+            className="px-4 pb-3 text-caption text-warn-text"
+            role="status"
+          >
+            {readingHint}
+          </p>
+        ) : null}
       </section>
     );
   }
@@ -313,6 +324,15 @@ export function AnswerTray({
         className="grid gap-1.5 border-t border-line-subtle bg-surface-card px-3 py-2 sm:gap-2 sm:px-4 sm:py-2.5"
       >
         {verdict ? <VerdictBanner verdict={verdict} /> : null}
+        {readingHint && !verdict ? (
+          <p
+            data-testid="answer-reading-hint"
+            className="rounded-sm bg-warn-soft px-2.5 py-1 text-caption text-warn-text"
+            role="status"
+          >
+            {readingHint}
+          </p>
+        ) : null}
         {judgingTimedOut && !verdict ? (
           <p className="text-caption text-warn-text bg-warn-soft rounded-sm px-2.5 py-1" role="status">
             {copy.judgingTimeout}
