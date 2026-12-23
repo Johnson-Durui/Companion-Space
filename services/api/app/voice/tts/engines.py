@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from time import monotonic
 from typing import TYPE_CHECKING
@@ -12,6 +13,7 @@ from typing import TYPE_CHECKING
 import httpx
 
 from app.core.config import APP_ROOT
+from app.llm.presets import announced_end
 from app.providers.base import ProviderAdapter, iter_pcm16_audio_chunks
 from app.providers.errors import (
     ProviderError,
@@ -19,6 +21,7 @@ from app.providers.errors import (
     ProviderTimeoutError,
     ProviderUnavailableError,
 )
+from app.providers.factory import GEMINI_DEFAULT_BASE_URL
 from app.providers.local_neural_tts import (
     LOCAL_NEURAL_TTS_MODEL,
     LocalNeuralTTSProvider,
@@ -697,9 +700,17 @@ def _find_gemini_tts_credentials(
         base_url = str(conn["base_url"]) if isinstance(conn.get("base_url"), str) else None
         secret = container.vault.get_provider_secret(conn_id)
         if secret or is_local_endpoint(base_url):
-            tts_model = assigned_model if "tts" in assigned_model.lower() else default_gemini_tts_model()
+            tts_model = _living_speech_model(assigned_model)
             return secret, base_url, tts_model
     return None
+
+
+def _living_speech_model(model: str) -> str:
+    """The saved speech model, or the one to use instead once its maker has switched it off."""
+    if "tts" not in model.lower():
+        return default_gemini_tts_model()
+    ending = announced_end("gemini", GEMINI_DEFAULT_BASE_URL, model.removeprefix("models/"))
+    return ending.instead if ending and ending.on <= date.today() else model
 
 
 def _bind_character_voice_reference(
@@ -738,7 +749,7 @@ def _bind_character_voice_reference(
             voice,
             engine="gemini_tts",
             voice_id=resolved_name or voice.voice_id,
-            model=voice.model if "tts" in voice.model.lower() else default_gemini_tts_model(),
+            model=_living_speech_model(voice.model),
             options=merged_options,
         )
     if voice.engine == "gpt_sovits":

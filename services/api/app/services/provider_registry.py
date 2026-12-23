@@ -11,6 +11,7 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from ipaddress import ip_address
+from pathlib import Path
 from time import monotonic
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -18,8 +19,10 @@ from uuid import uuid4
 from pydantic import BaseModel, Field, TypeAdapter
 
 from app.core.errors import CodedValueError, ResourceNotFoundError
-from app.llm.presets import ProviderPreset, Role, RoleAssignment, get_preset
-from app.llm.requests import Learned, build_request, send, thinking_tokens
+from app.llm.presets import ProviderPreset, Role, RoleAssignment, get_preset, preset_of
+from app.llm.requests import Learned, build_request, thinking_tokens
+from app.llm.tagged_grammar import LOCAL_TAGGED_OUTPUT_PARAM
+from app.llm.trial import solve_a_question, visible_answer
 from app.models.domain import ModelAssignment, ProviderCapability, ProviderConnection
 from app.providers.base import LLMProvider, Message, ProviderAdapter
 from app.providers.cli_utils import (
@@ -308,8 +311,14 @@ class ProviderRegistryService:
         base_url: str | None = None,
         preset_id: str | None = None,
         role_models: Mapping[Role, str] | None = None,
+        use_for: list[Role] | None = None,
         overwrite_roles: bool = False,
     ) -> dict:
+        """Save a service and give it work.
+
+        A model that the learner named goes before the one of the preset. `use_for` lists the work the service was
+        added for. Without it the service gets the work that nobody does yet, and with `overwrite_roles` all.
+        """
         preset = get_preset(preset_id) if preset_id is not None else None
         if preset is not None:
             if provider is not None and provider != preset.adapter:
@@ -337,10 +346,9 @@ class ProviderRegistryService:
             base_url=base_url, capabilities=list(_CAPABILITIES[provider]),
             created_at=now, updated_at=now,
         )
-        if role_models:
-            for role, model_val in role_models.items():
-                if model_val and model_val.strip():
-                    self._ensure_capability(connection, _ROLE_CAPABILITIES[role])
+        work = _assignments(connection, preset, role_models or {}, use_for)
+        for role in work:
+            self._ensure_capability(connection, _ROLE_CAPABILITIES[role])
         with self._write_lock:
             if api_key:
                 self.vault.put_provider_secret(connection.id, api_key)
@@ -348,28 +356,12 @@ class ProviderRegistryService:
             try:
                 self.repository.upsert_provider_connection(connection)
                 saved = True
-                if preset is not None or role_models:
+                if work:
                     with self.repository.connection() as conn:
                         conn.execute("BEGIN IMMEDIATE")
                         roles = _read_roles(conn, self._role_key)
-                        if preset is not None:
-                            for role, model in preset.models.items():
-                                if model and (overwrite_roles or role not in roles):
-                                    roles[role] = RoleAssignment(
-                                        connection_id=connection.id,
-                                        model=model,
-                                        params=preset.params.get(role, {}),
-                                    )
-                        if role_models:
-                            for role, model_val in role_models.items():
-                                cleaned_model = model_val.strip() if model_val else ""
-                                if cleaned_model and (overwrite_roles or role not in roles):
-                                    default_params = preset.params.get(role, {}) if preset is not None else {}
-                                    roles[role] = RoleAssignment(
-                                        connection_id=connection.id,
-                                        model=cleaned_model,
-                                        params=default_params,
-                                    )
+                        everything = overwrite_roles or use_for is not None
+                        roles.update({role: work[role] for role in work if everything or role not in roles})
                         _write_roles(conn, self._role_key, roles)
             except Exception:
                 if saved:
@@ -647,6 +639,10 @@ class ProviderRegistryService:
         roles = await asyncio.to_thread(self.get_roles)
         selected = [(role, binding) for role, binding in roles.items() if binding.connection_id == connection_id]
         if not selected:
+            # A service that has no work yet is tested with the models that its preset would use.
+            offered = _assignments(connection, preset_of(connection.provider, connection.base_url), {}, None)
+            selected = list(offered.items())
+        if not selected:
             raise MissingRoleError(provider="connection", public_detail="Assign a model role before testing.")
 
         return await asyncio.gather(*(self._test_role(connection, role, binding) for role, binding in selected))
@@ -681,10 +677,14 @@ class ProviderRegistryService:
         learned = self.learned(connection, assignment)
         patience = 60.0 if learned.thinking_tokens else 12.0
         outer_timeout = max(20.0, _probe_timeout_s(assignment.params, default=patience) + 8.0)
+        if _works_like_an_analysis(role, assignment):
+            outer_timeout = 120.0
         try:
             async with asyncio.timeout(outer_timeout):
                 adapter = await asyncio.to_thread(self._build_adapter, connection)
-                message = await _probe_role(adapter, role, assignment, learned)
+                message = await _probe_role(
+                    adapter, role, assignment, learned, self.repository.settings.repo_root / "libs/prompts/v3",
+                )
         except ProviderError as error:
             return RoleTestResult(
                 role=role, ok=False, latency_ms=round((monotonic() - started) * 1000),
@@ -792,6 +792,24 @@ class ProviderRegistryService:
             )
 
 
+def _assignments(
+    connection: ProviderConnection, preset: ProviderPreset | None, chosen: Mapping[Role, str], use_for: list[Role] | None,
+) -> dict[Role, RoleAssignment]:
+    """Which model of this service does which work, with the settings of the preset for that work."""
+    models = {role: model.strip() for role, model in (preset.models if preset else {}).items() if model}
+    models.update({role: model.strip() for role, model in chosen.items() if model and model.strip()})
+    result: dict[Role, RoleAssignment] = {}
+    for role in models if use_for is None else use_for:
+        # Checking is done like analysing, so a service without a model of its own for it uses that one.
+        source: Role = "analysis" if role == "checker" and role not in models else role
+        if source not in models:
+            raise CodedValueError("provider_model_required", "Enter a model name.")
+        result[role] = RoleAssignment(
+            connection_id=connection.id, model=models[source], params=preset.params.get(source, {}) if preset else {},
+        )
+    return result
+
+
 async def _collect_speech(adapter: ProviderAdapter, *, model: str, text: str, voice_id: str, speed: float) -> bytes:
     audio = bytearray()
     stream = adapter.synthesize_speech_stream(model=model, text=text, voice_id=voice_id, speed=speed)
@@ -826,8 +844,13 @@ def _probe_png() -> str:
     return base64.b64encode(b"".join(parts)).decode()
 
 
+def _works_like_an_analysis(role: Role, assignment: RoleAssignment) -> bool:
+    # A model on this PC that is held to the form by a grammar is asked in its own way in the analysis.
+    return role in ("analysis", "checker") and LOCAL_TAGGED_OUTPUT_PARAM not in assignment.params
+
+
 async def _probe_role(
-    adapter: ProviderAdapter, role: Role, assignment: RoleAssignment, learned: Learned,
+    adapter: ProviderAdapter, role: Role, assignment: RoleAssignment, learned: Learned, prompts: Path,
 ) -> str | None:
     model = assignment.model
     error = ProviderProtocolError(provider=adapter.name, public_detail=f"The {role} test returned no usable result.")
@@ -848,6 +871,9 @@ async def _probe_role(
     else:
         if not isinstance(adapter, LLMProvider):
             raise ProviderConfigurationError(provider=adapter.name, public_detail="Choose a chat-capable connection.")
+        if _works_like_an_analysis(role, assignment):
+            await solve_a_question(adapter, role, assignment, learned, prompts)
+            return None
         content = (
             [{"type": "image", "mime": "image/png", "image_b64": _probe_png()},
              {"type": "text", "text": "What color is the square? Answer with one English color word."}]
@@ -857,15 +883,7 @@ async def _probe_role(
             assignment, provider=adapter.name, system="This is a connection check.",
             messages=[Message(role="user", content=content)], max_tokens=96, timeout_s=60,
         ).model_copy(update={"timeout_s": _probe_timeout_s(assignment.params, default=12.0)})
-        visible = []
-        async with aclosing(send(adapter, request, learned)) as stream:
-            async for chunk in stream:
-                visible.append(chunk.text)
-                if chunk.finish_reason == "length":
-                    raise error
-        answer = "".join(visible).strip()
-        if not answer:
-            raise error
+        answer = await visible_answer(adapter, request, learned)
         if role == "vision" and answer.casefold().strip(" .!*\"'`") != "red":
             raise ProviderProtocolError(
                 provider=adapter.name, public_detail="The vision model could not identify the red square.",

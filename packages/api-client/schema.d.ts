@@ -4414,10 +4414,18 @@ export interface components {
             preset_id?: string | null;
             /** Provider */
             provider?: string | null;
-            /** Role Models */
+            /**
+             * Role Models
+             * @description Models that the learner picked. They go before those of the preset.
+             */
             role_models?: {
                 [key: string]: string;
             } | null;
+            /**
+             * Use For
+             * @description The work this service was added for, taken over from another service if need be. Without it the service gets only work that no service does yet.
+             */
+            use_for?: ("live" | "analysis" | "checker" | "vision" | "embedding" | "tts" | "stt")[] | null;
         };
         /** ConnectionPatch */
         ConnectionPatch: {
@@ -6936,6 +6944,21 @@ export interface components {
             /** Qr Modules */
             qr_modules: string[];
         };
+        /**
+         * ModelEnding
+         * @description The vendor has announced that this model stops answering on a certain day.
+         */
+        ModelEnding: {
+            /** Instead */
+            instead: string;
+            /** Model */
+            model: string;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+        };
         /** ModelList */
         ModelList: {
             /** Models */
@@ -7691,6 +7714,8 @@ export interface components {
             base_url?: string | null;
             /** Cn Reachable */
             cn_reachable: boolean;
+            /** Ending */
+            ending?: components["schemas"]["ModelEnding"][];
             /** Free Tier Note */
             free_tier_note: string;
             /** Id */
@@ -8372,6 +8397,11 @@ export interface components {
         };
         /** RuntimeCapability */
         RuntimeCapability: {
+            /**
+             * Ends On
+             * @description The day on which the vendor switches this model off.
+             */
+            ends_on?: string | null;
             /** Label */
             label?: string | null;
             /** Local */
@@ -8380,6 +8410,11 @@ export interface components {
             model?: string | null;
             /** Reason Code */
             reason_code?: string | null;
+            /**
+             * Replacement
+             * @description The model to use instead.
+             */
+            replacement?: string | null;
             /**
              * State
              * @enum {string}

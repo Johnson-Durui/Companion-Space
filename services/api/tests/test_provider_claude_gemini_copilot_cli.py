@@ -100,6 +100,8 @@ content_blocks = payload.get("message", {}).get("content", [])
 has_image = any(isinstance(b, dict) and b.get("type") == "image" for b in content_blocks)
 answer_part_1 = "red" if has_image else "<think>internal plan</think>Hello "
 answer_part_2 = "" if has_image else "from Claude!"
+if "<solve>" in json.dumps(content_blocks):
+    answer_part_1, answer_part_2 = "<solve><answer>42</answer><confidence>high</confidence><valid>true</valid></solve>", ""
 
 emit({
     "type": "stream_event",
@@ -184,6 +186,8 @@ if mode == "auth_error":
     raise SystemExit(1)
 
 reply = "red" if staged_exists else "<think>drafting</think>Gemini CLI ready."
+if "<solve>" in stdin_text:
+    reply = "<solve><answer>42</answer><confidence>high</confidence><valid>true</valid></solve>"
 emit({"type": "init", "session_id": "gem-1", "model": "gemini-2.5-flash"})
 emit({"type": "thought", "content": "hidden thought"})
 emit({"type": "message", "role": "assistant", "content": reply, "delta": True})

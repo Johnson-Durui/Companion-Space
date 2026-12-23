@@ -18,7 +18,7 @@ from app.services import provider_registry
 from app.services.provider_registry import ProviderRegistryService
 from app.services.repository import SQLiteRepository
 from app.services.vault import VaultService
-from fakes.model_services import SERVICES, ModelService
+from fakes.model_services import SERVICES, ModelService, ordinary_answer
 
 EXAM_QUESTION = {"type": "numeric", "stem": "What is 12 + 30?", "answer": "42"}
 
@@ -79,6 +79,51 @@ def test_a_connected_service_passes_its_test_and_then_does_the_work(model_regist
     # A preset sends what the service documents. What the reference does not list is tried once per role.
     refused = [set(exchange.body) & set(service.rules.get("not_in_the_reference", ())) for exchange in service.refused]
     assert all(refused)
+
+
+def only_chats(text: str) -> str:
+    return "Red" if "color is the square" in text else "Ready"
+
+
+def test_a_model_that_only_chats_does_not_pass_the_test(model_registry, connect):
+    _, connection_id = connect("openai", answer=only_chats)
+    results = {result.role: result for result in asyncio.run(LLMGateway(model_registry).test_connection(connection_id))}
+    assert results["live"].ok and results["vision"].ok
+    assert (results["analysis"].ok, results["analysis"].code) == (False, "provider_output_invalid")
+
+
+def test_a_model_may_correct_its_answer_once_like_in_an_analysis(model_registry, connect):
+    asked = []
+
+    def second_try(text: str) -> str:
+        asked.append(text)
+        return "42" if "<solve>" in text and len(asked) == 1 else ordinary_answer("<solve>")
+
+    service, connection_id = connect("moonshot", answer=second_try)
+    results = asyncio.run(LLMGateway(model_registry).test_connection(connection_id))
+    assert [result.ok for result in results] == [True]
+    assert len(service.exchanges) == 2
+
+
+@pytest.mark.parametrize("service_name", SERVICES)
+def test_the_test_asks_with_the_settings_of_an_analysis(model_registry, connect, service_name):
+    service, connection_id = connect(service_name)
+    gateway = LLMGateway(model_registry)
+    asyncio.run(gateway.test_connection(connection_id))
+    model = model_registry.get_roles()["analysis"].model
+    tested = [exchange for exchange in service.exchanges if exchange.model == model]
+    service.exchanges.clear()
+    asyncio.run(ItemVerifier(gateway)._solve(EXAM_QUESTION, 1))
+    worked = service.exchanges[-1]
+    assert _settings(worked) in [_settings(exchange) for exchange in tested]
+    assert worked.output_limit >= max(exchange.output_limit for exchange in tested)
+
+
+def _settings(exchange) -> dict:
+    """Everything but the question and the room for the answer, which may have grown since the test."""
+    left_out = {"messages", "contents", "max_tokens", "max_completion_tokens", "maxOutputTokens"}
+    settings = {**exchange.body, **exchange.body.get("generationConfig", {})}
+    return {key: value for key, value in settings.items() if key not in {*left_out, "generationConfig"}}
 
 
 def test_the_app_adds_no_temperature_of_its_own(model_registry, connect):

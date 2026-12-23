@@ -306,7 +306,7 @@ export const SHORT_DRAMA_TTS_PRESETS: readonly ShortDramaTtsPreset[] = [
     note: "直接复用已连接的 GeminiFlow · 24kHz 自然导演语气控制 · 支持少男少女音色",
     engine: "openai_compat",
     baseUrl: "https://generativelanguage.googleapis.com",
-    model: "gemini-2.5-flash-preview-tts",
+    model: "gemini-3.8-flash-tts",
     supportsZeroShotReference: false,
     sampleRateHz: 24000,
     defaultVoiceId: "gemini_auto",

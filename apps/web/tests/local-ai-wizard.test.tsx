@@ -297,6 +297,49 @@ describe("Local Subscription AI & Zero-API-Key Wizard", () => {
     );
   });
 
+  it("asks what a second service is for and gives it only that work", async () => {
+    const first = { connection_id: "first", model: "model-of-the-first", params: {} };
+    vi.spyOn(api, "GET").mockImplementation((path: string) => {
+      const answers: Record<string, unknown> = {
+        "/api/v2/providers/presets": [{
+          id: "second", label: "Second", adapter: "openai-compatible", base_url: "https://second.example/v1",
+          free_tier_note: "", requires_api_key: true, requires_base_url: true,
+          models: { live: "fast", analysis: "thorough" }, key_guide: [],
+        }],
+        "/api/v2/settings/model-roles": { live: first, analysis: first, vision: first },
+        "/api/v2/providers/connections": [{ id: "first", label: "First", provider: "openai-compatible" }],
+      };
+      return Promise.resolve({ data: answers[path] ?? {}, response: { ok: true, status: 200 } }) as never;
+    });
+    const postSpy = vi.spyOn(api, "POST")
+      .mockResolvedValueOnce({ data: { id: "c-second" }, response: { ok: true, status: 201 } } as never)
+      .mockResolvedValueOnce({ data: [], response: { ok: true, status: 200 } } as never);
+    const host = mount(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ConnectWizard />
+      </QueryClientProvider>,
+    );
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="preset-card-second"]')).toBeTruthy());
+    await act(async () => host.querySelector<HTMLElement>('[data-testid="preset-card-second"]')!.click());
+
+    const work = (name: string) => host.querySelector<HTMLInputElement>(`input[name="use_for_${name}"]`);
+    await vi.waitFor(() => expect(host.textContent).toContain("First · model-of-the-first"));
+    expect([work("live")!.checked, work("analysis")!.checked, work("checker")!.checked]).toEqual([false, false, true]);
+    expect(work("vision")).toBeNull();
+    await act(async () => work("analysis")!.click());
+
+    const key = host.querySelector<HTMLInputElement>('input[name="api_key"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(key, "isolated-test-key");
+      key.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const save = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.connectWizard.saveAndTest);
+    await act(async () => save!.click());
+    await vi.waitFor(() => expect(postSpy).toHaveBeenCalledTimes(2));
+    const { body } = postSpy.mock.calls[0]![1] as unknown as { body: { use_for: string[] } };
+    expect(body.use_for).toEqual(["analysis", "checker"]);
+  });
+
   it("surfaces actionable terminal login command when a local CLI probe reports provider_cli_not_logged_in", async () => {
     vi.spyOn(api, "GET").mockImplementation((path: string) => {
       if (path === "/api/v2/providers/presets") {

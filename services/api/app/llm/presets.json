@@ -133,11 +133,11 @@
     "base_url": null,
     "key_url": null,
     "cn_reachable": false,
-    "free_tier_note": "免密钥，Google 账号免费登录即可用",
+    "free_tier_note": "免密钥；个人 Google 账号已改用 Antigravity",
     "models": {
-      "live": "gemini-2.5-flash",
-      "analysis": "gemini-2.5-pro",
-      "vision": "gemini-2.5-flash"
+      "live": "flash",
+      "analysis": "pro",
+      "vision": "flash"
     },
     "params": {
       "live": {
@@ -160,11 +160,12 @@
     "notes": "通过本机 gemini 命令行复用已登录的 Google 账号或订阅，支持对话、分析与识图。",
     "key_guide": [
       "确保本机已安装 Gemini CLI（npm i -g @google/gemini-cli）",
-      "首次使用先在终端运行 gemini 完成 Google 账号登录",
+      "首次使用先在终端运行 gemini 完成登录；免费账号和 Google One 已由 Google 转到 Antigravity",
       "无需 API 密钥，直接点击下方「保存并测试」"
     ],
     "sources": [
-      "https://geminicli.com/docs/cli/headless"
+      "https://geminicli.com/docs/",
+      "https://geminicli.com/docs/cli/cli-reference/"
     ]
   },
   {
@@ -176,9 +177,9 @@
     "cn_reachable": false,
     "free_tier_note": "免密钥，复用本机 GitHub Copilot 订阅",
     "models": {
-      "live": "claude-sonnet-4.5",
-      "analysis": "claude-sonnet-4.5",
-      "vision": "claude-sonnet-4.5"
+      "live": "claude-sonnet-5.5",
+      "analysis": "claude-sonnet-5.5",
+      "vision": "claude-sonnet-5.5"
     },
     "params": {
       "live": {
@@ -191,6 +192,18 @@
         "probe_timeout_s": 35
       }
     },
+    "ending": [
+      {
+        "model": "claude-sonnet-4.5",
+        "on": "2026-09-01",
+        "instead": "claude-sonnet-5.5"
+      },
+      {
+        "model": "claude-sonnet-4.6",
+        "on": "2026-09-01",
+        "instead": "claude-sonnet-5.5"
+      }
+    ],
     "supports": {
       "json_object": true,
       "vision": true,
@@ -205,7 +218,9 @@
       "无需 API 密钥，直接点击下方「保存并测试」"
     ],
     "sources": [
-      "https://docs.github.com/en/copilot/how-tos/copilot-cli"
+      "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference",
+      "https://docs.github.com/en/copilot/reference/ai-models/supported-models",
+      "https://blog.github.com/changelog/2026-08-31-selected-github-copilot-models-deprecated/"
     ]
   },
   {
@@ -464,8 +479,8 @@
     "free_tier_note": "部分模型有免费额度，视地区与账号而定",
     "models": {
       "live": "gemini-2.5-flash-lite",
-      "analysis": "gemini-3.5-flash",
-      "vision": "gemini-3.5-flash"
+      "analysis": "gemini-3.6-flash",
+      "vision": "gemini-3.6-flash"
     },
     "params": {
       "live": {
@@ -492,15 +507,27 @@
         "thinking_allowance": 16384
       }
     },
+    "ending": [
+      {
+        "model": "gemini-2.5-flash-preview-tts",
+        "on": "2027-01-30",
+        "instead": "gemini-3.8-flash-tts"
+      },
+      {
+        "model": "gemini-2.5-pro-preview-tts",
+        "on": "2027-01-30",
+        "instead": "gemini-3.8-flash-tts"
+      }
+    ],
     "supports": {
       "json_object": true,
       "vision": true,
       "list_models": true
     },
     "sources": [
-      "https://ai.google.dev/gemini-api/docs/thinking",
-      "https://ai.google.dev/gemini-api/docs/text-generation",
-      "https://ai.google.dev/gemini-api/docs/image-understanding"
+      "https://aistudio.google.com/docs/models/gemini-3.6-flash",
+      "https://aistudio.google.com/docs/thinking",
+      "https://aistudio.google.com/docs/deprecations"
     ]
   },
   {
@@ -512,19 +539,54 @@
     "cn_reachable": false,
     "free_tier_note": "按量计费",
     "models": {
-      "live": "gpt-4.1-mini",
-      "analysis": "gpt-4.1-mini",
-      "vision": "gpt-4.1-mini",
+      "live": "gpt-6-luna",
+      "analysis": "gpt-6-luna",
+      "vision": "gpt-6-luna",
       "embedding": "text-embedding-3-small"
     },
+    "params": {
+      "live": {
+        "reasoning_effort": "none"
+      },
+      "analysis": {
+        "reasoning_effort": "medium",
+        "thinking_allowance": 25000
+      },
+      "vision": {
+        "reasoning_effort": "none"
+      }
+    },
+    "ending": [
+      {
+        "model": "gpt-4.1-mini",
+        "on": "2027-01-14",
+        "instead": "gpt-6-luna"
+      },
+      {
+        "model": "gpt-4.1",
+        "on": "2027-01-14",
+        "instead": "gpt-6-luna"
+      },
+      {
+        "model": "gpt-4o-mini",
+        "on": "2027-01-14",
+        "instead": "gpt-6-luna"
+      },
+      {
+        "model": "gpt-4o",
+        "on": "2027-01-14",
+        "instead": "gpt-6-luna"
+      }
+    ],
     "supports": {
       "json_object": true,
       "vision": true,
       "list_models": true
     },
     "sources": [
-      "https://platform.openai.com/docs/models/gpt-4.1-mini",
-      "https://platform.openai.com/docs/models/text-embedding-3-small"
+      "https://developers.openai.com/api/docs/models/gpt-6-luna",
+      "https://developers.openai.com/api/docs/guides/reasoning",
+      "https://developers.openai.com/api/docs/deprecations"
     ]
   },
   {
@@ -536,25 +598,60 @@
     "cn_reachable": false,
     "free_tier_note": "按量计费",
     "models": {
-      "live": "claude-sonnet-4-6",
-      "analysis": "claude-sonnet-4-6",
-      "vision": "claude-sonnet-4-6"
+      "live": "claude-sonnet-5-6",
+      "analysis": "claude-sonnet-5-6",
+      "vision": "claude-sonnet-5-6"
     },
     "params": {
+      "live": {
+        "output_config": {
+          "effort": "low"
+        },
+        "thinking_allowance": 16384
+      },
       "analysis": {
-        "thinking": {
-          "type": "adaptive"
+        "output_config": {
+          "effort": "medium"
+        },
+        "thinking_allowance": 16384
+      },
+      "vision": {
+        "output_config": {
+          "effort": "low"
         },
         "thinking_allowance": 16384
       }
     },
+    "ending": [
+      {
+        "model": "claude-sonnet-4-5",
+        "on": "2026-11-30",
+        "instead": "claude-sonnet-5-6"
+      },
+      {
+        "model": "claude-sonnet-4-5-20250929",
+        "on": "2026-11-30",
+        "instead": "claude-sonnet-5-6"
+      },
+      {
+        "model": "claude-opus-4-5",
+        "on": "2027-01-22",
+        "instead": "claude-opus-5-6"
+      },
+      {
+        "model": "claude-opus-4-5-20251101",
+        "on": "2027-01-22",
+        "instead": "claude-opus-5-6"
+      }
+    ],
     "supports": {
       "vision": true,
       "list_models": true
     },
     "sources": [
-      "https://platform.claude.com/docs/en/models/sonnet-4-6/overview",
-      "https://platform.claude.com/docs/en/build-with-claude/thinking"
+      "https://platform.claude.com/docs/en/models/overview",
+      "https://platform.claude.com/docs/en/build-with-claude/effort",
+      "https://platform.claude.com/docs/en/about-claude/model-deprecations"
     ]
   },
   {

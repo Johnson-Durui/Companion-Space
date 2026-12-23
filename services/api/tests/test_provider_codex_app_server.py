@@ -136,6 +136,8 @@ for raw in sys.stdin:
 
         has_image = any(block.get("type") == "image" for block in inputs)
         deltas = ["Red"] if has_image else ["Hel", "lo!"]
+        if "<solve>" in json.dumps(inputs):
+            deltas = ["<solve><answer>42</answer><confidence>high</confidence><valid>true</valid></solve>"]
         for d in deltas:
             emit({
                 "jsonrpc": "2.0",

@@ -11,6 +11,9 @@ export interface RuntimeCapability {
   model?: string | null;
   local?: boolean | null;
   reason_code?: string | null;
+  /** The day on which the vendor switches this model off, and the one to use instead. */
+  ends_on?: string | null;
+  replacement?: string | null;
 }
 
 interface RuntimeStatus {

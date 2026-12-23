@@ -37,11 +37,10 @@ from app.providers.thinking import ThinkingFilter
 
 DEFAULT_TIMEOUT_SECONDS = 90.0
 DEFAULT_GEMINI_CLI_MODELS: tuple[str, ...] = (
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
-    "gemini-2.5-flash-lite",
-    "gemini-3-flash-preview",
-    "gemini-3-pro-preview",
+    "pro",
+    "flash",
+    "flash-lite",
+    "auto",
 )
 _STREAM_BUFFER_LIMIT = 8 * 1024 * 1024
 _STATELESS_GEMINI_SETTINGS = json.dumps(
