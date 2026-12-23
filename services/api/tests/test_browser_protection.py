@@ -15,6 +15,39 @@ def browser(isolated_settings):
         yield client
 
 
+def policy(answer) -> dict[str, set[str]]:
+    rules = answer.headers["content-security-policy"].split(";")
+    return {name: set(values) for name, *values in (rule.split() for rule in rules)}
+
+
+@pytest.mark.parametrize("path", ["/", "/api/v2/providers/presets", "/static/avatars/missing.webp", "/nothing.txt"])
+def test_every_answer_is_protected(browser, path):
+    answer = browser.get(path)
+    rules = policy(answer)
+    assert rules["frame-ancestors"] == {"'none'"}, "no other page may show the app inside itself"
+    assert rules["object-src"] == {"'none'"}
+    scripts = rules["script-src"]
+    assert "'self'" in scripts and not scripts & {"'unsafe-inline'", "'unsafe-eval'", "*", "data:", "blob:", "https:", "http:"}
+    assert answer.headers["x-content-type-options"] == "nosniff"
+    assert answer.headers["referrer-policy"] == "same-origin"
+
+
+def test_no_page_of_the_app_loads_a_script_of_another_host(browser):
+    for path in ("/docs", "/redoc", "/"):
+        assert "//cdn." not in browser.get(path).text
+    assert browser.get("/openapi.json").json()["info"]["title"]
+
+
+def test_the_class_can_reach_its_own_server_and_no_other(browser):
+    allowed = policy(browser.get("/"))["connect-src"]
+    assert allowed == {"'self'", "ws://127.0.0.1:8000", "wss://127.0.0.1:8000"}
+
+
+def test_a_strange_host_name_cannot_write_rules(browser):
+    answer = browser.get("/", headers={"Host": "a.example;script-src *"})
+    assert "a.example" not in answer.headers["content-security-policy"]
+
+
 @pytest.mark.parametrize("origin", ["http://localhost:3000", "http://127.0.0.1:5173", "http://localhost:5173"])
 def test_a_page_of_another_program_on_this_pc_gets_no_session(browser, origin):
     answer = browser.post("/api/v2/session/bootstrap", headers={"Origin": origin})

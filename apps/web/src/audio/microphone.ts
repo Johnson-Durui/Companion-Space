@@ -39,20 +39,8 @@ export interface MicrophoneFrame {
   pcm16: ArrayBuffer;
 }
 
-function workletSource() {
-  return `
-class CompanionCaptureProcessor extends AudioWorkletProcessor {
-  process(inputs) {
-    const samples = inputs[0]?.[0];
-    if (samples?.length) {
-      const copy = new Float32Array(samples);
-      this.port.postMessage(copy, [copy.buffer]);
-    }
-    return true;
-  }
-}
-registerProcessor("companion-capture", CompanionCaptureProcessor);`;
-}
+/** A file of the app, because the browser runs no script that the page puts together itself. */
+const CAPTURE_SCRIPT = "/audio/capture.js";
 
 export class Pcm16Framer {
   private input: number[] = [];
@@ -129,11 +117,9 @@ export class MicrophoneCapture {
     }
     const context = new AudioContext();
     this.context = context;
-    let moduleUrl: string | undefined;
     const loader = (async () => {
       try {
-        moduleUrl = URL.createObjectURL(new Blob([workletSource()], { type: "text/javascript" }));
-        await context.audioWorklet.addModule(moduleUrl);
+        await context.audioWorklet.addModule(CAPTURE_SCRIPT);
       } catch (err) {
         if (this.context === context) {
           this.context = null;
@@ -141,8 +127,6 @@ export class MicrophoneCapture {
         }
         if (context.state !== "closed") await context.close().catch(() => undefined);
         throw err;
-      } finally {
-        if (moduleUrl) URL.revokeObjectURL(moduleUrl);
       }
     })();
     this.workletReady = loader;

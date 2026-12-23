@@ -16,11 +16,15 @@ Companion Space is a single-user, local-first application that handles model API
 - Owner REST routes require an in-memory bearer session token issued to the local browser session, combined with Origin and CSRF validation on state-mutating requests.
 - Live classroom and avatar bridge WebSockets use short-lived, single-use tickets bound to the target session (`companion-v1` subprotocol) and validate request `Origin` headers.
 - Duplicate classroom tabs are explicitly arbitrated (`4409 other_tab` / explicit `?takeover=1` handoff).
+- Only the app's own page may open a session. No other address is trusted unless `ALLOWED_ORIGINS` names it. The page of `npm run dev` passes through its own proxy and needs no entry.
+- Every answer carries a Content-Security-Policy (`core/browser_protection.py`): the browser runs only scripts that are files of the app, connects only to the app, and shows the app inside no other page. Styles may stand in the page, because formulas and diagrams need them. `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` come with it.
 
 ### 2. Credential Vault & Secret Redaction
 
 - Provider API keys never enter browser `localStorage`, URL query strings, frontend bundles, or API list responses.
 - Credentials are encrypted at rest inside `vault.json` under `COMPANION_DATA_DIR`. New installations run seamlessly with a locally protected key file, and owners can enable an explicit **master password** at any time under **Settings → Privacy & Data** to lock the vault on restart.
+- A saved key belongs to the service it was entered for. A connection that moves to another address needs the key of that address.
+- An unexpected error reaches the page as a plain sentence. The log names its kind and place, not its text, which may quote study content.
 - Application logs redact bearer tokens and provider secrets, and never log full prompts, uploaded textbook contents, or student transcripts.
 
 ### 3. Per-Course Data Isolation & Prompt Fencing

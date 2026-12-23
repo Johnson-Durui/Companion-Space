@@ -22,6 +22,7 @@ from app.api.v2 import router as v2_router
 from app.core.config import Settings, get_settings
 from app.core.errors import ResourceNotFoundError
 from app.core.logging import configure_logging
+from app.core.browser_protection import BrowserProtection
 from app.core.local_peers import LocalPeers, local_peers
 from app.core.tracing import trace_id_middleware
 from app.llm.gateway import LLMGateway
@@ -235,7 +236,8 @@ def create_app(gateway_factory: GatewayFactory | None = None, *, settings: Setti
                     aclose_all_copilot_clients(current_loop_only=True),
                 )
 
-    application = FastAPI(title="Companion Space API", version=VERSION, lifespan=lifespan)
+    # No help pages: they load scripts of another host into the app. The description itself is at /openapi.json.
+    application = FastAPI(title="Companion Space API", version=VERSION, lifespan=lifespan, docs_url=None, redoc_url=None)
     if container_factory is not get_container:
         application.dependency_overrides[get_container] = container_factory
 
@@ -248,6 +250,7 @@ def create_app(gateway_factory: GatewayFactory | None = None, *, settings: Setti
         expose_headers=["X-Audio-Sample-Rate", "X-Audio-Channels"],
         allow_credentials=True,
     )
+    application.add_middleware(BrowserProtection)
     if peers := local_peers(app_settings.local_peers):
         application.add_middleware(LocalPeers, peers=peers)
     application.add_exception_handler(HTTPException, http_error)

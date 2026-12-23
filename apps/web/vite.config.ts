@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { WORLD_SCRIPT_URL, worldScript } from "../../packages/board/game-world/world-script";
 
 const backend = `http://127.0.0.1:${process.env.COMPANION_API_PORT ?? "8000"}`;
 const webRoot = dirname(fileURLToPath(import.meta.url));
@@ -40,8 +41,24 @@ function selfHostedVad(): Plugin {
   };
 }
 
+/** The code of the playable worlds as a file of its own. See world-script.ts. */
+function playableWorldScript(): Plugin {
+  return {
+    name: "playable-world-script",
+    configureServer(server) {
+      server.middlewares.use(WORLD_SCRIPT_URL, (_request, response) => {
+        response.setHeader("Content-Type", "text/javascript");
+        response.end(worldScript());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: WORLD_SCRIPT_URL.slice(1), source: worldScript() });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), selfHostedVad()],
+  plugins: [react(), tailwindcss(), selfHostedVad(), playableWorldScript()],
   server: {
     host: "127.0.0.1",
     proxy: {
