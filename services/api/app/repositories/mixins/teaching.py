@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from uuid import uuid4
 
 from app.repositories.mixins.common import utcnow
+from app.repositories.question_bank import ANSWERABLE
 from app.teaching.evidence import record_answer
 
 _TERMINAL = {"done", "abandoned"}
@@ -45,11 +46,10 @@ def _add_verified_questions(conn: sqlite3.Connection, space_id: str, entries: Se
             raise ValueError("A generated question must reference an active knowledge point in the course.")
 
 
-def _require_bank_questions(conn: sqlite3.Connection, space_id: str, plan: dict) -> None:
-    for item in plan.get("items", {}).values():
+def _require_bank_questions(conn: sqlite3.Connection, space_id: str, items: Iterable[dict]) -> None:
+    for item in items:
         if item.get("verify", {}).get("status") != "verified" or not conn.execute(
-            """SELECT 1 FROM item_bank
-               WHERE id = ? AND space_id = ? AND kp_id = ? AND verify_status = 'verified' AND reserved = 0""",
+            f"SELECT 1 FROM item_bank WHERE id = ? AND space_id = ? AND kp_id = ? AND {ANSWERABLE} AND reserved = 0",
             (item["bank_id"], space_id, item["kp_id"]),
         ).fetchone():
             raise ValueError("A ready lesson cannot include a question outside the course's verified bank.")
@@ -127,7 +127,7 @@ class TeachingMixin:
             if row is None:
                 return None
             _add_verified_questions(conn, space_id, generated_items, now)
-            _require_bank_questions(conn, space_id, plan)
+            _require_bank_questions(conn, space_id, plan.get("items", {}).values())
         return _decode(row)
 
     def revise_lesson_plan(
@@ -147,10 +147,12 @@ class TeachingMixin:
             if row is None:
                 return None
             plan = change(json.loads(row["plan_json"]))
-            if set(json.loads(row["plan_json"]).get("items", {})) - set(plan.get("items", {})):
+            former, items = json.loads(row["plan_json"]).get("items", {}), plan.get("items", {})
+            if set(former) - set(items):
                 raise ValueError("A running lesson must keep the questions it already has.")
             _add_verified_questions(conn, space_id, generated_items, utcnow().isoformat())
-            _require_bank_questions(conn, space_id, plan)
+            known = {item.get("bank_id") for item in former.values()}
+            _require_bank_questions(conn, space_id, [item for item in items.values() if item.get("bank_id") not in known])
             conn.execute(
                 "UPDATE lesson_plans SET plan_json = ? WHERE space_id = ? AND id = ?",
                 (_encode(plan), space_id, lesson_plan_id),

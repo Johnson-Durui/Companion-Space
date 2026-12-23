@@ -30,6 +30,7 @@ from app.analysis.results import CourseResults
 from app.analysis.structure import MaterialSection, has_section_body, section_pages
 from app.llm.errors import LLMOutputError
 from app.providers.errors import MissingRoleError
+from app.repositories.question_bank import bank_entry
 from app.services.jobs import Job, JobFailure, JobProgress, ReportProgress
 
 if TYPE_CHECKING:
@@ -38,7 +39,6 @@ if TYPE_CHECKING:
 _SOURCE_ROLES = {"textbook", "slides", "notes"}
 _EXAM_ROLES = {"exam", "exercise"}
 _OBJECTIVE = {"choice", "multi", "numeric"}
-_BANK_TYPES = {"blank": "short", "proof": "steps", "essay": "explain"}
 _NAMESPACE = uuid.NAMESPACE_URL
 
 
@@ -168,27 +168,6 @@ async def segment_with_cache(
     )
     await asyncio.to_thread(data.put_cached_segments, content_hash, packet)
     return packet, False
-
-
-def _bank_entry(item: dict, verification: dict, *, purpose: str, reserved: bool) -> dict:
-    source = "exam" if item.get("paper_id") else "textbook" if item.get("material_id") else "generated"
-    return {
-        "id": item["id"],
-        "kp_id": item["kp_ids"][0],
-        "origin": source,
-        "exam_item_id": item["id"] if item.get("material_id") else None,
-        "purpose": purpose,
-        "type": _BANK_TYPES.get(item["type"], item["type"]),
-        "difficulty": item.get("difficulty"),
-        "item": {
-            "stem": item["stem"], "options": item["options"],
-            "answer": item.get("answer") or verification["solved_answer"],
-            "solution": item.get("solution"),
-            "rubric": verification.get("rewritten_rubric") or verification.get("rubric") or item.get("rubric"),
-        },
-        "verify_status": verification["status"],
-        "reserved": reserved,
-    }
 
 
 def _build_paper_record(material: dict[str, Any], raw_paper: dict[str, Any]) -> dict[str, Any]:
@@ -360,7 +339,7 @@ async def analyze_course(
 
     await report(JobProgress(stage="item_verify", progress=0.60, detail=str(len(mapped))))
     verifier = ItemVerifier(gateway)
-    decisions = job.payload.get("verified", {})
+    decisions = job.payload.get("verified") or await asyncio.to_thread(results.known_decisions, space_id, mapped)
     parent_ids = {item["parent_item_id"] for item in mapped if item.get("parent_item_id")}
     verified = []
     for offset, item in enumerate(mapped):
@@ -412,11 +391,15 @@ async def analyze_course(
                     break
         if item["kp_ids"]:
             selected = assign.get(item["id"])
-            bank.append(_bank_entry(
+            bank.append(bank_entry(
                 {**item, "kp_ids": [selected] if selected else item["kp_ids"]}, decision,
-                purpose="diagnostic" if selected else "practice", reserved=item.get("paper_id") in reserved,
+                purpose="diagnostic" if selected else "practice",
             ))
-    needed = [point for point in priority if point["id"] in diagnostic and not diagnostic[point["id"]]]
+    has_own = await asyncio.to_thread(results.points_with_own_diagnostic, space_id)
+    needed = [
+        point for point in priority
+        if point["id"] in diagnostic and not diagnostic[point["id"]] and point["id"] not in has_own
+    ]
     generated = job.payload.get("diagnostic_generated")
     diagnostic_format_failed = bool(job.payload.get("diagnostic_format_failed"))
     if generated is None:
@@ -447,7 +430,7 @@ async def analyze_course(
                 continue
             await checkpoint("verified", decisions)
         if decisions[item_id]["status"] == "verified":
-            bank.append(_bank_entry(item, decisions[item_id], purpose="diagnostic", reserved=False))
+            bank.append(bank_entry(item, decisions[item_id], purpose="diagnostic"))
             gaps.discard(item["kp_ids"][0])
 
     await report(JobProgress(stage="brief", progress=0.95))
@@ -730,7 +713,7 @@ async def import_questions_incremental(
             if decision["status"] == "verified":
                 item["answer_status"] = "official_verified" if item.get("answer") else "solved_verified"
                 if item["kp_ids"]:
-                    bank_entries.append(_bank_entry(item, decision, purpose="practice", reserved=False))
+                    bank_entries.append(bank_entry(item, decision, purpose="practice"))
             elif decision["status"] == "disputed" and item.get("answer"):
                 item["answer_status"] = "official_disputed"
 

@@ -290,6 +290,11 @@ def _finalize_reduction(
     points = []
     existing = {(point["unit_id"], point["norm_name"]): point for point in existing_points}
     unit_order = {unit["id"]: int(unit.get("ord", index)) for index, unit in enumerate(units)}
+    # A file that was removed and comes back has new sections. Its points are the old ones, known by their names.
+    without_unit = defaultdict(list)
+    for point in existing_points:
+        if point["unit_id"] not in unit_order:
+            without_unit[point["norm_name"]].append(point)
     groups = _merge_same_names(by_key, reduced["groups"])
     for members in groups:
         merged = _merge_point(
@@ -303,6 +308,8 @@ def _finalize_reduction(
                 for key in members
                 if (by_key[key]["unit_id"], by_key[key]["norm_name"]) in existing
             ), None)
+        if old is None and len(without_unit[merged["norm_name"]]) == 1:
+            old = without_unit.pop(merged["norm_name"])[0]
         merged["id"] = old["id"] if old else _stable_id(
             "kp", course_id, merged["unit_id"], merged["norm_name"],
         )

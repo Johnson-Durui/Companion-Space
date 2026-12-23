@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
+from uuid import NAMESPACE_URL, uuid5
 
-CURRENT_SCHEMA_VERSION = 16
+CURRENT_SCHEMA_VERSION = 17
 
 
 @dataclass(frozen=True)
@@ -883,6 +885,117 @@ def migrate_v15_to_v16(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA user_version = 16")
 
 
+def migrate_v16_to_v17(conn: sqlite3.Connection) -> None:
+    conn.execute("ALTER TABLE item_bank ADD COLUMN retired_reason TEXT")
+    _restore_lost_questions(conn)
+    conn.execute("PRAGMA user_version = 17")
+
+
+def _restore_lost_questions(conn: sqlite3.Connection) -> None:
+    """Up to schema 16, reading a course again deleted questions that cards and practice reports still point to.
+
+    A prepared lesson or the exam paper often holds them word for word, and the answers handed in are in the evidence.
+    What neither holds is not invented: such a card goes on with the question and the solution saved on the card.
+    """
+    lost: dict[str, set[str]] = {}
+    for row in conn.execute(
+        """SELECT space_id, item_ref AS id FROM review_cards WHERE kind = 'item' AND item_ref IS NOT NULL
+           UNION SELECT space_id, ref.value FROM practice_runs,
+                 json_each(CASE WHEN json_valid(item_refs_json) THEN item_refs_json END) ref
+           EXCEPT SELECT space_id, id FROM item_bank""",
+    ).fetchall():
+        lost.setdefault(row["space_id"], set()).add(row["id"])
+    for space_id, ids in lost.items():
+        points = {row["id"]: row for row in conn.execute(
+            "SELECT id, status, merged_into FROM knowledge_points WHERE space_id = ?", (space_id,),
+        )}
+        exam_items = {row["id"]: row for row in conn.execute(
+            """SELECT i.*, p.reserved_for_mock FROM exam_items i LEFT JOIN exam_papers p ON p.id = i.paper_id
+               WHERE i.space_id = ?""",
+            (space_id,),
+        )}
+        for found in (*_questions_in_lessons(conn, space_id, ids), *_questions_on_papers(conn, space_id, ids, exam_items)):
+            point = points.get(found["kp_id"])
+            for _ in points:
+                if point is not None and point["status"] == "merged":
+                    point = points.get(point["merged_into"])
+            if point is None:
+                continue
+            exam_item = exam_items.get(found["exam_item_id"])
+            reason = (
+                "point_removed" if point["status"] != "active"
+                else "file_deleted" if found["origin"] != "generated" and exam_item is None
+                else None
+            )
+            conn.execute(
+                """INSERT OR IGNORE INTO item_bank(id, space_id, kp_id, origin, exam_item_id, purpose, type, difficulty,
+                                                   item_json, verify_status, reserved, created_at, retired_reason)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (found["id"], space_id, point["id"], found["origin"], exam_item["id"] if exam_item else None,
+                 found["purpose"], found["type"], found["difficulty"], json.dumps(found["item"], ensure_ascii=False),
+                 "retired" if reason else "verified", (exam_item["reserved_for_mock"] or 0) if exam_item else 0,
+                 found["created_at"], reason),
+            )
+    conn.execute(
+        """INSERT OR IGNORE INTO practice_answers(run_id, item_ref, answer_json, verdict, score, max_score, submitted_at)
+           SELECT r.id, b.id, json_quote(json_extract(e.detail_json, '$.answer')), e.verdict,
+                  CASE e.verdict WHEN 'correct' THEN COALESCE(i.score, 1) ELSE 0 END, COALESCE(i.score, 1), r.submitted_at
+           FROM practice_runs r JOIN json_each(CASE WHEN json_valid(r.item_refs_json) THEN r.item_refs_json END) ref
+           JOIN item_bank b ON b.id = ref.value AND b.space_id = r.space_id
+           JOIN evidence e ON e.space_id = r.space_id AND e.item_ref = b.id AND e.source = 'practice'
+                AND e.created_at = r.submitted_at AND json_valid(e.detail_json)
+           LEFT JOIN exam_items i ON i.id = b.exam_item_id
+           WHERE r.status = 'submitted'""",
+    )
+
+
+def _questions_in_lessons(conn: sqlite3.Connection, space_id: str, ids: set[str]) -> list[dict]:
+    result = []
+    for plan in conn.execute(
+        "SELECT plan_json, created_at FROM lesson_plans WHERE space_id = ? AND json_valid(plan_json)", (space_id,),
+    ):
+        for item in (json.loads(plan["plan_json"]).get("items") or {}).values():
+            if item.get("bank_id") not in ids or (item.get("verify") or {}).get("status") != "verified":
+                continue
+            origin = item.get("origin") or {}
+            result.append({
+                "id": item["bank_id"], "kp_id": item.get("kp_id"), "origin": origin.get("kind") or "generated",
+                "exam_item_id": origin.get("exam_item_id"), "purpose": item.get("purpose") or "check",
+                "type": item["type"], "difficulty": item.get("difficulty"), "created_at": plan["created_at"],
+                "item": {key: value for key, value in item.items() if key not in {
+                    "bank_id", "kp_id", "origin", "purpose", "forbidden", "variant_of",
+                }},
+            })
+    return result
+
+
+def _questions_on_papers(conn: sqlite3.Connection, space_id: str, ids: set[str], exam_items: dict) -> list[dict]:
+    result = []
+    for exam_item in exam_items.values():
+        item_id = str(uuid5(NAMESPACE_URL, f"{space_id}:{exam_item['id']}"))
+        if (
+            item_id not in ids or not exam_item["answer"]
+            or (exam_item["answer_status"], exam_item["rule_status"]) != ("official_verified", "current")
+        ):
+            continue
+        answered = conn.execute(
+            """SELECT kp_id FROM evidence WHERE space_id = ?1 AND item_ref = ?2
+               UNION ALL SELECT kp_id FROM review_cards WHERE space_id = ?1 AND item_ref = ?2 LIMIT 1""",
+            (space_id, item_id),
+        ).fetchone()
+        result.append({
+            "id": item_id, "kp_id": answered["kp_id"] if answered else None,
+            "origin": "exam" if exam_item["paper_id"] else "textbook", "exam_item_id": exam_item["id"],
+            "purpose": "practice", "difficulty": exam_item["difficulty"], "created_at": exam_item["created_at"],
+            "type": {"blank": "short", "proof": "steps", "essay": "explain"}.get(exam_item["type"], exam_item["type"]),
+            "item": {
+                "stem": exam_item["stem"], "options": json.loads(exam_item["options_json"] or "{}"),
+                "answer": exam_item["answer"], "solution": exam_item["solution"], "rubric": None,
+            },
+        })
+    return result
+
+
 MIGRATIONS = (
     Migration(1, 2, migrate_v1_to_v2),
     Migration(2, 3, migrate_v2_to_v3),
@@ -899,6 +1012,7 @@ MIGRATIONS = (
     Migration(13, 14, migrate_v13_to_v14),
     Migration(14, 15, migrate_v14_to_v15),
     Migration(15, 16, migrate_v15_to_v16),
+    Migration(16, 17, migrate_v16_to_v17),
 )
 
 

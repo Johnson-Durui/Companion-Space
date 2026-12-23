@@ -6,18 +6,17 @@ import re
 import unicodedata
 from copy import deepcopy
 from typing import Any
-from uuid import NAMESPACE_URL, uuid5
 
 from app.analysis.course_data import CourseData, dumps
 from app.analysis.item_verifier import ItemVerifier
 from app.analysis.models import RuleStatus
-from app.analysis.results import CourseResults, _item_rows
+from app.analysis.results import REVERIFIED, CourseResults, _item_rows
 from app.core.errors import ResourceNotFoundError
 from app.llm.gateway import LLMGateway
 from app.llm.prompts import data_block
 from app.llm.safety import LLMEntrypoint, register_llm_entrypoint
 from app.llm.tagged import Node, parse_blocks
-from app.repositories.mixins.common import _to_db, utcnow
+from app.repositories.question_bank import QuestionBank, bank_entry
 from app.services.repository import SQLiteRepository
 from app.tracks.loader import get_rule_versions, get_track
 from app.tracks.models import RuleVersionEntry, RuleVersionTable
@@ -34,7 +33,6 @@ register_llm_entrypoint(
 )
 
 _BOOK_TITLE_RE = re.compile("\u300a([^\u300b]{2,60})\u300b")
-_BANK_TYPES = {"blank": "short", "proof": "steps", "essay": "explain"}
 
 
 def _norm(text: str) -> str:
@@ -336,6 +334,7 @@ async def check_course_rule_versions(
     excluded_from_bank = 0
     with repository.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        questions = QuestionBank(conn, course_id)
         for item in targets:
             status = item.get("rule_status") or "current"
             conn.execute(
@@ -343,11 +342,9 @@ async def check_course_rule_versions(
                 (dumps(item.get("rule_refs", [])), status, course_id, item["id"]),
             )
             if status in {"superseded", "unknown"}:
-                cursor = conn.execute(
-                    "DELETE FROM item_bank WHERE space_id = ? AND exam_item_id = ?",
-                    (course_id, item["id"]),
-                )
-                excluded_from_bank += cursor.rowcount
+                excluded_from_bank += questions.withdraw(item["id"], "rule_outdated")
+            else:
+                questions.bring_back("rule_outdated", "exam_item_id = ?", item["id"])
 
     await asyncio.to_thread(results.recompute_stats, course_id)
     return {
@@ -410,7 +407,6 @@ async def reverify_items_with_rule_text(
     disputed = 0
     still_excluded = 0
     outcomes: list[dict[str, Any]] = []
-    now = _to_db(utcnow())
 
     for item in targets:
         candidate = deepcopy(item)
@@ -422,7 +418,7 @@ async def reverify_items_with_rule_text(
         verify_status = decision["status"]
         existing_refs = list(item.get("rule_refs") or [])
         reverify_record = {
-            "rule_id": "reverified-current-rule",
+            "rule_id": REVERIFIED,
             "name": "current_rule_reverification",
             "status": "current" if verify_status == "verified" else item.get("rule_status", "unknown"),
             "verify_status": verify_status,
@@ -434,6 +430,7 @@ async def reverify_items_with_rule_text(
 
         with repository.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
+            questions = QuestionBank(conn, course_id)
             if verify_status == "verified":
                 promoted += 1
                 answer_status = "official_verified" if item.get("answer") else "solved_verified"
@@ -443,28 +440,7 @@ async def reverify_items_with_rule_text(
                     (dumps(updated_refs), answer_status, course_id, item["id"]),
                 )
                 if item["kp_ids"]:
-                    bank_id = str(uuid5(NAMESPACE_URL, f"{course_id}:{item['id']}"))
-                    bank_type = _BANK_TYPES.get(item["type"], item["type"])
-                    payload = {
-                        "stem": item["stem"],
-                        "options": item.get("options", {}),
-                        "answer": item.get("answer") or decision.get("solved_answer"),
-                        "solution": item.get("solution"),
-                        "rubric": decision.get("rewritten_rubric") or decision.get("rubric"),
-                    }
-                    conn.execute(
-                        """INSERT INTO item_bank(
-                            id, space_id, kp_id, origin, exam_item_id, purpose, type, difficulty,
-                            item_json, verify_status, reserved, created_at)
-                           VALUES (?, ?, ?, 'exam', ?, 'practice', ?, ?, ?, 'verified', 0, ?)
-                           ON CONFLICT(id) DO UPDATE SET
-                             item_json = excluded.item_json,
-                             verify_status = excluded.verify_status""",
-                        (
-                            bank_id, course_id, item["kp_ids"][0], item["id"],
-                            bank_type, item.get("difficulty"), dumps(payload), now,
-                        ),
-                    )
+                    questions.store(bank_entry(item, decision, purpose="practice"))
             else:
                 if verify_status == "disputed":
                     disputed += 1
@@ -477,10 +453,7 @@ async def reverify_items_with_rule_text(
                        WHERE space_id = ? AND id = ?""",
                     (dumps(updated_refs), answer_status, course_id, item["id"]),
                 )
-                conn.execute(
-                    "DELETE FROM item_bank WHERE space_id = ? AND exam_item_id = ?",
-                    (course_id, item["id"]),
-                )
+                questions.withdraw(item["id"], "answer_disputed" if verify_status == "disputed" else "rule_outdated")
 
         outcomes.append({
             "item_id": item["id"],
