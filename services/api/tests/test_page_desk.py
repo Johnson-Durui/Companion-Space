@@ -372,3 +372,22 @@ def test_the_words_the_learner_framed_are_found(container):
     ))
     assert "sin" in lesson["marked"]
     assert json.loads(json.dumps(lesson))["question"] == ""
+
+
+def test_the_same_text_and_the_same_photo_are_kept_once(container):
+    text = "刻舟求剑的人在船上刻了记号，船走了，剑没有走。"
+    assert _run(container.pages.take_text(text)) == _run(container.pages.take_text(text))
+    photo = _photo()
+    first = _run(container.pages.take_in("IMG_1.png", photo))
+    assert _run(container.pages.take_in("IMG_2.png", photo))["material_id"] == first["material_id"]
+
+
+def test_the_desk_stays_out_of_the_courses_and_their_dashboard(client, owner_token):
+    headers = {"Authorization": f"Bearer {owner_token}"}
+    created = client.post("/api/v2/courses", headers=headers, json={"name": "物理"}).json()
+    client.post("/api/v2/pages/text", headers=headers, json={"text": "一段文字，放在桌上，不属于任何一门课。"})
+
+    assert [course["id"] for course in client.get("/api/v2/courses", headers=headers).json()] == [created["id"]]
+    dashboard = client.get("/api/v2/courses/dashboard", headers=headers)
+    assert dashboard.status_code == 200
+    assert "随手一页" not in dashboard.text and PAGE_DESK_ID not in dashboard.text

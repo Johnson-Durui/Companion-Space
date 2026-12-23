@@ -251,3 +251,46 @@ def test_reopen_abandoned_lesson_and_resume_endpoint(client, owner_token, isolat
     done_resp = client.post(f"/api/v2/lessons/{lesson_id}/resume", headers=headers)
     assert done_resp.status_code == 409
     assert done_resp.json()["code"] == "lesson_not_resumable"
+
+
+def test_a_running_lesson_gains_checked_questions_and_never_loses_one(isolated_settings) -> None:
+    repository = SQLiteRepository(isolated_settings)
+    now = utcnow().isoformat()
+    with repository.connection() as conn:
+        _seed_plan(conn, "course", "item")
+        conn.execute(
+            """INSERT INTO knowledge_points(id, space_id, name, norm_name, kind, summary, importance, difficulty,
+                                            ord, created_at, updated_at)
+               VALUES ('kp1', 'course', 'Point', 'point', 'concept', 'Summary', 'core', 1, 1, ?, ?)""", (now, now),
+        )
+    saved = repository.save_lesson_plan("course", "item", plan={"title": "first", "items": {}})
+
+    def question(number: int, status: str = "verified") -> dict:
+        return {
+            "id": f"bank-{number}", "kp_id": "kp1", "purpose": "check", "type": "numeric", "difficulty": 1,
+            "item": {"stem": f"Question {number}", "type": "numeric", "answer": "2", "verify": {"status": status}},
+        }
+
+    def join(entry: dict):
+        def change(plan: dict) -> dict:
+            plan["items"][entry["id"]] = {**entry["item"], "bank_id": entry["id"], "kp_id": "kp1"}
+            return plan
+        return change
+
+    first = question(1)
+    revised = repository.revise_lesson_plan("course", saved["id"], join(first), generated_items=[first])
+    assert set(revised["items"]) == {"bank-1"}
+    assert repository.get_lesson_plan("course", "item")["plan"] == revised
+    with repository.connection() as conn:
+        assert conn.execute("SELECT verify_status FROM item_bank WHERE id = 'bank-1'").fetchone()[0] == "verified"
+
+    # A question that a second solver has not agreed with, one that is not in the bank, and a lost one are refused.
+    unchecked = question(2, "unverified")
+    with pytest.raises(ValueError):
+        repository.revise_lesson_plan("course", saved["id"], join(unchecked), generated_items=[unchecked])
+    with pytest.raises(ValueError):
+        repository.revise_lesson_plan("course", saved["id"], join(question(3)))
+    with pytest.raises(ValueError, match="keep the questions"):
+        repository.revise_lesson_plan("course", saved["id"], lambda plan: {**plan, "items": {}})
+    assert repository.get_lesson_plan("course", "item")["plan"] == revised
+    assert repository.revise_lesson_plan("other", saved["id"], lambda plan: {**plan, "title": "x"}) is None
