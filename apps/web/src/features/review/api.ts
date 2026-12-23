@@ -34,6 +34,8 @@ export type ReviewCard = {
   state?: string;
   source_citations?: SourceCitation[];
   is_variant?: boolean;
+  question_state?: "withdrawn" | "lost";
+  question_reason?: string;
   original_mistake?: OriginalMistake | null;
   item?: {
     type: string;
@@ -44,6 +46,8 @@ export type ReviewCard = {
 
 export type MistakeCard = ReviewCard & {
   kp_name: string | null;
+  /** False when the point has left the course map: there is no lesson to repeat then. */
+  kp_active?: boolean;
   original_mistake: OriginalMistake | null;
 };
 

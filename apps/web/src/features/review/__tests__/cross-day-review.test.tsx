@@ -313,6 +313,36 @@ describe("Cross-day review context: original mistake, textbook citations, and va
     );
   });
 
+  it("keeps mistakes whose question is withdrawn or lost and says what can be done with them", () => {
+    const card = { kp_id: null, kp_name: null, due_at: "2026-11-30T08:00:00Z", original_mistake: null };
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(settingsKey, { default_character_id: null });
+    client.setQueryData(charactersKey, []);
+    client.setQueryData(reviewKey("c-law", null), { cards: [] });
+    client.setQueryData(mistakesKey("c-law", "", "", false), { cards: [
+      { ...card, id: "old-rule", kind: "item", front: "旧规定的题", item: { type: "short", stem: "旧规定的题" },
+        question_state: "withdrawn", question_reason: "rule_outdated" },
+      { ...card, id: "lost", kind: "flashcard", front: "丢了原题的题", back: "讲解还在", question_state: "lost" },
+    ] satisfies MistakeCard[] });
+    const host = mount(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/courses/c-law/review"]}>
+          <Routes><Route path="/courses/:courseId/review" element={<Review embedded />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const [withdrawn, lost] = Array.from(host.querySelectorAll('[data-testid="mistake-item"]'));
+    expect(withdrawn!.textContent).toContain(t.review.questionNotes.rule_outdated);
+    expect(withdrawn!.querySelector("button")).toBeNull();
+    expect(lost!.textContent).toContain(t.review.questionNotes.lost);
+
+    act(() => lost!.querySelector("button")!.click());
+    const dialog = document.querySelector('[data-testid="review-card-runner"]')!;
+    act(() => dialog.querySelector("button")!.click());
+    expect(dialog.textContent).toContain("讲解还在");
+  });
+
   it("shows due review preview above the fold in TodayPage primary card after finishing lessons", async () => {
     setupTodayEnvironment({ hasTodayLesson: false });
     const client = new QueryClient({

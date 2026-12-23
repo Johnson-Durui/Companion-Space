@@ -205,6 +205,7 @@
     },
     "summarySupport": "摘要抽检 · {supported}/{checked} 条由所引用的原文支持",
     "warnings": {
+      "materials_changed": "资料有变动。重新读一次资料，这张图就会更新。",
       "summary_support_low": "摘要抽检结果偏低。建议核对原文，或换用更强的分析模型后重跑。",
       "diagnostic_questions_missing": "部分知识点还缺少独立复核过的诊断题。",
       "diagnostic_format_failed": "模型生成的部分诊断题格式无效。已保留课程地图和可用题目，可换模型后重跑。",
@@ -1073,7 +1074,12 @@
     "citationPage": "第 {page} 页",
     "previousAttempt": "上次作答",
     "dontKnowRecord": "上次未作答",
-    "revealedRecord": "上次看过答案"
+    "revealedRecord": "上次看过答案",
+    "questionNotes": {
+      "lost": "旧版本弄丢了这道题的原题，还留着题干和讲解。先自己回想，再对照。",
+      "rule_outdated": "这道题依据的规定已经更新，先不再考它。",
+      "answer_disputed": "这道题的答案有争议，先不再考它。"
+    }
   },
   "practice": {
     "heading": "限时作答", "ready": "开始后立即计时，交卷前不会显示答案。", "start": "开始计时",
@@ -1083,7 +1089,8 @@
       "solutionSafe": "参考答案与解析仍可正常查看，你可以稍后重试老师讲评。",
       "debriefUnavailable": "老师讲评暂时不可用，请稍后重试。",
       "moves": { "SHOW_SOLUTION": "讲解答案", "REEXPLAIN": "换个方式讲", "CHECK": "说明为什么正确" },
-    "verdicts": { "correct": "答对", "incorrect": "答错", "dont_know": "未作答" }
+    "verdicts": { "correct": "答对", "incorrect": "答错", "dont_know": "未作答" },
+    "missingItems": "其中 {count} 道题已经看不到了，得分保持当时的结果。"
   },
   "progress": {
     "course": "课程", "heading": "学习进度", "lead": "掌握度、投入时间和已保住分值都来自真实作答记录。",
@@ -1442,7 +1449,7 @@
     "openReader": "伴读",
     "removeMaterial": "移除",
     "removeMaterialTitle": "移除这份资料？",
-    "removeMaterialBody": "移除「{name}」后，重新读资料时将不再包含它。",
+    "removeMaterialBody": "移除「{name}」后，重新读资料时将不再包含它。你做过的题、错题和复习卡片都会保留。",
     "removeDisabledAnalyzing": "正在读资料，完成后才能移除。",
     "readNewMaterials": "读新增的资料",
     "examPapersSection": "真题卷",

@@ -74,6 +74,13 @@ function formatMistakeDate(value: string | null | undefined): string {
   return dateFmt.format(new Date(parsed));
 }
 
+/** Says why a question is not asked for now, or why only its text is left. */
+export function ReviewQuestionNote({ card }: { card: ReviewCard }) {
+  const key = card.question_reason ?? card.question_state;
+  const note = key ? copy.questionNotes[key as keyof typeof copy.questionNotes] : undefined;
+  return note ? <p className="m-0 text-caption text-fg-secondary" data-testid="question-note">{note}</p> : null;
+}
+
 export function ReviewVariantBadge({ isVariant }: { isVariant?: boolean }) {
   if (!isVariant) return null;
   return (
