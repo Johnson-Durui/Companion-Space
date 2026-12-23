@@ -1153,6 +1153,7 @@
     "provider_unsupported": "请选择受支持的 AI 服务。",
     "provider_label_required": "请填写服务名称。",
     "provider_api_key_required": "请填写密钥。",
+    "provider_key_for_new_address": "地址换了，请填写新地址的密钥。原来的密钥不会发到新地址。",
     "provider_api_key_not_supported": "该本地服务不需要填写密钥。",
     "provider_cli_not_logged_in": "本机 CLI 尚未登录，请先在终端完成登录后重试。",
     "deck_not_found": "未找到这份教学课件。",

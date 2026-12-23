@@ -176,6 +176,16 @@ def _base_url(base_url: str | None, provider: str) -> str | None:
     return result
 
 
+def _same_service(one: str | None, other: str | None) -> bool:
+    def place(address: str | None) -> tuple[str, str, int | None] | None:
+        if address is None:
+            return None
+        parts = urlsplit(address)
+        return parts.scheme, (parts.hostname or "").lower(), parts.port or {"http": 80, "https": 443}.get(parts.scheme)
+
+    return place(one) == place(other)
+
+
 def _probe_timeout_s(params: dict[str, object], *, default: float = 12.0) -> float:
     raw = params.get("probe_timeout_s")
     if isinstance(raw, (int, float)) and not isinstance(raw, bool):
@@ -391,9 +401,20 @@ class ProviderRegistryService:
             if self.offline:
                 validate_offline_provider(existing.provider, fields.get("base_url", existing.base_url))
             old_secret = None
-            if "base_url" in fields and api_key is None and _requires_key(existing.provider, fields["base_url"]):
-                if not self.vault.get_provider_secret(connection_id):
+            forget_key = False
+            if "base_url" in fields and api_key is None and existing.provider not in _NO_KEY_PROVIDERS:
+                saved = self.vault.get_provider_secret(connection_id)
+                needed = _requires_key(existing.provider, fields["base_url"])
+                if needed and not saved:
                     raise CodedValueError("provider_api_key_required", "Enter an API key for this connection.")
+                if saved and not _same_service(existing.base_url, fields["base_url"]):
+                    if needed:
+                        raise CodedValueError(
+                            "provider_key_for_new_address",
+                            "The saved key belongs to the former address. Enter the key for the new one.",
+                        )
+                    old_secret, forget_key = saved, True
+                    self.vault.delete_provider_secret(connection_id)
             if api_key is not None:
                 api_key = api_key.strip()
                 if not api_key or existing.provider in _NO_KEY_PROVIDERS:
@@ -405,7 +426,7 @@ class ProviderRegistryService:
                     fields["updated_at"] = datetime.now(timezone.utc)
                     existing = self.repository.upsert_provider_connection(existing.model_copy(update=fields))
             except Exception:
-                if api_key is not None:
+                if api_key is not None or forget_key:
                     if old_secret is None:
                         self.vault.delete_provider_secret(connection_id)
                     else:
