@@ -2562,6 +2562,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/page-lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Page Lessons */
+        get: operations["list_page_lessons_api_v2_page_lessons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/page-lessons/{page_lesson_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Page Lesson */
+        get: operations["get_page_lesson_api_v2_page_lessons__page_lesson_id__get"];
+        put?: never;
+        post?: never;
+        /** Discard Page Lesson */
+        delete: operations["discard_page_lesson_api_v2_page_lessons__page_lesson_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/page-lessons/{page_lesson_id}/course": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Course From Page */
+        post: operations["course_from_page_api_v2_page_lessons__page_lesson_id__course_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put Page Down */
+        post: operations["put_page_down_api_v2_pages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pages/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Paste Page */
+        post: operations["paste_page_api_v2_pages_text_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pages/{material_id}/{page_no}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Look At Page */
+        get: operations["look_at_page_api_v2_pages__material_id___page_no__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pages/{material_id}/{page_no}/lesson": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Page Lesson */
+        post: operations["open_page_lesson_api_v2_pages__material_id___page_no__lesson_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pages/{material_id}/{page_no}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page Picture */
+        get: operations["page_picture_api_v2_pages__material_id___page_no__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/parent/change-log": {
         parameters: {
             query?: never;
@@ -5587,7 +5724,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "parse" | "structure" | "index" | "kp_extract" | "kp_reduce" | "exam_extract" | "item_verify" | "exam_stats" | "diag_pool" | "brief" | "lesson_prepare" | "more_items" | "recap" | "replan" | "deck_analyze" | "deck_generate";
+            kind: "parse" | "structure" | "index" | "kp_extract" | "kp_reduce" | "exam_extract" | "item_verify" | "exam_stats" | "diag_pool" | "brief" | "lesson_prepare" | "more_items" | "recap" | "replan" | "deck_analyze" | "deck_generate" | "page_lesson";
             /** Material Id */
             material_id: string | null;
             /** Payload */
@@ -7238,6 +7375,110 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** PageDeskView */
+        PageDeskView: {
+            /** Course Id */
+            course_id: string;
+            /** Due Review Count */
+            due_review_count: number;
+            /** Lessons */
+            lessons: components["schemas"]["PageLessonView"][];
+        };
+        /** PageLessonRequest */
+        PageLessonRequest: {
+            /** Character Id */
+            character_id?: string | null;
+            /** Passages */
+            passages?: number[];
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+            /** Region */
+            region?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+        };
+        /** PageLessonView */
+        PageLessonView: {
+            /** Created At */
+            created_at: string;
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            /** Lesson Id */
+            lesson_id: string | null;
+            /** Lesson Status */
+            lesson_status: ("active" | "paused" | "done" | "abandoned") | null;
+            /** Marked */
+            marked: string;
+            /** Material Id */
+            material_id: string | null;
+            /** Page No */
+            page_no: number;
+            /** Question */
+            question: string;
+            /** Recap */
+            recap: string | null;
+            source: components["schemas"]["PageSourceView"] | null;
+            /** Started */
+            started: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "reading" | "ready" | "failed";
+            /** Title */
+            title: string;
+            /** Tutor Id */
+            tutor_id: string | null;
+        };
+        /**
+         * PageSourceView
+         * @description A file on the desk.
+         */
+        PageSourceView: {
+            /** Filename */
+            filename: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "slides" | "document" | "image" | "text";
+            /** Material Id */
+            material_id: string;
+            /** Page Count */
+            page_count: number;
+            /** Title */
+            title: string;
+        };
+        /** PageText */
+        PageText: {
+            /** Text */
+            text: string;
+        };
+        /** PageView */
+        PageView: {
+            /** Has Picture */
+            has_picture: boolean;
+            /** Page No */
+            page_no: number;
+            /** Passages */
+            passages: components["schemas"]["PassageView"][];
+            /**
+             * Readable
+             * @description False when only a model that can see pictures can read this page.
+             */
+            readable: boolean;
+            source: components["schemas"]["PageSourceView"];
+            /** Title */
+            title: string;
+        };
         /** PairMobileRequest */
         PairMobileRequest: {
             /** Pin */
@@ -7403,6 +7644,25 @@ export interface components {
             reward_pledge?: string | null;
             /** Supervision Intensity */
             supervision_intensity?: ("quiet" | "standard" | "strict") | null;
+        };
+        /** PassageView */
+        PassageView: {
+            /** Bbox */
+            bbox?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /**
+             * Figure
+             * @default false
+             */
+            figure: boolean;
+            /** Number */
+            number: number;
+            /** Text */
+            text: string;
         };
         /** PatchStudyRoomRequest */
         PatchStudyRoomRequest: {
@@ -16519,6 +16779,322 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MinigameTelemetryResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_page_lessons_api_v2_page_lessons_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDeskView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_page_lesson_api_v2_page_lessons__page_lesson_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                page_lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageLessonView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_page_lesson_api_v2_page_lessons__page_lesson_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                page_lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    course_from_page_api_v2_page_lessons__page_lesson_id__course_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                page_lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Course"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_page_down_api_v2_pages_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSourceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paste_page_api_v2_pages_text_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSourceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_at_page_api_v2_pages__material_id___page_no__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                material_id: string;
+                page_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_page_lesson_api_v2_pages__material_id___page_no__lesson_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                material_id: string;
+                page_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageLessonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageLessonView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_picture_api_v2_pages__material_id___page_no__picture_get: {
+        parameters: {
+            query?: {
+                size?: "small" | "full";
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                material_id: string;
+                page_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
