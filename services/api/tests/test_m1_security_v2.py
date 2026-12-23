@@ -339,6 +339,36 @@ def test_interrupted_atomic_replace_cannot_destroy_credentials(
     assert restarted.get_provider_secret("connection") == SECRET
 
 
+@pytest.mark.skipif(os.name != "nt", reason="only Windows locks a file that another program reads")
+def test_a_file_held_by_another_program_for_a_moment_is_waited_for(
+    temp_config: Settings, credential_store: IsolatedCredentialStore, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vault = _reopen(temp_config)
+    vault.bootstrap()
+    held = {"replace": 3, "read": 3}
+    real_replace, real_read = os.replace, Path.read_text
+
+    def busy(kind: str) -> None:
+        if held[kind]:
+            held[kind] -= 1
+            raise PermissionError(13, "The process cannot access the file because it is being used")
+
+    def replace(source, target, *args, **kwargs):
+        busy("replace")
+        return real_replace(source, target, *args, **kwargs)
+
+    def read_text(path: Path, *args, **kwargs):
+        if path == temp_config.vault_path:
+            busy("read")
+        return real_read(path, *args, **kwargs)
+
+    monkeypatch.setattr("app.services.vault_keys.os.replace", replace)
+    monkeypatch.setattr(Path, "read_text", read_text)
+    vault.put_provider_secret("connection", SECRET)
+    assert held == {"replace": 0, "read": 0}
+    assert _reopen(temp_config).bootstrap().unlocked
+
+
 def test_failed_password_disable_never_persists_the_wrapped_document_key(
     temp_config: Settings, credential_store: IsolatedCredentialStore, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from app.core.config import Settings
 from app.repositories.mixins.common import OwnerSession
 from app.services.repository import SQLiteRepository
-from app.services.vault_keys import KeyMissingError, KeyStorageError, VaultKeyStore, atomic_write
+from app.services.vault_keys import KeyMissingError, KeyStorageError, VaultKeyStore, atomic_write, patiently
 
 _VAULT_VERSION = 2
 KeyStorage = Literal["credential_store", "key_file", "password", "legacy"]
@@ -576,7 +576,7 @@ class VaultService:
         if not self.settings.vault_path.exists():
             raise VaultNotInitializedError("Vault not initialized")
         try:
-            payload = json.loads(self.settings.vault_path.read_text(encoding="utf-8"))
+            payload = json.loads(patiently(lambda: self.settings.vault_path.read_text(encoding="utf-8")))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise VaultPayloadError("Vault payload is invalid") from exc
         if not isinstance(payload, dict):

@@ -77,15 +77,20 @@ class ServiceContainer:
             try:
                 await self.jobs.aclose()
             finally:
-                await self.providers.aclose()
+                try:
+                    await self.providers.aclose()
+                finally:
+                    self.repository.close()
 
     def close(self) -> None:
         self.guest_tokens.close_all()
         self.providers.close()
+        self.repository.close()
 
 
 def build_container(settings: Settings, gateway_factory: GatewayFactory = LLMGateway) -> ServiceContainer:
     repository = SQLiteRepository(settings)
+    repository.stay_open()
     vault = VaultService(settings, repository)
     providers = ProviderRegistryService(repository, vault, offline=settings.offline_mode)
     tutors = TutorCatalog(repository)
