@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
-DATA_FOLDERS = {"spaces", "characters", "avatar_packs", "scene_packs"}
+DATA_FOLDERS = {"spaces", "courses", "characters", "avatar_packs", "scene_packs"}
 DATABASE = "companion.db"
 INDEX = "course-backup.json"
 
