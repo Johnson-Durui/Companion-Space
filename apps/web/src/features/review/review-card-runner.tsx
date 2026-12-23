@@ -28,7 +28,7 @@ const viz = t.loopViz;
 export interface ReviewOutcome {
   cardId: string;
   kind: "flashcard" | "item";
-  verdict: "correct" | "incorrect" | "dont_know" | "rated";
+  verdict: "correct" | "incorrect" | "dont_know" | "unjudged" | "rated";
   rating?: string;
   answer?: unknown;
   solution?: string;
@@ -106,14 +106,14 @@ export function ReviewCardRunner({
       const verdict: ReviewOutcome["verdict"] =
         res.verdict === "correct"
           ? "correct"
-          : res.verdict === "dont_know"
-            ? "dont_know"
+          : res.verdict === "dont_know" || res.verdict === "unjudged"
+            ? res.verdict
             : "incorrect";
       const next: ReviewOutcome = {
         cardId: card.id,
         kind: "item",
         verdict,
-        rating: res.rating,
+        rating: res.rating ?? undefined,
         answer: res.answer,
         solution: res.solution,
         dueAt: res.due_at,
@@ -265,13 +265,15 @@ export function ReviewCardRunner({
           className="grid gap-3 rounded-lg border border-line-default bg-surface-page p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Badge tone={isCorrect ? "ok" : isRated ? "accent" : "retry"}>
-              {isCorrect ? <CheckCircle2 size={13} aria-hidden="true" /> : isRated ? null : <XCircle size={13} aria-hidden="true" />}
+            <Badge tone={isCorrect ? "ok" : isRated || outcome.verdict === "unjudged" ? "accent" : "retry"}>
+              {isCorrect ? <CheckCircle2 size={13} aria-hidden="true" /> : isRated || outcome.verdict === "unjudged" ? null : <XCircle size={13} aria-hidden="true" />}
               <span>
                 {isCorrect
                   ? viz.reviewCorrect
                   : outcome.verdict === "dont_know"
                     ? viz.reviewDontKnow
+                    : outcome.verdict === "unjudged"
+                    ? viz.reviewUnjudged
                     : isRated
                       ? `${viz.reviewRated} · ${copy.ratings[outcome.rating as keyof typeof copy.ratings] ?? outcome.rating ?? ""}`
                       : viz.reviewIncorrect}

@@ -2,12 +2,14 @@ import t from "../../locales/zh-CN.json";
 
 export const PLAN_ITEM_KIND = {
   lesson: "lesson",
+  /** A short class on what counts most in the last days before an exam. */
+  lastDays: "review",
   practice: "practice",
   exam: "mock",
 } as const;
 
 export function isLessonItem(kind: string): boolean {
-  return kind === PLAN_ITEM_KIND.lesson;
+  return kind === PLAN_ITEM_KIND.lesson || kind === PLAN_ITEM_KIND.lastDays;
 }
 
 export function isPracticeItem(kind: string): boolean {

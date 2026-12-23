@@ -1,4 +1,5 @@
 import { browserApiFetch } from "@companion-space/api-client";
+import type { AnswerReading } from "../../app/answer-reading";
 import { ApiError, publicMessage } from "../../app/api";
 import t from "../../locales/zh-CN.json";
 import type { ExamItem } from "../courses/types";
@@ -40,7 +41,8 @@ export interface DictationGradedItem {
   index: number;
   word: string;
   written: string;
-  status: "correct" | "missed" | "needs_confirm";
+  status: "correct" | "missed" | "skipped" | "needs_confirm";
+  note?: "capitals" | null;
   is_correct: boolean | null;
   needs_confirm: boolean;
   confirmed: boolean;
@@ -140,7 +142,7 @@ export interface HomeworkCheckedItem {
   stem: string;
   type: string;
   student_answer: string;
-  status: "correct" | "incorrect" | "uncertain";
+  status: "correct" | "incorrect" | "uncertain" | "skipped" | "unreadable";
   is_correct: boolean | null;
   verifier_status: string;
   needs_revision: boolean;
@@ -149,6 +151,7 @@ export interface HomeworkCheckedItem {
   attempt_count: number;
   answer_revealed: boolean;
   uncertain_reason?: string;
+  reading?: AnswerReading | null;
   demonstration?: {
     worked_explanation: string;
     verified_answer: string;
@@ -172,7 +175,7 @@ export interface HomeworkCheckResult {
 export interface HomeworkReviseResult {
   check_id: string;
   item_no: string;
-  status: "correct" | "incorrect" | "uncertain";
+  status: "correct" | "incorrect" | "uncertain" | "skipped" | "unreadable";
   is_correct: boolean | null;
   attempt_count: number;
   hint_stage: string;

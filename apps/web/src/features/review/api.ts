@@ -60,7 +60,7 @@ export interface RateCardResult {
 export interface AnswerCardResult {
   card_id: string;
   verdict: string;
-  rating: string;
+  rating: string | null;
   answer?: unknown;
   solution: string;
   due_at: string;
