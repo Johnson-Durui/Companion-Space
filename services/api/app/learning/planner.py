@@ -34,6 +34,15 @@ class PlanningPoint:
         return self.weight * (1 - self.probability)
 
 
+def _next_study_days(today: date, weekdays: set[int], count: int) -> list[date]:
+    dates, cursor = [], today
+    while len(dates) < count:
+        cursor += timedelta(days=1)
+        if not weekdays or cursor.isoweekday() in weekdays:
+            dates.append(cursor)
+    return dates
+
+
 def _study_dates(today: date, end: date, weekdays: set[int]) -> list[date]:
     dates, cursor = [], today + timedelta(days=1)
     while cursor < end:
@@ -214,7 +223,7 @@ def build_plan(
         items.insert(min(len(items), max(1, round(len(items) * 0.8))), {
             "kind": "mock", "kp_ids": [], "title": "Mock exam", "est_minutes": session_minutes,
         })
-    schedule = dates if dates else [today + timedelta(days=index + 1) for index in range(len(items))]
+    schedule = dates if dates else _next_study_days(today, set(weekly_days), len(items))
     for item, scheduled in zip(items, schedule, strict=False):
         item["scheduled_date"] = scheduled.isoformat()
     overflow = items[len(schedule):] if dates else []
