@@ -144,7 +144,7 @@ def build_sprint_checklist(
         next_plan_lesson = conn.execute(
             """SELECT p.id FROM plan_items p
                JOIN study_plans s ON s.id = p.plan_id AND s.space_id = p.space_id
-               WHERE s.status = 'active' AND p.space_id = ? AND p.kind = 'lesson'
+               WHERE s.status = 'active' AND p.space_id = ? AND p.kind IN ('lesson', 'review')
                  AND p.status IN ('active', 'todo')
                ORDER BY CASE p.status WHEN 'active' THEN 0 ELSE 1 END, p.ord, p.id
                LIMIT 1""",

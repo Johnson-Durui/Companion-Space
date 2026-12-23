@@ -202,9 +202,9 @@ def test_b15_dashboard_and_b4a_plan_explainability(isolated_settings):
                 (course_id,),
             )
 
-        # Constrain capacity to 1 study day (15 min/session) outside the final-3-day review-only window
+        # Constrain capacity to 1 study day (15 min/session) outside the last week, which has several sessions a day,
         # so at least one lesson is scheduled and at least one KP is deferred.
-        exam_date = (today + timedelta(days=5)).isoformat()
+        exam_date = (today + timedelta(days=8)).isoformat()
         client.put(
             f"/api/v2/courses/{course_id}/enrollment",
             headers=headers,

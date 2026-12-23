@@ -120,7 +120,7 @@ class TeachingMixin:
                 """INSERT INTO lesson_plans(id, space_id, plan_item_id, status, plan_json, model,
                                             verify_stats_json, created_at)
                    SELECT ?, space_id, id, 'ready', ?, ?, ?, ?
-                   FROM plan_items WHERE space_id = ? AND id = ? AND kind = 'lesson'
+                   FROM plan_items WHERE space_id = ? AND id = ? AND kind IN ('lesson', 'review')
                    RETURNING *""",
                 (str(uuid4()), _encode(plan), model, _encode(verify_stats), now, space_id, plan_item_id),
             ).fetchone()

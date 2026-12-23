@@ -6,6 +6,22 @@ from uuid import uuid4
 from app.repositories.mixins.common import utcnow
 
 
+def _carry_over(conn, item: dict, item_id: str, before: list[dict]) -> None:
+    """Give a planned item the class or practice that was already prepared, begun or done for it."""
+    kinds = {"lesson", "review"} if item["kind"] in {"lesson", "review"} else {item["kind"]}
+    same = next((old for old in before if old["id"] == item.get("id")), None) or next((
+        old for old in before
+        if old["status"] == "todo" and item.get("status", "todo") == "todo" and old["kind"] in kinds
+        and json.loads(old["kp_ids_json"]) == item.get("kp_ids", [])
+    ), None)
+    if same is None:
+        return
+    before.remove(same)
+    for table in ("lesson_plans", "lessons", "practice_runs"):
+        conn.execute(f"UPDATE {table} SET plan_item_id = ? WHERE plan_item_id = ?", (item_id, same["id"]))
+    conn.execute("UPDATE plan_items SET lesson_id = ? WHERE id = ?", (same["lesson_id"], item_id))
+
+
 class LearningMixin:
     """Persistence primitives shared by learner and planning services."""
 
@@ -279,9 +295,15 @@ class LearningMixin:
         now, plan_id = utcnow().isoformat(), str(uuid4())
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
+            conn.execute("PRAGMA defer_foreign_keys = ON")
             version = conn.execute(
                 "SELECT COALESCE(MAX(version), 0) + 1 FROM study_plans WHERE space_id = ?", (space_id,),
             ).fetchone()[0]
+            before = [dict(row) for row in conn.execute(
+                """SELECT p.id, p.kind, p.kp_ids_json, p.lesson_id, p.status FROM plan_items p
+                   JOIN study_plans s ON s.id = p.plan_id WHERE p.space_id = ? AND s.status = 'active' ORDER BY p.ord""",
+                (space_id,),
+            )]
             conn.execute("UPDATE study_plans SET status = 'superseded' WHERE space_id = ? AND status = 'active'", (space_id,))
             conn.execute(
                 """INSERT INTO study_plans(id, space_id, version, status, reason, params_json,
@@ -291,15 +313,17 @@ class LearningMixin:
                  json.dumps(plan.get("deferred", []), ensure_ascii=False), now, space_id),
             )
             for order, item in enumerate(plan["items"]):
+                item_id = str(uuid4())
                 conn.execute(
                     """INSERT INTO plan_items(id, plan_id, space_id, ord, kind, title, kp_ids_json,
                                                est_minutes, scheduled_date, why_text, pinned, status)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (str(uuid4()), plan_id, space_id, order, item["kind"], item["title"],
+                    (item_id, plan_id, space_id, order, item["kind"], item["title"],
                      json.dumps(item.get("kp_ids", [])), item["est_minutes"], item.get("scheduled_date"),
                      json.dumps(item.get("why", []), ensure_ascii=False), int(bool(item.get("pinned"))),
                      item.get("status", "todo")),
                 )
+                _carry_over(conn, item, item_id, before)
         return self.current_plan(space_id) or {}
 
     def adjust_plan_item(
@@ -361,7 +385,7 @@ class LearningMixin:
             row = conn.execute(
                 """SELECT p.*, s.status AS plan_status FROM plan_items p JOIN study_plans s
                    ON s.id = p.plan_id AND s.space_id = p.space_id
-                   WHERE p.id = ? AND s.status IN ('active', 'on_demand') AND p.kind = 'lesson'""",
+                   WHERE p.id = ? AND s.status IN ('active', 'on_demand') AND p.kind IN ('lesson', 'review')""",
                 (item_id,),
             ).fetchone()
         if row is None:

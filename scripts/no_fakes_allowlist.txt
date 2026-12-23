@@ -6,3 +6,4 @@ services/api/app/learning/practice.py Implements the real reserved practice-exam
 apps/web/src/features/practice/practice.tsx Renders the real reserved practice-exam category.
 apps/web/src/locales/zh-CN.json Labels the real reserved practice-exam category.
 apps/web/src/features/plan/item-kind.ts Centralizes plan item kind checks for the real reserved practice-exam type.
+services/api/app/learning/sprint_plan.py Schedules the specified practice-exam plan item type.

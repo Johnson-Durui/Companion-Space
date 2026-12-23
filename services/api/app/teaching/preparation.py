@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.learning.sprint_plan import CLASS_KINDS
 from app.providers.errors import ProviderError, provider_error_code
 from app.services.jobs import Job, JobFailure, JobProgress, JobRunner, ReportProgress
 from app.teaching.planner import LessonPlanError, LessonPlanner
@@ -14,7 +15,7 @@ async def prepare_upcoming_lessons(repository, gateway, course_id: str, *, limit
     planner = LessonPlanner(repository, gateway)
     considered = 0
     for item in plan["items"]:
-        if item["kind"] != "lesson" or item["status"] != "todo" or item.get("lesson_id"):
+        if item["kind"] not in CLASS_KINDS or item["status"] != "todo" or item.get("lesson_id"):
             continue
         considered += 1
         if considered > limit:
@@ -61,7 +62,7 @@ async def queue_upcoming_lessons(jobs: JobRunner, repository, course_id: str, *,
     queued = []
     considered = 0
     for item in plan["items"]:
-        if item["kind"] != "lesson" or item["status"] != "todo" or item.get("lesson_id"):
+        if item["kind"] not in CLASS_KINDS or item["status"] != "todo" or item.get("lesson_id"):
             continue
         considered += 1
         if considered > limit:

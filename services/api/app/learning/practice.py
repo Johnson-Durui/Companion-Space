@@ -28,7 +28,7 @@ def _item(row) -> dict:
 
 
 def _select_items(conn, plan) -> list:
-    """The questions of a practice: the first time the easy ones first, later what is still new or was wrong."""
+    """The questions of a practice: first what was wrong the last time, then new ones, the easy ones before the others."""
     if plan["kind"] == "mock":
         return conn.execute(
             """SELECT b.* FROM item_bank b JOIN exam_items i ON i.id = b.exam_item_id
@@ -44,11 +44,10 @@ def _select_items(conn, plan) -> list:
         """SELECT b.* FROM item_bank b WHERE b.space_id = ? AND b.kp_id IN (%s)
            AND b.verify_status = 'verified' AND b.reserved = 0 AND b.type IN (?, ?, ?, ?)
            ORDER BY COALESCE((
-               SELECT CASE a.verdict WHEN 'correct' THEN 2 WHEN 'skipped' THEN 0 ELSE 1 END
-               FROM practice_answers a JOIN practice_runs r ON r.id = a.run_id
-               WHERE r.plan_item_id = ? AND r.status = 'submitted' AND a.item_ref = b.id
-               ORDER BY r.started_at DESC LIMIT 1), 0), b.difficulty, b.id LIMIT 12""" % ",".join("?" for _ in kp_ids),
-        (plan["space_id"], *kp_ids, *OBJECTIVE, plan["id"]),
+               SELECT CASE e.verdict WHEN 'correct' THEN 2 ELSE 0 END FROM evidence e
+               WHERE e.space_id = b.space_id AND e.item_ref = b.id ORDER BY e.created_at DESC LIMIT 1
+           ), 1), b.difficulty, b.id LIMIT 12""" % ",".join("?" for _ in kp_ids),
+        (plan["space_id"], *kp_ids, *OBJECTIVE),
     ).fetchall()
 
 

@@ -152,6 +152,18 @@ def test_a_new_attempt_starts_only_when_the_student_asks_for_it(course):
     assert _rows(repository, "SELECT clean_correct_count FROM kp_mastery WHERE kp_id='kp-speed'") == [(0,)]
 
 
+def test_the_next_practice_begins_with_what_was_wrong_and_ends_with_what_was_right(course):
+    repository, course_id = course
+    _hand_in(repository, {"cell": "Mitochondria", "speed": "6"})
+    with repository.connection() as conn:
+        conn.execute(
+            """INSERT INTO plan_items(id,plan_id,space_id,ord,kind,title,kp_ids_json,est_minutes)
+               SELECT 'next',plan_id,space_id,2,kind,title,kp_ids_json,est_minutes FROM plan_items WHERE id = 'work'""",
+        )
+    order = [item["id"] for item in practice.start_run(repository, "next", now=NOW + timedelta(days=1))["items"]]
+    assert (order[0], order[-1], sorted(order)) == ("speed", "cell", sorted(ITEMS))
+
+
 def test_a_question_that_cannot_be_marked_does_not_block_the_others(course):
     repository, _ = course
     with repository.connection() as conn:

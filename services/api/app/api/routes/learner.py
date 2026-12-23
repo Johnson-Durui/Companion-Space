@@ -17,9 +17,10 @@ from app.learning.interview import (
 )
 from app.learning.mastery import Evidence, initial_mastery_probability, update_mastery_probability
 from app.learning.placement import PlacementCandidate, inferred_updates, select_candidate, should_stop
-from app.learning.planner import PlanningPoint, build_plan, persist_plan, stabilize_plan
-from app.learning.profiles import CourseEnrollment, EnrollmentSettings, LearnerProfile, effective_target_date
+from app.learning.planner import persist_plan
+from app.learning.profiles import CourseEnrollment, EnrollmentSettings, LearnerProfile
 from app.providers.errors import ProviderError
+from app.learning.replanning import make_plan, refresh_plan
 from app.services.jobs import latest_analysis_job
 from app.services.settings_store import get_setting, put_setting
 from app.teaching.preparation import queue_upcoming_lessons
@@ -410,6 +411,7 @@ def restart_placement(course_id: str, container: Container) -> PlacementResult:
 @router.get("/courses/{course_id}/plan")
 def get_plan(course_id: str, container: Container) -> dict:
     _course_or_404(container, course_id)
+    refresh_plan(container.repository, course_id, today=local_today())
     return container.repository.current_plan(course_id) or {"items": [], "deferred": [], "version": 0}
 
 
@@ -430,42 +432,11 @@ async def create_plan(course_id: str, payload: PlanRequest, container: Container
             mapping_status = "mapped"
         except (ProviderError, ValueError):
             mapping_status = "unavailable"
-    planning_points = [PlanningPoint(
-        id=point["id"], name=point["name"], kind=point["kind"], difficulty=point["difficulty"],
-        order=point["ord"], prerequisites=tuple(point["prerequisite_ids"]), weight=point["weight"],
-        probability=point["p"], assumed=bool(point["assumed"]), status=point["status"],
-        highlighted=point["id"] in highlighted,
-    ) for point in points]
-    with container.repository.connection() as connection:
-        practice = {row["kp_id"] for row in connection.execute(
-            """SELECT DISTINCT kp_id FROM item_bank WHERE space_id = ? AND purpose IN ('practice', 'check')
-               AND verify_status = 'verified' AND reserved = 0""", (course_id,),
-        )}
-        has_mock = bool(connection.execute(
-            "SELECT 1 FROM exam_papers WHERE space_id = ? AND reserved_for_mock = 1 LIMIT 1", (course_id,),
-        ).fetchone())
-    target_date, target_name, is_school_target = effective_target_date(settings, payload.today)
-    result = build_plan(
-        planning_points, today=payload.today, exam_date=target_date,
-        weekly_days=settings.weekly_days, session_minutes=settings.session_minutes,
-        has_practice=practice, has_mock=has_mock,
-        single_lesson=payload.single_lesson,
+    previous = None if payload.reason == "setup" else await asyncio.to_thread(container.repository.current_plan, course_id)
+    result = await asyncio.to_thread(
+        make_plan, container.repository, course_id, settings, points, today=payload.today, highlighted=highlighted,
+        hints_mapping=mapping_status, previous=previous, single_lesson=payload.single_lesson,
     )
-    result["params"] = {
-        "today": payload.today.isoformat(),
-        "exam_date": settings.exam_date.isoformat() if settings.exam_date else None,
-        "effective_target_date": target_date.isoformat() if target_date else None,
-        "effective_target_name": target_name,
-        "is_school_exam_target": is_school_target,
-        "final_review_only": bool(result.get("final_review_only", False)),
-        "single_lesson": bool(result.get("single_lesson", False)),
-        "hints_mapping": mapping_status, "highlighted_kp_ids": sorted(highlighted),
-        "deferred_weight": result.get("deferred_weight"),
-        "over_capacity": result.get("over_capacity"),
-        "capacity_minutes": result.get("capacity_minutes"),
-    }
-    if payload.reason != "setup" and not result.get("final_review_only") and not result.get("single_lesson"):
-        result = stabilize_plan(result, container.repository.current_plan(course_id))
     ready: list[str] = []
     saved = persist_plan(
         container.repository, course_id, result, reason=payload.reason, on_plan_ready=ready.append,
