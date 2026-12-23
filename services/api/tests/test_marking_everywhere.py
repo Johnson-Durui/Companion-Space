@@ -302,3 +302,22 @@ def test_a_guided_solution_accepts_the_result_in_any_form(judged):
         conn.execute("UPDATE solve_sessions SET verify_status = 'verified', blueprint_json = ?", (json.dumps(blueprint),))
     body = post(f"/courses/{course_id}/solve/solve/action", {"action": "submit_idea", "text": "x = 1/2"})
     assert (body["solved"], body["turns"][-1]["verdict"]) == (True, "correct")
+def test_a_lesson_lets_the_model_compare_and_asks_again_if_nobody_can(isolated_settings):
+    from app.learning.answer_marking import InvalidAnswer
+    from app.teaching.runtime import LessonRuntime
+
+    judge = Judge()
+    runtime = LessonRuntime.__new__(LessonRuntime)
+    runtime.gateway = judge
+    kind, _, item = ITEMS["cell"]
+    item = {**item, "id": "cell", "type": kind, "verify": {"status": "verified"}}
+    ask = {"kind": "item", "item_id": "cell", "purpose": "check"}
+    event = {"type": "student_answer", "item_id": "cell", "value": "the powerhouse of the cell"}
+
+    judge.opinions = ["correct"]
+    result = asyncio.run(runtime._understand(event, {}, ask, item, {}))
+    assert (result["verdict"], result["judged_by"]) == ("correct", "model")
+    judge.opinions = ["unclear"]
+    with pytest.raises(InvalidAnswer) as refused:
+        asyncio.run(runtime._understand(event, {}, ask, item, {}))
+    assert (refused.value.reason, refused.value.expected) == ("unjudged", {"kind": "text"})

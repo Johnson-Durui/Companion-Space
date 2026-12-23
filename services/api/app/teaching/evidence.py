@@ -31,7 +31,8 @@ def record_answer(conn: sqlite3.Connection, space_id: str, lesson_id: str, obser
     record_evidence(
         conn, space_id, point_id, item_ref=item_id, source=_SOURCE.get(observation["purpose"], observation["purpose"]),
         verdict=verdict, item_type=kind, n_options=len(item.get("options") or []) or None,
-        hint_level=observation["hint_level"], judged_by="exact" if kind in OBJECTIVE_TYPES else "model",
+        hint_level=observation["hint_level"], 
+        judged_by=observation.get("judged_by") or ("exact" if kind in OBJECTIVE_TYPES else "model"),
         retry=bool(seen), via=observation["via"], lesson_id=lesson_id, taught=True,
         detail=observation.get("detail"), now=utcnow(),
     )

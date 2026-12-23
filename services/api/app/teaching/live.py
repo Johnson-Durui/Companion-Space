@@ -780,9 +780,9 @@ class LiveLesson:
             self._refresh_focus_timer()
         except ProviderError as exc:
             await self._send("error", {"code": provider_error_code(exc), "recoverable": True})
-        except InvalidAnswer:
-            logger.warning("Lesson %s rejected invalid answer for event %s", self.id, event.get("type"))
-            await self._send("error", {"code": "invalid_answer", "recoverable": True})
+        except InvalidAnswer as exc:
+            logger.info("Lesson %s could not read an answer (%s)", self.id, exc.reason)
+            await self._send("error", {"code": exc.code, "recoverable": True, **exc.extra})
         except CodedValueError as exc:
             await self._send("error", {"code": exc.code, "recoverable": True})
         except ValueError:
