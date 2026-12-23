@@ -1,0 +1,2271 @@
+{
+ "schema_version": 1,
+ "kind": "page_lesson",
+ "title": "“是吾剑之所从坠”，“是”错在哪儿？",
+ "subtitle": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+ "course": "刻舟求剑",
+ "tutor": "tutor-qingheng",
+ "student": {
+  "name": "小溪",
+  "who": "初三，文言文靠背译文，单个字的意思常常说不上来",
+  "believes": "“是”从古到今就是“是”，表示判断。这句前面省掉了主语，补上就是“（这）是我的剑掉下去的地方”，所以我翻的没有错，老师画圈大概是嫌我漏了主语。",
+  "misunderstanding": "把文言判断句里作主语的指示代词“是”（这里）当成了现代汉语的判断动词“是”，以为这句省略了主语。"
+ },
+ "page": {
+  "title": "刻舟求剑",
+  "text": "刻舟求剑\n楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？\n（选自《吕氏春秋·察今》）\n注释\n涉 渡，乘船过江。 坠 掉落。\n遽（jù） 急忙，立刻。 契（qì） 通“锲”，用刀刻。是 这，这里，指示代词。 所从坠 （剑）从那里掉下去的地方。求 寻找。 若此 像这样。\n不亦……乎 不也……吗。 惑 糊涂。\n句式\n判断句。文言文的判断句常常不用判断动词。“是吾剑之所从坠”里的“是”不是现代汉语的“是”，而是“这里”，作主语。整句意思是：这里（就是）我的剑掉下去的地方。\n“所”字结构。“所”放在动词或介词前面，组成一个名词性的短语。“所契”是刻下记号的地方，“所从坠”是（剑）从那里掉下去的地方。\n道理\n船一直在走，剑落在江底没有走。记号刻在船上，只能记住剑是从船的哪一处掉下去的，记不住剑落在江里的哪一处。情况已经变了，还照老办法去做，就会像这个楚人一样白费力气。\n想一想 “舟已行矣，而剑不行”，谁动了，谁没有动？要找到剑，记号应当做在哪里？",
+  "passages": [
+   {
+    "number": 1,
+    "text": "刻舟求剑",
+    "bbox": [
+     0.1095,
+     0.1173,
+     0.2451,
+     0.1406
+    ],
+    "figure": false
+   },
+   {
+    "number": 2,
+    "text": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+    "bbox": [
+     0.1095,
+     0.1669,
+     0.8898,
+     0.2579
+    ],
+    "figure": false
+   },
+   {
+    "number": 3,
+    "text": "（选自《吕氏春秋·察今》）",
+    "bbox": [
+     0.6637,
+     0.2827,
+     0.8773,
+     0.2964
+    ],
+    "figure": false
+   },
+   {
+    "number": 4,
+    "text": "注释\n涉 渡，乘船过江。 坠 掉落。",
+    "bbox": [
+     0.109,
+     0.3202,
+     0.5981,
+     0.3633
+    ],
+    "figure": false
+   },
+   {
+    "number": 5,
+    "text": "遽（jù） 急忙，立刻。 契（qì） 通“锲”，用刀刻。是 这，这里，指示代词。 所从坠 （剑）从那里掉下去的地方。求 寻找。 若此 像这样。",
+    "bbox": [
+     0.1089,
+     0.3764,
+     0.8096,
+     0.4387
+    ],
+    "figure": false
+   },
+   {
+    "number": 6,
+    "text": "不亦……乎 不也……吗。 惑 糊涂。",
+    "bbox": [
+     0.1091,
+     0.4517,
+     0.5981,
+     0.4642
+    ],
+    "figure": false
+   },
+   {
+    "number": 7,
+    "text": "句式",
+    "bbox": [
+     0.1093,
+     0.488,
+     0.1523,
+     0.5031
+    ],
+    "figure": false
+   },
+   {
+    "number": 8,
+    "text": "判断句。文言文的判断句常常不用判断动词。“是吾剑之所从坠”里的“是”不是现代汉语的“是”，而是“这里”，作主语。整句意思是：这里（就是）我的剑掉下去的地方。",
+    "bbox": [
+     0.1092,
+     0.5177,
+     0.8898,
+     0.5812
+    ],
+    "figure": false
+   },
+   {
+    "number": 9,
+    "text": "“所”字结构。“所”放在动词或介词前面，组成一个名词性的短语。“所契”是刻下记号的地方，“所从坠”是（剑）从那里掉下去的地方。",
+    "bbox": [
+     0.1093,
+     0.5948,
+     0.8898,
+     0.6347
+    ],
+    "figure": false
+   },
+   {
+    "number": 10,
+    "text": "道理",
+    "bbox": [
+     0.1091,
+     0.657,
+     0.1528,
+     0.6719
+    ],
+    "figure": false
+   },
+   {
+    "number": 11,
+    "text": "船一直在走，剑落在江底没有走。记号刻在船上，只能记住剑是从船的哪一处掉下去的，记不住剑落在江里的哪一处。情况已经变了，还照老办法去做，就会像这个楚人一样白费力气。",
+    "bbox": [
+     0.1095,
+     0.6867,
+     0.8899,
+     0.7501
+    ],
+    "figure": false
+   },
+   {
+    "number": 12,
+    "text": "想一想 “舟已行矣，而剑不行”，谁动了，谁没有动？要找到剑，记号应当做在哪里？",
+    "bbox": [
+     0.1351,
+     0.7863,
+     0.868,
+     0.8254
+    ],
+    "figure": false
+   }
+  ],
+  "marked": [
+   2
+  ],
+  "picture": "page.jpg",
+  "question": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。"
+ },
+ "events": [
+  {
+   "seq": 1,
+   "gen": 1,
+   "type": "beat.start",
+   "data": {
+    "move": "OPEN",
+    "ask_after": true,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 2,
+   "gen": 1,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "slide_main",
+    "type": "slide",
+    "title": "刻舟求剑",
+    "content": "{\"deck_id\": \"3106aa35-bdbe-405b-90de-b3fa9051ccc8\", \"deck_title\": \"刻舟求剑\", \"slide_no\": 1, \"total_slides\": 1, \"title\": \"刻舟求剑\", \"subtitle\": \"\", \"layout_kind\": \"visual\", \"bullets\": [{\"level\": 0, \"text\": \"刻舟求剑\", \"bbox\": [0.1095, 0.1173, 0.2451, 0.1406]}, {\"level\": 0, \"text\": \"楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？\", \"bbox\": [0.1095, 0.1669, 0.8898, 0.2579]}, {\"level\": 0, \"text\": \"（选自《吕氏春秋·察今》）\", \"bbox\": [0.6637, 0.2827, 0.8773, 0.2964]}, {\"level\": 0, \"text\": \"注释\\n涉 渡，乘船过江。 坠 掉落。\", \"bbox\": [0.109, 0.3202, 0.5981, 0.3633]}, {\"level\": 0, \"text\": \"遽（jù） 急忙，立刻。 契（qì） 通“锲”，用刀刻。是 这，这里，指示代词。 所从坠 （剑）从那里掉下去的地方。求 寻找。 若此 像这样。\", \"bbox\": [0.1089, 0.3764, 0.8096, 0.4387]}, {\"level\": 0, \"text\": \"不亦……乎 不也……吗。 惑 糊涂。\", \"bbox\": [0.1091, 0.4517, 0.5981, 0.4642]}, {\"level\": 0, \"text\": \"句式\", \"bbox\": [0.1093, 0.488, 0.1523, 0.5031]}, {\"level\": 0, \"text\": \"判断句。文言文的判断句常常不用判断动词。“是吾剑之所从坠”里的“是”不是现代汉语的“是”，而是“这里”，作主语。整句意思是：这里（就是）我的剑掉下去的地方。\", \"bbox\": [0.1092, 0.5177, 0.8898, 0.5812]}, {\"level\": 0, \"text\": \"“所”字结构。“所”放在动词或介词前面，组成一个名词性的短语。“所契”是刻下记号的地方，“所从坠”是（剑）从那里掉下去的地方。\", \"bbox\": [0.1093, 0.5948, 0.8898, 0.6347]}, {\"level\": 0, \"text\": \"道理\", \"bbox\": [0.1091, 0.657, 0.1528, 0.6719]}, {\"level\": 0, \"text\": \"船一直在走，剑落在江底没有走。记号刻在船上，只能记住剑是从船的哪一处掉下去的，记不住剑落在江里的哪一处。情况已经变了，还照老办法去做，就会像这个楚人一样白费力气。\", \"bbox\": [0.1095, 0.6867, 0.8899, 0.7501]}, {\"level\": 0, \"text\": \"想一想 “舟已行矣，而剑不行”，谁动了，谁没有动？要找到剑，记号应当做在哪里？\", \"bbox\": [0.1351, 0.7863, 0.868, 0.8254]}], \"tables\": [], \"takeaways\": [], \"misconceptions\": [], \"material_id\": \"0a449efe-c1d5-43bf-b5f1-cc080b4c66dc\", \"page_no\": 1, \"has_image\": true, \"active_bullet\": 2}"
+   }
+  },
+  {
+   "seq": 3,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "wave",
+    "oneshot": "greet",
+    "action": "greet",
+    "pose": "greeting"
+   }
+  },
+  {
+   "seq": 4,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "来啦，今天咱们就静下心，只看一个字。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 5,
+   "gen": 1,
+   "type": "point",
+   "data": {
+    "target": "slide_main.2"
+   }
+  },
+  {
+   "seq": 6,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "你卡住的地方，是“是吾剑之所从坠”开头，",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 7,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "encourage",
+    "oneshot": "encourage",
+    "action": "gentle_encourage",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 8,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "老师圈的那个“是”。",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 9,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 10,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "想象楚人刚刻完船，开口说出这个“是”，",
+    "emotion": "curious",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 11,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "thinking",
+    "emotion": "curious",
+    "gesture": "think",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 12,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "你猜他是在指着什么，还是在下判断？",
+    "emotion": "curious",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 13,
+   "gen": 1,
+   "type": "ask",
+   "data": {
+    "kind": "open",
+    "purpose": "predict"
+   }
+  },
+  {
+   "seq": 14,
+   "gen": 1,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 15,
+   "gen": 1,
+   "type": "state",
+   "data": {
+    "stage": "opening",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 16,
+   "gen": 1,
+   "type": "student",
+   "data": {
+    "to": "predict",
+    "thinks": "他就是在说这儿是剑掉下去的地方，“是”不就是判断嘛，顶多我漏翻了个“这”。",
+    "belief": "holds",
+    "text": "下判断吧，“是我的剑掉下去的地方”，就是前面省了个“这”，主语省略了。"
+   }
+  },
+  {
+   "seq": 17,
+   "gen": 2,
+   "type": "beat.start",
+   "data": {
+    "move": "TAKE_UP",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 18,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 19,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "“主语省略了”，差就差在这半句，“下判断”倒是成立的。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 20,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 21,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "这句的主语没有省，就是老师圈的那个“是”，",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 22,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 23,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "意思是“这里”。",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 24,
+   "gen": 2,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 25,
+   "gen": 2,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 26,
+   "gen": 3,
+   "type": "beat.start",
+   "data": {
+    "move": "EXPLAIN",
+    "ask_after": false,
+    "approach": "contrast",
+    "item_id": null
+   }
+  },
+  {
+   "seq": 27,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "board",
+    "emotion": "focused",
+    "gesture": "write",
+    "oneshot": "board_point",
+    "action": "board_point",
+    "pose": "board_guiding"
+   }
+  },
+  {
+   "seq": 28,
+   "gen": 3,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b1",
+    "type": "sketch",
+    "title": "“是”译到哪里去了",
+    "content": "{\"alt\": \"原文居中，上面是学生的译文，下面是补全的译文，三行按主语、判断词、其余部分对齐，箭头标出原文的“是”在两种译文里的去向\", \"steps\": [{\"note\": \"原文：“是”在主语位置，判断词没有写出来\", \"draw\": [{\"text\": [9.0, 30.0], \"label\": \"原文\", \"color\": \"gray\"}, {\"text\": [28.0, 30.0], \"label\": \"是\", \"color\": \"blue\"}, {\"text\": [49.0, 30.0], \"label\": \"没写判断词\", \"color\": \"gray\"}, {\"text\": [80.0, 30.0], \"label\": \"吾剑之所从坠\", \"color\": \"ink\"}]}, {\"note\": \"你的译文：主语位置空着，句首的“是”是判断词\", \"draw\": [{\"text\": [9.0, 10.0], \"label\": \"你的译文\", \"color\": \"gray\"}, {\"arrow\": [[28.0, 25.0], [28.0, 15.0]], \"color\": \"red\", \"dashed\": true}, {\"text\": [28.0, 10.0], \"label\": \"缺主语\", \"color\": \"red\"}, {\"text\": [49.0, 10.0], \"label\": \"是\", \"color\": \"orange\"}, {\"text\": [80.0, 7.0], \"label\": \"我的剑\", \"color\": \"ink\"}, {\"text\": [80.0, 14.0], \"label\": \"掉下去的地方\", \"color\": \"ink\"}]}, {\"note\": \"补全的译文：“是”译成“这里”，括号里的“是”原文没有，翻译时补的\", \"draw\": [{\"text\": [9.0, 50.0], \"label\": \"补全译文\", \"color\": \"gray\"}, {\"arrow\": [[28.0, 35.0], [28.0, 45.0]], \"color\": \"blue\"}, {\"text\": [28.0, 50.0], \"label\": \"这里\", \"color\": \"blue\"}, {\"text\": [49.0, 50.0], \"label\": \"（是）\", \"color\": \"orange\"}, {\"text\": [80.0, 47.0], \"label\": \"我的剑\", \"color\": \"ink\"}, {\"text\": [80.0, 54.0], \"label\": \"掉下去的地方\", \"color\": \"ink\"}]}]}"
+   }
+  },
+  {
+   "seq": 29,
+   "gen": 3,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 8
+   }
+  },
+  {
+   "seq": 30,
+   "gen": 3,
+   "type": "point",
+   "data": {
+    "target": "b1.1"
+   }
+  },
+  {
+   "seq": 31,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "文言判断句常常不用判断词，这句的“是”站在主语位上，",
+    "emotion": "focused",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 32,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "point_list",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 33,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "意思是“这里”。",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 34,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "thinking",
+    "emotion": "curious",
+    "gesture": "think",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 35,
+   "gen": 3,
+   "type": "point",
+   "data": {
+    "target": "b1.2"
+   }
+  },
+  {
+   "seq": 36,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "你说“前面省了个‘这’”，分岔就在这儿，原文没省，",
+    "emotion": "warm",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 37,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 38,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "是译文漏了。",
+    "emotion": "warm",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 39,
+   "gen": 3,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 40,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 41,
+   "gen": 3,
+   "type": "point",
+   "data": {
+    "target": "b1.3"
+   }
+  },
+  {
+   "seq": 42,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "把“这里”译出来，后面的“是”，是咱们翻译时补上的。",
+    "emotion": "focused",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 43,
+   "gen": 3,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 2
+   }
+  },
+  {
+   "seq": 44,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 45,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "再看课文这句，这里是我的剑掉下去的地方，老师画圈，",
+    "emotion": "warm",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 46,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 47,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "为的就是“这里”。",
+    "emotion": "warm",
+    "seg": 7
+   }
+  },
+  {
+   "seq": 48,
+   "gen": 3,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 49,
+   "gen": 3,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 50,
+   "gen": 3,
+   "type": "student",
+   "data": {
+    "to": "listen",
+    "thinks": "图上“是”好像真对着“这里”，可我翻出来意思也差不多啊，怎么就知道它不是判断的那个“是”呢。",
+    "belief": "wavers",
+    "text": "可我补个“这”，意思不也一样吗？怎么看出来这个“是”是“这里”，不是判断的“是”啊？"
+   }
+  },
+  {
+   "seq": 51,
+   "gen": 4,
+   "type": "beat.start",
+   "data": {
+    "move": "ANSWER_QUESTION",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 52,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 53,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "“意思不也一样”，这话成立，补上“这”，整句就通了。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 54,
+   "gen": 4,
+   "type": "point",
+   "data": {
+    "target": "b1.3"
+   }
+  },
+  {
+   "seq": 55,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "可这个“这”不用补，它就是原文那个“是”。",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 56,
+   "gen": 4,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b2",
+    "type": "steps",
+    "title": "凭什么说“是”就是“这里”",
+    "content": "注释：是，这，这里，指示代词\n“吾剑之所从坠”：名词性短语，指一个地方（依据：“所”字结构）\n“是”当“这里”：“这里”作主语，后面说明它是什么地方，句子完整\n“是”当判断词：主语空着，要到句外另补一个“这”\n文言判断句常常不用判断动词，所以取第三行（“常常”不等于“一律”，换一句要重新看注释和上下文）"
+   }
+  },
+  {
+   "seq": 57,
+   "gen": 4,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 5
+   }
+  },
+  {
+   "seq": 58,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "依据先看注释：“是”，就是这，这里。",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 59,
+   "gen": 4,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 9
+   }
+  },
+  {
+   "seq": 60,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 61,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "再看句子，“吾剑之所从坠”整个是名词性的，指一个地方。",
+    "emotion": "focused",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 62,
+   "gen": 4,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 63,
+   "gen": 4,
+   "type": "point",
+   "data": {
+    "target": "b2.3"
+   }
+  },
+  {
+   "seq": 64,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "它前面只有“是”，“是”当“这里”，主语就有了。",
+    "emotion": "curious",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 65,
+   "gen": 4,
+   "type": "point",
+   "data": {
+    "target": "b2.4"
+   }
+  },
+  {
+   "seq": 66,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "当判断词，主语就空了，还得往外找。",
+    "emotion": "neutral",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 67,
+   "gen": 4,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 8
+   }
+  },
+  {
+   "seq": 68,
+   "gen": 4,
+   "type": "mark",
+   "data": {
+    "target": "b2",
+    "style": "underline",
+    "color": "accent"
+   }
+  },
+  {
+   "seq": 69,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 70,
+   "gen": 4,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 71,
+   "gen": 4,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 72,
+   "gen": 4,
+   "type": "student",
+   "data": {
+    "to": "listen",
+    "thinks": "原来我硬补的那个“这”就是原文的“是”，我译文里那个“是”才是原文没有、翻译时添的，怪不得意思差不多。",
+    "belief": "gone",
+    "text": "哦，那我是弄反了？“这”原文本来就有，就是那个“是”，我写的判断的“是”才是后添的？"
+   }
+  },
+  {
+   "seq": 73,
+   "gen": 5,
+   "type": "beat.start",
+   "data": {
+    "move": "ANSWER_QUESTION",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 74,
+   "gen": 5,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 75,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "对，是弄反了，“‘这’原文本来就有”，这句成立。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 76,
+   "gen": 5,
+   "type": "board",
+   "data": {
+    "op": "append",
+    "target": "b2",
+    "content": "这一句里：原文的“是”→ 译文的“这里”；译文的判断词“是”→ 原文没有，翻译时补上"
+   }
+  },
+  {
+   "seq": 77,
+   "gen": 5,
+   "type": "point",
+   "data": {
+    "target": "b1.3"
+   }
+  },
+  {
+   "seq": 78,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "你看蓝色这一列，原文的“是”，译过来就是“这里”。",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 79,
+   "gen": 5,
+   "type": "cue",
+   "data": {
+    "look": "board",
+    "emotion": "focused",
+    "gesture": "point_board",
+    "oneshot": "board_point",
+    "action": "board_point",
+    "pose": "board_guiding"
+   }
+  },
+  {
+   "seq": 80,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "旁边括号里的“是”，才是翻译时添的。",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 81,
+   "gen": 5,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 82,
+   "gen": 5,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 8
+   }
+  },
+  {
+   "seq": 83,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "凭据在课文这条，文言判断句，常常不用判断动词。",
+    "emotion": "neutral",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 84,
+   "gen": 5,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 85,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "不过“常常”不等于“一律”，这个结论，只说眼前这一句。",
+    "emotion": "neutral",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 86,
+   "gen": 5,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 87,
+   "gen": 5,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 88,
+   "gen": 5,
+   "type": "student",
+   "data": {
+    "to": "listen",
+    "thinks": "懂了，这句的“是”就是“这里”，当主语，我译文里那个“是”是翻译时添的；换一句还得看注释，不能一见“是”就这么翻。",
+    "belief": "gone",
+    "text": ""
+   }
+  },
+  {
+   "seq": 89,
+   "gen": 6,
+   "type": "beat.start",
+   "data": {
+    "move": "CHECK",
+    "ask_after": true,
+    "approach": null,
+    "item_id": "q1"
+   }
+  },
+  {
+   "seq": 90,
+   "gen": 6,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 91,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "同样的功夫，咱们换一个句子来试。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 92,
+   "gen": 6,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 93,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "这回指着的是一口井，你自己读一读，说说你的判断。",
+    "emotion": "curious",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 94,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "一位古人指着一口井说：“是吾父之所凿。”",
+    "emotion": "neutral",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 95,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "凿，就是挖。",
+    "emotion": "neutral",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 96,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "这句话开头的“是”是什么意思？",
+    "emotion": "neutral",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 97,
+   "gen": 6,
+   "type": "ask",
+   "data": {
+    "kind": "item",
+    "purpose": "check",
+    "item_id": "q1",
+    "widget": {
+     "type": "choice",
+     "stem": "一位古人指着一口井说：“是吾父之所凿。”凿，就是挖。这句话开头的“是”是什么意思？",
+     "options": [
+      {
+       "key": "A",
+       "text": "表示判断，相当于“就是”"
+      },
+      {
+       "key": "B",
+       "text": "表示赞同，相当于“对的”"
+      },
+      {
+       "key": "C",
+       "text": "指代事物，相当于“这口井”"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "seq": 98,
+   "gen": 6,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 99,
+   "gen": 6,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 1,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 100,
+   "gen": 6,
+   "type": "student",
+   "data": {
+    "to": "check",
+    "thinks": "他指着井说的，“吾父之所凿”是我爸挖的那个东西，前面只有“是”能当主语，那“是”就是“这口井”。",
+    "belief": "gone",
+    "text": "C. 指代事物，相当于“这口井”",
+    "chose": [
+     "C"
+    ]
+   }
+  },
+  {
+   "seq": 101,
+   "gen": 7,
+   "type": "judge",
+   "data": {
+    "item_id": "q1",
+    "verdict": "correct"
+   }
+  },
+  {
+   "seq": 102,
+   "gen": 7,
+   "type": "beat.start",
+   "data": {
+    "move": "PROBE",
+    "ask_after": true,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 103,
+   "gen": 7,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 104,
+   "gen": 7,
+   "type": "say",
+   "data": {
+    "text": "“这口井”，你这样读，读对了。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 105,
+   "gen": 7,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 106,
+   "gen": 7,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 107,
+   "gen": 7,
+   "type": "say",
+   "data": {
+    "text": "那你跟我说说，在这句话里，它为什么非得这么讲不可？",
+    "emotion": "curious",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 108,
+   "gen": 7,
+   "type": "ask",
+   "data": {
+    "kind": "open",
+    "purpose": "probe"
+   }
+  },
+  {
+   "seq": 109,
+   "gen": 7,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 110,
+   "gen": 7,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 1,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 111,
+   "gen": 7,
+   "type": "student",
+   "data": {
+    "to": "probe",
+    "thinks": "“吾父之所凿”整个就是我爸挖的那个东西，前面只剩一个“是”，它不当主语就没主语了，他又正指着井。",
+    "belief": "gone",
+    "text": "后面“吾父之所凿”是我爸挖的东西，前面就剩个“是”，它不当主语就没主语了。他又指着井，那就是“这口井”呗。"
+   }
+  },
+  {
+   "seq": 112,
+   "gen": 8,
+   "type": "beat.start",
+   "data": {
+    "move": "CHECK",
+    "ask_after": true,
+    "approach": null,
+    "item_id": "q3"
+   }
+  },
+  {
+   "seq": 113,
+   "gen": 8,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 114,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "“它不当主语就没主语了”，这个理由成立。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 115,
+   "gen": 8,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 116,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "同样的推法，咱们换到一列火车上试试，你来判断。",
+    "emotion": "curious",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 117,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "火车行驶时，一顶帽子从车窗掉到路边，不再移动。",
+    "emotion": "neutral",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 118,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "乘客立刻在窗框上贴了贴纸。",
+    "emotion": "neutral",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 119,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "火车又开了十公里才停，这时贴纸离帽子大约有多远的路程？",
+    "emotion": "neutral",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 120,
+   "gen": 8,
+   "type": "ask",
+   "data": {
+    "kind": "item",
+    "purpose": "check",
+    "item_id": "q3",
+    "widget": {
+     "type": "choice",
+     "stem": "火车行驶时，一顶帽子从车窗掉到路边，不再移动。乘客立刻在窗框上贴了贴纸。火车又开了十公里才停，这时贴纸离帽子大约有多远的路程？",
+     "options": [
+      {
+       "key": "A",
+       "text": "几乎为零"
+      },
+      {
+       "key": "B",
+       "text": "大约十公里"
+      },
+      {
+       "key": "C",
+       "text": "大约二十公里"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "seq": 121,
+   "gen": 8,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 122,
+   "gen": 8,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 1,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 123,
+   "gen": 8,
+   "type": "student",
+   "data": {
+    "to": "check",
+    "thinks": "帽子掉在路边不动了，贴纸跟着火车又跑了十公里，那就差十公里呗，跟那个刻船的一样。",
+    "belief": "gone",
+    "text": "B. 大约十公里",
+    "chose": [
+     "B"
+    ]
+   }
+  },
+  {
+   "seq": 124,
+   "gen": 9,
+   "type": "judge",
+   "data": {
+    "item_id": "q3",
+    "verdict": "correct"
+   }
+  },
+  {
+   "seq": 125,
+   "gen": 9,
+   "type": "beat.start",
+   "data": {
+    "move": "FEEDBACK_CORRECT",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 126,
+   "gen": 9,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "cheerful",
+    "gesture": "praise",
+    "oneshot": "praise",
+    "action": "praise_thumbs_up",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 127,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "“大约十公里”，成立，帽子落地就不动了，",
+    "emotion": "cheerful",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 128,
+   "gen": 9,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "cheerful",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 129,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "贴纸却跟着车走了这一路。",
+    "emotion": "cheerful",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 130,
+   "gen": 9,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b3",
+    "type": "steps",
+    "title": "记号处为什么没有剑",
+    "content": "“这里”是船上刻记号的那一处，随船走；剑在江底，不走（依据：舟已行矣，而剑不行）\n船走得越远，两处离得越远 → 船停后从记号处下水，找不到剑"
+   }
+  },
+  {
+   "seq": 131,
+   "gen": 9,
+   "type": "point",
+   "data": {
+    "target": "b3.1"
+   }
+  },
+  {
+   "seq": 132,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "楚人说的“这里”也一样，是船上刻记号的那一处，",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 133,
+   "gen": 9,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 134,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "船走它也走，剑却留在江底。",
+    "emotion": "focused",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 135,
+   "gen": 9,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 136,
+   "gen": 9,
+   "type": "point",
+   "data": {
+    "target": "b3.2"
+   }
+  },
+  {
+   "seq": 137,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "两处越拉越远，所以船停了，再从记号那儿下水，",
+    "emotion": "warm",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 138,
+   "gen": 9,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "cheerful",
+    "gesture": "praise",
+    "oneshot": "praise",
+    "action": "praise_thumbs_up",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 139,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "就找不到剑了。",
+    "emotion": "warm",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 140,
+   "gen": 9,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 141,
+   "gen": 9,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 2,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 142,
+   "gen": 10,
+   "type": "beat.start",
+   "data": {
+    "move": "STUDENT_SUMMARY",
+    "ask_after": true,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 143,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "board",
+    "emotion": "focused",
+    "gesture": "glance_board",
+    "oneshot": "board_glance",
+    "pose": "board_guiding"
+   }
+  },
+  {
+   "seq": 144,
+   "gen": 10,
+   "type": "point",
+   "data": {
+    "target": "slide_main.2"
+   }
+  },
+  {
+   "seq": 145,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "好，咱们回到你带来的那一句，“是吾剑之所从坠”。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 146,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 147,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "假如有位同学，也翻成“是我的剑掉下去的地方”。",
+    "emotion": "neutral",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 148,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "encourage",
+    "oneshot": "encourage",
+    "action": "gentle_encourage",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 149,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "他说：“‘是’古今一个意思，照着写‘是’，",
+    "emotion": "playful",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 150,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "playful",
+    "gesture": "hint",
+    "oneshot": "hint",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 151,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "不就翻对了嘛。”",
+    "emotion": "playful",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 152,
+   "gen": 10,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 153,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 154,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "你用一两句自己的话讲给他听，老师为什么圈这个字，",
+    "emotion": "curious",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 155,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 156,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "凭据在哪儿？",
+    "emotion": "curious",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 157,
+   "gen": 10,
+   "type": "ask",
+   "data": {
+    "kind": "summary",
+    "purpose": "summary"
+   }
+  },
+  {
+   "seq": 158,
+   "gen": 10,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 159,
+   "gen": 10,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 2,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 160,
+   "gen": 10,
+   "type": "student",
+   "data": {
+    "to": "summary",
+    "thinks": "原来我那个判断的“是”是自己添的，原文的“是”是“这里”，跟指着井那句一个道理。",
+    "belief": "gone",
+    "text": "这个“是”是“这里”，注释写着呢。你照抄成判断的“是”，前面就没主语了，那个“是”是翻译时才添的。"
+   }
+  },
+  {
+   "seq": 161,
+   "gen": 11,
+   "type": "beat.start",
+   "data": {
+    "move": "WRAP",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 162,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 163,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "“前面就没主语了”，这一步站得住，注释也是实在的凭据。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 164,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 165,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "我只补一条，那个“是”要添，",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 166,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 167,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "是因为文言判断句常常不用判断动词。",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 168,
+   "gen": 11,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b4",
+    "type": "text",
+    "title": "这一页留一句",
+    "content": "“是吾剑之所从坠”：这里（是）我的剑掉下去的地方。“这里”在船上，随船走；剑在江底，不走。"
+   }
+  },
+  {
+   "seq": 169,
+   "gen": 11,
+   "type": "point",
+   "data": {
+    "target": "b4"
+   }
+  },
+  {
+   "seq": 170,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "所以整句是“这里是我的剑掉下去的地方”，老师圈的，",
+    "emotion": "focused",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 171,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 172,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "正是漏掉的“这里”。",
+    "emotion": "focused",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 173,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "encourage",
+    "oneshot": "encourage",
+    "action": "gentle_encourage",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 174,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "这一页明天还有一道题等着你，今天就到这儿，再见。",
+    "emotion": "warm",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 175,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "farewell",
+    "oneshot": "farewell",
+    "action": "farewell",
+    "pose": "idle_companion"
+   }
+  },
+  {
+   "seq": 176,
+   "gen": 11,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 177,
+   "gen": 11,
+   "type": "state",
+   "data": {
+    "stage": "wrap",
+    "seg_idx": 1,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 178,
+   "gen": 11,
+   "type": "state",
+   "data": {
+    "stage": "done",
+    "seg_idx": 1,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "3106aa35-bdbe-405b-90de-b3fa9051ccc8",
+    "slide_no": 1
+   }
+  }
+ ],
+ "knew": {
+  "1": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？"
+  },
+  "2": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+   "said": "下判断吧，“是我的剑掉下去的地方”，就是前面省了个“这”，主语省略了。"
+  },
+  "3": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+   "probably_missing": "译文开头的“是”看起来和原文的“是”是同一个字，其实原文的“是”意思是“这里”，译文里的判断词“是”是翻译时补出来的。",
+   "often_believed": [
+    "“是”古今意思一样，就是判断词，照着写“是……”就翻对了。",
+    "记号刻在剑掉下去的地方，船停了以后，从记号那里下水，下面就是剑。",
+    "只要记号做在会走的船上，就什么东西都找不到。"
+   ]
+  },
+  "4": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+   "probably_missing": "译文开头的“是”看起来和原文的“是”是同一个字，其实原文的“是”意思是“这里”，译文里的判断词“是”是翻译时补出来的。",
+   "often_believed": [
+    "“是”古今意思一样，就是判断词，照着写“是……”就翻对了。",
+    "记号刻在剑掉下去的地方，船停了以后，从记号那里下水，下面就是剑。",
+    "只要记号做在会走的船上，就什么东西都找不到。"
+   ],
+   "said": "可我补个“这”，意思不也一样吗？怎么看出来这个“是”是“这里”，不是判断的“是”啊？"
+  },
+  "5": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+   "probably_missing": "译文开头的“是”看起来和原文的“是”是同一个字，其实原文的“是”意思是“这里”，译文里的判断词“是”是翻译时补出来的。",
+   "often_believed": [
+    "“是”古今意思一样，就是判断词，照着写“是……”就翻对了。",
+    "记号刻在剑掉下去的地方，船停了以后，从记号那里下水，下面就是剑。",
+    "只要记号做在会走的船上，就什么东西都找不到。"
+   ],
+   "said": "哦，那我是弄反了？“这”原文本来就有，就是那个“是”，我写的判断的“是”才是后添的？"
+  },
+  "6": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+   "probably_missing": "译文开头的“是”看起来和原文的“是”是同一个字，其实原文的“是”意思是“这里”，译文里的判断词“是”是翻译时补出来的。",
+   "often_believed": [
+    "“是”古今意思一样，就是判断词，照着写“是……”就翻对了。",
+    "记号刻在剑掉下去的地方，船停了以后，从记号那里下水，下面就是剑。",
+    "只要记号做在会走的船上，就什么东西都找不到。"
+   ]
+  },
+  "7": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+   "probably_missing": "译文开头的“是”看起来和原文的“是”是同一个字，其实原文的“是”意思是“这里”，译文里的判断词“是”是翻译时补出来的。",
+   "often_believed": [
+    "“是”古今意思一样，就是判断词，照着写“是……”就翻对了。",
+    "记号刻在剑掉下去的地方，船停了以后，从记号那里下水，下面就是剑。",
+    "只要记号做在会走的船上，就什么东西都找不到。"
+   ],
+   "answers": {
+    "一位古人指着一口井说：“是吾父之所凿。”凿，就是挖。这句话开头的“是”是什么意思？": "correct"
+   }
+  },
+  "8": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+   "probably_missing": "译文开头的“是”看起来和原文的“是”是同一个字，其实原文的“是”意思是“这里”，译文里的判断词“是”是翻译时补出来的。",
+   "often_believed": [
+    "“是”古今意思一样，就是判断词，照着写“是……”就翻对了。",
+    "记号刻在剑掉下去的地方，船停了以后，从记号那里下水，下面就是剑。",
+    "只要记号做在会走的船上，就什么东西都找不到。"
+   ],
+   "said": "后面“吾父之所凿”是我爸挖的东西，前面就剩个“是”，它不当主语就没主语了。他又指着井，那就是“这口井”呗。",
+   "answers": {
+    "一位古人指着一口井说：“是吾父之所凿。”凿，就是挖。这句话开头的“是”是什么意思？": "correct"
+   }
+  },
+  "9": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+   "probably_missing": "译文开头的“是”看起来和原文的“是”是同一个字，其实原文的“是”意思是“这里”，译文里的判断词“是”是翻译时补出来的。",
+   "often_believed": [
+    "“是”古今意思一样，就是判断词，照着写“是……”就翻对了。",
+    "记号刻在剑掉下去的地方，船停了以后，从记号那里下水，下面就是剑。",
+    "只要记号做在会走的船上，就什么东西都找不到。"
+   ],
+   "answers": {
+    "一位古人指着一口井说：“是吾父之所凿。”凿，就是挖。这句话开头的“是”是什么意思？": "correct",
+    "火车行驶时，一顶帽子从车窗掉到路边，不再移动。乘客立刻在窗框上贴了贴纸。火车又开了十公里才停，这时贴纸离帽子大约有多远的路程？": "correct"
+   }
+  },
+  "10": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+   "probably_missing": "译文开头的“是”看起来和原文的“是”是同一个字，其实原文的“是”意思是“这里”，译文里的判断词“是”是翻译时补出来的。",
+   "often_believed": [
+    "“是”古今意思一样，就是判断词，照着写“是……”就翻对了。",
+    "记号刻在剑掉下去的地方，船停了以后，从记号那里下水，下面就是剑。",
+    "只要记号做在会走的船上，就什么东西都找不到。"
+   ],
+   "answers": {
+    "一位古人指着一口井说：“是吾父之所凿。”凿，就是挖。这句话开头的“是”是什么意思？": "correct",
+    "火车行驶时，一顶帽子从车窗掉到路边，不再移动。乘客立刻在窗框上贴了贴纸。火车又开了十公里才停，这时贴纸离帽子大约有多远的路程？": "correct"
+   }
+  },
+  "11": {
+   "asked": "“是吾剑之所从坠”我翻的是“是我的剑掉下去的地方”，老师在“是”上画了个圈，可我觉得没翻错啊。",
+   "marked": "楚人有涉江者，其剑自舟中坠于水，遽契其舟，曰：“是吾剑之所从坠。”舟止，从其所契者入水求之。舟已行矣，而剑不行，求剑若此，不亦惑乎？",
+   "probably_missing": "译文开头的“是”看起来和原文的“是”是同一个字，其实原文的“是”意思是“这里”，译文里的判断词“是”是翻译时补出来的。",
+   "said": "这个“是”是“这里”，注释写着呢。你照抄成判断的“是”，前面就没主语了，那个“是”是翻译时才添的。",
+   "answers": {
+    "一位古人指着一口井说：“是吾父之所凿。”凿，就是挖。这句话开头的“是”是什么意思？": "correct",
+    "火车行驶时，一顶帽子从车窗掉到路边，不再移动。乘客立刻在窗框上贴了贴纸。火车又开了十公里才停，这时贴纸离帽子大约有多远的路程？": "correct"
+   }
+  }
+ },
+ "questions": [
+  {
+   "id": "q1",
+   "stem": "一位古人指着一口井说：“是吾父之所凿。”凿，就是挖。这句话开头的“是”是什么意思？",
+   "options": [
+    {
+     "key": "A",
+     "text": "表示判断，相当于“就是”"
+    },
+    {
+     "key": "B",
+     "text": "表示赞同，相当于“对的”"
+    },
+    {
+     "key": "C",
+     "text": "指代事物，相当于“这口井”"
+    }
+   ],
+   "answer": "C",
+   "solution": "“吾父之所凿”是“我父亲挖的（井）”，前面需要一个主语，说明什么东西是父亲挖的。“是”正好在主语的位置上，指他眼前的这口井。全句是“这口井是我父亲挖的”，其中表示判断的“是”是翻译时补上的。所以“是”指代“这口井”。"
+  },
+  {
+   "id": "q3",
+   "stem": "火车行驶时，一顶帽子从车窗掉到路边，不再移动。乘客立刻在窗框上贴了贴纸。火车又开了十公里才停，这时贴纸离帽子大约有多远的路程？",
+   "options": [
+    {
+     "key": "A",
+     "text": "几乎为零"
+    },
+    {
+     "key": "B",
+     "text": "大约十公里"
+    },
+    {
+     "key": "C",
+     "text": "大约二十公里"
+    }
+   ],
+   "answer": "B",
+   "solution": "贴纸贴在窗框上，跟着火车走了十公里；帽子落在路边，一直没有动。两者之间的路程就是火车后来走过的路程，大约十公里。"
+  }
+ ],
+ "branches": {},
+ "choice_answers": {},
+ "recap": {
+  "summary": "这节课只看“是吾剑之所从坠”里老师圈的“是”。它在这句里作主语，意思是“这里”；整句译为“这里是我的剑掉下去的地方”，译文中间的“是”是翻译时补上的。依据有两条：一是注释写明“是”就是这、这里；二是“吾剑之所从坠”整个是名词性的，把“是”当判断词，主语就空了。课上也说明，文言判断句常常不用判断动词，但“常常”不等于“一律”，这个结论只说眼前这一句。\n\n练习有三处：读“是吾父之所凿”，你把“是”读作“这口井”，理由是它不当主语就没主语了；算火车贴纸离帽子多远，你答大约十公里，课上由此说到船上的记号跟着船走、剑留在江底；最后向一位照译成“是”的同学解释老师为什么圈这个字，你用了“前面就没主语了”和注释作凭据，老师补充了译文为什么要添“是”。\n\n开始时，你以为原文省了主语、“是”在下判断，后来改了过来。还需练习的是分清原文的“是”和译文添的“是”，并说出添它的原因。明天还有一道题。\n\n需要回看的一步：先把原文的“是”译成“这里”，再说明后面那个“是”是因为文言判断句常常不用判断动词，才在翻译时补上的。",
+  "believed": "以为句中的“是”就是判断词，前面省略了主语“这”。",
+  "own_words": "这个“是”是“这里”，注释写着呢。你照抄成判断的“是”，前面就没主语了，那个“是”是翻译时才添的。"
+ },
+ "model": "claude-opus-5-6",
+ "recorded_at": "2026-12-23",
+ "made": {
+  "command": "python evals/page_lesson.py record carving-the-boat",
+  "commit": "17d734a",
+  "student": "The student is a second conversation with the same model. It sees the page and the lesson, never the plan or the answers.",
+  "picture_read": true,
+  "calls": {
+   "analysis": 3,
+   "live": 17,
+   "checker": 8,
+   "student": 8
+  },
+  "minutes": 5.0
+ },
+ "tomorrow": [
+  {
+   "kind": "item",
+   "front": "老人带孙子走到一棵枯树旁，指着树边的一块空地说：“是吾少时之所居。”居，就是住。句中的“是”指什么？",
+   "back": "“吾少时之所居”是“我小时候住的地方”。“是”在句首作主语，指老人用手指着的地方，也就是树边的那块空地。全句是“这里是我小时候住的地方”。",
+   "due_at": "2026-12-23T20:00:00+00:00"
+  }
+ ],
+ "noted": [
+  "以为句中的“是”就是判断词，前面省略了主语“这”。"
+ ]
+}

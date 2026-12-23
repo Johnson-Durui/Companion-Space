@@ -1,5 +1,6 @@
 import { oneShotToInstantAction, situationToTutorPose } from "./choreographer";
 import { LoopPackVideoDriver, resolveClipUrl } from "./loop-pack-driver";
+import { LivingPortraitDriver } from "./portrait-driver";
 import { PuppetVideoDriver } from "./puppet-driver";
 import { isPuppetManifestV2, type PuppetActionName, type PuppetManifest } from "./puppet-types";
 import { LocalSidecarVideoDriver } from "./sidecar-driver";
@@ -85,6 +86,8 @@ export class VideoDriverManager {
   private lastBoardTarget: BoardTargetDirective | null = null;
   private lastGen = 0;
   private mountVersion = 0;
+  /** Tiers that have already failed here, so that two of them cannot hand over to each other for ever. */
+  private readonly failedTiers = new Set<VideoAvatarTier>();
 
   constructor(private readonly options: DriverManagerOptions = {}) {}
 
@@ -99,6 +102,7 @@ export class VideoDriverManager {
   async mount(container: HTMLElement, config: VideoAvatarRuntimeConfig): Promise<void> {
     this.container = container;
     this.config = config;
+    this.failedTiers.clear();
     const version = ++this.mountVersion;
 
     let resolvedConfig = config;
@@ -328,10 +332,8 @@ export class VideoDriverManager {
     ) {
       return "loop_pack";
     }
-    if (
-      (config.preferredTier === "local_sidecar" || config.preferredTier === "cloud_live") &&
-      this.hasPuppetRig(config)
-    ) {
+    // Without clips the drawn tutor still moves, if there is something to move it with.
+    if (config.preferredTier !== "static" && this.hasPuppetRig(config)) {
       return "puppet";
     }
     return "static";
@@ -348,7 +350,10 @@ export class VideoDriverManager {
       return this.hasPuppetRig(config) ? "puppet" : "static";
     }
     if (failed === "puppet") {
-      return this.hasPlayableClips(config) ? "loop_pack" : "static";
+      return this.hasPlayableClips(config) && !this.failedTiers.has("loop_pack") ? "loop_pack" : "static";
+    }
+    if (failed === "loop_pack" && this.hasExplicitPuppetManifest(config) && !this.failedTiers.has("puppet")) {
+      return "puppet";
     }
     return "static";
   }
@@ -361,7 +366,8 @@ export class VideoDriverManager {
       return new LocalSidecarVideoDriver(this.options.sidecarConnector);
     }
     if (tier === "puppet") {
-      return new PuppetVideoDriver();
+      const manifestUrl = this.config?.puppet?.manifestUrl ?? "";
+      return /\/portrait\.json(\?|$)/.test(manifestUrl) ? new LivingPortraitDriver() : new PuppetVideoDriver();
     }
     if (tier === "loop_pack") {
       return new LoopPackVideoDriver();
@@ -392,6 +398,7 @@ export class VideoDriverManager {
     this.unsubscribe = driver.onStatusChange((event) => {
       if (version !== this.mountVersion || this.driver !== driver) return;
       if (event.state === "degraded" && tier !== "static" && this.config) {
+        this.failedTiers.add(tier);
         const fallback = this.nextFallbackTier(tier, this.config);
         this.options.onStatusChange?.({
           state: "degraded",

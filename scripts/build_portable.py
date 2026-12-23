@@ -181,8 +181,8 @@ def write_front_door(home: Path, app: Path, chosen: portable_media.Selection) ->
     (home / README).write_bytes(template.replace("{version}", VERSION).replace("\n", "\r\n").encode("utf-8-sig"))
     (app / "LEFT-OUT.md").write_text(
         "# Media that are not in this download\n\n"
-        "Their terms in `assets/avatars/LICENSES.md` do not allow passing them on. The tutors use their\n"
-        "portraits, expression stills and puppets instead.\n\n"
+        "Their terms in `assets/avatars/LICENSES.md` do not allow passing them on. The tutors move\n"
+        "as living portraits and puppets instead.\n\n"
         f"{portable_media.describe(chosen.left_out, ROOT)}\n",
         encoding="utf-8",
     )

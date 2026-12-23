@@ -722,6 +722,20 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
     });
     expect(still.textContent).toContain(t.richUi.tutorTierFullRig25d);
     expect(still.textContent).not.toContain(t.richUi.tutorPuppetReady);
+    await act(async () => {
+      root!.render(
+        <MemoryRouter>
+          <TutorShowcase
+            character={withoutClips("puppet", "/static/avatars/packs/tutor-a/portrait.json")}
+            isCurrent={false}
+            onChoose={() => {}}
+          />
+        </MemoryRouter>,
+      );
+      await Promise.resolve();
+    });
+    expect(still.textContent).toContain(t.richUi.tutorTierFullPortrait);
+    expect(still.textContent).not.toContain(t.richUi.tutorPuppetReady);
   });
 
   it("TutorShowcase shows unavailable when browser speechSynthesis is missing or errors, and cleans up on cancel/unmount", async () => {
