@@ -21,6 +21,7 @@ import {
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
 import { toVideoAvatarConfig, videoBoxLabels } from "../characters/video-config";
+import { useVoiceQuestion } from "../voice/voice-question";
 import { attachDeckToLesson, deckKeys, listCourseDecks } from "../decks/api";
 import { ClassroomDeckDrawer } from "../decks/deck-drawer";
 import { VoicePreview } from "../onboarding/voice-preview";
@@ -241,6 +242,10 @@ export default function LessonLobby() {
     [connecting, existingLessonId, isReady, itemId, navigate, queries, reducedMotion, selectedDeckId, serverDeckId],
   );
 
+  const voiceQuestion = useVoiceQuestion(teacher?.id, isReady);
+  const startWithVoice = useRef(() => {});
+  useEffect(() => { startWithVoice.current = () => voiceQuestion.ask((audio) => void handleStart(audio)); });
+
   // Enter triggers primary start button once ready (§5.6.3)
   useEffect(() => {
     if (!isReady || connecting) return;
@@ -250,7 +255,7 @@ export default function LessonLobby() {
       const tag = target?.tagName.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button" || tag === "a") return;
       event.preventDefault();
-      void handleStart(true);
+      startWithVoice.current();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -477,7 +482,7 @@ export default function LessonLobby() {
                         size="lg"
                         disabled={!isReady || connecting}
                         pending={connecting}
-                        onClick={() => void handleStart(true)}
+                        onClick={() => startWithVoice.current()}
                         className="min-h-12 w-full sm:w-auto"
                       >
                         {copy.startVoice}
@@ -526,6 +531,7 @@ export default function LessonLobby() {
           }}
         />
       ) : null}
+      {voiceQuestion.question}
       <Toaster />
     </TooltipProvider>
   );

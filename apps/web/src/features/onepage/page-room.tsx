@@ -12,6 +12,7 @@ import { ConnectWizardDialog } from "../settings/connect-wizard";
 import { RuntimeDataNotice } from "../settings/runtime-data-notice";
 import { useReadiness } from "../settings/use-readiness";
 import { tutorGreeting, useActiveTutor } from "../tutors/use-active-tutor";
+import { useVoiceQuestion } from "../voice/voice-question";
 import {
   fetchPage, fetchPageLesson, pageKeys, pictureOf, startPageLesson, type PageLesson, type PageView, type Region,
 } from "./api";
@@ -206,9 +207,12 @@ export function PageRoom() {
   const [connecting, setConnecting] = useState(false);
   const [waiting, setWaiting] = useState<string | null>(null);
 
+  const voice = useVoiceQuestion(tutorId || tutor?.id);
+  const withSound = useRef(true);
+
   const enter = (lesson: PageLesson) => {
     void queries.invalidateQueries({ queryKey: pageKeys.desk });
-    navigate(`/lessons/${lesson.lesson_id}`, { state: { fromLobby: true, autoStartAudio: true } });
+    navigate(`/lessons/${lesson.lesson_id}`, { state: { fromLobby: true, autoStartAudio: withSound.current } });
   };
   const start = useMutation({
     mutationFn: () => startPageLesson(materialId, number, {
@@ -240,11 +244,13 @@ export function PageRoom() {
   const errorCode = failed ?? (start.error instanceof ApiError ? start.error.code : undefined);
   const quiet = readiness.isPending ? null : connected ? null : copy.connectFirst;
 
-  const begin = () => {
+  const go = () => voice.ask((audio) => {
+    withSound.current = audio;
     entered.current = false;
     setWaiting(null);
-    if (connected) start.mutate(); else setConnecting(true);
-  };
+    start.mutate();
+  });
+  const begin = () => { if (connected) go(); else setConnecting(true); };
   const mark = (passage: number) => setMarked((all) => (
     all.includes(passage) ? all.filter((entry) => entry !== passage) : [...all, passage].slice(-12)
   ));
@@ -320,11 +326,17 @@ export function PageRoom() {
             <Button variant="primary" size="lg" pending={busy} disabled={blind} data-testid="start-page-lesson" onClick={begin}>
               {reading ? copy.reading : start.isPending ? copy.starting : copy.start}
             </Button>
-            {quiet ? <p className="onepage-quiet">{quiet}</p> : <RuntimeDataNotice className="onepage-quiet" roles={readable ? ["live", "analysis"] : ["vision", "live", "analysis"]} />}
+            {quiet ? <p className="onepage-quiet">{quiet}</p> : (
+              <>
+                <RuntimeDataNotice className="onepage-quiet" roles={readable ? ["live", "analysis"] : ["vision", "live", "analysis"]} />
+                {voice.service ? <p className="onepage-quiet">{t.voiceChoice.goesTo.replace("{service}", voice.service)}</p> : null}
+              </>
+            )}
           </div>
         </section>
       </div>
-      <ConnectWizardDialog open={connecting} onOpenChange={setConnecting} onConnected={() => { setConnecting(false); readiness.refetch(); start.mutate(); }} />
+      <ConnectWizardDialog open={connecting} onOpenChange={setConnecting} onConnected={() => { setConnecting(false); readiness.refetch(); go(); }} />
+      {voice.question}
     </Shell>
   );
 }
