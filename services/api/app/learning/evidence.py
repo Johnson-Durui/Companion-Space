@@ -68,6 +68,7 @@ def record_evidence(
     via: str = "control",
     lesson_id: str | None = None,
     taught: bool = False,
+    objective: bool = True,
     detail: dict[str, Any] | None = None,
 ) -> MasteryChange:
     """Store one marked answer and what it changes in the student's mastery of the topic.
@@ -94,10 +95,10 @@ def record_evidence(
     count = (current["evidence_count"] if current else 0) + 1
     clean_count = (current["clean_correct_count"] if current else 0) + int(clean and not known_item)
     clean_days = (current["clean_days"] if current else 0) + int(clean and last_day != day)
-    objective = bool(current and current["objective_clean"]) or (clean and judged_by == "exact")
+    proven = bool(current and current["objective_clean"]) or (clean and objective and judged_by == "exact")
     status = classify_mastery(
         after, evidence_count=count, taught=taught or bool(current and current["taught_at"]),
-        clean_correct_count=clean_count, clean_days=clean_days, objective_clean=objective,
+        clean_correct_count=clean_count, clean_days=clean_days, objective_clean=proven,
     )
     stamp = now.isoformat()
     conn.execute(
@@ -116,7 +117,7 @@ def record_evidence(
            last_clean_day=excluded.last_clean_day, objective_clean=excluded.objective_clean,
            inferred=0, last_evidence_at=excluded.last_evidence_at""",
         (space_id, kp_id, after, status, count, clean_count, clean_days, day if clean else last_day,
-         int(objective), stamp),
+         int(proven), stamp),
     )
     status_before = current["status"] if current and current["status"] else "unseen"
     return MasteryChange(before, after, status_before, status)

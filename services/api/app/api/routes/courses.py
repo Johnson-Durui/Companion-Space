@@ -255,7 +255,7 @@ def course_dashboard(container: Container) -> list[CourseDashboard]:
         }
         reviews = {row["space_id"]: row["n"] for row in conn.execute(
             """SELECT space_id, COUNT(*) AS n FROM review_cards
-               WHERE state!='archived' AND COALESCE(due_at, '')<=? GROUP BY space_id""",
+               WHERE COALESCE(due_at, '')<=? GROUP BY space_id""",
             (now,),
         )}
         projections = {row["space_id"]: dict(row) for row in conn.execute(

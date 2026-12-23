@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from app.learning.answer_marking import MARKED, OBJECTIVE_TYPES, is_empty, mark_answer, reading_of, settle
 from app.learning.evidence import option_count, record_evidence
+from app.learning.review import bring_back_card
 
 OBJECTIVE = OBJECTIVE_TYPES
 
@@ -400,10 +401,7 @@ def _add_up(conn, run_id: str) -> None:
 
 
 def _add_wrong_card(conn, space_id: str, item: dict, now: datetime) -> None:
-    if conn.execute(
-        "SELECT 1 FROM review_cards WHERE space_id = ? AND item_ref = ? AND state != 'archived'",
-        (space_id, item["id"]),
-    ).fetchone():
+    if bring_back_card(conn, space_id, item["id"], now):
         return
     conn.execute(
         """INSERT INTO review_cards(id, space_id, kp_id, kind, front, back, item_ref, due_at, state, created_at, updated_at)

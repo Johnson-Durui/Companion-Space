@@ -7,12 +7,7 @@ from typing import Any
 from uuid import uuid4
 
 from app.core.errors import CodedValueError, ResourceNotFoundError
-from app.learning.mastery import (
-    Evidence,
-    classify_mastery,
-    initial_mastery_probability,
-    update_mastery_probability,
-)
+from app.learning.evidence import option_count, record_evidence
 from app.learning.memory import record_trace
 from app.learning.practice import _add_wrong_card
 from app.llm.errors import LLMOutputError
@@ -336,89 +331,19 @@ def answer_reader_quick_check(
         except InvalidAnswer as exc:
             raise CodedValueError("invalid_answer", str(exc)) from None
 
-        kp_id = str(bank_row["kp_id"])
-        current = conn.execute(
-            "SELECT * FROM kp_mastery WHERE space_id = ? AND kp_id = ?",
-            (space_id, kp_id),
-        ).fetchone()
-        enrollment = conn.execute(
-            "SELECT enrollment_json FROM course_enrollment WHERE space_id = ?",
-            (space_id,),
-        ).fetchone()
-        settings = json.loads(enrollment["enrollment_json"]) if enrollment else {}
-        before = float(current["p"]) if current else initial_mastery_probability(settings.get("self_level", "never"))
-        option_count = len(item.get("options") or []) if item["type"] == "choice" else None
-        ev = Evidence("practice", graded["verdict"], 0, item["type"], "exact", option_count)
-        after = update_mastery_probability(before, ev)
-        clean = graded["verdict"] == "correct"
-        clean_item = clean and conn.execute(
-            "SELECT 1 FROM evidence WHERE space_id = ? AND item_ref = ? AND verdict = 'correct' AND hint_level = 0",
-            (space_id, item_id),
-        ).fetchone()
-        day = submitted.date().isoformat()
-        clean_day = clean and current and current["last_clean_day"] == day
-        count = (int(current["evidence_count"]) if current else 0) + 1
-        clean_count = (int(current["clean_correct_count"]) if current else 0) + int(clean and not clean_item)
-        days = (int(current["clean_days"]) if current else 0) + int(clean and not clean_day)
-        objective = bool(current and current["objective_clean"]) or clean
-        status = classify_mastery(
-            after,
-            evidence_count=count,
-            taught=bool(current and current["taught_at"]),
-            clean_correct_count=clean_count,
-            clean_days=days,
-            objective_clean=objective,
-        )
-        conn.execute(
-            """INSERT INTO evidence(
-                   id, space_id, kp_id, item_ref, source, verdict, hint_level, item_type,
-                   n_options, judged_by, via, p_before, p_after, detail_json, created_at
-               ) VALUES (?, ?, ?, ?, 'practice', ?, 0, ?, ?, 'exact', 'control', ?, ?, ?, ?)""",
-            (
-                str(uuid4()),
-                space_id,
-                kp_id,
-                item_id,
-                graded["verdict"],
-                item["type"],
-                option_count,
-                before,
-                after,
-                json.dumps({"answer": graded.get("value"), "surface": "read"}, ensure_ascii=False),
-                submitted.isoformat(),
-            ),
-        )
-        conn.execute(
-            """INSERT INTO kp_mastery(
-                   space_id, kp_id, p, status, evidence_count, clean_correct_count,
-                   clean_days, last_clean_day, objective_clean, inferred, last_evidence_at
-               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-               ON CONFLICT(space_id, kp_id) DO UPDATE SET
-                   p=excluded.p, status=excluded.status, evidence_count=excluded.evidence_count,
-                   clean_correct_count=excluded.clean_correct_count, clean_days=excluded.clean_days,
-                   last_clean_day=excluded.last_clean_day, objective_clean=excluded.objective_clean,
-                   inferred=0, last_evidence_at=excluded.last_evidence_at""",
-            (
-                space_id,
-                kp_id,
-                after,
-                status,
-                count,
-                clean_count,
-                days,
-                day if clean else (current["last_clean_day"] if current else None),
-                objective,
-                submitted.isoformat(),
-            ),
+        change = record_evidence(
+            conn, space_id, item["kp_id"], item_ref=item_id, source="practice", verdict=graded["verdict"],
+            item_type=item["type"], n_options=option_count(item), judged_by=graded["judged_by"],
+            detail={"answer": graded.get("value"), "surface": "read"}, now=submitted,
         )
         if graded["verdict"] != "correct":
             _add_wrong_card(conn, space_id, item, submitted)
     return {
         "item_id": item_id,
         "verdict": graded["verdict"],
-        "p_before": before,
-        "p_after": after,
-        "mastery_status": status,
+        "p_before": change.before,
+        "p_after": change.after,
+        "mastery_status": change.status,
         "answer": item.get("answer"),
         "solution": item.get("solution") or str(item.get("answer") or ""),
     }

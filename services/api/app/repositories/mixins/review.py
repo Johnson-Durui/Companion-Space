@@ -146,7 +146,7 @@ class ReviewMixin:
                     } if targets else set()
             rows = conn.execute(
                 """SELECT * FROM review_cards
-                   WHERE space_id = ? AND state != 'archived' AND COALESCE(due_at, '') <= ?
+                   WHERE space_id = ? AND COALESCE(due_at, '') <= ?
                    ORDER BY due_at, created_at LIMIT 200""",
                 (space_id, due_at),
             ).fetchall()

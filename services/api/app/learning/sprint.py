@@ -129,16 +129,14 @@ def build_sprint_checklist(
         )
         total_flashcards = int(
             conn.execute(
-                """SELECT COUNT(*) AS n FROM review_cards
-                   WHERE space_id = ? AND state != 'archived'""",
+                "SELECT COUNT(*) AS n FROM review_cards WHERE space_id = ?",
                 (space_id,),
             ).fetchone()["n"]
         )
         today_recited_count = int(
             conn.execute(
                 """SELECT COUNT(*) AS n FROM review_cards
-                   WHERE space_id = ? AND state != 'archived'
-                     AND substr(updated_at, 1, 10) = ?
+                   WHERE space_id = ? AND substr(updated_at, 1, 10) = ?
                      AND updated_at > created_at""",
                 (space_id, day_prefix),
             ).fetchone()["n"]
