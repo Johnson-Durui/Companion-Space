@@ -9,6 +9,7 @@ from fractions import Fraction
 from typing import Any
 
 from app.analysis.item_verifier import numeric_value
+from app.llm.json_guard import read_json
 from app.teaching.lsp_parser import LspEvent
 from app.teaching.speech_text import clean_speech as clean_speech
 from app.teaching.speech_text import speech_terms
@@ -20,6 +21,7 @@ _PARAM_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,15}")
 _BLOCK_TYPES = {
     "title", "text", "math", "list", "table", "code", "callout", "steps", "diagram", "plot", "image", "slide", "minigame",
 }
+_JSON_BLOCKS = {"plot", "image", "slide", "minigame"}
 _MINIGAME_MECHANICS = frozenset({
     "concept_match", "sequence_order", "bucket_sort", "spot_error", "speed_blitz", "playable_world",
 })
@@ -95,6 +97,27 @@ def answer_leaks(text: str, forbidden: dict, *, visible_text: str = "") -> bool:
         and (not single_digit or text[:match.start()].rstrip().endswith(cues))
         for match in _NUMBER.finditer(text)
     )
+
+
+def _read_board_json(kind: str, data: dict[str, Any]) -> bool:
+    """Check a graph, picture, slide or game that the model wrote as JSON; what goes on is JSON the page can read."""
+    try:
+        spec = read_json(data["content"])
+    except ValueError:
+        return False
+    if kind == "slide":
+        number = spec.get("slide_no")
+        if type(number) is not int or number < 1 or not isinstance(spec.get("title"), str):
+            return False
+    if kind == "minigame" and (
+        spec.get("mechanic") not in _MINIGAME_MECHANICS
+        or not isinstance(spec.get("prompt"), str)
+        or not spec["prompt"].strip()
+        or any(key in spec for key in ("reference", "private_ref", "answers"))
+    ):
+        return False
+    data["content"] = json.dumps(spec, ensure_ascii=False)
+    return True
 
 
 def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
@@ -196,31 +219,17 @@ def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
             block_id, kind = data["id"], data["type"]
             if not _BLOCK_ID.fullmatch(block_id) or block_id in blocks or kind not in _BLOCK_TYPES:
                 return False
-            if kind in {"plot", "image", "slide", "minigame"}:
-                try:
-                    spec = json.loads(data["content"])
-                except ValueError:
-                    return False
-                if not isinstance(spec, dict):
-                    return False
-                if kind == "slide":
-                    s_no = spec.get("slide_no")
-                    if type(s_no) is not int or s_no < 1 or not isinstance(spec.get("title"), str):
-                        return False
-                if kind == "minigame":
-                    if (
-                        spec.get("mechanic") not in _MINIGAME_MECHANICS
-                        or not isinstance(spec.get("prompt"), str)
-                        or not spec["prompt"].strip()
-                        or any(k in spec for k in ("reference", "private_ref", "answers"))
-                    ):
-                        return False
+            if kind in _JSON_BLOCKS and not _read_board_json(kind, data):
+                return False
             blocks[block_id] = dict(data)
             return True
         target = data.get("target")
         if op not in {"append", "update"} or target not in blocks:
             return False
         block = blocks[target]
+        kind = block.get("type")
+        if kind in _JSON_BLOCKS and (op == "append" or not _read_board_json(kind, data)):
+            return False
         if op == "append":
             block["content"] += "\n" + data["content"]
         else:

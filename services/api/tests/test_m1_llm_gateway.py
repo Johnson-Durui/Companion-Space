@@ -9,7 +9,7 @@ import pytest
 
 from app.llm.errors import LLMOutputError
 from app.llm.gateway import LLMGateway
-from app.llm.json_guard import loads_lenient
+from app.llm.json_guard import read_json
 from app.llm.presets import RoleAssignment, list_presets
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
@@ -281,13 +281,12 @@ def test_tagged_blocks_keep_math_nested_fields_and_report_unfinished():
     ('{"value": 1,}', {"value": 1}),
 ])
 def test_json_guard_repairs_latex_ambiguity_and_invalid_json(raw, expected):
-    assert loads_lenient(raw) == expected
+    assert read_json(raw) == expected
 
 
-@pytest.mark.parametrize("raw", [r'{"text":"\u0009"}', r'{"text":"\f"}', '{"text":"literal\nescape"}'])
-def test_json_guard_rejects_control_characters(raw):
-    with pytest.raises(LLMOutputError, match="control"):
-        loads_lenient(raw)
+@pytest.mark.parametrize("raw", [r'{"text":"a\u0008b"}', r'{"text":"a\f"}', '{"text":"a\x0cb"}'])
+def test_json_guard_lets_no_control_character_through(raw):
+    assert read_json(raw)["text"].isprintable()
 
 
 

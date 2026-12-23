@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import NAMESPACE_URL, uuid5
 
-CURRENT_SCHEMA_VERSION = 17
+from app.llm.json_guard import restore_formulas
+
+CURRENT_SCHEMA_VERSION = 18
 
 
 @dataclass(frozen=True)
@@ -996,6 +999,55 @@ def _questions_on_papers(conn: sqlite3.Connection, space_id: str, ids: set[str],
     return result
 
 
+# Where text is kept that a model sent as JSON. Text from files and from the student is not touched.
+_MODEL_TEXT = {
+    "lesson_plans": ("plan_json",),
+    "lessons": ("board_json", "recap_json"),
+    "lesson_events": ("data_json",),
+    "item_bank": ("item_json",),
+    "review_cards": ("front", "back"),
+    "solve_sessions": ("blueprint_json", "state_json"),
+    "slide_decks": ("summary_json",),
+    "slide_deck_pages": ("ai_script_json",),
+    "minigame_sessions": ("public_spec_json", "private_ref_json"),
+    "memory_facts": ("statement",),
+    "homework_assignments": ("payload_json",),
+    "essay_reviews": ("feedback_json",),
+    "syllabus_diffs": ("synthesis_json",),
+}
+_BROKEN_FORMULA = re.compile(r"(?:[\b\f\r\t\n]|(?<!\\)(?:\\\\)*\\[bfrtn])[A-Za-z]")
+
+
+def migrate_v17_to_v18(conn: sqlite3.Connection) -> None:
+    """Older versions read `\\frac` and `\\theta` in a model's JSON as control characters. Put the formulas back."""
+    places = [(table, column, "") for table, columns in _MODEL_TEXT.items() for column in columns]
+    places += [
+        ("slide_decks", "title", "WHERE origin = 'generated'"),
+        *(("slide_deck_pages", column, "WHERE deck_id IN (SELECT id FROM slide_decks WHERE origin = 'generated')")
+          for column in ("title", "slide_spec_json", "speaker_notes")),
+        # A note may also be the student's own text. Nobody types these signs.
+        ("note_blocks", "content", "WHERE " + " OR ".join(
+            f"instr(content, {sign})" for sign in ("char(8)", "char(12)", "char(9) || 'heta'", "char(9) || 'imes'")
+        )),
+    ]
+    for table, column, where in places:
+        for row in conn.execute(f"SELECT rowid AS row_id, {column} AS text FROM {table} {where}").fetchall():
+            if not isinstance(row["text"], str) or not _BROKEN_FORMULA.search(row["text"]):
+                continue
+            if column.endswith("_json"):
+                try:
+                    stored = json.loads(row["text"])
+                except ValueError:
+                    continue
+                restored = restore_formulas(stored)
+                text = row["text"] if restored == stored else json.dumps(restored, ensure_ascii=False)
+            else:
+                text = restore_formulas(row["text"])
+            if text != row["text"]:
+                conn.execute(f"UPDATE {table} SET {column} = ? WHERE rowid = ?", (text, row["row_id"]))
+    conn.execute("PRAGMA user_version = 18")
+
+
 MIGRATIONS = (
     Migration(1, 2, migrate_v1_to_v2),
     Migration(2, 3, migrate_v2_to_v3),
@@ -1013,6 +1065,7 @@ MIGRATIONS = (
     Migration(14, 15, migrate_v14_to_v15),
     Migration(15, 16, migrate_v15_to_v16),
     Migration(16, 17, migrate_v16_to_v17),
+    Migration(17, 18, migrate_v17_to_v18),
 )
 
 

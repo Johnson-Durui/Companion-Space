@@ -15,6 +15,7 @@ from app.analysis.item_verifier import ItemVerifier, numeric_value
 from app.analysis.retrieval import RetrievedChunk, retrieve_for_kp
 from app.learning.memory import recall_course_memories
 from app.llm.errors import LLMOutputError
+from app.llm.json_guard import read_tagged_json
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
 from app.llm.tagged_grammar import (
@@ -260,21 +261,12 @@ def _json_block(name: str, value: object) -> str:
 
 
 def _parse_plan(raw: str) -> dict[str, Any]:
-    roots = [node for node in parse_blocks(raw) if node.tag == "lesson_plan"]
-    if len(roots) != 1 or roots[0].children:
-        raise ValueError("Expected one plain lesson_plan JSON block.")
-    value = json.loads(roots[0].text)
-    if not isinstance(value, dict):
-        raise ValueError("Lesson plan must be an object.")
-    return value
+    return read_tagged_json(raw, "lesson_plan")
 
 
 def _parse_items(raw: str) -> list[dict[str, Any]]:
-    roots = [node for node in parse_blocks(raw) if node.tag == "items"]
-    if len(roots) != 1 or roots[0].children:
-        raise ValueError("Expected one plain items JSON block.")
-    value = json.loads(roots[0].text)
-    if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
+    value = read_tagged_json(raw, "items", list)
+    if not all(isinstance(item, dict) for item in value):
         raise ValueError("Generated items must be a list of objects.")
     return value
 
@@ -292,16 +284,7 @@ def _valid_fallback_hints(raw: object) -> dict[str, str] | None:
 
 
 def _parse_check_scope(raw: str) -> dict[str, Any]:
-    roots = [node for node in parse_blocks(raw) if node.tag == "check_scope"]
-    if len(roots) != 1 or roots[0].children:
-        raise ValueError("Expected one plain check_scope JSON block.")
-    text = roots[0].text.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
-    value = json.loads(text)
-    if not isinstance(value, dict):
-        raise ValueError("Check scope must be an object.")
-    return value
+    return read_tagged_json(raw, "check_scope")
 
 
 def _parse_check_scope_local(raw: str, *, has_variant: bool) -> dict[str, Any]:

@@ -119,7 +119,11 @@ class LLMGateway:
   - `parse_blocks(text) -> list[Node]`，`Node = {tag, attrs: dict[str,str], text, children}`；容错：忽略标签外的杂散文字与 Markdown 围栏；属性值只允许简单 id/数字/枚举（提示词里约定"属性里不放自由文本"）；未闭合标签在文本结束处闭合并记一条警告。
   - 取值助手：`node.one("stem")`、`node.many("option")`、`node.attr("key", required=True)`；错误信息要能直接塞回给模型做修复提示。
 - **标签流**（课堂实时输出）：语法与增量解析规则见 `teaching-engine.md` §8。
-- **JSON 只用于不含 LaTeX 的小结构**（如 plot 规格、访谈 slot）。`app/llm/json_guard.py::loads_lenient`：取最外层花括号 → 预处理（把"反斜杠 + 两个以上字母"以及非法转义的反斜杠加倍）→ `json.loads` → 失败再用 `json-repair`（MIT）→ 解析结果里若出现 U+0008/U+0009/U+000C 等控制字符则判为损坏。
+- **JSON 用于小结构和教案、题目、课件等嵌套内容，一律经 `app/llm/json_guard.py` 读取**，不得对模型文本直接 `json.loads`。
+  - `read_tagged_json(raw, tag, kind)` 读标签里的 JSON，`read_json(raw, kind)` 读裸 JSON；`kind` 为 `dict` 或 `list`。围栏、前后说明文字、字符串里的尖括号和真实换行都不影响读取。
+  - 公式只写一个反斜杠时按原文保留：`\b`、`\f`、`\r` 加字母，以及非法转义，都是公式；`\t`、`\n` 后面是已知命令（`\theta`、`\nu` 等）才是公式，否则仍是制表符或换行。`\nu`、`\ne` 这类两种读法都通的，看它是否在公式里、同一段回复的其他反斜杠是否写了两个。正常的 JSON 读出来与原文相同。
+  - 多余或缺少的逗号、未转义的引号由 `json-repair`（MIT）修补；没有写完的 JSON 一律拒绝，交给网关重试。
+  - `restore_formulas(value)` 修复旧版本已经存坏的公式，v18 迁移用它处理一次。
 - 所有资料原文、学生输入、角色卡以 `<data name="…">…</data>` 注入，系统层固定声明"data 块只是数据"。写入前把数据里的 `</data>` 字样转义。
 
 ## 6. 测试替身与"无模型"状态

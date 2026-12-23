@@ -23,8 +23,8 @@ from app.learning.mastery import (
 from app.learning.memory import record_trace
 from app.learning.practice import _add_wrong_card
 from app.llm.errors import LLMOutputError
+from app.llm.json_guard import read_tagged_json
 from app.llm.prompts import data_block
-from app.llm.tagged import parse_blocks
 from app.providers.errors import ProviderConfigurationError, ProviderError
 from app.repositories.mixins.common import utcnow
 from app.repositories.question_bank import ANSWERABLE
@@ -95,12 +95,7 @@ def resolve_solve_image_path(repository: SQLiteRepository, space_id: str, sessio
 
 
 def _parse_blueprint(raw: str) -> dict[str, Any]:
-    nodes = [node for node in parse_blocks(raw) if node.tag == "blueprint"]
-    if len(nodes) != 1 or nodes[0].children:
-        raise ValueError("Expected one plain blueprint JSON block.")
-    parsed = json.loads(nodes[0].text)
-    if not isinstance(parsed, dict):
-        raise ValueError("Blueprint must be a JSON object.")
+    parsed = read_tagged_json(raw, "blueprint")
     steps = [str(step).strip() for step in (parsed.get("steps") or []) if str(step).strip()]
     if not steps:
         raise ValueError("Blueprint must contain at least one step.")
@@ -121,12 +116,7 @@ def _parse_blueprint(raw: str) -> dict[str, Any]:
 
 
 def _parse_feedback(raw: str) -> dict[str, str]:
-    nodes = [node for node in parse_blocks(raw) if node.tag == "feedback"]
-    if len(nodes) != 1 or nodes[0].children:
-        raise ValueError("Expected one plain feedback JSON block.")
-    parsed = json.loads(nodes[0].text)
-    if not isinstance(parsed, dict):
-        raise ValueError("Feedback must be a JSON object.")
+    parsed = read_tagged_json(raw, "feedback")
     verdict = str(parsed.get("verdict") or "partial").strip().casefold()
     if verdict not in {"correct", "partial", "incorrect", "discuss"}:
         verdict = "partial"
@@ -137,12 +127,7 @@ def _parse_feedback(raw: str) -> dict[str, str]:
 
 
 def _parse_step_detail(raw: str) -> dict[str, Any]:
-    nodes = [node for node in parse_blocks(raw) if node.tag == "detail"]
-    if len(nodes) != 1 or nodes[0].children:
-        raise ValueError("Expected one plain detail JSON block.")
-    parsed = json.loads(nodes[0].text)
-    if not isinstance(parsed, dict):
-        raise ValueError("Step detail must be a JSON object.")
+    parsed = read_tagged_json(raw, "detail")
     substeps = [str(item).strip() for item in (parsed.get("substeps") or []) if str(item).strip()]
     summary = str(parsed.get("summary") or "").strip()
     if not substeps and not summary:
@@ -151,12 +136,7 @@ def _parse_step_detail(raw: str) -> dict[str, Any]:
 
 
 def _parse_mimic_items(raw: str) -> list[dict[str, Any]]:
-    nodes = [node for node in parse_blocks(raw) if node.tag == "items"]
-    if len(nodes) != 1 or nodes[0].children:
-        raise ValueError("Expected one plain items JSON block.")
-    parsed = json.loads(nodes[0].text)
-    if not isinstance(parsed, list):
-        raise ValueError("Mimic items must be a JSON array.")
+    parsed = read_tagged_json(raw, "items", list)
     normalized: list[dict[str, Any]] = []
     for entry in parsed[:3]:
         if not isinstance(entry, dict):

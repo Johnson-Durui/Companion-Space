@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 from collections.abc import Sequence
 from dataclasses import asdict
 from functools import lru_cache
@@ -25,8 +24,8 @@ from app.analysis.structure import build_sections
 from app.core.config import APP_ROOT
 from app.llm.errors import LLMOutputError
 from app.llm.gateway import LLMGateway
+from app.llm.json_guard import read_tagged_json
 from app.llm.prompts import data_block
-from app.llm.tagged import parse_blocks
 from app.providers.errors import MissingRoleError, ProviderError, provider_error_code
 from app.repositories.mixins.common import utcnow
 from app.services.jobs import Job, JobFailure, JobProgress, JobRunner, ReportProgress
@@ -66,16 +65,7 @@ def _json_data(name: str, value: Any) -> str:
 
 
 def _parse_tagged_json(raw: str, tag_name: str) -> dict[str, Any]:
-    roots = [node for node in parse_blocks(raw) if node.tag == tag_name]
-    if len(roots) != 1:
-        raise ValueError(f"Expected one <{tag_name}> block.")
-    text = roots[0].text.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
-    parsed = json.loads(text)
-    if not isinstance(parsed, dict):
-        raise ValueError(f"<{tag_name}> payload must be a JSON object.")
-    return parsed
+    return read_tagged_json(raw, tag_name)
 
 
 def _normalize_slide_spec(raw: dict[str, Any], slide_no: int) -> dict[str, Any]:
