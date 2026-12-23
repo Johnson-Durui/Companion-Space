@@ -5971,6 +5971,21 @@ export interface components {
             /** Type */
             type: string;
         };
+        /**
+         * LessonGap
+         * @description What a lesson goes without, because the questions that the model wrote for it failed their check.
+         */
+        LessonGap: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "no_check" | "no_example";
+            /** Kp Idx */
+            kp_idx?: number | null;
+            /** Seg Idx */
+            seg_idx: number;
+        };
         /** LessonHistory */
         LessonHistory: {
             /**
@@ -6042,6 +6057,8 @@ export interface components {
             error_code?: string | null;
             /** Est Minutes */
             est_minutes?: number | null;
+            /** Gaps */
+            gaps?: components["schemas"]["LessonGap"][];
             /** Lesson Id */
             lesson_id?: string | null;
             /** Outline */
