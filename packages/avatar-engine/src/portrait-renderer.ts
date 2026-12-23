@@ -97,7 +97,7 @@ out vec4 color;
 
 uniform sampler2D uPortrait;
 uniform sampler2D uStill;
-uniform sampler2D uCurves;      // rows of samples: two for each eye, one for the mouth; portrait first, then still
+uniform sampler2D uCurves;      // rows of samples: two for each eye, one for mouth and glasses; portrait first, then still
 uniform vec2 uSize;             // of the picture
 uniform float uPixel;           // size of a canvas pixel, in pixels of the picture
 uniform float uLod;
@@ -264,9 +264,17 @@ vec3 paintEye(sampler2D picture, int index, int row, vec2 q) {
 
   float half_ = 0.6 * uPixel;
   vec3 below = mix(eyeball, pick(picture, lower), smoothstep(rim - half_, rim + half_, q.y));
+  // Glasses stay where they are. Where their rim runs over the lid, what lies below it takes its
+  // place on the moving lid.
+  float glass = curveAt(index / 2 * 5 + 4, along)[1 + index % 2];
+  float thick = 2.2 * uScale;
   vec3 above = pick(picture, upper);
+  float hidden = smoothstep(0.0, thick, drop) * (1.0 - smoothstep(0.9 * thick, 1.5 * thick, abs(upper.y - glass)));
+  if (hidden > 0.0) above = mix(above, pick(picture, vec2(q.x, glass + 1.5 * thick)), hidden);
   if (grown > 0.0) above = mix(above, grownSkin(picture, row, box, q.x, clamp((upper.y - brow) / max(0.5, fold - brow), 0.0, 1.0)), grown);
-  return mix(above, below, smoothstep(edge - half_, edge + half_, q.y));
+  vec3 result = mix(above, below, smoothstep(edge - half_, edge + half_, q.y));
+  if (abs(q.y - glass) < thick) result = mix(pick(picture, q), result, smoothstep(0.4 * thick, thick, abs(q.y - glass)));
+  return result;
 }
 
 vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
@@ -400,6 +408,8 @@ const UNIFORMS = [
 type UniformName = (typeof UNIFORMS)[number];
 
 const CURVE_ROWS = 10;
+/** Height of the glasses of a face that wears none: far above the picture. */
+const NO_RIM = -1e5;
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
   const shader = gl.createShader(type)!;
@@ -587,6 +597,7 @@ export class PortraitRenderer {
     const setEye = (eye: EyeGeometry, side: number) => {
       curveData.set(eye.curves, (index * 5 + side * 2) * row);
       curveData.set(eye.travel, (index * 5 + side * 2 + 1) * row);
+      for (let i = 0; i < CURVE_SAMPLES; i += 1) curveData[(index * 5 + 4) * row + i * 4 + 1 + side] = eye.rim?.[i] ?? NO_RIM;
       // An array element has a location of its own.
       gl.uniform4f(this.element("uEyeBox", index * 2 + side), ...eye.box);
       gl.uniform3f(this.element("uIris", index * 2 + side), eye.iris[0], eye.iris[1], eye.iris[2]);

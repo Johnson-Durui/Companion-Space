@@ -18,6 +18,8 @@ export interface PortraitEye {
   brow: readonly PortraitPoint[];
   /** Centre and radius. */
   iris: readonly [x: number, y: number, radius: number];
+  /** Upper rim of a pair of glasses that crosses the lid. It stays; the lid moves behind it. */
+  rim?: readonly PortraitPoint[];
 }
 
 export interface PortraitMouthColors {
@@ -145,7 +147,8 @@ function parseEye(value: unknown, where: string, bounds: Bounds): PortraitEye {
       throw new PortraitLandmarkError(where, `brow, fold, upper and lower lid must follow each other downwards at x = ${Math.round(at)}`);
     }
   }
-  return { upper, lower, fold, brow, iris: [x, y, radius] };
+  const eye: PortraitEye = { upper, lower, fold, brow, iris: [x, y, radius] };
+  return raw.rim === undefined ? eye : { ...eye, rim: curve(raw.rim, `${where}.rim`, bounds) };
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -290,6 +293,8 @@ export interface EyeGeometry {
   travel: Float32Array;
   /** Left and right end of the curves, highest and lowest point that moves with the lids. */
   box: readonly [left: number, right: number, top: number, bottom: number];
+  /** One value per sample: height of the rim of the glasses. */
+  rim: Float32Array | null;
   /** Centre and radius of the iris, and how far it may wander sideways. */
   iris: readonly [x: number, y: number, radius: number, reach: number];
 }
@@ -412,6 +417,8 @@ export function compilePortrait(landmarks: PortraitLandmarks): PortraitGeometry 
 
     const curves = new Float32Array(CURVE_SAMPLES * 4);
     const travel = new Float32Array(CURVE_SAMPLES * 4);
+    const rimAt = eye.rim && smoothCurve(inFace(eye.rim));
+    const rim = rimAt ? new Float32Array(CURVE_SAMPLES) : null;
     let top = Infinity;
     let bottom = -Infinity;
     for (let i = 0; i < CURVE_SAMPLES; i += 1) {
@@ -426,13 +433,14 @@ export function compilePortrait(landmarks: PortraitLandmarks): PortraitGeometry 
       const outside = Math.min(1, Math.max(left - x, x - right, 0) / (10 * scale));
       curves.set([brow, fold, lash, lash + height], i * 4);
       travel.set([drop, foldDrop(x), Math.max(0, height - drop) + tucked, outside], i * 4);
+      if (rim && rimAt) rim[i] = rimAt(x);
       top = Math.min(top, brow - BROW_REACH * scale);
       bottom = Math.max(bottom, lash + height, lash + drop);
     }
     const iris = toFace([eye.iris[0], eye.iris[1]]);
     const radius = eye.iris[2];
     const room = Math.min(iris[0] - radius - left, right - iris[0] - radius);
-    return { curves, travel, box: [start, end, top, bottom], iris: [iris[0], iris[1], radius, Math.max(2, room * 0.55)] };
+    return { curves, travel, rim, box: [start, end, top, bottom], iris: [iris[0], iris[1], radius, Math.max(2, room * 0.55)] };
   };
 
   const compileMouth = (mouth: PortraitMouth): MouthGeometry => {
