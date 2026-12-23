@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import mimetypes
 import re
 from contextlib import asynccontextmanager
@@ -41,6 +42,7 @@ from app.services.vault import (
 )
 from app.version import APP_ID, VERSION
 
+_LOG = logging.getLogger(__name__)
 _HTTP_CODES = {400: "invalid_request", 401: "unauthorized", 403: "forbidden", 404: "not_found",
                405: "method_not_allowed", 409: "conflict", 413: "payload_too_large", 415: "unsupported_media"}
 _VAULT_ERRORS = {
@@ -110,10 +112,12 @@ async def character_in_use(_: Request, exc: CharacterInUseError) -> JSONResponse
     return _error(409, "character_in_use", str(exc))
 
 
-async def invalid_request(_: Request, exc: ValueError) -> JSONResponse:
-    code = getattr(exc, "code", "invalid_request")
-    status = getattr(exc, "status_code", 400)
-    return _error(status, code, str(exc))
+async def invalid_request(request: Request, exc: ValueError) -> JSONResponse:
+    if code := getattr(exc, "code", None):
+        return _error(getattr(exc, "status_code", 400), code, str(exc))
+    # Nobody wrote this text for the reader. It may come from a library and quote paths or what the learner wrote.
+    _LOG.warning("%s %s was refused", request.method, request.url.path, exc_info=exc)
+    return _error(400, "invalid_request", "The app could not use this request.")
 
 
 class _WebRoute(APIRoute):
