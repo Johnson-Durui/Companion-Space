@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime, time, timedelta, timezone
 from io import BytesIO
@@ -39,6 +40,8 @@ _FIGURES_READ = 2
 _VISION_SECONDS = 25
 _WORTH_WAITING_FOR = timedelta(minutes=4)
 _REPLIES_KEPT, _WORDS = 8, 300
+_TURNS_KEPT, _TURN = 10, 260
+_LETTERS = re.compile(r"[^\W_]+")
 _KINDS = ("visual", "intuition", "example", "contrast", "analogy", "formal")
 _FIRST_APPROACHES = (
     ("visual", "Show the situation of this page with a drawing, a table of two cases or a few steps, "
@@ -107,7 +110,8 @@ def first_plan(
         "wrap": {"summary_points": [], "cards": []},
         "items": {},
         "pacing": {
-            "ask_first": True, "summary_last": True, "auto_minigame": False, "test_out": False, "reteach": True,
+            "ask_first": True, "take_up": True, "ask_ahead": True, "summary_last": True,
+            "auto_minigame": False, "test_out": False, "reteach": True,
         },
         "request": dict(request),
         "figures": list(figures),
@@ -198,6 +202,39 @@ def keep_words(state: Mapping[str, Any], event: Mapping[str, Any]) -> dict[str, 
     return {**state, "said": [*(state.get("said") or []), entry][-_REPLIES_KEPT:]}
 
 
+def learner_turn(event: Mapping[str, Any], item: Mapping[str, Any] | None) -> str:
+    """What the learner said or chose, as the tutor saw it."""
+    kind = event.get("type")
+    if kind != "student_answer":
+        return str({"ask_reply": event.get("value"), "student_utterance": event.get("text")}.get(kind) or "")
+    if event.get("dont_know"):
+        return "(does not know)"
+    options = {str(option["key"]): str(option["text"]) for option in (item or {}).get("options") or ()}
+    value = str(event.get("value") or "").strip()
+    return options.get(value, value)
+
+
+def keep_turn(state: Mapping[str, Any], who: str, text: object) -> dict[str, Any]:
+    """Remember the last turns, so that the tutor neither repeats an explanation nor forgets an answer."""
+    said = " ".join(str(text or "").split())
+    if not said:
+        return dict(state)
+    return {**state, "talk": [*(state.get("talk") or []), {who: said[:_TURN]}][-_TURNS_KEPT:]}
+
+
+def _plain_words(text: str) -> str:
+    return "".join(_LETTERS.findall(text)).casefold()
+
+
+def takes_up(answer: str, said: str) -> bool:
+    """Whether an answer picks up the learner's own words: four letters in a row, or two words, as they said them."""
+    heard, wanted = _plain_words(answer), _plain_words(said)
+    run = 8 if wanted.isascii() else 4
+    if len(wanted) < run + 2:
+        return True
+    return any(wanted[start:start + run] in heard for start in range(len(wanted) - run + 1))
+
+
 def own_summary(state: Mapping[str, Any]) -> str | None:
     """The learner's own sentence at the end, the best thing a page can be remembered by."""
     return next((
@@ -274,6 +311,7 @@ async def add_questions(
                 return
             needs = [index for index in raw.get("keypoints") or () if type(index) is int and index in taught]
             twin = str(raw.get("variant_of") or "")
+            told_by = raw.get("answered_by")
             entry = {
                 **stored,
                 "bank_id": str(uuid4()),
@@ -281,6 +319,7 @@ async def add_questions(
                 "keypoints": sorted(set(needs)) or [0],
                 "forbidden": item["forbidden"],
                 **({"variant_of": twin} if twin and twin != ref else {}),
+                **({"answered_by": told_by} if type(told_by) is int and told_by in taught else {}),
             }
             bank_ids[ref] = entry["bank_id"]
 
@@ -382,12 +421,44 @@ _OPEN_CHOREOGRAPHY = (
     "that place, and <cue gesture=\"check_in\" look=\"student\" emotion=\"curious\"/> right before the question. "
     "Write nothing on the board in this beat."
 )
+_TAKE_UP = (
+    "The learner has just answered your small question (move_data.prediction_prompt) with move_data.prediction. Answer "
+    "exactly that, in at most two short spoken sentences. Begin with the words of theirs that matter most, repeated "
+    "letter by letter inside quotation marks. Then name the one point in which what really happens parts from these "
+    "words, or say that they hold. If their words show a wrong idea of how the thing works, that idea is the point to "
+    "name, even when the guess itself was right. Attribute nothing to them that they did not say, and praise nothing "
+    "they did not say. If they only said that they do not know, say in one clause that this is the place to start. "
+    "Leave the reason for the explanation that follows at once."
+)
+_TAKE_UP_AGAIN = "Your last attempt did not pick up a single phrase of theirs. Quote them this time."
+_TAKE_UP_CHOREOGRAPHY = (
+    "Choreography: start with <cue gesture=\"nod\" look=\"student\" emotion=\"warm\"/>, then speak at once. "
+    "Write nothing on the board in this beat."
+)
 _EXPLAIN = (
     "Explain keypoint number move_data.keypoint (counted from 0) of segment.keypoints, and only that one, with the "
-    "selected approach. If move_data.prediction is supplied, start from it in one sentence: say what is right in it, "
-    "or what would have to be true for it to hold. Then make the reason visible on the board with a drawing, a table "
-    "of two cases or a few steps, and talk about what can be seen there. Come back to the place on the page that the "
-    "learner asked about."
+    "selected approach. Make the reason visible on the board with a drawing, a table of two cases or a few steps, and "
+    "talk about what can be seen there. Where the learner's own words in talk_so_far are at odds with what you show, "
+    "point at the place in the drawing where the two part. Come back to the place on the page that the learner asked "
+    "about. When talk_so_far or the board already holds an explanation, this one is shorter: point at what stands "
+    "there and add only what is new, in at most four short sentences."
+)
+_ASK_ON = (
+    "Hand over to next_question in at most two short spoken sentences. If move_data.student_reason is supplied, first "
+    "say in one short sentence that it holds, with the words the learner used, and add nothing to it. Then say in half "
+    "a sentence that the same thing is now tried on something else. The learner has to find the way without you: name "
+    "no rule, no reason, no condition to look at and no hint, and do not recall what was explained before. Write "
+    "nothing on the board."
+)
+_WHY = (
+    "The learner chose the right answer. Confirm it in one short clause and ask in one sentence why it has to be so. "
+    "Your question names no rule and nothing the reason would have to mention. Write nothing on the board."
+)
+_RIGHT = (
+    "In at most three short spoken sentences: say what in the learner's own answer or reason carries it, in their words. "
+    "If move_data.still_unsaid is supplied, give the reason behind it now, tied to the question just answered; the "
+    "learner got there without it. Write that reason on the board as one or two short lines and say it once. Repeat "
+    "nothing that talk_so_far or the board already holds."
 )
 _SUMMARY = (
     "Ask the learner to say in their own words the answer to what they came with (student_request, otherwise the "
@@ -408,6 +479,7 @@ _WRAP = (
     "the second check today, so none was asked; when question_tomorrow is true, say that one question about this page "
     "is waiting tomorrow. Say goodbye in character. Promise no mastery and announce no next lesson."
 )
+_NO_TIP = " Give no advice for the next time in this beat."
 _WRAP_CHOREOGRAPHY = (
     "Choreography: write the idea of the page on <board> as one short line the learner can keep, then close with "
     "<cue gesture=\"farewell\" look=\"student\" emotion=\"warm\"/>."
@@ -432,22 +504,34 @@ def guide_for(plan: Mapping[str, Any], decision: Decision) -> BeatGuide | None:
     """The app's own instruction for the beats in which a lesson on one page differs from a course lesson."""
     if not is_page_plan(plan):
         return None
-    unread = any(not figure.get("seen") for figure in plan.get("figures") or ())
+    unread = _DRAWING_NOT_READ if any(not figure.get("seen") for figure in plan.get("figures") or ()) else ""
     if decision.move == "OPEN":
-        return BeatGuide(_OPEN + (_DRAWING_NOT_READ if unread else ""), _OPEN_CHOREOGRAPHY)
+        return BeatGuide(_OPEN + unread, _OPEN_CHOREOGRAPHY)
+    if decision.move == "TAKE_UP":
+        said = str(decision.args.get("prediction") or "")
+        return BeatGuide(
+            _TAKE_UP + _NO_TIP, _TAKE_UP_CHOREOGRAPHY,
+            accepts=lambda spoken: takes_up(spoken, said), if_refused=_TAKE_UP_AGAIN,
+        )
     if decision.move == "TRANSITION":
-        return BeatGuide(_ONE_MORE)
+        return BeatGuide(_ONE_MORE + _NO_TIP)
     if decision.move == "EXPLAIN" and "next_step_prompt" not in decision.args:
         return BeatGuide(
-            _EXPLAIN + (_DRAWING_NOT_READ if unread else "") + (_DOUBTS if plan.get("unsure") else "")
-            + (_ELSEWHERE if plan.get("believed_elsewhere") else ""),
+            _EXPLAIN + unread + (_DOUBTS if plan.get("unsure") else "")
+            + (_ELSEWHERE if plan.get("believed_elsewhere") else "") + _NO_TIP,
         )
+    if decision.move == "CHECK":
+        return BeatGuide(_ASK_ON)
+    if decision.move == "PROBE":
+        return BeatGuide(_WHY)
+    if decision.move == "FEEDBACK_CORRECT":
+        return BeatGuide(_RIGHT + _NO_TIP)
     if decision.move == "STUDENT_SUMMARY":
         return BeatGuide(_SUMMARY)
     if decision.move == "WRAP":
         return BeatGuide(_WRAP, _WRAP_CHOREOGRAPHY)
     if decision.move == "ANSWER_QUESTION":
-        return BeatGuide(_ANSWER + (_DRAWING_NOT_READ if unread else ""))
+        return BeatGuide(_ANSWER + unread + _NO_TIP)
     return None
 
 
@@ -490,6 +574,8 @@ def tell(
         ]
     if plan.get("unsure"):
         told["page_doubts"] = list(plan["unsure"])
+    if state.get("talk"):
+        told["talk_so_far"] = list(state["talk"])
     if held_before:
         told["held_wrongly_before"] = list(held_before)
     if plan.get("believed_elsewhere"):

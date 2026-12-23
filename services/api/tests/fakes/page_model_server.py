@@ -38,6 +38,7 @@ SKETCH = {
 }
 BEATS = {
     "OPEN": "<cue gesture=\"greet\" look=\"student\"/><say>你问的是这一句：铅笔明明是直的，看着却断了。</say><say>先猜一猜，抽出来又变直，变的是铅笔，还是别的什么？</say>",
+    "TAKE_UP": "<say>“视线被水折弯了”，就看这半句：弯的不是你的视线，没有东西从眼睛里出去。</say>",
     "EXPLAIN": (
         "<board type=\"sketch\" title=\"拐弯的是光\">" + json.dumps(SKETCH, ensure_ascii=False) + "</board>"
         "<point target=\"b1.1\"/><say>铅笔还是直的，看这张图。</say><point target=\"b1.2\"/><say>笔尖的光往上走，到水面拐了个弯。</say>"
@@ -151,8 +152,9 @@ class Player:
     def _live(self, _: str, user: str) -> str:
         order = user.split("导演指令：", 1)[-1]
         for move, start in (
-            ("OPEN", "The learner has just put one page"), ("CHECK", "Say one brief transition"),
-            ("PROBE", "Ask a concrete question about the reasoning"), ("FEEDBACK_CORRECT", "Refer to the learner's actual answer"),
+            ("OPEN", "The learner has just put one page"), ("TAKE_UP", "The learner has just answered your small question"),
+            ("CHECK", "Hand over to next_question"), ("PROBE", "The learner chose the right answer"),
+            ("FEEDBACK_CORRECT", "In at most three short spoken sentences: say what"),
             ("STUDENT_SUMMARY", "Ask the learner to say in their own words"), ("WRAP", "Close the lesson on this page"),
             ("ANSWER_QUESTION", "Answer the learner"),
         ):

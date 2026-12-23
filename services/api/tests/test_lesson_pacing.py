@@ -84,6 +84,81 @@ def test_a_short_lesson_asks_first_checks_each_point_and_ends_after_the_learners
     assert beats[-1].args["summary_keypoints"] == ["why it looks broken", "where it really is"]
 
 
+AHEAD = {**SHORT, "take_up": True, "ask_ahead": True}
+
+
+def _ahead(**items: dict) -> dict:
+    plan = _plan(pacing=dict(AHEAD))
+    for item in plan["items"].values():
+        item["type"] = "choice"
+    for ref, change in items.items():
+        plan["items"][ref] |= change
+    return plan
+
+
+RIGHT = {
+    "predict": _says("predict", "the water bends it"), "check": _answers("correct"),
+    "summary": _says("summary", "light changes direction at the surface"),
+    "probe": lambda ask: {
+        "type": "ask_reply", "purpose": "probe", "value": "the eye goes back in a line", "reason_verdict": "sound",
+    },
+}
+
+
+def test_a_learner_who_has_understood_is_asked_on_and_not_told_again():
+    beats = _run(_ahead(), _start(), RIGHT)
+
+    assert [beat.move for beat in beats] == [
+        "OPEN", "TAKE_UP", "EXPLAIN", "CHECK", "PROBE", "CHECK", "FEEDBACK_CORRECT", "STUDENT_SUMMARY", "WRAP",
+    ]
+    second, feedback = beats[5], beats[6]
+    # The second question needs a point nobody has explained yet. Its reason follows the answer.
+    assert second.args["item_id"] == "c2" and second.args["student_reason"] == "the eye goes back in a line"
+    assert second.args["evidence"]["item_id"] == "c1" and second.args["evidence"]["verdict"] == "correct"
+    assert feedback.args["still_unsaid"] == ["where it really is"]
+
+
+def test_a_wrong_answer_to_the_question_ahead_brings_the_explanation_back():
+    answers = iter(["correct", "dont_know", "incorrect", "correct", "correct"])
+    beats = _run(_ahead(), _start(), {
+        **RIGHT, "check": lambda ask: {
+            "type": "student_answer", "item_id": ask["item_id"], "verdict": next(answers),
+        },
+    })
+    moves = [beat.move for beat in beats]
+    shown = moves.index("SHOW_SOLUTION")
+    assert "EXPLAIN" in moves[shown:] and moves[-2:] == ["STUDENT_SUMMARY", "WRAP"]
+    assert beats[moves.index("EXPLAIN", shown)].args["keypoint"] == 1
+
+
+def test_without_another_question_the_rest_is_said_with_the_feedback():
+    plan = _ahead()
+    plan["segments"][0]["checks"] = ["c1"]
+    beats = _run(plan, _start(), RIGHT)
+    assert [beat.move for beat in beats] == [
+        "OPEN", "TAKE_UP", "EXPLAIN", "CHECK", "PROBE", "FEEDBACK_CORRECT", "STUDENT_SUMMARY", "WRAP",
+    ]
+    assert beats[5].args["still_unsaid"] == ["where it really is"]
+
+
+def test_questions_that_are_still_being_prepared_are_not_given_up():
+    plan = _ahead()
+    plan["segments"][0]["checks"], plan["preparing"] = ["c1"], True
+    beats = _run(plan, _start(), RIGHT)
+    assert [beat.move for beat in beats][5:7] == ["FEEDBACK_CORRECT", "EXPLAIN"]
+    assert "still_unsaid" not in beats[5].args
+
+
+def test_a_question_is_not_asked_when_the_explanation_before_it_was_its_answer():
+    plan = _ahead(c1={"answered_by": 0}, c2={"answered_by": 1}, c3={"answered_by": 1})
+    beats = _run(plan, _start(), RIGHT)
+    asked_after = [
+        (beats[index - 1].move, beats[index - 1].args.get("keypoint"), plan["items"][beat.args["item_id"]]["answered_by"])
+        for index, beat in enumerate(beats) if beat.move == "CHECK"
+    ]
+    assert asked_after and all(move != "EXPLAIN" or told != answered for move, told, answered in asked_after)
+
+
 def test_the_reply_to_the_opening_question_starts_the_teaching_stage():
     plan = _plan()
     state = _start()

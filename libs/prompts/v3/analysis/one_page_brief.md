@@ -21,7 +21,7 @@ A learner has put one page on the desk because something on it does not make sen
   "misconceptions": ["...", "..."],
   "checks": [
     {
-      "id": "q1", "keypoints": [0], "type": "choice", "difficulty": 1,
+      "id": "q1", "keypoints": [0], "answered_by": null, "type": "choice", "difficulty": 1,
       "stem": "...",
       "options": [{"key": "A", "text": "..."}, {"key": "B", "text": "..."}, {"key": "C", "text": "..."}],
       "answer": "B",
@@ -48,6 +48,7 @@ misconceptions: two or three ideas that people stuck at this step really hold, e
 
 checks: four questions, `q1` to `q4`.
 - Each puts the idea into a small situation that is not on the page, so that repeating a sentence from the page does not help. `keypoints` lists the zero-based keypoints it needs. `q1` tests keypoint 0. Every other keypoint is tested at least once. One check is a twin of `q1`: the same idea in another situation, marked with "variant_of": "q1".
+- `answered_by`: imagine the tutor has just explained one of the keypoints. If a learner could pick the right answer by repeating a sentence of that explanation, write the index of that keypoint. Write null when they have to apply the idea to a case nobody has talked about. `q1` and its twin must be null.
 - An independent solver sees the stem alone, without the options, and has to arrive at the same answer. Ask one complete question that has one answer, and put every value, condition and rule it needs into the stem. If it needs a rule that only this page states, quote the rule without saying what follows from it. Do not ask "which of the following", do not ask for the wrong statement, and do not mention the page, a figure or an option.
 - A stem is read aloud. Keep it under about 100 characters where the matter allows.
 - Three options are enough. `distractors` says for every wrong option what a person who picks it believes. In each check at least one wrong option is exactly where one of the listed misconceptions leads. No option may be wrong only because of its wording, and the right one must not stand out by its length.

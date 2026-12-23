@@ -149,8 +149,7 @@ def test_a_lesson_starts_on_the_page_and_ends_with_a_question_for_tomorrow(conta
     _play(container, evening)
 
     assert evening.moves == [
-        "OPEN", "EXPLAIN", "CHECK", "PROBE", "FEEDBACK_CORRECT", "EXPLAIN", "CHECK", "FEEDBACK_CORRECT",
-        "STUDENT_SUMMARY", "WRAP",
+        "OPEN", "TAKE_UP", "EXPLAIN", "CHECK", "PROBE", "CHECK", "FEEDBACK_CORRECT", "STUDENT_SUMMARY", "WRAP",
     ]
     first_board = next(row for row in evening.events if row["type"] == "board")
     assert first_board["data"]["type"] == "slide" and first_board["gen"] == 1
@@ -227,6 +226,8 @@ def test_the_lesson_waits_for_its_plan_instead_of_making_one_up(container, monke
             await real_sleep(0.002)
         monkeypatch.setattr("app.teaching.runtime.asyncio.sleep", sleep)
         await evening.step({"type": "ask_reply", "purpose": "predict", "value": "水把铅笔弄弯了"})
+        assert not waits
+        await evening.step({"type": "beat_done"})
 
     async def run():
         await container.jobs.start()
@@ -237,8 +238,9 @@ def test_the_lesson_waits_for_its_plan_instead_of_making_one_up(container, monke
             await container.jobs.aclose()
     asyncio.run(run())
 
+    # The learner's guess is answered at once. Only the explanation waits for the plan.
     assert len(waits) >= 5
-    assert evening.moves == ["OPEN", "EXPLAIN"]
+    assert evening.moves == ["OPEN", "TAKE_UP", "EXPLAIN"]
     assert BRIEF["keypoints"][0][:20] in container.gateway.told[-1]
 
 
@@ -247,7 +249,7 @@ def test_a_lesson_whose_plan_failed_is_still_taught_and_says_that_nothing_was_ch
     evening = Evening(container, predict="水把铅笔弄弯了", summary="光拐了弯")
     _play(container, evening)
 
-    assert evening.moves == ["OPEN", "EXPLAIN", "STUDENT_SUMMARY", "WRAP"]
+    assert evening.moves == ["OPEN", "TAKE_UP", "EXPLAIN", "STUDENT_SUMMARY", "WRAP"]
     plan = _plan(container, evening.lesson)
     assert plan["problem"] == "provider_unavailable" and not plan["preparing"] and plan["items"] == {}
     farewell = container.gateway.told[-1]
@@ -345,10 +347,78 @@ def test_the_page_is_told_once_and_nothing_stands_between_it_and_the_learner(con
     for data in told:
         for absent in ("slide_block_spec", "parent_praise", "pending_homework", "greeting_policy", "next_lesson_preview"):
             assert absent not in data
-    assert '"starts_with"' in told[1]
+    explaining = told[evening.moves.index("EXPLAIN") + container.gateway.tried_again]
+    assert '"starts_with"' in explaining
     # Once as the text of the page, once as the first words of a place to point at.
-    assert told[1].count("笔尖反射的光从水中射到水面") == 2
-    assert told[1].count("整支铅笔就像在水面处断开了") == 1
+    assert explaining.count("笔尖反射的光从水中射到水面") == 2
+    assert explaining.count("整支铅笔就像在水面处断开了") == 1
+
+
+def test_the_answer_to_a_guess_starts_from_the_learners_own_words(container):
+    guess = "是我看过去的视线被水折弯了吧？"
+    container.gateway.spoken = {"TAKE_UP": [
+        "你说对一半，光真是从笔尖来的。", "你说“视线被水折弯了”，差就差在这里：没有东西从眼睛里出去。",
+    ]}
+    evening = Evening(container, predict=guess, summary="光拐了弯")
+    _play(container, evening)
+
+    beat = evening.moves.index("TAKE_UP") + 1
+    said = "".join(row["data"]["text"] for row in evening.events if row["gen"] == beat and row["type"] == "say")
+    assert said.startswith("你说“视线被水折弯了”") and "说对一半" not in said
+    second_try = container.gateway.told[2]
+    assert guess in second_try and "did not pick up a single phrase of theirs" in second_try
+
+
+def test_a_second_try_is_spoken_as_it_is(container):
+    container.gateway.spoken = {"TAKE_UP": ["不对。", "还是不对。"]}
+    evening = Evening(container, predict="是我看过去的视线被水折弯了吧？", summary="光拐了弯")
+    _play(container, evening)
+    said = [row["data"]["text"] for row in evening.events if row["type"] == "say"]
+    assert "还是不对。" in said and "不对。" not in said and evening.moves[-1] == "WRAP"
+
+
+@pytest.mark.parametrize("said, answer, picked_up", [
+    ("视线进水是被折弯了，可它最后就是碰到笔尖我才看见的呀。", "你说对一半，光真是从笔尖来的。", False),
+    ("视线进水是被折弯了，可它最后就是碰到笔尖我才看见的呀。", "“碰到笔尖我才看见”，差就差在这里。", True),
+    ("the light bends my sight", "Your sight is not what bends.", False),
+    ("the light bends my sight", "You say it bends my sight. Nothing leaves your eye.", True),
+    # Too short to quote.
+    ("摸空", "对，会摸空。", True), ("不知道", "那就从这里开始。", True), ("", "看图。", True),
+])
+def test_what_counts_as_picking_up_the_learners_words(said, answer, picked_up):
+    assert one_page.takes_up(answer, said) is picked_up
+
+
+def test_the_tutor_remembers_what_was_said_and_the_next_beat_can_build_on_it(container):
+    evening = Evening(
+        container, predict="水把铅笔弄弯了", probe="眼睛按直线往回看", summary="光出水的时候拐了弯",
+    )
+    _play(container, evening)
+    # The second question comes straight after the reason, so its answer has not been said by anybody.
+    asking = next(
+        prompt for prompt in container.gateway.told
+        if "Hand over to next_question" in prompt and "student_reason" in _data(prompt)
+    )
+    assert "眼睛按直线往回看" in _data(asking)
+    talk = evening.state["talk"]
+    assert {"learner": "光出水的时候拐了弯"} in talk and len(talk) <= 10
+    assert any(set(turn) == {"tutor"} and "光在这里拐了弯。" in turn["tutor"] for turn in talk)
+    feedback = next(prompt for prompt in container.gateway.told if "still_unsaid" in _data(prompt))
+    assert BRIEF["keypoints"][1] in _data(feedback)
+    assert "远离法线" in json.dumps(json.loads(re.search(r'"talk_so_far": (\[.*?\])', _data(feedback))[1]), ensure_ascii=False)
+
+
+def test_a_question_that_was_just_answered_waits(container):
+    container.gateway.brief["checks"][0]["answered_by"] = 0
+    container.gateway.brief["checks"][2]["answered_by"] = 0
+    evening = Evening(container, predict="水把铅笔弄弯了", probe="因为角更大", summary="光拐了弯")
+    _play(container, evening)
+    items = _plan(container, evening.lesson)["items"]
+    assert items["q1"]["answered_by"] == 0 and "answered_by" not in items["q2"]
+    asked = [row["data"]["item_id"] for row in evening.events if row["type"] == "ask" and row["data"].get("item_id")]
+    explained = [index for index, move in enumerate(evening.moves) if move == "EXPLAIN"]
+    # q1 is easier and comes first in the plan, but the explanation before it has just answered it.
+    assert asked[0] == "q2" and evening.moves[explained[0] + 1] == "EXPLAIN"
 
 
 def test_an_old_mistake_is_mentioned_to_the_tutor(container):

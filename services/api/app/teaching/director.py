@@ -246,6 +246,10 @@ def _ask_reply(
     if purpose == "predict":
         if current.get("stage") == "opening":
             patch["stage"] = "teaching"
+        if _pacing(plan).get("take_up") and not passed:
+            return _move("TAKE_UP", args={
+                "prediction": event.get("value"), "prediction_prompt": active.get("spoken_prompt", []),
+            }, patch=patch)
         approach = _next_approach(current, learner, plan, patch)
         return _pending_move(
             "EXPLAIN",
@@ -294,7 +298,7 @@ def _ask_reply(
                 }
             )
             _queue_wrap_if_pending(current, patch)
-            return _move("FEEDBACK_CORRECT", args={"evidence": evidence}, patch=patch)
+            return _after_a_right_answer(current, plan, patch, {"evidence": evidence}, reason=event.get("value"))
         variant = _variant_for(item_id, current, plan)
         if variant:
             ask = _item_ask(variant, "check")
@@ -424,6 +428,8 @@ def _answer(current: dict[str, Any], event: Event, learner: Mapping[str, Any], p
                 patch.update({"item": item, "probed_seg": True})
                 return _move("PROBE", args={"evidence": {**evidence, "record": False}}, ask={"kind": "open", "purpose": "probe"}, patch=patch)
             patch.update({"seg_clean_streak": int(current.get("seg_clean_streak", 0)) + 1, "confusion_streak": 0, "failed_items": 0})
+            _queue_wrap_if_pending(current, patch)
+            return _after_a_right_answer(current, plan, patch, {"evidence": evidence})
         elif not first and not current.get("wrap_pending"):
             variant = _variant_for(active["item_id"], current, plan)
             if variant:
@@ -462,12 +468,14 @@ def _teaching_next(current: dict[str, Any], learner: Mapping[str, Any], plan: Le
         return _move("WRAP", patch={**patch, "stage": "wrap"})
     segment = segments[seg_idx]
     pacing = _pacing(plan)
-    if int(current.get("explains_since_check", 0)) >= 1:
-        latest_keypoint = int(current.get("kp_cursor", 0)) - 1
+    latest_keypoint = int(current.get("kp_cursor", 0)) - 1
+    just_told = latest_keypoint if int(current.get("explains_since_check", 0)) >= 1 else None
+    if just_told is not None:
         item_id = _select_check(
             current,
             plan,
             prefer_keypoint=latest_keypoint if latest_keypoint >= 0 else None,
+            just_told=just_told,
         )
         if item_id:
             ask = _item_ask(item_id, "check")
@@ -501,7 +509,7 @@ def _teaching_next(current: dict[str, Any], learner: Mapping[str, Any], plan: Le
         if (seg_idx + 1) % 2 == 0 and not summary_last:
             return _move("STUDENT_SUMMARY", ask={"kind": "summary", "purpose": "summary"}, patch=patch)
         return _leave_segment(current, plan, patch)
-    item_id = _select_check(current, plan)
+    item_id = _select_check(current, plan, just_told=just_told)
     if item_id:
         ask = _item_ask(item_id, "check")
         return _move("CHECK", args={"item_id": item_id}, ask=ask, patch={**patch, **_ask_patch(ask)})
@@ -528,6 +536,8 @@ def _pacing(plan: LessonPlan) -> Mapping[str, Any]:
     """The pace a plan sets for itself. A plan without one runs the way every course lesson does.
 
     ask_first      open with one small question and explain after the reply
+    take_up        answer that reply in a beat of its own, before anything is explained
+    ask_ahead      after a right answer with a sound reason ask on; explain only what that brings to light
     summary_last   ask for the learner's own words once before the lesson closes
     auto_minigame  offer a game when the questions have run out (default: yes)
     test_out       let a learner who seems to know the point skip it with a question (default: yes)
@@ -535,6 +545,39 @@ def _pacing(plan: LessonPlan) -> Mapping[str, Any]:
     """
     pacing = plan.get("pacing")
     return pacing if isinstance(pacing, Mapping) else {}
+
+
+def _after_a_right_answer(
+    current: Mapping[str, Any], plan: LessonPlan, patch: dict[str, Any], args: dict[str, Any], *, reason: Any = None,
+) -> Decision:
+    """Say what was right. With ``ask_ahead`` a learner who has understood is asked on, not told again.
+
+    The next question then comes before its point is explained, and what is still unsaid goes into the
+    feedback on the last answer. Two right answers in a row are enough for a short lesson.
+    """
+    feedback = _move("FEEDBACK_CORRECT", args=args, patch=patch)
+    now = {**current, **patch}
+    if not _pacing(plan).get("ask_ahead") or now.get("queued") or now.get("wrap_pending"):
+        return feedback
+    cursor = int(now.get("kp_cursor", 0))
+    if int(now.get("seg_clean_streak", 0)) < 2:
+        item_id = _select_check(now, plan, allow_all_keypoints=True, prefer_keypoint=cursor)
+        if item_id:
+            ask = _item_ask(item_id, "check")
+            return _move(
+                "CHECK",
+                args={**args, "item_id": item_id, "after_right": True, **({"student_reason": reason} if reason else {})},
+                ask=ask,
+                patch={**patch, "explains_since_check": 0, **_ask_patch(ask)},
+            )
+        if plan.get("preparing"):
+            return feedback
+    unsaid = list(_segment(now, plan).get("keypoints", []))[cursor:]
+    if not unsaid:
+        return feedback
+    return _move(
+        "FEEDBACK_CORRECT", args={**args, "still_unsaid": unsaid}, patch={**patch, "kp_cursor": cursor + len(unsaid)},
+    )
 
 
 def _passes_open_ask(action: str, event: Event, active_ask: Any) -> bool:
@@ -756,7 +799,13 @@ def _select_check(
     highest: bool = False,
     exclude: set[str] | None = None,
     prefer_keypoint: int | None = None,
+    just_told: int | None = None,
 ) -> str | None:
+    """The easiest open question the learner is ready for.
+
+    ``just_told`` is the keypoint explained a moment ago. A question that this explanation has already
+    answered (``answered_by``) would only test whether the last sentence was heard, so it waits.
+    """
     segment = _segment(current, plan)
     taught = set(range(len(segment.get("keypoints", [])))) if allow_all_keypoints else set(range(int(current.get("kp_cursor", 0))))
     candidates = []
@@ -769,6 +818,8 @@ def _select_check(
         ):
             continue
         if objective_only and item.get("type") not in {"choice", "multi", "numeric", "short"}:
+            continue
+        if just_told is not None and item.get("answered_by") == just_told:
             continue
         if set(item.get("keypoints", [])) <= taught:
             candidates.append((canonical_item_difficulty(item.get("difficulty")), str(item_id)))

@@ -207,6 +207,9 @@ class BeatGuide:
 
     instruction: str
     choreography: str | None = None
+    # Checks the spoken words of the whole beat. What it refuses is generated once more, with ``if_refused`` added.
+    accepts: Callable[[str], bool] | None = None
+    if_refused: str = ""
 
 
 def _opening_cue_spec(move: str, *, saw_board: bool, recent_action: str | None) -> dict[str, str]:
@@ -623,8 +626,10 @@ class Realizer:
             else None
         )
 
-        for attempt in range(2 if protected else 1):
-            retry = "\nDo not state any answer term, result, or option identifier." if attempt else ""
+        refused = "Do not state any answer term, result, or option identifier." if protected else ""
+        checked = bool(guide and guide.accepts) and not protected
+        for attempt in range(2 if protected or checked else 1):
+            retry = f"\n{refused or guide.if_refused}" if attempt else ""
             prompt = render_prompt(self.prompt_dir, "live/context", {
                 "persona_context": persona_block,
                 "learner_context": learner_block,
@@ -643,6 +648,14 @@ class Realizer:
                 auto_cue=not is_debrief,
                 recent_action=recent_action_str,
             )
+            if checked and not attempt:
+                held = [event async for event in events]
+                if not guide.accepts("".join(str(event.data.get("text", "")) for event in held if event.type == "say")):
+                    continue
+                for event in held:
+                    await self._notify_observer(event)
+                    yield event
+                return
             if not protected:
                 async with aclosing(events):
                     async for event in events:

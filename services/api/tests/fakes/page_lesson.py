@@ -86,6 +86,8 @@ class PageModel(LLMGateway):
         self.belief: dict | Exception = {"believed": "", "quote": ""}
         self.recap: str | Exception = "弄清了铅笔为什么看着断了。"
         self.told: list[str] = []
+        self.spoken: dict[str, list[str]] = {}
+        self.tried_again = 0
         self.asked_for: list[str] = []
         self.briefed_with: list[dict] = []
         self.pictures: list[bytes] = []
@@ -95,6 +97,11 @@ class PageModel(LLMGateway):
     async def stream_text(self, role, system, messages, **options):
         self.asked_for.append("live")
         self.told.append(messages[0].content)
+        self.tried_again += "did not pick up a single phrase" in messages[0].content
+        planned = self.spoken.get("TAKE_UP") if "The learner has just answered your small question" in messages[0].content else None
+        if planned:
+            yield f"<say>{planned.pop(0)}</say>"
+            return
         yield "<board type=text>笔尖在下面</board><say>你看水面这里。</say><say>光在这里拐了弯。</say>"
 
     async def transcribe_page(self, image_bytes, **options):

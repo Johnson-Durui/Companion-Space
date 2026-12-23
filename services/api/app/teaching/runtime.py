@@ -346,7 +346,7 @@ class LessonRuntime:
             }
 
         if one_page.is_page_plan(plan):
-            state = one_page.keep_words(state, event)
+            state = one_page.keep_turn(one_page.keep_words(state, event), "learner", one_page.learner_turn(event, item))
         event = await self._understand(event, state, ask, item, plan)
         if event["type"] == "prefill":
             return [event]
@@ -690,6 +690,11 @@ class LessonRuntime:
             add("beat.end", {"ask": bool(decision.ask)})
         if event["type"] == "interrupt":
             add("beat.cancelled", {"gen": gen, "reason": "student", "heard_seq": event.get("heard_seq", 0)})
+
+        if one_page.is_page_plan(plan):
+            next_state = one_page.keep_turn(
+                next_state, "tutor", "".join(row["data"]["text"] for row in events if row["type"] == "say"),
+            )
 
         # G-I5 HARD INVARIANT: focus interventions NEVER produce evidence.
         observation = None

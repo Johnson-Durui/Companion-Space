@@ -332,7 +332,10 @@ def _known(call: dict, stems: dict[str, str]) -> dict:
         "asked": request.get("question"), "marked": request.get("marked"),
         "probably_missing": lesson.get("probably_missing"),
         "often_believed": (lesson.get("segment") or {}).get("misconceptions"),
-        "said": data.get("prediction") or data.get("student_text") or data.get("question") or data.get("reason"),
+        "said": next((
+            data[key] for key in ("prediction", "question", "student_reason", "student_summary", "student_next_step")
+            if data.get(key)
+        ), None),
         "answers": {stems.get(key, key): verdict for key, verdict in (lesson.get("resolved_questions") or {}).items()},
         "held_wrongly_before": lesson.get("held_wrongly_before"), "doubts": lesson.get("page_doubts"),
     }.items() if value}
@@ -381,7 +384,7 @@ def assemble(student: dict, page: dict, rows: list[dict], turns: list[dict], *, 
             {"id": key, **{part: item.get(part) for part in ("stem", "options", "answer", "solution")}}
             for key, item in items.items() if any(row["type"] == "ask" and row["data"].get("item_id") == key for row in rows)
         ],
-        "branches": {}, "choice_answers": {}, "recap": {"summary": recap.get("summary")},
+        "branches": {}, "choice_answers": {}, "recap": {key: recap.get(key) for key in ("summary", "believed", "own_words")},
     }
 
 
@@ -391,6 +394,7 @@ async def record(
 ) -> dict:
     student = json.loads((STUDENTS / f"{name}.json").read_text(encoding="utf-8"))
     student["tutor"] = tutor or student["tutor"]
+    commit = _commit()
     data = folder / "data"
     if (folder / "replay.json").exists():
         raise SystemExit(f"{folder} already holds a recording. Name another folder with --out.")
@@ -446,7 +450,7 @@ async def record(
         recording |= {
             "model": line.model, "recorded_at": date.today().isoformat(),
             "made": {
-                "command": f"python evals/page_lesson.py record {name}", "commit": _commit(),
+                "command": f"python evals/page_lesson.py record {name}", "commit": commit,
                 "student": "The student is a second conversation with the same model. It sees the page and the lesson, never the plan or the answers.",
                 "picture_read": bool(pictures),
                 "calls": dict(Counter(call["role"] for call in (*calls, *line.calls))),
@@ -494,12 +498,17 @@ def _after_class(container, lesson_id: str) -> tuple[str, dict, list[dict], list
 
 
 def _commit() -> str:
-    try:
+    """The code that is about to run. A + says that files were changed after that commit."""
+    def git(*words: str) -> str:
         return subprocess.run(
-            ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=20, check=True,
+            ["git", "-C", str(ROOT), *words], capture_output=True, text=True, timeout=20, check=True,
         ).stdout.strip()
+
+    try:
+        return git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain", "--", "services", "libs", "evals"))
     except (OSError, subprocess.SubprocessError):
-        return ""
+        exported = ROOT / "COMMIT"
+        return exported.read_text(encoding="utf-8").strip() if exported.is_file() else ""
 
 
 def _write_calls(path: Path, calls: list[dict]) -> None:
