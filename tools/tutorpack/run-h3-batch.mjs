@@ -1,13 +1,13 @@
 // run-h3-batch.mjs —— 把 jobs.json 里的视频任务排进本机 ComfyUI（MiniMax H3-Base，首尾帧模式）。
 //
 // 节点图的来历：取自 2026-11-21 真正出片的那 24 段视频文件里内嵌的流程
-// （F:\Codex\MiniMax-H3\output\TeacherBatch-20261120\segments\*.mp4 的元数据）：
+// （ComfyUI 的 output\TeacherBatch-20261120\segments\*.mp4 的元数据）：
 //   UNETLoader → 8 步加速 LoRA → MiniMaxH3ImageToVideo(首帧、尾帧) → res_multistep / simple / 8 步
 //   → VAEDecode → CreateVideo(24fps) → SaveVideo；需要声音时多一个音频 VAE 解码。
 // "提交 → 等待 → 取回成片"这条链路参考了同机的 render.mjs，那个脚本自己没有跑完过一条。
 // 所以：节点图是验证过的，这个脚本整体还没有连着真实的 ComfyUI 跑过——试产第 1 步就是验证它。
 //
-// 用法（先启动 ComfyUI：双击 F:\Codex\MiniMax-H3\Start-H3.cmd，等它监听 127.0.0.1:8188）：
+// 用法（先启动 ComfyUI，等它监听 127.0.0.1:8188；它的目录用 --comfy 或环境变量 COMFY_DIR 指定）：
 //   node run-h3-batch.mjs --tutor chutang --slot idle_breathe --takes 1     先跑通一条
 //   node run-h3-batch.mjs --pilot                                           试产：初棠 3 段 × 3 个种子
 //   node run-h3-batch.mjs --tutor chutang --batch P0                        初棠的第一批
@@ -48,7 +48,7 @@ for (let i = 0; i < argv.length; i += 1) {
 }
 
 const api = opts.api ?? "http://127.0.0.1:8188";
-const comfy = opts.comfy ?? "F:\\Codex\\MiniMax-H3";
+const comfy = opts.comfy ?? process.env.COMFY_DIR ?? "ComfyUI";
 const profile = opts.profile ?? "medium";
 const shape = { medium: [576, 1024], small: [480, 864] }[profile];
 if (!shape) fail("--profile 只能是 medium（576x1024）或 small（480x864）");

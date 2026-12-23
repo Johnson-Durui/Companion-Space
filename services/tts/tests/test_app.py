@@ -1058,7 +1058,7 @@ class SidecarTests(unittest.TestCase):
 
         def snapshot_download(**kwargs):
             calls["snapshot"] = kwargs
-            return "F:/Gemini/caches/huggingface/base-snap"
+            return "D:/models/huggingface/base-snap"
 
         class FakeQwenModel:
             @classmethod
@@ -1087,7 +1087,7 @@ class SidecarTests(unittest.TestCase):
                 os.environ,
                 {
                     "TTS_DEVICE": "cuda",
-                    "TTS_MODEL_CACHE": "F:/Gemini/caches/huggingface",
+                    "TTS_MODEL_CACHE": "D:/models/huggingface",
                     "TTS_SOURCE_MODEL_ID": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
                     "TTS_MODEL_REVISION": "",
                 },
@@ -1101,7 +1101,7 @@ class SidecarTests(unittest.TestCase):
             calls["snapshot"],
             {
                 "repo_id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
-                "cache_dir": "F:/Gemini/caches/huggingface",
+                "cache_dir": "D:/models/huggingface",
             },
         )
         self.assertNotIn("revision", calls["snapshot"])

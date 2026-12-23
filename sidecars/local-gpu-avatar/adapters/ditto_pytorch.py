@@ -20,8 +20,8 @@ from scipy.signal import resample_poly
 from adapter_base import BaseAvatarRenderer
 from protocol import CODEC_JPEG
 
-DEFAULT_DITTO_REPO_DIR = r"F:\Gemini\tools\ditto-talkinghead"
-DEFAULT_DITTO_CKPT_DIR = r"F:\Gemini\models\ditto-talkinghead\checkpoints"
+DEFAULT_DITTO_REPO_DIR = "ditto-talkinghead"
+DEFAULT_DITTO_CKPT_DIR = "ditto-talkinghead/checkpoints"
 
 # Companion Space emotion -> Ditto 8-class ECS emotion indices:
 # 0:Angry, 1:Disgust, 2:Fear, 3:Happy, 4:Neutral, 5:Sad, 6:Surprise, 7:Contempt

@@ -142,7 +142,8 @@ def lay_out(text: str) -> list[list[str]]:
 def _page_of_text(page_no: int, markdown: str, *, has_picture: bool, notes: str = "", title: str = "") -> Page:
     passages = [piece for block in re.split(r"\n\s*\n", markdown) if block.strip() for piece in _pieces(block.strip())]
     heading = title or (_plain(passages[0]) if passages else "")
-    if passages and _plain(passages[0]) == heading and len(passages) > 1 and len(heading) <= 40:
+    # A heading is no passage of its own; a short first sentence is one, and the learner may want to mark it.
+    if len(passages) > 1 and _plain(passages[0]) == heading and len(heading) <= 40 and heading[-1] not in "。！？.!?…":
         passages = passages[1:]
     return Page(
         page_no=page_no,

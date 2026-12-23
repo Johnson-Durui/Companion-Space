@@ -516,6 +516,7 @@
     "offlineSttMissing": "请先在在线档下载本机识别模型，再切回离线档。"
   },
   "voiceChoice": {
+    "before": "开讲前问一句",
     "question": "老师的声音从哪里来？",
     "lead": "选好之前，老师说的话不会离开这台电脑。以后随时能改。",
     "listen": "听一听",

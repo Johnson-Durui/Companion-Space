@@ -1566,7 +1566,7 @@ def main() -> int:
         "--preview-dir",
         type=str,
         default=None,
-        help="Optional directory OUTSIDE repo to save visual QA sheets (e.g. F:\\Gemini\\scratch\\lipsync-preview).",
+        help="Optional directory OUTSIDE repo to save visual QA sheets (e.g. D:/scratch/lipsync-preview).",
     )
     parser.add_argument(
         "--packs-root",

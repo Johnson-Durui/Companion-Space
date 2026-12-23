@@ -8,8 +8,8 @@ frames; strictly clean OpenAI Images 2.6 anchor/stills/turnaround artwork).
 
 Usage:
   python tools/puppet/rig25d_pipeline.py --character tutor-xuechuan \\
-      --repo-root E:/Codex/Projects/虚拟形象/Companion-Space-v2 \\
-      --work-dir  E:/Codex/Companion-Space-七赛道升级/work/xuechuan-art \\
+      --repo-root . \\
+      --work-dir  work/xuechuan-art \\
       --export-pack
 """
 

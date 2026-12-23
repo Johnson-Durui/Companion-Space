@@ -409,3 +409,10 @@ def test_only_pages_that_come_with_the_app_can_be_asked_for(container) -> None:
     for name in ("unknown", "../pages/refraction"):
         with pytest.raises(ResourceNotFoundError):
             _run(container.pages.take_sample(name))
+
+
+def test_a_short_first_sentence_can_be_marked_and_a_heading_is_left_out(container) -> None:
+    second = "所以水里的东西看起来比实际的浅，铅笔像在水面处折断了。"
+    for first, passages in (("光从水中斜射入空气时，折射角大于入射角。", 2), ("光的折射", 1)):
+        source = _run(container.pages.take_text(f"{first}\n\n{second}"))
+        assert len(container.pages.page(source["material_id"], 1).passages) == passages

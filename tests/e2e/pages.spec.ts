@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // Pages that need no course and no AI service, so that they open in any fresh installation.
 const PAGES = [
-  "/", "/welcome", "/tutors", "/courses", "/study-room", "/collection", "/parent", "/compete", "/sample-lesson",
+  "/", "/welcome", "/welcome/course", "/page", "/tutors", "/courses", "/study-room", "/collection", "/parent", "/compete", "/sample-lesson",
   "/settings/me", "/settings/tutor", "/settings/ai", "/settings/voice", "/settings/mobile", "/settings/privacy",
   "/settings/advanced",
 ];
