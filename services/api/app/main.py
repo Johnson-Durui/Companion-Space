@@ -94,7 +94,7 @@ async def character_in_use(_: Request, exc: CharacterInUseError) -> JSONResponse
 async def invalid_request(_: Request, exc: ValueError) -> JSONResponse:
     code = getattr(exc, "code", "invalid_request")
     status = getattr(exc, "status_code", 400)
-    return _error(status, code, str(exc))
+    return _error(status, code, str(exc), **getattr(exc, "extra", {}))
 
 
 class _WebRoute(APIRoute):
