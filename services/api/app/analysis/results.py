@@ -220,14 +220,30 @@ def _union_refs(*groups: list[dict]) -> list[dict]:
     }.values())
 
 
-def _set_edges(conn, space_id: str, points: dict[str, dict]) -> None:
+def _follows(graph: dict[str, set[str]], later: str, earlier: str) -> bool:
+    pending, visited = [later], set()
+    while pending:
+        current = pending.pop()
+        if current == earlier:
+            return True
+        if current not in visited:
+            visited.add(current)
+            pending.extend(graph.get(current, ()))
+    return False
+
+
+def _set_edges(conn, space_id: str, points: dict[str, dict], *, yielding: bool = False) -> None:
+    """Store what comes before what. If `yielding`, an order from the model gives way to one the student has fixed."""
     active = {key: row for key, row in points.items() if row["status"] == "active"}
-    graph = {}
-    for key, point in active.items():
-        graph[key] = sorted({
+    graph: dict[str, set[str]] = {}
+    for key, point in sorted(active.items(), key=lambda entry: "prerequisite_ids" not in entry[1]["locked_fields"]):
+        fixed = "prerequisite_ids" in point["locked_fields"]
+        graph[key] = {
             target for pred in point["prerequisite_ids"]
             if (target := _redirect(pred, points)) and target != key
-        })
+        }
+        if yielding and not fixed:
+            graph[key] = {pred for pred in graph[key] if not _follows(graph, pred, key)}
     try:
         list(TopologicalSorter(graph).static_order())
     except CycleError:
@@ -236,7 +252,7 @@ def _set_edges(conn, space_id: str, points: dict[str, dict]) -> None:
     conn.executemany(
         "INSERT INTO kp_edges VALUES (?, ?, ?, ?)",
         [(space_id, pred, key, "owner" if "prerequisite_ids" in active[key]["locked_fields"] else "analysis")
-         for key, deps in graph.items() for pred in deps],
+         for key, deps in graph.items() for pred in sorted(deps)],
     )
 
 
@@ -539,8 +555,20 @@ class CourseResults:
             _stats(conn, space_id, [p for p in points.values() if p["status"] == "active"], papers, _item_rows(conn, space_id))
         return KnowledgePoint.model_validate(point)
 
-    def prepare_points(self, space_id: str, candidates: list[dict]) -> list[dict]:
+    def prepare_points(
+        self, space_id: str, candidates: list[dict], *, unread: dict[str, set[int]] | None = None,
+    ) -> list[dict]:
+        """Bring the points of a new reading together with those of the course.
+
+        `unread` holds the pages of each file that could not be read this time. What was known from them stays.
+        """
         existing = {p["id"]: p for p in self.points(space_id)}
+
+        def stays(point: dict) -> bool:
+            return bool(point["locked_fields"]) or any(
+                ref["page_no"] in (unread or {}).get(ref["material_id"], ()) for ref in point["source_refs"]
+            )
+
         reconciled = {}
         for new in candidates:
             point_id = new["id"]
@@ -556,7 +584,7 @@ class CourseResults:
                 if old["status"] != "active":
                     reconciled[point_id] = old
                 else:
-                    reconciled[point_id] = {**old, "status": "active" if old["locked_fields"] else "archived"}
+                    reconciled[point_id] = {**old, "status": "active" if stays(old) else "archived"}
             if old["status"] == "merged" and old["merged_into"] in reconciled:
                 target = reconciled[old["merged_into"]]
                 target["source_refs"] = _union_refs(target["source_refs"], old["source_refs"])
@@ -564,8 +592,9 @@ class CourseResults:
 
     def save_analysis(
         self, space_id: str, units: list[dict], points: list[dict], papers: list[dict],
-        items: list[dict], bank: list[dict], brief: dict,
+        items: list[dict], bank: list[dict], brief: dict, *, unread_papers: set[str] | frozenset[str] = frozenset(),
     ) -> None:
+        """Store what a reading has found. Papers of the files in `unread_papers` stay as they were."""
         now = _to_db(utcnow())
         point_map = {point["id"]: point for point in points}
         active_points = [point for point in points if point["status"] == "active"]
@@ -574,7 +603,10 @@ class CourseResults:
             ctx = _course_context_from_conn(conn, space_id)
             pack = get_track(ctx["track_id"]) if ctx.get("track_id") else None
             version_gate_enabled = bool(pack and pack.modules.version_gate is not None)
-            locked_papers = _active_reserved_paper_ids(conn, space_id)
+            locked_papers = _active_reserved_paper_ids(conn, space_id) | {
+                row["id"] for row in conn.execute("SELECT id, material_id FROM exam_papers WHERE space_id = ?", (space_id,))
+                if row["material_id"] in unread_papers
+            }
 
             conn.executemany(
                 """INSERT INTO units(id, space_id, title, ord) VALUES (?, ?, ?, ?)
@@ -604,7 +636,7 @@ class CourseResults:
                      p.get("ord", 0), dumps(p["source_refs"]), dumps(p["locked_fields"]), p["status"],
                      p["merged_into"], p.get("created_at", now), now),
                 )
-            _set_edges(conn, space_id, point_map)
+            _set_edges(conn, space_id, point_map, yielding=True)
 
             # A question that the student had checked against the rule in force stays checked.
             for row in conn.execute(

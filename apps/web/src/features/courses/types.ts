@@ -9,6 +9,8 @@ export type CourseBrief = {
   overview?: string;
   summary?: string;
   summary_support?: { supported: number; checked: number };
+  pages_not_read?: { material_id: string; title: string | null; pages: number[] }[];
+  papers_not_read?: { material_id: string; title: string | null }[];
 };
 
 export type Course = { id: string; name: string; goal: string | null; brief: CourseBrief | null };

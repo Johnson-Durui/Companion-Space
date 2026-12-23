@@ -18,6 +18,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_container
+from app.llm.errors import LLMOutputError
 from app.main import create_app
 from app.services.browser_session import CSRF_COOKIE_NAME, CSRF_HEADER_NAME
 from fakes.e2e import BrowserHarnessGateway
@@ -43,11 +44,20 @@ class ReadingGateway(BrowserHarnessGateway):
     solver: dict[str, str] = {}
 
     async def complete_tagged(self, role, prompt_name, variables, *, parse, **options):
-        type(self).calls.append(prompt_name)
         raw = self.reply(prompt_name, variables)
+        type(self).calls.append(prompt_name)
         if raw is None:
             return await super().complete_tagged(role, prompt_name, variables, parse=parse, **options)
-        return parse(raw)
+        if isinstance(raw, Exception):
+            raise raw
+        try:
+            return parse(raw)
+        except ValueError:
+            type(self).calls.append(prompt_name)
+        try:
+            return parse(raw)  # Asked again, this model says the same.
+        except ValueError:
+            raise LLMOutputError(public_detail="The reply cannot be used.", prompt_name=prompt_name) from None
 
     def reply(self, prompt_name: str, variables: dict[str, str]) -> str | None:
         if prompt_name == "analysis/kp_extract":
@@ -143,6 +153,9 @@ class Student:
 
     def analyse(self, *, expect: str = "completed") -> dict:
         self.call("POST", f"/courses/{self.course}/analysis/start", {"confirmed": True})
+        return self.wait(expect=expect)
+
+    def wait(self, *, expect: str = "completed") -> dict:
         for _ in range(500):
             job = self.call("GET", f"/courses/{self.course}/analysis/status")
             if job and job["status"] in {"completed", "failed"}:

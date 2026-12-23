@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import random
 import uuid
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
@@ -11,34 +10,23 @@ from app.analysis.course_data import (
     compute_content_hash,
     detect_question_metadata,
 )
-from app.analysis.documents import ParsedPage
-from app.analysis.exam_stats import exam_statistics
 from app.analysis.item_verifier import ItemVerifier
 from app.analysis.model_analysis import (
-    check_summary_support,
-    extract_knowledge_points,
-    generate_course_brief,
-    generate_diagnostic_items,
     map_exam_items,
     normalize_name,
-    reduce_knowledge_points,
     segment_exam,
     source_exam_packet,
 )
 from app.analysis.models import MaterialMetadata, map_source_kind_to_role
 from app.analysis.results import CourseResults
-from app.analysis.structure import MaterialSection, has_section_body, section_pages
+from app.analysis.structure import has_section_body
 from app.llm.errors import LLMOutputError
 from app.providers.errors import MissingRoleError
 from app.repositories.question_bank import bank_entry
-from app.services.jobs import Job, JobFailure, JobProgress, ReportProgress
 
 if TYPE_CHECKING:
     from app.analysis.pipeline import AnalysisPipeline
 
-_SOURCE_ROLES = {"textbook", "slides", "notes"}
-_EXAM_ROLES = {"exam", "exercise"}
-_OBJECTIVE = {"choice", "multi", "numeric"}
 _NAMESPACE = uuid.NAMESPACE_URL
 
 
@@ -46,7 +34,7 @@ def _stable_id(*parts: object) -> str:
     return uuid.uuid5(_NAMESPACE, "/".join(str(part) for part in parts)).hex
 
 
-def _windows(pages: list[dict], capacity: int = 6000):
+def page_windows(pages: list[dict], capacity: int = 6000):
     current = []
     length = 0
     for page in pages:
@@ -71,7 +59,7 @@ def _windows(pages: list[dict], capacity: int = 6000):
         yield current
 
 
-def _material_context(material: dict) -> dict:
+def material_context(material: dict) -> dict:
     keys = (
         "id", "title", "role", "source_kind", "year", "exam_name",
         "has_answers", "region", "paper_variant", "sitting", "set_no",
@@ -151,30 +139,43 @@ async def segment_with_cache(
     material: dict[str, Any],
     pages: list[dict[str, Any]],
 ) -> tuple[dict[str, Any], bool]:
-    """Segment an exam/exercise document using content-hash cache to avoid redundant LLM calls."""
-    context = _material_context(material)
+    """Segment an exam/exercise document using content-hash cache to avoid redundant LLM calls.
+
+    A paper that was read only in part is read again; the better of the two results counts.
+    """
+    context = material_context(material)
     sourced = source_exam_packet(gateway, course_id=course_id, material=context, pages=pages)
     if sourced is not None:
         return sourced, False
     content_hash = compute_content_hash(pages)
     cached = await asyncio.to_thread(data.get_cached_segments, content_hash)
-    if cached is not None:
-        return _rebind_cached_packet(cached, course_id=course_id, material=material), True
-    packet = await segment_exam(
-        gateway,
-        course_id=course_id,
-        material=context,
-        pages=pages,
-    )
+    known = _rebind_cached_packet(cached, course_id=course_id, material=material) if cached is not None else None
+    if known is not None and known.get("complete", True):
+        return known, True
+    try:
+        packet = await segment_exam(
+            gateway,
+            course_id=course_id,
+            material=context,
+            pages=pages,
+        )
+    except LLMOutputError:
+        if known is None:
+            raise
+        return known, True
+    if known is not None and len(known["items"]) > len(packet["items"]):
+        return known, True
     await asyncio.to_thread(data.put_cached_segments, content_hash, packet)
     return packet, False
 
 
-def _build_paper_record(material: dict[str, Any], raw_paper: dict[str, Any]) -> dict[str, Any]:
+def build_paper_record(material: dict[str, Any], packet: dict[str, Any]) -> dict[str, Any]:
     source_kind = material.get("source_kind") or ("past_paper" if material["role"] == "exam" else "practice")
+    raw_paper, read_completely = packet["paper"], packet.get("complete", True)
     return {
         **raw_paper,
-        "complete": not material.get("scanned_pages"),
+        "read_completely": read_completely,
+        "complete": read_completely and not material.get("scanned_pages"),
         "name": material.get("exam_name") or raw_paper.get("name") or material.get("title") or "Exam",
         "year": material.get("year") if material.get("year") is not None else raw_paper.get("year"),
         "source_kind": source_kind,
@@ -207,306 +208,39 @@ def _reuse_existing_mappings(
     return kept, needs_mapping
 
 
-async def analyze_course(
-    pipeline: AnalysisPipeline, job: Job, report: ReportProgress, materials: list[dict],
-) -> None:
-    space_id = job.space_id
-    assert space_id is not None
-    data, gateway = pipeline.data, pipeline.gateway
-    results = CourseResults(data)
-    course = await asyncio.to_thread(data.course, space_id)
-    weighting_ctx = await asyncio.to_thread(data.course_weighting_context, space_id)
-    track_pack = weighting_ctx.get("track_pack")
-    version_gate_enabled = bool(track_pack and track_pack.modules.version_gate is not None)
+async def known_places(
+    results: CourseResults, space_id: str, items: list[dict[str, Any]], active: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Split questions into those that have their knowledge points already and those that still need them."""
+    by_id, by_signature = await asyncio.to_thread(results.existing_item_mappings, space_id)
+    return _reuse_existing_mappings(
+        items, active_kp_ids={point["id"] for point in active}, by_id=by_id, by_signature=by_signature,
+    )
 
-    contents = {}
-    structures = {}
-    for material in materials:
-        key = material["id"]
-        pages, sections = await asyncio.gather(
-            asyncio.to_thread(data.pages, space_id, key),
-            asyncio.to_thread(data.sections, space_id, key),
-        )
-        contents[key] = [p for p in pages if p["quality"] > 0 and p["markdown"].strip()]
-        structures[key] = sections
-    units, candidates, papers, exam_items, bank = [], [], [], [], []
 
-    async def checkpoint(key: str, value) -> None:
-        job.payload[key] = value
-        await asyncio.to_thread(pipeline.jobs.checkpoint, job)
+def checkable(items: list[dict[str, Any]], *, version_gate: bool) -> list[dict[str, Any]]:
+    """Questions that ask something themselves and whose rule is in force."""
+    outdated = {"superseded", "unknown"} if version_gate else {"superseded"}
+    parents = {item["parent_item_id"] for item in items if item.get("parent_item_id")}
+    return [
+        item for item in items
+        if item["id"] not in parents and (item.get("rule_status") or "current") not in outdated
+    ]
 
-    await report(JobProgress(stage="kp_extract", progress=0.28))
-    if not any(contents.values()):
-        raise JobFailure("No readable pages are available. Connect a vision model for scanned documents.")
-    section_count = sum(map(len, structures.values()))
-    extracts = job.payload.get("extracts", {})
-    for material in materials:
-        if material["role"] not in _SOURCE_ROLES:
-            continue
-        key = material["id"]
-        sources = structures[key]
-        by_id = {s["id"]: s for s in sources}
-        roots = [s for s in sources if s["parent_id"] is None]
-        units.extend({"id": s["id"], "title": s["title"], "ord": i} for i, s in enumerate(roots, start=len(units)))
-        sections = tuple(MaterialSection(material_id=key, **section) for section in sources)
-        source_pages = tuple(ParsedPage(**page) for page in contents[key])
-        for section, page_parts in section_pages(
-            source_pages, sections, use_markdown_headings=not material.get("bookmarks"),
-        ):
-            root = by_id[section.id]
-            while root["parent_id"] in by_id:
-                root = by_id[root["parent_id"]]
-            pages = [{"page_no": page.page_no, "markdown": page.markdown} for page in page_parts]
-            for offset, window in enumerate(_windows(pages)):
-                cache_key = f"{section.id}:{offset}"
-                if cache_key not in extracts:
-                    response = await extract_knowledge_points(
-                        gateway, course_id=space_id, material=_material_context(material),
-                        section={**by_id[section.id], "unit_id": root["id"]}, pages=window,
-                    )
-                    extracts[cache_key] = response["knowledge_points"]
-                    await checkpoint("extracts", extracts)
-                candidates.extend(extracts[cache_key])
-                await report(JobProgress(
-                    stage="kp_extract", progress=0.32, detail=str(len(candidates)),
-                ))
 
-    await report(JobProgress(stage="kp_reduce", progress=0.40, detail=str(len(candidates))))
-    reduced = job.payload.get("reduced")
-    if reduced is None:
-        existing = await asyncio.to_thread(results.points, space_id)
-        reduced = await reduce_knowledge_points(
-            gateway, course_id=space_id, units=units, candidates=candidates, existing_points=existing,
-            use_embeddings="embedding" in await asyncio.to_thread(gateway.registry.get_roles),
-        )
-        await checkpoint("reduced", reduced)
-    points = await asyncio.to_thread(results.prepare_points, space_id, reduced["knowledge_points"])
-    active = [point for point in points if point["status"] == "active"]
-    if not active:
-        raise JobFailure("No knowledge points were found. Import a readable textbook, slides, or notes.")
-
-    await report(JobProgress(stage="exam_extract", progress=0.49))
-    segmented = job.payload.get("segmented", {})
-    mapped = job.payload.get("mapped")
-    for material in materials:
-        if material["role"] not in _EXAM_ROLES or not contents[material["id"]]:
-            continue
-        key = material["id"]
-        if key not in segmented:
-            packet, _ = await segment_with_cache(
-                data, gateway, course_id=space_id, material=material, pages=contents[key],
-            )
-            segmented[key] = packet
-            await checkpoint("segmented", segmented)
-        packet = segmented[key]
-        source_kind = material.get("source_kind") or ("past_paper" if material["role"] == "exam" else "practice")
-        if material["role"] == "exam" or source_kind != "practice":
-            paper = _build_paper_record(material, packet["paper"])
-            papers.append(paper)
-            exam_items.extend({**item, "paper_id": paper["id"]} for item in packet["items"])
-        else:
-            paper = _build_paper_record(material, packet["paper"])
-            papers.append(paper)
-            exam_items.extend({**item, "paper_id": paper["id"]} for item in packet["items"])
-
-    locked_reserved_id = await asyncio.to_thread(results.locked_reserved_paper_id, space_id)
-    reserved = reserve_latest_paper(papers, locked_reserved_paper_id=locked_reserved_id)
-
-    if mapped is None:
-        existing_by_id, existing_by_sig = await asyncio.to_thread(results.existing_item_mappings, space_id)
-        active_ids = {point["id"] for point in active}
-        reused_items, unmapped_items = _reuse_existing_mappings(
-            exam_items, active_kp_ids=active_ids, by_id=existing_by_id, by_signature=existing_by_sig,
-        )
-        newly_mapped = (
-            (await map_exam_items(gateway, course_id=space_id, items=unmapped_items, knowledge_points=active))["items"]
-            if unmapped_items
-            else []
-        )
-        by_item_id = {item["id"]: item for item in [*reused_items, *newly_mapped]}
-        mapped = [by_item_id[item["id"]] for item in exam_items]
-        await checkpoint("mapped", mapped)
-
-    if version_gate_enabled and mapped:
-        from app.analysis.version_gate import evaluate_items_rule_versions
-
-        await evaluate_items_rule_versions(
-            mapped,
-            track_id=weighting_ctx["track_id"],
-            gateway=None,
-            subject_id=weighting_ctx.get("subject_id"),
-        )
-
-    await report(JobProgress(stage="item_verify", progress=0.60, detail=str(len(mapped))))
-    verifier = ItemVerifier(gateway)
-    decisions = job.payload.get("verified") or await asyncio.to_thread(results.known_decisions, space_id, mapped)
-    parent_ids = {item["parent_item_id"] for item in mapped if item.get("parent_item_id")}
+def use_decisions(
+    items: list[dict[str, Any]], decisions: dict[str, dict[str, Any]], *, version_gate: bool,
+) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Note on every question what the check of its answer said, and return those with a verified answer."""
     verified = []
-    for offset, item in enumerate(mapped):
-        item_id = item["id"]
-        if item_id in parent_ids:
-            continue
-        rule_status = item.get("rule_status") or "current"
-        if rule_status == "superseded" or (version_gate_enabled and rule_status == "unknown"):
-            continue
-        if item_id not in decisions:
-            decisions[item_id] = await verifier.verify(item)
-            await checkpoint("verified", decisions)
-        decision = decisions[item_id]
-        status = decision["status"]
-        if status == "verified":
+    for item in checkable(items, version_gate=version_gate):
+        decision = decisions.get(item["id"], {})
+        if decision.get("status") == "verified":
             verified.append((item, decision))
             item["answer_status"] = "official_verified" if item.get("answer") else "solved_verified"
-        elif status == "disputed" and item.get("answer"):
+        elif decision.get("status") == "disputed" and item.get("answer"):
             item["answer_status"] = "official_disputed"
-        await report(JobProgress(
-            stage="item_verify", progress=0.60 + 0.19 * (offset + 1) / max(1, len(mapped)),
-            detail=f"{offset + 1}/{len(mapped)}",
-        ))
-
-    await report(JobProgress(stage="exam_stats", progress=0.80))
-    stats = exam_statistics(
-        active,
-        papers,
-        mapped,
-        track_id=weighting_ctx.get("track_id"),
-        subject_id=weighting_ctx.get("subject_id"),
-        learner_region=weighting_ctx.get("learner_region"),
-        learner_variant=weighting_ctx.get("learner_variant"),
-        local_reform_year=weighting_ctx.get("local_reform_year"),
-    )
-    priority = sorted(active, key=lambda p: (-stats[p["id"]]["weight"], p["id"]))
-    priority = [{**point, "stats": stats[point["id"]]} for point in priority]
-    await report(JobProgress(stage="diag_pool", progress=0.85))
-    diagnostic = {point["id"]: [] for point in priority[:30] if not point.get("assumed")}
-    assign = {}
-    for item, decision in sorted(
-        verified, key=lambda entry: (entry[0].get("difficulty") != 2, str(entry[0]["id"])),
-    ):
-        if item.get("paper_id") not in reserved and item["type"] in _OBJECTIVE:
-            for kp in item["kp_ids"]:
-                if kp in diagnostic and len(diagnostic[kp]) < 2:
-                    diagnostic[kp].append(item)
-                    assign[item["id"]] = kp
-                    break
-        if item["kp_ids"]:
-            selected = assign.get(item["id"])
-            bank.append(bank_entry(
-                {**item, "kp_ids": [selected] if selected else item["kp_ids"]}, decision,
-                purpose="diagnostic" if selected else "practice",
-            ))
-    has_own = await asyncio.to_thread(results.points_with_own_diagnostic, space_id)
-    needed = [
-        point for point in priority
-        if point["id"] in diagnostic and not diagnostic[point["id"]] and point["id"] not in has_own
-    ]
-    generated = job.payload.get("diagnostic_generated")
-    diagnostic_format_failed = bool(job.payload.get("diagnostic_format_failed"))
-    if generated is None:
-        generated = []
-        for index in range(0, len(needed), 5):
-            try:
-                pack = await generate_diagnostic_items(
-                    gateway, course_id=space_id, knowledge_points=needed[index:index + 5],
-                    existing_items=[item for item, _ in verified if item.get("paper_id") not in reserved],
-                )
-            except LLMOutputError:
-                diagnostic_format_failed = True
-                await checkpoint("diagnostic_format_failed", True)
-                continue
-            generated.extend(pack["items"])
-        await checkpoint("diagnostic_generated", generated)
-    gaps = {point["id"] for point in needed}
-    for item in generated:
-        if not item["kp_ids"] or item["type"] not in _OBJECTIVE or item["kp_ids"][0] not in gaps:
-            continue
-        item_id = item["id"]
-        if item_id not in decisions:
-            try:
-                decisions[item_id] = await verifier.verify(item)
-            except LLMOutputError:
-                diagnostic_format_failed = True
-                await checkpoint("diagnostic_format_failed", True)
-                continue
-            await checkpoint("verified", decisions)
-        if decisions[item_id]["status"] == "verified":
-            bank.append(bank_entry(item, decisions[item_id], purpose="diagnostic"))
-            gaps.discard(item["kp_ids"][0])
-
-    await report(JobProgress(stage="brief", progress=0.95))
-    supports = job.payload.get("summary_support", {})
-    eligible = sorted(
-        (point for point in active if point.get("source_refs") and not point.get("assumed")),
-        key=lambda point: point["id"],
-    )
-    sampled = random.Random(space_id).sample(eligible, min(5, len(eligible)))
-    source_pages = {(material, page["page_no"]): page for material, pages in contents.items() for page in pages}
-    for point in sampled:
-        if point["id"] in supports:
-            continue
-        refs = [(ref["material_id"], ref["page_no"]) for ref in point["source_refs"]]
-        cited = [
-            {"material_id": material, "page_no": page_no, "markdown": source_pages[material, page_no]["markdown"]}
-            for material, page_no in refs if (material, page_no) in source_pages
-        ]
-        supports[point["id"]] = await check_summary_support(gateway, point, cited)
-        await checkpoint("summary_support", supports)
-    brief = job.payload.get("brief")
-    if brief is None:
-        minutes = {"concept": 10, "theorem": 12, "formula": 8, "method": 15, "skill": 15, "fact": 5}
-        brief = await generate_course_brief(
-            gateway, course_id=space_id, course_name=course.name,
-            page_count=sum(material.get("page_count", 0) for material in materials), section_count=section_count,
-            knowledge_points=priority, exam_items=mapped,
-            estimated_hours=round(sum(minutes.get(p["kind"], 10) for p in active) / 60, 1),
-        )
-        await checkpoint("brief", brief)
-    warnings = list(reduced["warnings"])
-    verification_warnings = {
-        warning
-        for decision in decisions.values()
-        for warning in decision.get("warnings", [])
-    }
-    if verification_warnings:
-        warnings.append("item_verification_incomplete")
-    if any(decision.get("status") == "disputed" for decision in decisions.values()):
-        warnings.append("official_answers_disputed")
-    verification_summary = {
-        status: sum(decision.get("status") == status for decision in decisions.values())
-        for status in ("verified", "disputed", "unverified")
-    }
-    if diagnostic_format_failed:
-        warnings.append("diagnostic_format_failed")
-    supported = sum(bool(supports[point["id"]]) for point in sampled)
-    if sampled and supported / len(sampled) < 0.8:
-        warnings.append("summary_support_low")
-    if gaps:
-        warnings.append("diagnostic_questions_missing")
-    if any(material.get("scanned_pages") for material in materials):
-        warnings.append("vision_model_required")
-    past_papers = [p for p in papers if (p.get("source_kind") or "past_paper") == "past_paper"]
-    if not past_papers:
-        warnings.append("exam_weight_estimated")
-    elif not reserved:
-        warnings.append("exam_papers_needed")
-    pages = sum(material.get("page_count", 0) for material in materials if material["role"] in _SOURCE_ROLES)
-    if pages >= 20 and len(active) < 0.1 * pages:
-        warnings.append("too_few_knowledge_points")
-    if pages >= 20 and len(active) > 2 * pages:
-        warnings.append("too_many_knowledge_points")
-    hints = normalize_name(" ".join(
-        page["markdown"] for material in materials if material["role"] == "syllabus"
-        for page in contents[material["id"]]
-    ))
-    syllabus_kp_ids = [point["id"] for point in active if point["norm_name"] and point["norm_name"] in hints]
-    await asyncio.to_thread(
-        results.save_analysis, space_id, reduced["units"], points, papers, mapped, bank,
-        {**brief, "warnings": warnings, "syllabus_kp_ids": syllabus_kp_ids,
-         "summary_support": {"supported": supported, "checked": len(sampled)},
-         "item_verification": verification_summary},
-    )
-    job.payload.clear()
-    await asyncio.to_thread(pipeline.jobs.checkpoint, job)
+    return verified
 
 
 async def import_questions_incremental(
@@ -668,15 +402,11 @@ async def import_questions_incremental(
     packet, cache_hit = await segment_with_cache(
         data, gateway, course_id=space_id, material=material, pages=readable_pages,
     )
-    paper = _build_paper_record(material, packet["paper"])
+    paper = build_paper_record(material, packet)
     raw_items = [{**item, "paper_id": paper["id"]} for item in packet["items"]]
 
     active_points = [p for p in await asyncio.to_thread(results.points, space_id) if p["status"] == "active"]
-    active_ids = {p["id"] for p in active_points}
-    existing_by_id, existing_by_sig = await asyncio.to_thread(results.existing_item_mappings, space_id)
-    reused_items, unmapped_items = _reuse_existing_mappings(
-        raw_items, active_kp_ids=active_ids, by_id=existing_by_id, by_signature=existing_by_sig,
-    )
+    reused_items, unmapped_items = await known_places(results, space_id, raw_items, active_points)
     newly_mapped = (
         (await map_exam_items(gateway, course_id=space_id, items=unmapped_items, knowledge_points=active_points))["items"]
         if unmapped_items and active_points
