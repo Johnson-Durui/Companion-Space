@@ -623,22 +623,39 @@ def score(recording: dict, reading: dict | None = None) -> dict:
     return result
 
 
-def table(rows: list[dict]) -> str:
+_WORDS = {
+    "en": {
+        "head": ("Lesson", "Misunderstanding found", "Answer given away before the first try", "Factual errors",
+                 "Understanding checked", "Student at the end"),
+        True: "yes", False: "no", None: "not read", "of": "{} of {}", "gone": "let go of it", "held": "still holds it",
+    },
+    "zh": {
+        "head": ("课", "老师找到了误会", "老师提前说出了答案", "事实错误", "学生自己讲了一遍", "误会最后怎样"),
+        True: "是", False: "没有", None: "没有核对", "of": "{1} 题里有 {0} 题", "gone": "放下了", "held": "还在",
+    },
+}
+
+
+def table(rows: list[dict], language: str = "en") -> str:
     """The table for the README, in the order in which the lessons are named there."""
-    yes = {True: "yes", False: "no", None: "not read"}
-    lines = [
-        "| Lesson | Misunderstanding found | Answer given away before the first try | Factual errors | Understanding checked | Student at the end |",
-        "| --- | --- | --- | --- | --- | --- |",
-    ]
+    words = _WORDS[language]
+    lines = ["| " + " | ".join(words["head"]) + " |", "| --- | --- | --- | --- | --- | --- |"]
     for row in rows:
         given = len(row["answer_said_before_try"]) + len(row.get("gave_away", []))
         lines.append("| " + " | ".join([
-            row["title"], yes[row.get("misunderstanding_found")],
-            "no" if not given else f"{given} of {row['questions_asked']}",
-            str(len(row["errors"])) if "errors" in row else "not read", yes[row.get("checked_understanding")],
-            "let go of it" if row["belief_gone"] else "still holds it",
+            row["title"], words[row.get("misunderstanding_found")],
+            words[False] if not given else words["of"].format(given, row["questions_asked"]),
+            str(len(row["errors"])) if "errors" in row else words[None], words[row.get("checked_understanding")],
+            words["gone"] if row["belief_gone"] else words["held"],
         ]) + " |")
     return "\n".join(lines)
+
+
+def rows_of(folder: Path, names: list[str]) -> list[dict]:
+    return [
+        score(recording, _load(folder / name, "reading.json"))
+        for name in names if (recording := _load(folder / name, "replay.json"))
+    ]
 
 
 def _load(folder: Path, name: str) -> dict | None:
@@ -662,6 +679,7 @@ def main() -> int:
     parser.add_argument("--picture-files", action="store_true", help="also read the drawing on the page; the model gets the path of a file")
     parser.add_argument("--patience", type=float, default=900, help="longest wait for one answer, in seconds")
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--language", choices=sorted(_WORDS), default="en", help="language of the table")
     options = parser.parse_args()
     lessons = options.lessons or names
     if unknown := set(lessons) - set(names):
@@ -685,12 +703,9 @@ def main() -> int:
             if recording is None:
                 raise SystemExit(f"No recording in {folder}")
             _save(folder / "reading.json", asyncio.run(read(recording, line)))
-    rows = [
-        score(recording, _load(options.out / name, "reading.json"))
-        for name in lessons if (recording := _load(options.out / name, "replay.json"))
-    ]
+    rows = rows_of(options.out, lessons)
     if options.action != "record" and rows:
-        print(table(rows))
+        print(table(rows, options.language))
         for row in rows:
             for claim in (*row.get("errors", ()), *row.get("gave_away", ())):
                 print(f"\n{row['title']}, line {claim['n']}: {claim['quote']}\n  {claim.get('why', '')}")
