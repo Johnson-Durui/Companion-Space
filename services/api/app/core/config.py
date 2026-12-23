@@ -6,13 +6,6 @@ from pydantic import AliasChoices, Field
 
 APP_ROOT = Path(__file__).resolve().parents[4]
 
-DEV_BROWSER_ORIGINS = (
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-)
-
 try:
     from pydantic_settings import BaseSettings, SettingsConfigDict
 except ImportError:  # pragma: no cover
@@ -34,7 +27,6 @@ class Settings(BaseSettings):
         default="",
         validation_alias=AliasChoices("COMPANION_SHERPA_STT_DIR", "sherpa_stt_dir"),
     )
-    app_env: str = "development"
     app_base_url: str = "http://127.0.0.1:8000"
     api_base_url: str = "http://127.0.0.1:8000"
     allowed_origins: str = ""
@@ -154,15 +146,8 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> list[str]:
-        configured = [
-            origin.strip()
-            for origin in self.allowed_origins.split(",")
-            if origin.strip()
-        ]
-        origins = configured
-        if self.app_env == "development":
-            origins.extend(DEV_BROWSER_ORIGINS)
-        return list(dict.fromkeys(origin for origin in origins if origin))
+        """Pages of other addresses that may use the app. None, unless somebody names them."""
+        return list(dict.fromkeys(filter(None, map(str.strip, self.allowed_origins.split(",")))))
 
     @property
     def websocket_allowed_origins(self) -> set[str]:

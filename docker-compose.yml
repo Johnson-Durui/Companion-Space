@@ -4,7 +4,6 @@ services:
       context: .
       dockerfile: infra/docker/api.Dockerfile
     environment:
-      APP_ENV: production
       APP_BASE_URL: http://127.0.0.1:${COMPANION_PORT:-8000}
       API_BASE_URL: http://127.0.0.1:${COMPANION_PORT:-8000}
       COMPANION_DATA_DIR: /data

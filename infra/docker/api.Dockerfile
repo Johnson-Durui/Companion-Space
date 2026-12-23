@@ -14,8 +14,7 @@ RUN npm run build --workspace web
 
 FROM python:3.13.18-slim-bookworm AS runtime
 
-ENV APP_ENV=production \
-    APP_BASE_URL=http://127.0.0.1:8000 \
+ENV APP_BASE_URL=http://127.0.0.1:8000 \
     API_BASE_URL=http://127.0.0.1:8000 \
     COMPANION_DATA_DIR=/data \
     PYTHONPATH=/app/services/api \

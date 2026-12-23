@@ -380,8 +380,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     url = f"{scheme}://127.0.0.1:{port}"
     environment.update({"COMPANION_PORT": str(port), "APP_BASE_URL": url, "API_BASE_URL": url})
-    if portable:
-        environment["APP_ENV"] = "production"
     if mobile:
         environment["COMPANION_LAN_ACCESS"] = "1"
     if args.lan_host.strip():
