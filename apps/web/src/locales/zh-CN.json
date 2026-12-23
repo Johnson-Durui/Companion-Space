@@ -938,8 +938,9 @@
     "videoDegraded": {
       "puppet_manifest_unavailable": "木偶图层清单不可用，已改用静态立绘。",
       "puppet_assets_failed": "2.5D 形象图层加载失败，已自动回退到备用形象。",
-      "loop_pack_empty": "当前老师暂无动态短片，已改用静态立绘。",
-      "loop_pack_playback_failed": "动态短片播放失败，已改用静态立绘。",
+      "portrait_unavailable": "这位老师的动态立绘暂时画不出来，先用静态立绘。",
+      "loop_pack_empty": "当前老师暂无动态短片，已改用立绘。",
+      "loop_pack_playback_failed": "动态短片播放失败，已改用立绘。",
       "sidecar_timeout": "本地实时驱动连接超时，已改用基础画质。",
       "sidecar_connect_failed": "无法连接本地实时驱动，已改用基础画质。",
       "sidecar_disconnected": "本地实时驱动连接中断，已改用基础画质。",
@@ -952,7 +953,7 @@
     },
     "videoTiers": {
       "static": "立绘",
-      "puppet": "木偶",
+      "puppet": "动态立绘",
       "loop_pack": "短片",
       "local_sidecar": "本地实时",
       "cloud_live": "云端实时"
@@ -1818,6 +1819,7 @@
     "tutorTierShortHd": "720p",
     "tutorTierShortSd": "576p",
     "tutorTierShortPuppet": "木偶",
+    "tutorTierShortPortrait": "立绘 · 会动",
     "tutorTierShortStill": "立绘",
     "tutorTierShortCustom": "自定义",
     "tutorTierFullHd25d": "720p 高清动态 · 2.5D 立体骨骼",
@@ -1825,6 +1827,7 @@
     "tutorTierFullSd": "576p 全相位动态 · 表情静图",
     "tutorTierFullPuppet": "13 层轻量木偶 · 零显卡负担",
     "tutorTierFullRig25d": "立体形象 · 会转头、眨眼、张口",
+    "tutorTierFullPortrait": "会动的立绘 · 呼吸、眨眼、转头，随声张口",
     "tutorTierFullStill": "表情立绘",
     "tutorTierFullCustom": "自定义立绘形象",
     "welcomeHighlights": [

@@ -166,6 +166,7 @@ export interface VideoDriverCapabilities {
 export type VideoDriverDegradedCode =
   | "puppet_manifest_unavailable"
   | "puppet_assets_failed"
+  | "portrait_unavailable"
   | "loop_pack_empty"
   | "loop_pack_playback_failed"
   | "sidecar_timeout"
