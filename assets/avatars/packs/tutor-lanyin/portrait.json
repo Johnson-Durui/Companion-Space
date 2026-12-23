@@ -28,5 +28,8 @@
     "lip": [553, 1001],
     "colors": { "inside": "#2c0f0a", "tongue": "#a44a3c", "teeth": "#e2cdb8" }
   },
-  "strands": []
+  "strands": [
+    { "root": [300, 720], "tip": [300, 1080], "radius": 100 },
+    { "root": [790, 760], "tip": [772, 1035], "radius": 60 }
+  ]
 }

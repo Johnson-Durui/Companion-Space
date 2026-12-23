@@ -283,11 +283,11 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
   float gap = bottom - top;
   float ownLine = 0.25 * span.w * smoothstep(0.0, 3.0 * span.w, gap);
   vec2 source = vec2(middle + t * halfWidth, y);
-  float hide = shape.w * mix(0.6 * span.w, 5.0 * uScale, smoothstep(0.6, 0.92, abs(t))) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
+  float hide = smoothstep(0.35, 0.65, shape.w) * mix(0.6 * span.w, 6.0 * uScale, smoothstep(0.6, 0.92, abs(t))) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
   if (y < 0.5 * (top + bottom)) {
     float s = max(0.0, top - y);
     float way = mix(line + ownLine - top, shape.x * bow, smoothstep(0.0, 10.0 * uScale, s));
-    source.y = top - max(s, hide * (1.0 - smoothstep(0.0, 9.0 * uScale, s))) + way * (1.0 - smoothstep(0.0, 1.0, s / (0.72 * (line - uNose.y))));
+    source.y = top - max(s, hide * (1.0 - smoothstep(0.0, 14.0 * uScale, s))) + way * (1.0 - smoothstep(0.0, 1.0, s / (0.72 * (line - uNose.y))));
   } else {
     // The lip drops as one piece; between lip and chin its way shortens to that of the jaw.
     float s = max(0.0, y - bottom);
@@ -295,7 +295,7 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
     float toChin = uChin.y - line;
     float way = mix(bottom - line, shape.y * bow, smoothstep(0.0, 10.0 * uScale, s));
     way = mix(way, jaw * side, smoothstep(span.z + 2.0, 0.92 * toChin, s));
-    source.y = bottom + max(s, hide * (1.0 - smoothstep(0.0, 9.0 * uScale, s))) - way * (1.0 - smoothstep(uChin.y - 4.0, uChin.y + 95.0 * uScale, y));
+    source.y = bottom + max(s, hide * (1.0 - smoothstep(0.0, 14.0 * uScale, s))) - way * (1.0 - smoothstep(uChin.y - 4.0, uChin.y + 95.0 * uScale, y));
   }
   vec3 skin = pick(picture, source);
   if (gap < 0.05) return skin;
@@ -315,9 +315,11 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
   float shadow = 1.0 - smoothstep(0.12, 0.52, (y - max(below, tongueTop)) / max(1.0, bottom - below));
   vec3 inside = mix(tongue, mix(dark, tongue, 0.55), shadow);
   inside = mix(dark, inside, smoothstep(-1.0 * uScale, 2.0 * uScale, y - tongueTop) * (1.0 - smoothstep(0.86, 1.0, abs(across))));
+  // Lips that hardly part show no more than a slightly stronger line.
+  inside = mix(dark, inside, smoothstep(1.5, 7.0, gap / uScale));
 
   float half_ = 0.6 * uPixel + 0.25;
-  float teeth = (1.0 - smoothstep(teethLow - half_, teethLow + half_, y)) * smoothstep(0.0, 0.2, teethEnd) * smoothstep(0.0, 0.15, show) * smoothstep(1.5, 5.0, gap);
+  float teeth = (1.0 - smoothstep(teethLow - half_, teethLow + half_, y)) * smoothstep(0.0, 0.2, teethEnd) * smoothstep(0.0, 0.15, show) * smoothstep(3.0, 7.0, gap / uScale);
   inside = mix(inside, uMouthColors[at + 2] * (0.88 + 0.12 * smoothstep(0.0, 4.0 * uScale, y - top)), teeth);
 
   float soft = 0.6 * uPixel + 0.15;
