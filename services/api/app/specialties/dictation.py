@@ -281,12 +281,10 @@ def _answers_on_sheet(text: str, words: list[dict[str, Any]]) -> dict[int, dict[
     }
 
 
-def _put_card_away(conn: Any, card_id: str, ts: str) -> None:
-    """The word turned out to be right. A card that the student has not used yet is not needed then."""
+def _drop_unused_card(conn: Any, card_id: str) -> None:
+    """The word turned out to be right, so there is nothing to review, unless the student already works with the card."""
     conn.execute(
-        """UPDATE review_cards SET state = 'archived', updated_at = ?
-           WHERE id = ? AND state = 'active' AND json_extract(fsrs_json, '$.last_review') IS NULL""",
-        (ts, card_id),
+        "DELETE FROM review_cards WHERE id = ? AND json_extract(fsrs_json, '$.last_review') IS NULL", (card_id,),
     )
 
 
@@ -434,7 +432,7 @@ async def grade_dictation_session(
                 is_correct = same_spelling(written, target)
                 review_card_id = existing_card_id
                 if is_correct and review_card_id:
-                    _put_card_away(conn, review_card_id, ts)
+                    _drop_unused_card(conn, review_card_id)
                     review_card_id = None
                 if not is_correct and not review_card_id:
                     review_card_id = insert_specialty_review_card(

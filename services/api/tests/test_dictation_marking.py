@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import pytest
 
 from app.learning.answer_marking import same_spelling
+from app.learning.review import rate_flashcard
 from app.services.repository import SQLiteRepository
 from app.specialties.dictation import create_dictation_session, grade_dictation_session
 from app.specialties.error_print import build_printable_error_book
@@ -149,7 +150,29 @@ def test_a_second_photo_adds_to_the_first_and_takes_back_what_it_corrects(course
 
     _, both = _mark(course, None, session=session, sheet="4. grape\n5. lemmon")
     assert _status(both) == ["correct", "missed", "correct", "correct", "missed"]
-    assert list(_cards(course)) == ["banana", "lemon"], "the card of a word that turned out right is put away"
+    assert list(_cards(course)) == ["banana", "lemon"], "a word that turned out right needs no card"
+
+
+def _asked(course) -> list[str]:
+    return [card["back"] for card in course[0].due_review_cards("c", due_at="2100-01-01")]
+
+
+def test_a_word_that_turned_out_right_is_not_asked_in_review(course):
+    session, _ = _mark(course, FRUIT[:2], sheet="1. aple\n2. bananna")
+    assert _asked(course) == ["apple", "banana"]
+    _mark(course, None, session=session, sheet="1. apple")
+    assert _asked(course) == ["banana"]
+    _mark(course, None, session=session, sheet="1. aple")
+    assert sorted(_asked(course)) == ["apple", "banana"], "missed again, so there is one card again"
+
+
+def test_a_card_that_was_already_reviewed_stays_when_the_word_is_corrected(course):
+    session, _ = _mark(course, FRUIT[:1], sheet="1. aple")
+    repository = course[0]
+    card = repository.due_review_cards("c", due_at="2100-01-01")[0]
+    rate_flashcard(repository, card["id"], "good")
+    _mark(course, None, session=session, sheet="1. apple")
+    assert _asked(course) == ["apple"], "the student has worked with this card"
 
 
 def test_typed_answers_with_a_question_mark_need_no_confirmation(course):
