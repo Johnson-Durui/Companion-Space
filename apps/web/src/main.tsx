@@ -10,7 +10,7 @@ import { AppShell } from "./shell/AppShell";
 import { UnlockSession } from "./features/settings/security";
 import { useActiveTutor } from "./features/tutors/use-active-tutor";
 import { resolveCharacterStill } from "./features/characters/video-config";
-import Welcome from "./features/onboarding/welcome";
+import WelcomePage from "./features/onepage/welcome-page";
 import TodayPage from "./features/today/today";
 import t from "./locales/zh-CN.json";
 import { scheduleFontPrefetch } from "./styles/prefetch-fonts";
@@ -19,6 +19,9 @@ import { Button, TutorAvatar } from "./ui";
 
 scheduleFontPrefetch();
 
+const PagePicker = lazy(() => import("./features/onepage/page-room").then((m) => ({ default: m.PagePicker })));
+const PageRoom = lazy(() => import("./features/onepage/page-room").then((m) => ({ default: m.PageRoom })));
+const CourseOnboarding = lazy(() => import("./features/onboarding/welcome"));
 const Settings = lazy(() => import("./features/settings/settings"));
 const SettingsRedirect = lazy(() =>
   import("./features/settings/settings").then((m) => ({ default: m.SettingsRedirect })),
@@ -76,6 +79,9 @@ function pageTitleFor(pathname: string, search: string): string {
   const titles = t.app.titles;
   if (matchPath("/", pathname)) return titles.today;
   if (matchPath("/welcome", pathname)) return titles.welcome;
+  if (matchPath("/welcome/course", pathname)) return titles.welcomeCourse;
+  if (matchPath("/page", pathname)) return titles.page;
+  if (matchPath("/page/:materialId/:pageNo?", pathname)) return titles.pageRoom;
   if (matchPath("/tutors/:tutorId", pathname)) return titles.tutorDetail;
   if (matchPath("/tutors", pathname)) return titles.tutors;
   if (matchPath("/sample-lesson", pathname)) return titles.sample;
@@ -199,6 +205,9 @@ function App() {
     matchPath("/courses/:courseId/review/session", location.pathname) ||
     matchPath("/sample-lesson", location.pathname) ||
     matchPath("/welcome", location.pathname) ||
+    matchPath("/welcome/course", location.pathname) ||
+    matchPath("/page", location.pathname) ||
+    matchPath("/page/:materialId/:pageNo?", location.pathname) ||
     matchPath("/courses/:courseId/setup", location.pathname),
   );
 
@@ -209,7 +218,11 @@ function App() {
         <ErrorBoundary key={location.pathname} fallback={<RouteFallback />}>
           <Suspense fallback={<Loading />}>
             <Routes>
-              <Route path="/welcome" element={<Welcome />} />
+              <Route path="/welcome" element={<WelcomePage />} />
+              <Route path="/welcome/course" element={<CourseOnboarding />} />
+              <Route path="/page" element={<WelcomePage />} />
+              <Route path="/page/:materialId" element={<PagePicker />} />
+              <Route path="/page/:materialId/:pageNo" element={<PageRoom key={location.pathname.split("/")[2]} />} />
               <Route path="/courses/:courseId/setup" element={<CourseSetup />} />
               <Route path="/courses/:courseId/review/session" element={<ReviewSession />} />
               <Route path="/lessons/:lessonId" element={<Classroom />} />

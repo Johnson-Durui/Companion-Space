@@ -36,6 +36,7 @@ import {
   Zap,
   toast,
 } from "../../ui";
+import { PageDesk } from "../onepage/page-desk";
 import t from "../../locales/zh-CN.json";
 import { applyAudienceTheme } from "../../styles/tutor-themes";
 import {
@@ -466,6 +467,7 @@ export default function TodayPage() {
 
   return (
     <div className="grid min-w-0 gap-4 py-4 sm:gap-6 sm:py-8" data-testid="today-page" data-sprint-mode={sprintActive ? "true" : "false"}>
+      <PageDesk />
       <Card
         padding="lg"
         data-testid="today-primary-card"
@@ -548,7 +550,7 @@ export default function TodayPage() {
             badge={trackCopy.legacyPromptTitle}
             message={trackCopy.legacyPromptBody}
             actionLabel={trackCopy.legacyPromptCta}
-            onAction={() => navigate("/welcome")}
+            onAction={() => navigate("/welcome/course")}
           />
         </div>
       ) : null}

@@ -31,6 +31,7 @@ import type { PlanDiff } from "../learner/api";
 import { boardMarkdown, type Block } from "./board";
 import { BoardBlock } from "./board-block";
 import { createPointPlanItem, fetchLessonRecapSummary, resumeLesson } from "./lesson-api";
+import { PageBelief, PageNext } from "../onepage/page-recap";
 
 const copy = t.classroom;
 const recapCopy = t.recapView;
@@ -306,6 +307,7 @@ export function RecapView({
 
           {!abandoned ? (
             <>
+              <PageBelief believed={data?.believed} ownWords={data?.own_words} />
               {/* B2 Stats */}
               {data ? (
                 <section
@@ -520,7 +522,9 @@ export function RecapView({
                 </div>
               ) : null}
               <div className="grid gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-                {nextItem && nextHref ? (
+                {data?.page_lesson_id ? (
+                  <PageNext pageLessonId={data.page_lesson_id} />
+                ) : nextItem && nextHref ? (
                   <Link className="button primary min-h-11 justify-center" to={nextHref}>
                     <Play size={15} aria-hidden="true" />
                     <span>

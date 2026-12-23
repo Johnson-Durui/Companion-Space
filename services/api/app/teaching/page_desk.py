@@ -191,11 +191,21 @@ class PageDesk:
         title = _short(_plain(lay_out(text)[0][0]), 40)
         return await self._keep("page.md", text.encode(), MaterialMetadata(role="notes"), text[:500], 1, title=title)
 
+    def samples(self) -> list[dict[str, str]]:
+        """The pages that come with the app, each with `name`, `subject` and `title`."""
+        shelf = self.settings.repo_root / "content" / "pages"
+        try:
+            listed = json.loads((shelf / "pages.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return []
+        return [page for page in listed if (shelf / f"{page['name']}.pdf").is_file()]
+
     async def take_sample(self, name: str) -> dict[str, Any]:
-        path = self.settings.repo_root / "content" / "pages" / f"{name}.pdf"
-        if not path.is_file():
+        title = next((page["title"] for page in self.samples() if page["name"] == name), None)
+        if title is None:
             raise ResourceNotFoundError("This page did not come with the app.", code="page_not_found")
-        return await self.take_in(f"{_i18n()['page_samples'][name]}.pdf", await asyncio.to_thread(path.read_bytes))
+        path = self.settings.repo_root / "content" / "pages" / f"{name}.pdf"
+        return await self.take_in(f"{title}.pdf", await asyncio.to_thread(path.read_bytes))
 
     async def _keep(
         self, filename: str, data: bytes, metadata: MaterialMetadata, sample: str, estimated: int,

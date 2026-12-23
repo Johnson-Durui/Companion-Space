@@ -398,7 +398,14 @@ def test_the_desk_stays_out_of_the_courses_and_their_dashboard(client, owner_tok
     [("refraction", "光的折射"), ("conditional-probability", "条件概率"), ("carving-the-boat", "刻舟求剑")],
 )
 def test_the_three_pages_that_come_with_the_app_can_be_opened(container, name, title) -> None:
+    assert (name, title) in [(page["name"], page["title"]) for page in container.pages.samples()]
     source = _run(container.pages.take_sample(name))
     assert (source["kind"], source["title"], source["page_count"]) == ("pdf", title, 1)
     assert container.pages.page(source["material_id"], 1).readable
     assert _run(container.pages.take_sample(name))["material_id"] == source["material_id"]
+
+
+def test_only_pages_that_come_with_the_app_can_be_asked_for(container) -> None:
+    for name in ("unknown", "../pages/refraction"):
+        with pytest.raises(ResourceNotFoundError):
+            _run(container.pages.take_sample(name))

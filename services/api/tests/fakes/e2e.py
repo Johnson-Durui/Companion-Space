@@ -18,6 +18,7 @@ from app.specialties.followups import schedule_followup
 from app.specialties.listening_drill import create_listening_drill, update_listening_progress
 from app.specialties.oral_exam import start_oral_exam, submit_oral_turn
 from app.voice.tts.edge import EdgeUnavailableError
+from fakes.page_lesson import PageModel
 
 
 def seed_specialty_followups(container, suffix: int) -> dict[str, str]:
@@ -770,7 +771,24 @@ def seed_u5_loop_course(container):
 
 
 class BrowserHarnessGateway(LLMGateway):
+    def __init__(self, registry) -> None:
+        super().__init__(registry)
+        self.page = PageModel(registry)
+
+    async def transcribe_page(self, image_bytes, **options):
+        return await self.page.transcribe_page(image_bytes, **options)
+
+    def _about_a_page(self, prompt_name: str, variables: dict[str, str]) -> bool:
+        checks = self.page.brief["checks"]
+        if prompt_name == "analysis/item_solve":
+            return any(check["stem"] in variables["item_stem"] for check in checks)
+        if prompt_name == "analysis/item_choice_map":
+            return any(all(option["text"] in variables["item_options"] for option in check["options"]) for check in checks)
+        return prompt_name in {"analysis/one_page_brief", "analysis/page_belief"}
+
     async def complete_tagged(self, role, prompt_name, variables, *, parse, **options):
+        if self._about_a_page(prompt_name, variables):
+            return await self.page.complete_tagged(role, prompt_name, variables, parse=parse, **options)
         if prompt_name == "analysis/kp_extract":
             raw = """<kp><name>条件关系</name><kind>concept</kind><importance>core</importance>
             <difficulty>2</difficulty><summary>根据已知条件判断结果。</summary>

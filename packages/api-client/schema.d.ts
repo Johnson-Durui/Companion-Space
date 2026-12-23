@@ -2631,6 +2631,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/pages/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sample Pages
+         * @description The pages that come with the app, for whoever has none at hand.
+         */
+        get: operations["list_sample_pages_api_v2_pages_samples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/pages/samples/{name}": {
         parameters: {
             query?: never;
@@ -2640,10 +2660,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Take Sample Page
-         * @description One of the three pages that come with the app, for whoever has none at hand.
-         */
+        /** Take Sample Page */
         post: operations["take_sample_page_api_v2_pages_samples__name__post"];
         delete?: never;
         options?: never;
@@ -8661,6 +8678,18 @@ export interface components {
             mode: "online" | "offline";
         };
         SafeRelJsonPath: string;
+        /**
+         * SamplePageView
+         * @description A page that comes with the app.
+         */
+        SamplePageView: {
+            /** Name */
+            name: string;
+            /** Subject */
+            subject: string;
+            /** Title */
+            title: string;
+        };
         /** SceneCatalogListResponse */
         SceneCatalogListResponse: {
             /** Rejected */
@@ -16990,6 +17019,38 @@ export interface operations {
             };
         };
     };
+    list_sample_pages_api_v2_pages_samples_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamplePageView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     take_sample_page_api_v2_pages_samples__name__post: {
         parameters: {
             query?: never;
@@ -16998,7 +17059,7 @@ export interface operations {
                 "X-Guest-Token"?: string | null;
             };
             path: {
-                name: "refraction" | "conditional-probability" | "carving-the-boat";
+                name: string;
             };
             cookie?: never;
         };
