@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import mimetypes
 import os
 from pathlib import Path
 from time import perf_counter
@@ -209,3 +210,24 @@ def test_windows_launcher_is_ascii_compatible(isolated_settings):
     root = isolated_settings.repo_root
     assert (root / "start.ps1").read_bytes().isascii()
     assert (root / "start.bat").read_bytes().isascii()
+
+
+@pytest.mark.parametrize(("name", "kind"), [
+    ("module-q1w2e3r4.js", "text/javascript"), ("worker.mjs", "text/javascript"), ("style.css", "text/css"),
+    ("voice.wasm", "application/wasm"), ("tutor.webp", "image/webp"), ("letters.woff2", "font/woff2"),
+    ("picture.svg", "image/svg+xml"), ("facts.json", "application/json"), ("film.webm", "video/webm"),
+    ("app.webmanifest", "application/manifest+json"),
+])
+def test_files_keep_their_kind_whatever_windows_calls_them(tmp_path, name, kind):
+    """Editors and other programs change the list of file types in the Windows registry."""
+    dist = tmp_path / "apps/web/dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "assets" / name).write_bytes(b"x")
+    (dist / "index.html").write_text("<title>Companion Space</title>", encoding="utf-8")
+    mimetypes.add_type("text/plain", Path(name).suffix)
+    application = FastAPI()
+    _serve_web(application, tmp_path)
+    with TestClient(application) as browser:
+        answer = browser.get(f"/assets/{name}")
+    assert answer.status_code == 200
+    assert answer.headers["content-type"].partition(";")[0] == kind

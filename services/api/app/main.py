@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import mimetypes
 import re
 from contextlib import asynccontextmanager
 from functools import lru_cache
@@ -134,7 +135,20 @@ class _AvatarFiles(StaticFiles):
         return super().get_path(scope)
 
 
+def _name_file_types() -> None:
+    """Python asks the Windows registry, which any program may change. Scripts sent as text leave the page blank."""
+    for ending, kind in {
+        ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html",
+        ".json": "application/json", ".webmanifest": "application/manifest+json", ".wasm": "application/wasm",
+        ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp",
+        ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf",
+        ".wav": "audio/wav", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".webm": "video/webm", ".pdf": "application/pdf",
+    }.items():
+        mimetypes.add_type(kind, ending)
+
+
 def _serve_web(app: FastAPI, root: Path) -> None:
+    _name_file_types()
     avatars = root / "assets/avatars"
     dist = (root / "apps/web/dist").resolve()
     app.mount("/static/avatars", _AvatarFiles(directory=avatars, check_dir=False), name="avatars")
