@@ -105,14 +105,17 @@ class QuestionBank:
 
     # Taking questions out of use
 
+    @cached_property
+    def _met(self) -> set[str]:
+        return {row["id"] for row in self.conn.execute(_STUDENT_WORK, {"space": self.space_id})}
+
     def _take_out(self, ids: Iterable[str], status: str, reason: str) -> None:
         ids = list(ids)
         if not ids:
             return
-        met = {row["id"] for row in self.conn.execute(_STUDENT_WORK, {"space": self.space_id})}
         self.conn.executemany(
             "DELETE FROM item_bank WHERE space_id = ? AND id = ?",
-            [(self.space_id, item_id) for item_id in ids if item_id not in met],
+            [(self.space_id, item_id) for item_id in ids if item_id not in self._met],
         )
         # A withdrawn question stays withdrawn: a file or point that leaves does not make its answer right again.
         self.conn.executemany(
@@ -269,7 +272,7 @@ class QuestionBank:
 
     def _replace(self, old: str, new: str, item: dict[str, Any]) -> None:
         self.conn.execute("UPDATE item_bank SET exam_item_id = NULL WHERE id = ?", (old,))
-        self.conn.execute(
+        moved = self.conn.execute(
             """UPDATE review_cards SET item_ref = :new, front = :front, back = :back, source_ref_json = json_set(
                    source_ref_json, '$.original_item_ref', COALESCE(json_extract(source_ref_json, '$.original_item_ref'), :old),
                    '$.same_question', json('true'))
@@ -277,4 +280,6 @@ class QuestionBank:
             {"new": new, "old": old, "space": self.space_id, "front": item.get("stem", ""),
              "back": item.get("solution") or str(item.get("answer") or "")},
         )
+        if moved.rowcount:
+            self._met.update((old, new))
         self.retire([old], "replaced")

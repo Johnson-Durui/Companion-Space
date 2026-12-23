@@ -200,6 +200,7 @@ def _use_questions(
             questions.withdraw(item["id"], "answer_disputed")
         elif item["id"] not in in_use:
             questions.keep(item)
+    questions.reserve_papers("exam_item_id IS NOT NULL")
 
 
 def _redirect(point_id: str, records: dict[str, dict]) -> str | None:
@@ -790,14 +791,6 @@ class CourseResults:
                     (int(is_reserved), space_id, row["id"]),
                 )
                 row["reserved_for_mock"] = int(is_reserved)
-                if row["id"] not in locked_papers:
-                    conn.execute(
-                        """UPDATE item_bank SET reserved = ?
-                           WHERE space_id = ? AND exam_item_id IN (
-                               SELECT id FROM exam_items WHERE space_id = ? AND paper_id = ?
-                           )""",
-                        (int(is_reserved), space_id, space_id, row["id"]),
-                    )
 
             _use_questions(
                 questions, bank, [item for item in items if item.get("paper_id") not in locked_papers], point_map,

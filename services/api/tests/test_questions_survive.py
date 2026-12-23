@@ -327,6 +327,16 @@ def test_a_new_answer_under_a_new_rule_reaches_the_card_but_not_the_old_report(l
     assert len([stem for stem in law.offered(["Liability"]) if "1 + 1" in stem]) == 1
 
 
+def test_a_question_that_comes_back_stays_out_of_practice_when_its_paper_is_now_the_trial_exam(law):
+    law.change_rule(0, "superseded")
+    for year in (2022, 2023):
+        law.add(f"{year}.md", f"# Paper {year}\n\n1) Liability in {year}: {year} + 1 = ? Answer: {year + 1}\n", "exam", year=year)
+    law.analyse()  # with three papers the newest one is kept for the trial exam
+    law.change_rule(0, "current")
+
+    assert law.offered(["Liability"]) == {f"Liability in {year}: {year} + 1 = ?" for year in (2022, 2023)}
+
+
 def test_a_withdrawn_question_in_a_running_practice_is_left_out_of_the_marks(law):
     running = law.practise(["Liability"], {"12 + 30": "42", "1 + 1": "2"}, hand_in=False)
     law.change_rule(0, "superseded")
