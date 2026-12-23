@@ -32,6 +32,8 @@ _OTHER_NAMES = {
     "json_object": ("response_format", "json_object", "response_mime_type"),
 }
 _THINKING_WORDS = ("thinking", "reasoning", "effort", "budget")
+OUTPUT_LIMIT = "max_tokens"
+_OUTPUT_LIMIT_NAMES = ("max_tokens", "max_completion_tokens", "max_output_tokens", "context length", "context window")
 _WORDS = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")
 
 
@@ -55,6 +57,8 @@ def refused_settings(request: LLMRequest, text: str) -> tuple[str, ...]:
     sampling = [setting for setting in named if _last(setting) in _SAMPLING]
     if sampling or named:
         return tuple(sampling or named)
+    if any(_mentions(text, name) for name in _OUTPUT_LIMIT_NAMES):
+        return (OUTPUT_LIMIT,)
     words = [word for word in _THINKING_WORDS if _mentions(text, word)]
     return tuple(
         setting for setting, value in settings.items()

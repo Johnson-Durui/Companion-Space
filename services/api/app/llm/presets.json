@@ -316,7 +316,7 @@
       },
       "analysis": {
         "reasoning_effort": "high",
-        "probe_max_tokens": 4096
+        "thinking_allowance": 16384
       },
       "vision": {
         "thinking": {
@@ -358,7 +358,7 @@
         "enable_thinking": false
       },
       "analysis": {
-        "probe_max_tokens": 4096
+        "thinking_allowance": 16384
       },
       "vision": {
         "enable_thinking": false
@@ -396,9 +396,6 @@
         "thinking": {
           "type": "disabled"
         }
-      },
-      "analysis": {
-        "probe_max_tokens": 4096
       }
     },
     "supports": {
@@ -426,7 +423,7 @@
     "params": {
       "analysis": {
         "reasoning_effort": "high",
-        "probe_max_tokens": 16384
+        "thinking_allowance": 32768
       }
     },
     "supports": {
@@ -484,7 +481,7 @@
             "thinkingLevel": "low"
           }
         },
-        "probe_max_tokens": 2048
+        "thinking_allowance": 16384
       },
       "vision": {
         "generationConfig": {
@@ -492,7 +489,7 @@
             "thinkingLevel": "minimal"
           }
         },
-        "probe_max_tokens": 2048
+        "thinking_allowance": 16384
       }
     },
     "supports": {
@@ -548,7 +545,7 @@
         "thinking": {
           "type": "adaptive"
         },
-        "probe_max_tokens": 4096
+        "thinking_allowance": 16384
       }
     },
     "supports": {

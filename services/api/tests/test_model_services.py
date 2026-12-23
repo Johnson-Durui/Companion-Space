@@ -8,10 +8,12 @@ import json
 import pytest
 
 from app.analysis.item_verifier import ItemVerifier
+from app.llm.errors import LLMOutputError
 from app.llm.gateway import LLMGateway
 from app.llm.presets import RoleAssignment, get_preset
+from app.llm.usage import list_usage
 from app.providers.base import LLMRequest, Message
-from app.providers.errors import ProviderProtocolError
+from app.providers.errors import ProviderProtocolError, provider_error_code
 from app.services import provider_registry
 from app.services.provider_registry import ProviderRegistryService
 from app.services.repository import SQLiteRepository
@@ -139,6 +141,75 @@ def test_a_refusal_that_is_not_about_a_setting_stays_an_error(model_registry, co
         ask(LLMGateway(model_registry), "analysis")
     assert failure.value.upstream_status == 404
     assert len(service.exchanges) == 1
+
+
+@pytest.mark.parametrize("service_name", SERVICES)
+def test_a_model_that_thinks_for_long_has_room_left_to_answer(model_registry, connect, service_name):
+    """Most services count hidden thinking against the output limit of the request."""
+    service, connection_id = connect(service_name, thinks_for=7000)
+    gateway = LLMGateway(model_registry)
+    assert asyncio.run(ItemVerifier(gateway).verify(EXAM_QUESTION))["status"] == "verified"
+    assert ask(gateway, "analysis") == "Ready"
+    results = asyncio.run(gateway.test_connection(connection_id))
+    assert {result.role: result.code for result in results if not result.ok} == {}
+    if get_preset(service_name).models.get("analysis"):
+        # The preset knows how its models think, so no answer is lost on the way.
+        assert not any(exchange.cut_off for exchange in service.exchanges)
+
+
+def test_an_unknown_model_gets_room_after_the_first_answer_it_could_not_give(model_registry, connect):
+    service, _ = connect("openrouter", thinks_for=7000)
+    gateway = LLMGateway(model_registry)
+    assert ask(gateway, "analysis") == "Ready"
+    assert ask(gateway, "analysis") == "Ready"
+    assert [exchange.cut_off for exchange in service.exchanges] == [True, False, False]
+    # The attempt that failed was paid for as well, so it counts in the learner's overview.
+    first, second, third = service.exchanges
+    assert [row.tokens_out for row in list_usage(model_registry.repository)] == [
+        first.output_limit + 2 * (7000 + 1),
+    ]
+
+
+def test_a_class_with_a_model_that_thinks_starts_to_speak(model_registry, connect):
+    service, _ = connect("openrouter", thinks_for=7000)
+    gateway = LLMGateway(model_registry)
+
+    async def speak():
+        return [text async for text in gateway.stream_text("live", "Teach.", [Message(role="user", content="Hello")])]
+
+    assert "".join(asyncio.run(speak())) == "Ready"
+    assert len(service.exchanges) == 2
+
+
+def test_roles_saved_by_the_first_version_have_room_to_think(model_registry, connect):
+    service, connection_id = connect("deepseek", thinks_for=7000)
+    model_registry.set_roles({"analysis": RoleAssignment(
+        connection_id=connection_id, model="deepseek-flash",
+        params={"reasoning_effort": "high", "probe_max_tokens": 4096},
+    )})
+    assert asyncio.run(ItemVerifier(LLMGateway(model_registry)).verify(EXAM_QUESTION))["status"] == "verified"
+    assert len(service.exchanges) == 1
+
+
+def test_a_model_with_a_small_output_limit_keeps_working(model_registry, connect):
+    """The learner chose another model of the service, which cannot write as much as the one in the preset."""
+    service, _ = connect("deepseek", max_output=8192, thinks_for=3000)
+    gateway = LLMGateway(model_registry)
+    assert asyncio.run(ItemVerifier(gateway).verify(EXAM_QUESTION))["status"] == "verified"
+    refused = len(service.refused)
+    assert asyncio.run(ItemVerifier(gateway).verify({**EXAM_QUESTION, "stem": "What is 40 + 2?"}))["status"] == "verified"
+    assert ask(gateway, "analysis") == "Ready"
+    assert len(service.refused) == refused
+
+
+def test_a_model_that_never_stops_thinking_is_named_as_the_reason(model_registry, connect):
+    service, _ = connect("deepseek", thinks_for=10**6)
+    with pytest.raises(LLMOutputError) as failure:
+        asyncio.run(LLMGateway(model_registry).complete_tagged(
+            "analysis", "tagged_roundtrip", {"formula": "x"}, parse=str,
+        ))
+    assert provider_error_code(failure.value) == "provider_thought_too_long"
+    assert len(service.exchanges) == 2
 
 
 REQUEST = LLMRequest(

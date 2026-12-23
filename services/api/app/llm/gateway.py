@@ -211,7 +211,7 @@ class LLMGateway:
             try:
                 raw = await self._complete(role, resolved, request)
             except LLMOutputError as error:
-                if attempt == retries:
+                if attempt == retries or not error.answered:
                     error.prompt_name = prompt_name
                     raise
                 if error.finish_reason == "length":
@@ -366,7 +366,11 @@ class LLMGateway:
                         yield chunk.model_copy(update={"reasoning": ""})
                 if finish_reason == "length":
                     raise LLMOutputError(
-                        public_detail="The model reached the output limit.", finish_reason="length",
+                        public_detail=(
+                            "The model reached the output limit." if visible
+                            else "The model used the whole output limit for thinking and gave no answer."
+                        ),
+                        finish_reason="length", answered=visible,
                     )
                 if not visible:
                     raise LLMOutputError(public_detail="The model produced no visible answer.")

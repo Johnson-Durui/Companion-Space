@@ -28,6 +28,7 @@ class Exchange:
     model: str
     body: dict[str, Any]
     status: int
+    cut_off: bool = False
 
     @property
     def output_limit(self) -> int:
@@ -67,9 +68,10 @@ class ModelService:
 
     def __init__(
         self, name: str, *, answer: Callable[[str], str] = ordinary_answer, thinks_for: int = 40,
-        today: date = READ_ON,
+        max_output: int | None = None, today: date = READ_ON,
     ) -> None:
         self.rules = SERVICES[name]
+        self.max_output = max_output
         self.format = self.rules["format"]
         self.answer = answer
         self.thinks_for = thinks_for
@@ -112,8 +114,8 @@ class ModelService:
             rows = [{"index": index, "embedding": [1.0, 0.0]} for index, _ in enumerate(body["input"])]
             return httpx.Response(200, json={"data": rows})
         problem = self._problem(model, body)
-        self.exchanges.append(Exchange(model, body, problem[0] if problem else 200))
         if problem:
+            self.exchanges.append(Exchange(model, body, problem[0]))
             return self._refusal(*problem)
         return self._reply(model, body)
 
@@ -136,9 +138,10 @@ class ModelService:
             allowed = f"only {low} is allowed for this model" if low == high else f"it must be between {low} and {high}"
             return 400, "temperature", f"invalid temperature: {allowed}"
         limit = Exchange(model, body, 200).output_limit
-        if limit > rule.get("max_output", limit):
+        longest = self.max_output or rule.get("max_output", limit)
+        if limit > longest:
             return 400, "max_tokens", (
-                f"max_tokens: {limit} > {rule['max_output']}, which is the maximum allowed number of output tokens"
+                f"max_tokens: {limit} > {longest}, which is the maximum allowed number of output tokens"
             )
         return None
 
@@ -172,6 +175,8 @@ class ModelService:
         cut = _tokens(text) > room
         if cut:
             text = text[:room * 3]
+            thinking = min(thinking, limit)
+        self.exchanges.append(Exchange(model, body, 200, cut))
         events = getattr(self, f"_{self.format}_events")(text, thinking, cut)
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=events)
 

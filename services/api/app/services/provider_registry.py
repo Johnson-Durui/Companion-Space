@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.llm.presets import ProviderPreset, Role, RoleAssignment, get_preset
-from app.llm.requests import Learned, build_request, send
+from app.llm.requests import Learned, build_request, send, thinking_tokens
 from app.models.domain import ModelAssignment, ProviderCapability, ProviderConnection
 from app.providers.base import LLMProvider, Message, ProviderAdapter
 from app.providers.cli_utils import (
@@ -485,7 +485,7 @@ class ProviderRegistryService:
     def learned(self, connection: ProviderConnection, assignment: RoleAssignment) -> Learned:
         """What this model has shown so far. Another model, key, address or setting starts from nothing."""
         key = (connection.id, connection.updated_at, assignment.model_dump_json())
-        return self._learned.setdefault(key, Learned())
+        return self._learned.setdefault(key, Learned(thinking_tokens=thinking_tokens(assignment.params)))
 
     async def probe_unsaved_models(
         self,
@@ -678,8 +678,9 @@ class ProviderRegistryService:
         self, connection: ProviderConnection, role: Role, assignment: RoleAssignment,
     ) -> RoleTestResult:
         started = monotonic()
-        outer_timeout = max(20.0, _probe_timeout_s(assignment.params, default=12.0) + 8.0)
         learned = self.learned(connection, assignment)
+        patience = 60.0 if learned.thinking_tokens else 12.0
+        outer_timeout = max(20.0, _probe_timeout_s(assignment.params, default=patience) + 8.0)
         try:
             async with asyncio.timeout(outer_timeout):
                 adapter = await asyncio.to_thread(self._build_adapter, connection)
@@ -852,13 +853,10 @@ async def _probe_role(
              {"type": "text", "text": "What color is the square? Answer with one English color word."}]
             if role == "vision" else "Reply with one word to verify this connection."
         )
-        params = assignment.params
-        budget = params.get("probe_max_tokens", 96)
-        limit = budget if isinstance(budget, int) and not isinstance(budget, bool) and budget > 0 else 96
         request = build_request(
             assignment, provider=adapter.name, system="This is a connection check.",
-            messages=[Message(role="user", content=content)], max_tokens=limit, timeout_s=60,
-        ).model_copy(update={"timeout_s": _probe_timeout_s(params, default=12.0)})
+            messages=[Message(role="user", content=content)], max_tokens=96, timeout_s=60,
+        ).model_copy(update={"timeout_s": _probe_timeout_s(assignment.params, default=12.0)})
         visible = []
         async with aclosing(send(adapter, request, learned)) as stream:
             async for chunk in stream:
