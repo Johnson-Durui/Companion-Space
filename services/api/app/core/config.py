@@ -46,6 +46,11 @@ class Settings(BaseSettings):
         default=None,
         validation_alias=AliasChoices("COMPANION_LAN_HOST", "lan_host_override"),
     )
+    local_peers: str = Field(
+        default="",
+        validation_alias=AliasChoices("COMPANION_LOCAL_PEERS", "local_peers"),
+        description="Only for a container whose port is published on this PC alone. See app/core/local_peers.py.",
+    )
     server_port: int = Field(
         default=8000,
         ge=1,

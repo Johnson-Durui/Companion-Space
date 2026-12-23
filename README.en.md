@@ -150,14 +150,17 @@ Open [**连接 AI 服务** (*Connect AI services*)](docs/images/ai-connect-showc
 <details>
 <summary>Run with Docker Compose</summary>
 
-From the repository root:
+Run this from the repository root, then open <http://127.0.0.1:8000> in a browser on this PC:
 
 ```sh
 docker compose up --build -d
-curl http://127.0.0.1:8000/healthz
 ```
 
-By default, the container binds only to loopback `127.0.0.1:8000` with a read-only root filesystem and `no-new-privileges`, storing data in the `companion_data` volume mounted at `/data`. Containers do not inherit host CLI logins. Stop while keeping your data:
+The port is published on `127.0.0.1` only, so no other device can open it. The root filesystem is read-only, and your data is in the `companion_data` volume. A container cannot use the CLI logins of this PC, and phones cannot join a class in it.
+
+CI builds this container on Linux and goes through the sample lesson in a browser. Docker Desktop (Windows, macOS) is not checked automatically. If the page says 「请用本机浏览器打开伴学空间」 (*open Companion Space in a browser on this PC*), find the refused address in `docker compose logs` and add it to `COMPANION_LOCAL_PEERS` in `docker-compose.yml`.
+
+Stop while keeping your data:
 
 ```sh
 docker compose down
@@ -180,8 +183,7 @@ docker compose down
 On machines with a CUDA-capable NVIDIA GPU, you can run optional local sidecars (loopback `127.0.0.1` by default):
 
 - **Local Neural TTS (`127.0.0.1:8001`)**:
-  - Native Windows CUDA: `.\START-LOCAL-TTS.ps1` (`Qwen/Qwen3-TTS-12Hz-0.6B-Base` zero-shot voice cloning; supports `-CachedOnly` offline mode);
-  - Or launch a prebuilt Docker image via `.\START-NEURAL-TTS-HOST.ps1` ([`docker-compose.neural-host.yml`](docker-compose.neural-host.yml)).
+  - Native Windows CUDA: `.\START-LOCAL-TTS.ps1` (`Qwen/Qwen3-TTS-12Hz-0.6B-Base` zero-shot voice cloning; supports `-CachedOnly` offline mode).
 - **Local Real-Time Talking-Head Avatar (`127.0.0.1:8090`)**:
   - Native Windows CUDA: `.\START-LOCAL-AVATAR.ps1` (`Ditto-TalkingHead` PyTorch CUDA FP16), or connect any custom driver implementing the Apache-2.0 protocol in [`sidecars/local-gpu-avatar/README.md`](sidecars/local-gpu-avatar/README.md). If VRAM runs low or the sidecar disconnects, the frontend falls back to built-in loop packs or stills in under 1 second with zero interruption to audio or board state.
 

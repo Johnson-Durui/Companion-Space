@@ -5,6 +5,7 @@ Companion Space is a single-user, local-first application that handles model API
 ## Architecture Baseline
 
 - **Single-process loopback server**: Both the FastAPI backend and built React web frontend are served from `127.0.0.1:8000` by default (both in source launches and in single-container `docker compose` deployments).
+- **A container trusts one gateway**: Compose publishes the port on `127.0.0.1` only, and requests of the local browser then arrive from the gateway of the container's network. `COMPANION_LOCAL_PEERS`, set right beside the port in `docker-compose.yml`, names that gateway. Host and origin are checked as always, and other containers are refused. Whoever publishes the port on another address must remove the setting.
 - **No public exposure by default**: Companion Space is not designed to listen directly on `0.0.0.0` on untrusted networks. If remote access is ever required by an advanced operator, it must be placed behind an independent HTTPS reverse proxy with strong external authentication.
 - **Zero-secret CI**: Automated test suites use in-process test doubles injected through `create_app(gateway_factory=...)` and never require live API keys.
 

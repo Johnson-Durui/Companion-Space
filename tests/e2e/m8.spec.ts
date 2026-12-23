@@ -18,7 +18,7 @@ test("sample track links survive switching, reloading, and browser navigation", 
   await expect(track).toHaveValue("flagship");
 });
 
-test("sample recap records only the learner's attempts and can reopen a skipped activity", async ({ page }) => {
+test("sample recap records only the learner's attempts and can reopen a skipped activity", { tag: "@container" }, async ({ page }) => {
   const writes: string[] = [];
   page.on("request", (r) => {
     if (!["GET", "HEAD"].includes(r.method()) && !r.url().endsWith("/session/bootstrap")

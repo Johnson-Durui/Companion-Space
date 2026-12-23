@@ -20,6 +20,7 @@ from app.api.v2 import router as v2_router
 from app.core.config import Settings, get_settings
 from app.core.errors import ResourceNotFoundError
 from app.core.logging import configure_logging
+from app.core.local_peers import LocalPeers, local_peers
 from app.core.tracing import trace_id_middleware
 from app.llm.gateway import LLMGateway
 from app.providers.antigravity_acp import aclose_all_acp_clients
@@ -229,6 +230,8 @@ def create_app(gateway_factory: GatewayFactory | None = None, *, settings: Setti
         expose_headers=["X-Audio-Sample-Rate", "X-Audio-Channels"],
         allow_credentials=True,
     )
+    if peers := local_peers(app_settings.local_peers):
+        application.add_middleware(LocalPeers, peers=peers)
     application.add_exception_handler(HTTPException, http_error)
     application.add_exception_handler(RequestValidationError, validation_error)
     application.add_exception_handler(ProviderError, provider_error)
