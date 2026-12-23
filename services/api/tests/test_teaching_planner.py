@@ -11,6 +11,7 @@ from app.llm.errors import LLMOutputError
 from app.models.domain import StudySpace
 from app.providers.errors import ProviderUnavailableError
 from app.services.repository import SQLiteRepository
+from app.teaching.check_items import prepare_question, solve_again
 from app.teaching.planner import LessonPlanError, LessonPlanner
 
 
@@ -912,6 +913,36 @@ def test_the_unit_is_named_once_in_the_language_of_the_question() -> None:
     assert LessonPlanner._canonicalize_objective(chinese) and LessonPlanner._canonicalize_objective(named)
     assert chinese["stem"] == "汽车的速度是多少？（单位：m/s）"
     assert named["stem"] == "What is the speed in m/s?"
+
+
+class ExactReader:
+    """Solves with the given answer and calls two answers the same only if nothing is missing."""
+
+    def __init__(self, answer: str) -> None:
+        self.answer = answer
+
+    async def complete_tagged(self, _role, prompt_name, _variables, *, parse, **_kwargs):
+        if prompt_name == "analysis/item_solve":
+            return parse(
+                f"<solve><answer>{self.answer}</answer><confidence>high</confidence>"
+                "<valid>true</valid><reason>worked out</reason></solve>"
+            )
+        return parse("<comparison><equivalent>false</equivalent></comparison>")
+
+
+@pytest.mark.parametrize(("solved", "kept"), [("58 m/s", True), ("58.0", True), ("58 km/h", False), ("59", False)])
+def test_a_single_question_is_checked_and_kept_with_its_unit(solved, kept) -> None:
+    question = prepare_question({
+        "type": "numeric", "difficulty": 2, "stem": "A ball falls for 5.9 s. How fast is it?", "answer": "58 m/s",
+        "solution": "9.8 times 5.9 is about 58.",
+        "fallback_hints": {"1": "Which law?", "2": "Multiply.", "3": "Use the time."},
+    }, "kp-1")
+
+    checked = asyncio.run(solve_again(ExactReader(solved), question))
+
+    assert (checked is not None) is kept
+    if kept:
+        assert (checked["answer"], checked["unit"]) == ("58", "m/s")
 
 
 def _prepare(isolated_settings, monkeypatch, *replies, verdict=None):

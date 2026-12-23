@@ -15,6 +15,7 @@ from app.teaching.validators import answer_leaks, build_forbidden
 
 _STORED = (
     "type", "difficulty", "stem", "options", "answer", "accepted", "solution", "fallback_hints", "distractors",
+    "unit",
 )
 
 
@@ -64,7 +65,7 @@ def prepare_question(raw: object, kp_id: str) -> dict[str, Any] | None:
 
 async def solve_again(gateway: LLMGateway, item: Mapping[str, Any]) -> dict[str, Any] | None:
     """Let a second reader solve the question from its stem alone. Only an agreed answer comes back."""
-    payload = {key: item[key] for key in ("type", "stem", "options", "answer", "accepted") if key in item}
+    payload = {key: item[key] for key in ("type", "stem", "options", "answer", "accepted", "unit") if key in item}
     try:
         verdict = await ItemVerifier(gateway).verify(payload)
     except (LLMOutputError, ProviderError, ValueError):

@@ -1249,8 +1249,6 @@ class LessonPlanner:
     @staticmethod
     def _verification_item(item: dict[str, Any]) -> dict[str, Any]:
         candidate = dict(item)
-        if candidate.get("unit"):
-            candidate["answer"] = f"{candidate['answer']} {candidate['unit']}"
         if isinstance(candidate.get("options"), list):
             candidate["options"] = {
                 option["key"]: option["text"]
