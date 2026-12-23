@@ -1155,6 +1155,8 @@
     "plan_item_not_found": "未找到这个计划项。",
     "lesson_preparing": "这节课正在准备中，请稍候。",
     "lesson_prepare_failed": "这节课暂时没备好，请重试或检查 AI 服务。",
+    "lesson_questions_unverified": "AI 为这节课出的题都没有通过核对。请重试，或在设置里给「读资料用」和「检查答案用」换更强的模型。",
+    "lesson_source_missing": "这节课对应的资料找不到了。请重新读一次资料，再更新学习计划。",
     "lesson_action_failed": "刚才的操作未能完成，请重试。",
     "lesson_busy": "老师还在处理上一句，稍等一下。",
     "lesson_not_found": "未找到这节课。",

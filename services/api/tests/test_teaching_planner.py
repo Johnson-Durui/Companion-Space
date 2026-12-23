@@ -9,6 +9,7 @@ import pytest
 
 from app.llm.errors import LLMOutputError
 from app.models.domain import StudySpace
+from app.providers.errors import ProviderUnavailableError
 from app.services.repository import SQLiteRepository
 from app.teaching.planner import LessonPlanError, LessonPlanner
 
@@ -252,29 +253,23 @@ def test_prepare_supplements_then_verifies_persists_and_scopes(
     assert tuple(row) == ("course", "verified", 0, "bank-base-course", 2)
 
 
-def test_prepare_fails_closed_after_generated_item_verification_rejected(
-    isolated_settings, monkeypatch,
-) -> None:
+def test_prepare_uses_nothing_that_failed_verification(isolated_settings, monkeypatch) -> None:
     repository = SQLiteRepository(isolated_settings)
     _seed(repository)
-    gateway = QueuedGateway(
-        _valid_plan(),
-        [_supplemental_variant()],
-        [_supplemental_variant()],
-        [_supplemental_variant()],
-        _valid_plan(),
-        [_supplemental_variant()],
-        [_supplemental_variant()],
-        [_supplemental_variant()],
-    )
+    one_round = [_valid_plan(), [_supplemental_variant()], [_supplemental_variant()]]
+    gateway = QueuedGateway(*one_round, *deepcopy(one_round))
     RecordingVerifier.seen = []
-    RecordingVerifier.results = [{"status": "unverified"} for _ in range(8)]
+    RecordingVerifier.results = [{"status": "unverified"} for _ in range(10)]
     monkeypatch.setattr("app.teaching.planner.ItemVerifier", RecordingVerifier)
 
-    with pytest.raises(LessonPlanError, match="after one supplement attempt"):
-        asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
+    saved = asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
 
-    assert repository.get_lesson_plan("course", "plan-item-course") is None
+    # The two verified questions of the course carry the lesson, and it says what is missing.
+    assert len(RecordingVerifier.seen) == 10
+    segment = saved["plan"]["segments"][0]
+    assert set(saved["plan"]["items"]) == {"c1", "c2"} == set(segment["checks"])
+    assert segment["examples"] == []
+    assert saved["plan"]["gaps"] == [{"seg_idx": 0, "kp_idx": None, "kind": "no_example"}]
     with repository.connection() as conn:
         assert conn.execute(
             "SELECT COUNT(*) FROM item_bank WHERE space_id = 'course' AND origin = 'generated'"
@@ -459,7 +454,7 @@ def test_prepare_generates_and_semantically_checks_only_the_missing_progressive_
         ([0], {"requires_target": True, "uses_later": True}),
     ],
 )
-def test_prepare_fails_closed_when_supplement_scope_is_unsafe(
+def test_prepare_leaves_out_a_supplement_with_an_unsafe_scope(
     isolated_settings, monkeypatch, dependencies, scope,
 ):
     repository = SQLiteRepository(isolated_settings)
@@ -485,10 +480,15 @@ def test_prepare_fails_closed_when_supplement_scope_is_unsafe(
     RecordingVerifier.results = [{"status": "verified"} for _ in range(12)]
     monkeypatch.setattr("app.teaching.planner.ItemVerifier", RecordingVerifier)
 
-    with pytest.raises(LessonPlanError, match="after one supplement attempt"):
-        asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
+    saved = asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
 
-    assert repository.get_lesson_plan("course", "plan-item-course") is None
+    assert len([call for call in gateway.calls if call[1] == "analysis/lesson_checks"]) == 3
+    assert unsafe["stem"] not in {item["stem"] for item in saved["plan"]["items"].values()}
+    assert saved["plan"]["segments"][0]["checks"] == ["c1", "c2", "c3"]
+    assert saved["plan"]["gaps"] == [{"seg_idx": 0, "kp_idx": 0, "kind": "no_check"}]
+    with repository.connection() as conn:
+        stems = [json.loads(row[0])["stem"] for row in conn.execute("SELECT item_json FROM item_bank")]
+    assert unsafe["stem"] not in stems
 
 
 def test_more_items_generates_verifies_and_excludes_other_course_context(
@@ -808,7 +808,7 @@ def test_prepare_preserves_verified_generated_items_across_outer_plan_retry(
     repository = SQLiteRepository(isolated_settings)
     _seed(repository)
     first_plan = _valid_plan()
-    # Attempt 1 verifies c3, then fails on worked example #1 (unverified)
+    # Attempt 1 verifies c3, then fails on both worked examples (unverified)
     second_plan = _valid_plan()
     gateway = QueuedGateway(first_plan, second_plan)
 
@@ -816,8 +816,8 @@ def test_prepare_preserves_verified_generated_items_across_outer_plan_retry(
 
     async def verify(_self, item):
         calls["count"] += 1
-        # Call 1 = c3 (verified!), Call 2 = example[0] (unverified -> triggers outer retry!)
-        if calls["count"] == 2:
+        # Call 1 = c3 (verified!), calls 2 and 3 = both examples (unverified -> triggers outer retry!)
+        if calls["count"] in (2, 3):
             return {"status": "unverified", "reason": "Example arithmetic invalid"}
         return {"status": "verified"}
 
@@ -843,6 +843,7 @@ def test_prepare_preserves_verified_generated_items_across_outer_plan_retry(
     gateway.complete_tagged = inspecting_complete
     saved = asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
     assert saved["status"] == "ready"
+    assert len([call for call in gateway.calls if call[1] == "analysis/lesson_plan"]) == 2
     c3_bank_id = saved["plan"]["items"]["c3"]["bank_id"]
     with repository.connection() as conn:
         row = conn.execute(
@@ -870,3 +871,259 @@ def test_prepare_handles_unhashable_dict_fields_and_list_fallback_hints_cleanly(
     plan_calls = [call for call in gateway.calls if call[1] == "analysis/lesson_plan"]
     assert len(plan_calls) == 2
     assert "kp_id" in plan_calls[1][2]["lesson_feedback"]
+
+
+@pytest.mark.parametrize(
+    ("answer", "number", "unit"),
+    [
+        ("58 m/s", "58", "m/s"),
+        ("9.8m/s²", "9.8", "m/s²"),
+        (r"$58\,\mathrm{m/s}$", "58", "m/s"),
+        (r"9.8\ \text{m/s}^2", "9.8", "m/s^2"),
+        ("v = 58 m/s", "58", "m/s"),
+        ("-40 °C", "-40", "°C"),
+        ("1,250 kg·m^2", "1250", "kg·m^2"),
+        ("4.2 J/(g·K)", "4.2", "J/(g·K)"),
+        ("1.5 × 10^3 N", "1500", "N"),
+        ("3 seconds", "3", "seconds"),
+        ("12 平方米", "12", "平方米"),
+        ("58", "58", None),
+    ],
+)
+def test_a_number_with_its_unit_is_a_gradeable_answer(answer, number, unit) -> None:
+    item = {"type": "numeric", "stem": "How large is it?", "answer": answer}
+
+    assert LessonPlanner._canonicalize_objective(item) is True
+    assert item["answer"] == number
+    assert item.get("unit") == unit
+    # Whoever answers must know which unit is meant.
+    assert item["stem"].count(unit or "How large") == 1
+
+
+@pytest.mark.parametrize("answer", ["3x", "2 sin x", "58 or 60", "2π", "8 以上", "3 of them, maybe 4", "x = y"])
+def test_an_expression_is_not_a_number_with_a_unit(answer) -> None:
+    assert LessonPlanner._canonicalize_objective({"type": "numeric", "stem": "Solve.", "answer": answer}) is False
+
+
+def test_the_unit_is_named_once_in_the_language_of_the_question() -> None:
+    chinese = {"type": "numeric", "stem": "汽车的速度是多少？", "answer": "58 m/s"}
+    named = {"type": "numeric", "stem": "What is the speed in m/s?", "answer": "58 m/s"}
+
+    assert LessonPlanner._canonicalize_objective(chinese) and LessonPlanner._canonicalize_objective(named)
+    assert chinese["stem"] == "汽车的速度是多少？（单位：m/s）"
+    assert named["stem"] == "What is the speed in m/s?"
+
+
+def _prepare(isolated_settings, monkeypatch, *replies, verdict=None):
+    """Prepare the lesson from the given replies. `verdict` decides on each question; by default all are right."""
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository)
+    gateway = QueuedGateway(*replies)
+
+    async def verify(_self, item):
+        verified = verdict is None or verdict(item)
+        return {"status": "verified"} if verified else {"status": "unverified", "reason": "Another result."}
+
+    monkeypatch.setattr("app.teaching.planner.ItemVerifier.verify", verify)
+    saved = asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
+    plans = [call for call in gateway.calls if call[1] == "analysis/lesson_plan"]
+    return repository, saved, plans
+
+
+def _slip(name: str) -> dict:
+    plan = _valid_plan()
+    segment, items = plan["segments"][0], plan["items"]
+    if name == "minutes as a decimal":
+        plan["est_minutes"], segment["est_minutes"] = 25.0, 20.0
+    elif name == "minutes with a word":
+        plan["est_minutes"] = "25 min"
+    elif name == "no title":
+        plan.pop("title")
+    elif name == "three approaches":
+        segment["approaches"] = segment["approaches"][:3]
+    elif name == "two approaches with their place as text":
+        segment["approaches"] = [
+            {"kind": "Intuition", "keypoint": "0", "outline": "First"}, {"kind": "visual", "keypoint": "0", "outline": "See"},
+            {"kind": "formal", "keypoint": [1], "outline": "Then"}, {"kind": "example", "keypoint": 1, "outline": "Try"},
+        ]
+    elif name == "one worked example":
+        segment["examples"] = segment["examples"][:1]
+    elif name == "four key points":
+        segment["keypoints"] = ["First", "Second", "Third", "Fourth"]
+        items["c4"] = {**_question("kp-course"), "keypoints": [2], "variant_of": None, "stem": "Add 4 and 9.", "answer": "13", "solution": "It is 13."}
+        items["c5"] = {**_question("kp-course"), "keypoints": [3], "variant_of": None, "stem": "Add 5 and 9.", "answer": "14", "solution": "It is 14."}
+        segment["checks"] += ["c4", "c5"]
+    elif name == "one key point":
+        segment["keypoints"] = ["Only point"]
+    elif name == "no objectives":
+        plan.pop("objectives")
+    elif name == "objective of another course":
+        plan["objectives"].append({"kp_id": "kp-other", "text": "Something else"})
+    elif name == "point called by its name":
+        plan["objectives"][0]["kp_id"] = segment["kp_id"] = "Topic"
+        items["c3"]["kp_id"] = "Topic"
+    elif name == "segment without a number":
+        segment.pop("id")
+    elif name == "a question that is not there":
+        segment["checks"].append("c9")
+        plan["practice"] = ["c8"]
+        segment["backfills"] = [{"kp_id": "kp-course", "check": "c7"}]
+    elif name == "a question twice":
+        segment["checks"].append("c1")
+        plan["practice"] = ["c1"]
+    elif name == "a question from another bank":
+        items["c4"] = {"bank_id": "bank-base-other", "keypoints": [0], "fallback_hints": {"1": "One.", "2": "Two."}}
+        segment["checks"].append("c4")
+        segment["examples"].append({"bank_id": "bank-base-other"})
+    elif name == "a variant of itself":
+        items["c3"]["variant_of"] = "c3"
+        items["c4"] = {**_question("kp-course"), "stem": "Add 3 and 9.", "answer": "12", "solution": "It is 12."}
+        segment["checks"].append("c4")
+    elif name == "key point of a question missing":
+        items["c3"].pop("keypoints")
+    elif name == "hints as a list":
+        items["c3"]["fallback_hints"] = ["Combine both values.", "Use addition."]
+    elif name == "answer with a unit":
+        items["c3"].update(answer="8 m/s", stem="How fast is it?")
+        segment["examples"][0].update(answer="3 m/s")
+    elif name == "wrap as text":
+        plan["wrap"] = "We learned to add."
+    return plan
+
+
+@pytest.mark.parametrize("name", [
+    "minutes as a decimal", "minutes with a word", "no title", "three approaches",
+    "two approaches with their place as text", "one worked example", "four key points", "one key point",
+    "no objectives", "objective of another course", "point called by its name", "segment without a number",
+    "a question that is not there", "a question twice", "a question from another bank", "a variant of itself",
+    "key point of a question missing", "hints as a list", "answer with a unit", "wrap as text",
+])
+def test_a_harmless_slip_does_not_cost_the_lesson(isolated_settings, monkeypatch, name) -> None:
+    repository, saved, plans = _prepare(isolated_settings, monkeypatch, _slip(name))
+
+    assert len(plans) == 1, "The plan is usable, so nobody waits and pays for a second one"
+    plan = saved["plan"]
+    segment = plan["segments"][0]
+    assert plan["title"] and type(plan["est_minutes"]) is int and type(segment["est_minutes"]) is int
+    assert segment["id"] and segment["kp_id"] == "kp-course"
+    assert [entry["kp_id"] for entry in plan["objectives"]] == ["kp-course"]
+    assert segment["examples"] and segment["checks"] and plan["gaps"] == []
+    assert isinstance(plan["wrap"]["cards"], list) and isinstance(plan["wrap"]["summary_points"], list)
+    count = len(segment["keypoints"])
+    assert all(entry["keypoint"] == "all" or entry["keypoint"] in range(count) for entry in segment["approaches"])
+    referenced = [*segment["checks"], *plan["practice"], *(entry["check"] for entry in segment["backfills"])]
+    assert len(set(referenced)) == len(referenced) and set(referenced) <= set(plan["items"])
+    for local_id, item in plan["items"].items():
+        assert item["verify"]["status"] == "verified" and item["kp_id"] == "kp-course"
+        assert item["keypoints"] and set(item["keypoints"]) <= set(range(count))
+        assert item["variant_of"] is None or (item["variant_of"] in plan["items"] and item["variant_of"] != local_id)
+    if name == "answer with a unit":
+        assert plan["items"]["c3"]["answer"] == "8" and plan["items"]["c3"]["stem"] == "How fast is it? (in m/s)"
+        assert segment["examples"][0]["answer"] == "3 m/s", "A worked example shows its result as it was written"
+    with repository.connection() as conn:
+        bank = {row[0] for row in conn.execute("SELECT id FROM item_bank WHERE space_id = 'course'")}
+    assert {item["bank_id"] for item in plan["items"].values()} <= bank
+
+
+def test_a_lesson_goes_on_without_the_questions_that_failed(isolated_settings, monkeypatch) -> None:
+    plan = _valid_plan()
+    plan["items"]["c2"]["keypoints"] = [0]
+    wrong = {**_question("kp-course"), "slot": "s1:1", "variant_of": None, "stem": "Add 6 and 6.", "answer": "11"}
+    variant = {**_supplemental_variant(), "answer": "21"}
+
+    repository, saved, plans = _prepare(
+        isolated_settings, monkeypatch, plan, [wrong], [wrong], [wrong], [variant], [variant],
+        verdict=lambda item: item["stem"] == "Worked example",
+    )
+
+    assert len(plans) == 1
+    lesson = saved["plan"]
+    assert set(lesson["items"]) == {"c1", "c2"} and lesson["segments"][0]["checks"] == ["c1", "c2"]
+    assert lesson["gaps"] == [{"seg_idx": 0, "kp_idx": 1, "kind": "no_check"}]
+    with repository.connection() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM item_bank WHERE origin = 'generated'").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("second", ["garbage", "worse", "provider"])
+def test_the_better_of_two_plans_is_kept(isolated_settings, monkeypatch, second) -> None:
+    first, worse = _valid_plan(), _valid_plan()
+    first["segments"][0]["examples"] = []
+    worse["segments"][0].update(examples=[], checks=[])
+    replies = {"garbage": ["nothing usable"], "worse": [worse, *[[]] * 5], "provider": []}[second]
+    if second == "provider":
+        async def refuse(self, role, prompt_name, variables, *, parse, **options):
+            if not self.plans and prompt_name == "analysis/lesson_plan":
+                raise ProviderUnavailableError()
+            return await answer(self, role, prompt_name, variables, parse=parse, **options)
+
+        answer = QueuedGateway.complete_tagged
+        monkeypatch.setattr(QueuedGateway, "complete_tagged", refuse)
+
+    _, saved, _ = _prepare(isolated_settings, monkeypatch, first, *replies)
+
+    assert saved["plan"]["segments"][0]["checks"] == ["c1", "c2", "c3"]
+    assert saved["plan"]["gaps"] == [{"seg_idx": 0, "kp_idx": None, "kind": "no_example"}]
+
+
+def test_a_lesson_without_one_verified_question_says_why(isolated_settings, monkeypatch) -> None:
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository)
+    with repository.connection() as conn:
+        conn.execute("UPDATE item_bank SET verify_status = 'unverified'")
+    plan = _valid_plan()
+    for ref in ("c1", "c2"):
+        plan["items"][ref] = {**_question("kp-course"), "variant_of": None, "keypoints": [0]}
+    gateway = QueuedGateway(plan, [], [], [], deepcopy(plan), [], [], [])
+
+    async def verify(_self, _item):
+        return {"status": "unverified", "reason": "Another result."}
+
+    monkeypatch.setattr("app.teaching.planner.ItemVerifier.verify", verify)
+    with pytest.raises(LessonPlanError) as caught:
+        asyncio.run(LessonPlanner(repository, gateway).prepare("course", "plan-item-course"))
+
+    assert caught.value.code == "lesson_questions_unverified"
+    assert repository.get_lesson_plan("course", "plan-item-course") is None
+
+
+def test_a_lesson_without_its_pages_says_so(isolated_settings) -> None:
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository)
+    with repository.connection() as conn:
+        conn.execute("DELETE FROM chunks")
+        conn.execute("UPDATE knowledge_points SET source_refs_json = '[]'")
+
+    with pytest.raises(LessonPlanError) as caught:
+        asyncio.run(LessonPlanner(repository, QueuedGateway()).prepare("course", "plan-item-course"))
+
+    assert caught.value.code == "lesson_source_missing"
+
+
+def test_the_questions_of_a_lesson_are_checked_side_by_side(isolated_settings, monkeypatch) -> None:
+    repository = SQLiteRepository(isolated_settings)
+    _seed(repository)
+    plan = _valid_plan()
+    for number in range(4, 8):
+        plan["items"][f"c{number}"] = {**_question("kp-course"), "stem": f"Add {number} and 9.", "answer": str(number + 9), "solution": "Added."}
+        plan["segments"][0]["checks"].append(f"c{number}")
+    running = {"now": 0, "most": 0}
+
+    async def busy(result):
+        running["now"] += 1
+        running["most"] = max(running["most"], running["now"])
+        await asyncio.sleep(0.01)
+        running["now"] -= 1
+        return result
+
+    class SlowGateway(QueuedGateway):
+        async def complete_tagged(self, role, prompt_name, variables, *, parse, **options):
+            answer = await super().complete_tagged(role, prompt_name, variables, parse=parse, **options)
+            return await busy(answer)
+
+    async def verify(_self, _item):
+        return await busy({"status": "verified"})
+
+    monkeypatch.setattr("app.teaching.planner.ItemVerifier.verify", verify)
+    asyncio.run(LessonPlanner(repository, SlowGateway(plan)).prepare("course", "plan-item-course"))
+
+    assert running["most"] == 7

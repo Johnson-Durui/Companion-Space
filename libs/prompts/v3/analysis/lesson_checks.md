@@ -31,6 +31,7 @@ or value directly inside the stem itself; never refer to "the passage", "the tex
 "the rule above", or "the recording" without quoting the exact facts inside the stem.
 Set choice answer to one existing option key such as "B", multi answer to an array of option keys,
 and numeric answer to an unadorned number or reduced fraction. Use a concrete exact answer for short.
+If the answer of a numeric question has a unit, name the unit in the stem and give only the number as the answer.
 Before submitting, solve from the stem alone. For each choice item, check that exactly one option
 matches that result and its key is the answer. State the resulting value or option text in the solution.
 Keep each fresh case inside the taught scope and distinct from the worked examples. Make every time, sequence, or factual reference unambiguous from the stem alone, and for variant slots use a genuinely fresh situation rather than a near-copy of the base scenario. When diagnostic feedback is provided for a failed slot, address that specific rejection reason without reusing the rejected stem.

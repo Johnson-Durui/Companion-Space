@@ -46,7 +46,9 @@ def register_preparation_jobs(jobs: JobRunner, repository, gateway, preparing: s
             await report(JobProgress(stage="lesson_prepare", progress=1.0))
         except ProviderError as exc:
             raise JobFailure(provider_error_code(exc)) from exc
-        except (LessonPlanError, ValueError) as exc:
+        except LessonPlanError as exc:
+            raise JobFailure(exc.code) from exc
+        except ValueError as exc:
             raise JobFailure("lesson_prepare_failed") from exc
         finally:
             preparing.discard(plan_item_id)

@@ -10,10 +10,11 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 from app.api.deps import get_container
+from app.core.config import APP_ROOT
 from app.main import create_app
 from app.providers.errors import MissingRoleError
 from app.repositories.mixins.common import utcnow
-from app.teaching.planner import LessonPlanner
+from app.teaching.planner import LessonPlanError, LessonPlanner
 from fakes.e2e import BrowserHarnessGateway, seed_classroom, seed_unprepared_lesson
 from test_teaching_storage import _seed_plan
 
@@ -245,6 +246,44 @@ def test_b12_prepare_failure_reports_structured_error_code(isolated_settings, mo
             time.sleep(0.02)
         assert failed_body is not None
         assert failed_body["error_code"] == "model_role_missing"
+
+
+@pytest.mark.parametrize("code", ["lesson_questions_unverified", "lesson_source_missing", "lesson_prepare_failed"])
+def test_a_lesson_that_cannot_be_prepared_says_why(isolated_settings, monkeypatch, code):
+    app = create_app(gateway_factory=BrowserHarnessGateway, settings=isolated_settings)
+    container = app.dependency_overrides[get_container]()
+    _seed_unprepared_item(container, "course-why", "item-why", "kp-why")
+
+    async def fail_prepare(self, space_id: str, plan_item_id: str):
+        raise LessonPlanError("Details for the log only.", code)
+
+    monkeypatch.setattr(LessonPlanner, "prepare", fail_prepare)
+    with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 51000)) as client:
+        headers = _auth_headers(container)
+        client.post("/api/v2/plan-items/item-why/prepare", headers=headers)
+        for _ in range(100):
+            status = client.get("/api/v2/plan-items/item-why/prepare-status", headers=headers).json()
+            if status["status"] == "failed":
+                break
+            time.sleep(0.02)
+    assert (status["status"], status["error_code"]) == ("failed", code)
+    texts = json.loads((APP_ROOT / "apps/web/src/locales/zh-CN.json").read_text(encoding="utf-8"))["errors"]
+    assert texts[code]
+
+
+def test_a_prepared_lesson_says_what_it_goes_without(isolated_settings):
+    app = create_app(gateway_factory=BrowserHarnessGateway, settings=isolated_settings)
+    container = app.dependency_overrides[get_container]()
+    _seed_unprepared_item(container, "course-gaps", "item-gaps", "kp-gaps")
+    gaps = [{"seg_idx": 0, "kp_idx": 1, "kind": "no_check"}, {"seg_idx": 0, "kp_idx": None, "kind": "no_example"}]
+    container.repository.save_lesson_plan("course-gaps", "item-gaps", plan={
+        "title": "Limits", "segments": [{"id": "s1", "kp_id": "kp-gaps", "keypoints": ["First", "Second"]}],
+        "items": {}, "gaps": gaps,
+    })
+    with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 51000)) as client:
+        status = client.get("/api/v2/plan-items/item-gaps/prepare-status", headers=_auth_headers(container)).json()
+    assert status["status"] == "ready" and len(status["outline"]) == 2
+    assert status["gaps"] == gaps
 
 
 def test_b14_websocket_takeover_closes_old_socket_and_accepts_new(isolated_settings):
