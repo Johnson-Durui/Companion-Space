@@ -1,4 +1,5 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from fastapi.requests import HTTPConnection
 
 from app.api.local_session import router as session_router
 from app.api.routes.analysis_g2 import router as analysis_g2_router
@@ -27,8 +28,16 @@ from app.api.routes.supervision import router as supervision_router
 from app.api.routes.tracks import router as tracks_router
 from app.api.routes.tutors import router as tutor_router
 from app.api.routes.voice import router as voice_router
+from app.llm.cache import work_on_course
 
-router = APIRouter(prefix="/api/v2", tags=["v2"])
+
+
+async def _name_course(connection: HTTPConnection) -> None:
+    # Not a plain function: that would run in a thread, and what it notes would be lost.
+    work_on_course(connection.path_params.get("course_id"))
+
+
+router = APIRouter(prefix="/api/v2", tags=["v2"], dependencies=[Depends(_name_course)])
 router.include_router(session_router)
 router.include_router(sample_router)
 router.include_router(models_router)

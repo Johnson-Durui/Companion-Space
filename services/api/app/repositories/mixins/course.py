@@ -156,6 +156,11 @@ class CourseMixin:
     def delete_space(self, space_id: str) -> bool:
         with self.connection() as conn:
             cursor = conn.execute("DELETE FROM study_spaces WHERE id = ?", (space_id,))
+            # Replies of a model are kept with the id of their course in front. Whatever can't be told apart goes too.
+            conn.execute(
+                """DELETE FROM llm_cache WHERE NOT EXISTS (
+                       SELECT 1 FROM study_spaces WHERE substr(llm_cache.key, 1, length(id) + 1) = id || ':')""",
+            )
         return cursor.rowcount == 1
 
     def list_characters(self) -> list[CharacterPack]:
