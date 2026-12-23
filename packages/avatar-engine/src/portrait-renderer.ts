@@ -303,15 +303,17 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
 
   // The lips keep their own drawing; only the edge itself follows the shape of the opening. The
   // drawn line of the closed mouth parts with them, so its colour and weight stay those of the
-  // portrait. Round lips hide it, and the dots that mark its ends.
+  // portrait. On round lips it fades, and with it the dots that mark its ends.
   float gap = bottom - top;
   float ownLine = 0.25 * span.w * smoothstep(0.0, 3.0 * span.w, gap);
   vec2 source = vec2(middle + t * halfWidth, y);
-  float hide = smoothstep(0.35, 0.65, shape.w) * mix(0.6 * span.w, 6.0 * uScale, smoothstep(0.6, 0.92, abs(t))) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
+  float hidden = mix(0.6 * span.w, 6.0 * uScale, smoothstep(0.45, 0.82, abs(t))) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
+  float beside;
   if (y < 0.5 * (top + bottom)) {
     float s = max(0.0, top - y);
     float way = mix(line + ownLine - top, shape.x * bow, smoothstep(0.0, 10.0 * uScale, s));
-    source.y = top - max(s, hide * (1.0 - smoothstep(0.0, 14.0 * uScale, s))) + way * (1.0 - smoothstep(0.0, 1.0, s / (0.72 * (line - uNose.y))));
+    source.y = top - s + way * (1.0 - smoothstep(0.0, 1.0, s / (0.72 * (line - uNose.y))));
+    beside = -max(0.0, hidden * (1.0 - smoothstep(0.0, 14.0 * uScale, s)) - s);
   } else {
     // The lip drops as one piece; between lip and chin its way shortens to that of the jaw.
     float s = max(0.0, y - bottom);
@@ -319,9 +321,12 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
     float toChin = uChin.y - line;
     float way = mix(bottom - line, shape.y * bow, smoothstep(0.0, 10.0 * uScale, s));
     way = mix(way, jaw * side, smoothstep(span.z + 2.0, 0.92 * toChin, s));
-    source.y = bottom + max(s, hide * (1.0 - smoothstep(0.0, 14.0 * uScale, s))) - way * (1.0 - smoothstep(uChin.y - 4.0, uChin.y + 95.0 * uScale, y));
+    source.y = bottom + s - way * (1.0 - smoothstep(uChin.y - 4.0, uChin.y + 95.0 * uScale, y));
+    beside = max(0.0, hidden * (1.0 - smoothstep(0.0, 14.0 * uScale, s)) - s);
   }
   vec3 skin = pick(picture, source);
+  float fading = smoothstep(0.35, 0.65, shape.w);
+  if (fading > 0.0 && beside != 0.0) skin = mix(skin, pick(picture, source + vec2(0.0, beside)), fading);
   if (gap < 0.05) return skin;
 
   // The inside, the way the illustrators paint it: teeth above, the tongue below in their shadow,
