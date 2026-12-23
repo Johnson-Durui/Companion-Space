@@ -13,16 +13,18 @@ const landmarks: unknown = JSON.parse(
 
 /** A graphics card that remembers the uniforms and counts the pictures drawn. */
 function graphicsCard() {
-  const card = { drawn: 0, given: 0, returned: false, uniforms: new Map<string, number[]>() };
+  const card = { drawn: 0, given: 0, textures: 0, lost: false, returned: false, uniforms: new Map<string, number[]>() };
   const special: Record<string, unknown> = {
     getProgramParameter: () => true,
-    isContextLost: () => false,
+    isContextLost: () => card.lost,
+    createTexture: () => { card.textures += 1; return {}; },
+    deleteTexture: () => { card.textures -= 1; },
     NO_ERROR: 0,
     getError: () => 0,
     getUniformLocation: (_program: unknown, name: string) => name,
     getExtension: () => ({ loseContext: () => { card.returned = true; } }),
-    texImage2D: () => { card.given += 1; },
-    drawArrays: () => { card.drawn += 1; },
+    texSubImage2D: () => { card.given += 1; },
+    drawArraysInstanced: () => { card.drawn += 1; },
     uniform1f: (name: string, value: number) => card.uniforms.set(name, [value]),
     uniform2fv: (name: string, value: Float32Array) => card.uniforms.set(name, [...value]),
     uniform3fv: (name: string, value: Float32Array) => card.uniforms.set(name, [...value]),
@@ -133,6 +135,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const driver of alive) await driver.unmount();
+  // No surface may wait for the next test.
+  card.lost = true;
   host.remove();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -301,13 +305,31 @@ describe("LivingPortraitDriver", () => {
     expect(bitmaps).toHaveLength(1);
     expect(bitmaps[0]!.close).toHaveBeenCalled();
     const old = canvas()!;
+    expect(card.textures).toBeGreaterThan(0);
     await driver.unmount();
-    expect(card.returned).toBe(true);
+    expect(card.textures).toBe(0);
     expect(host.childElementCount).toBe(0);
     expect(frames.size).toBe(0);
     old.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
     document.dispatchEvent(new Event("visibilitychange"));
     expect(frames.size).toBe(0);
+  });
+
+  it("hands its surface to the next portrait and gives back what nobody needs", async () => {
+    const first = await mounted();
+    const surfaceOfFirst = canvas()!;
+    await first.driver.unmount();
+    const second = await mounted();
+    expect(canvas()).toBe(surfaceOfFirst);
+    expect(card.returned).toBe(false);
+    const otherHost = document.createElement("div");
+    const third = new LivingPortraitDriver();
+    await third.mount(otherHost, config());
+    expect(otherHost.querySelector("canvas")).not.toBe(surfaceOfFirst);
+    await second.driver.unmount();
+    await third.unmount();
+    expect(card.returned).toBe(true);
+    expect(card.textures).toBe(0);
   });
 
   it("does not come alive when it was taken away while loading", async () => {

@@ -78,13 +78,65 @@ export function restPose(): PortraitPose {
 /** Part of the picture to draw: left, top, width, height in its pixels. */
 export type PortraitView = readonly [x: number, y: number, width: number, height: number];
 
+/** The rectangle is drawn in tiles, so that clothes and background do not pay for eyes, mouth and hair. */
+const TILES = [18, 32] as const;
+const FACE_PART = 1 << MAX_STRANDS;
+
 const VERTEX_SHADER = `#version 300 es
+precision highp float;
+precision highp int;
+
 uniform vec4 uView;
+uniform vec2 uSize;
+uniform float uScale;
+uniform vec4 uFrame;
+uniform vec2 uNose;
+uniform vec2 uChin;
+uniform vec4 uStrands[${MAX_STRANDS}];
+uniform vec3 uSway[${MAX_STRANDS}];
+uniform float uBreath;
+uniform vec2 uShift;
+uniform vec2 uTurn;
+uniform float uRoll;
+uniform vec4 uEyeBox[4];
+uniform bool uHasMouth[2];
+uniform vec4 uMouthSpan[2];
+
 out vec2 vPoint;
+flat out int vParts;            // one bit for each strand that can reach the tile, one for eyes and mouth
+
+const vec2 TILES = vec2(${TILES[0].toFixed(1)}, ${TILES[1].toFixed(1)});
+
+bool meets(vec2 middle, vec2 around, vec2 low, vec2 high) {
+  return all(greaterThan(middle + around, low)) && all(lessThan(middle - around, high));
+}
+
 void main() {
-  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  vPoint = uView.xy + corner * uView.zw;
-  gl_Position = vec4(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
+  vec2 tile = vec2(gl_InstanceID % ${TILES[0]}, gl_InstanceID / ${TILES[0]});
+  vec2 at = (tile + vec2(gl_VertexID & 1, gl_VertexID >> 1)) / TILES;
+  vPoint = uView.xy + at * uView.zw;
+  gl_Position = vec4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 0.0, 1.0);
+
+  // The tile in the frame of the face, with room for the furthest way a pixel can be moved.
+  vec2 p = uView.xy + (tile + 0.5) / TILES * uView.zw - uFrame.xy;
+  vec2 middle = vec2(p.x * uFrame.z + p.y * uFrame.w, p.y * uFrame.z - p.x * uFrame.w);
+  float room = 0.5 * length(uView.zw / TILES) + 1.1 * abs(uBreath) + length(uShift) + 1.2 * length(uTurn) + abs(uRoll) * uSize.y + 2.0;
+  vParts = 0;
+  for (int i = 0; i < ${MAX_STRANDS}; i++) {
+    if (uSway[i].z <= 0.0) continue;
+    vec2 axis = uStrands[i].zw - uStrands[i].xy;
+    vec2 to = middle - uStrands[i].xy;
+    if (distance(to, axis * clamp(dot(to, axis) / dot(axis, axis), 0.0, 1.0)) < room + uSway[i].z) vParts |= 1 << i;
+    room += length(uSway[i].xy);
+  }
+  for (int i = 0; i < 4; i++) {
+    if (meets(middle, vec2(room), uEyeBox[i].xz, uEyeBox[i].yw + vec2(0.0, 75.0 * uScale))) vParts |= ${FACE_PART};
+  }
+  for (int i = 0; i < 2; i++) {
+    float centre = 0.5 * (uMouthSpan[i].x + uMouthSpan[i].y);
+    float side = max(0.95 * (uMouthSpan[i].y - uMouthSpan[i].x), 230.0 * uScale);
+    if (uHasMouth[i] && meets(middle, vec2(room), vec2(centre - side, uNose.y), vec2(centre + side, uChin.y + 96.0 * uScale))) vParts |= ${FACE_PART};
+  }
 }`;
 
 const FRAGMENT_SHADER = `#version 300 es
@@ -93,6 +145,7 @@ precision highp int;
 precision highp sampler2D;
 
 in vec2 vPoint;
+flat in int vParts;
 out vec4 color;
 
 uniform sampler2D uPortrait;
@@ -180,8 +233,8 @@ vec2 turnHead(vec2 q) {
 vec2 swayStrands(vec2 q) {
   vec2 moved = q;
   for (int i = 0; i < ${MAX_STRANDS}; i++) {
+    if ((vParts & (1 << i)) == 0) continue;
     float radius = uSway[i].z;
-    if (radius <= 0.0) continue;
     vec2 root = uStrands[i].xy;
     vec2 axis = uStrands[i].zw - root;
     float along = clamp(dot(q - root, axis) / dot(axis, axis), 0.0, 1.0);
@@ -414,10 +467,12 @@ vec3 paintFace(sampler2D picture, int face, vec2 q) {
 }
 
 void main() {
-  vec2 q = swayStrands(turnHead(toFace(breathe(vPoint))));
+  vec2 q = turnHead(toFace(breathe(vPoint)));
+  if ((vParts & ${FACE_PART - 1}) != 0) q = swayStrands(q);
+  bool face = (vParts & ${FACE_PART}) != 0;
   vec3 result = vec3(0.0);
-  if (uMix < 1.0) result += (1.0 - uMix) * paintFace(uPortrait, 0, q);
-  if (uMix > 0.0) result += uMix * paintFace(uStill, 1, q);
+  if (uMix < 1.0) result += (1.0 - uMix) * (face ? paintFace(uPortrait, 0, q) : pick(uPortrait, q));
+  if (uMix > 0.0) result += uMix * (face ? paintFace(uStill, 1, q) : pick(uStill, q));
   color = vec4(result, 1.0);
 }`;
 
@@ -439,8 +494,17 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
   return shader;
 }
 
+interface Surface {
+  canvas: HTMLCanvasElement;
+  gl: WebGL2RenderingContext;
+  program: WebGLProgram;
+}
+
 /** Owns the WebGL objects of one portrait. */
 export class PortraitRenderer {
+  /** The surface of the last portrait waits for the next one: a new context and program cost time and memory. */
+  private static spare: Surface | null = null;
+
   private program: WebGLProgram | null = null;
   private vertices: WebGLVertexArrayObject | null = null;
   private portrait: WebGLTexture | null = null;
@@ -449,55 +513,80 @@ export class PortraitRenderer {
   private uniforms = {} as Record<UniformName, WebGLUniformLocation | null>;
   private readonly curveData = new Float32Array(CURVE_SAMPLES * 4 * CURVE_ROWS);
   private stillFace: FaceGeometry | null = null;
+  private dropped = false;
   private readonly sway = new Float32Array(MAX_STRANDS * 3);
   private readonly look = new Float32Array(12);
   private readonly mouth = new Float32Array(8);
   private readonly mouthMore = new Float32Array(4);
 
   private constructor(
+    readonly canvas: HTMLCanvasElement,
     private readonly gl: WebGL2RenderingContext,
     private readonly geometry: PortraitGeometry,
     private readonly size: { width: number; height: number },
   ) {}
 
   /** Null when the browser cannot draw it; the caller then keeps showing the plain picture. */
-  static create(
-    canvas: HTMLCanvasElement,
+  static async create(
     geometry: PortraitGeometry,
     size: { width: number; height: number },
     picture: TexImageSource,
-  ): PortraitRenderer | null {
-    const gl = canvas.getContext("webgl2", {
-      alpha: false,
-      antialias: false,
-      depth: false,
-      stencil: false,
-      powerPreference: "low-power",
-    });
+  ): Promise<PortraitRenderer | null> {
+    const spare = PortraitRenderer.spare?.gl.isContextLost() ? null : PortraitRenderer.spare;
+    PortraitRenderer.spare = null;
+    const canvas = spare?.canvas ?? document.createElement("canvas");
+    const gl =
+      spare?.gl ??
+      canvas.getContext("webgl2", {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: "low-power",
+      });
     if (!gl) return null;
-    const renderer = new PortraitRenderer(gl, geometry, size);
-    if (renderer.build(picture)) return renderer;
+    const renderer = new PortraitRenderer(canvas, gl, geometry, size);
+    renderer.program = spare?.program ?? null;
+    if (await renderer.build(picture)) return renderer;
     renderer.dispose();
     return null;
   }
 
-  /** Create all WebGL objects; also used after the browser has given a lost context back. */
-  build(picture: TexImageSource): boolean {
-    const { gl, geometry } = this;
+  /** After the browser has given a lost context back, nothing of what it held is left. */
+  rebuild(picture: TexImageSource): Promise<boolean> {
+    this.program = null;
+    return this.build(picture);
+  }
+
+  private async compileProgram(): Promise<WebGLProgram | null> {
+    const { gl } = this;
     const program = gl.createProgram();
     const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
     const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
     gl.attachShader(program, vertex);
     gl.attachShader(program, fragment);
     gl.linkProgram(program);
+    // A first compilation can take a second. Asking for the result too early would freeze the page.
+    const parallel = gl.getExtension("KHR_parallel_shader_compile");
+    while (parallel && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
+      await new Promise((done) => setTimeout(done, 16));
+      if (this.dropped) return null;
+    }
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       if (!gl.isContextLost()) {
         console.warn("Portrait shader:", gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment), gl.getProgramInfoLog(program));
       }
-      return false;
+      return null;
     }
     gl.deleteShader(vertex);
     gl.deleteShader(fragment);
+    return program;
+  }
+
+  private async build(picture: TexImageSource): Promise<boolean> {
+    const { gl, geometry } = this;
+    const program = this.program ?? (await this.compileProgram());
+    if (!program) return false;
     this.program = program;
     this.vertices = gl.createVertexArray();
     for (const name of UNIFORMS) this.uniforms[name] = gl.getUniformLocation(program, name);
@@ -553,7 +642,7 @@ export class PortraitRenderer {
     gl.uniform4f(u.uView, left, top, across, down);
     const pixel = across / width;
     gl.uniform1f(u.uPixel, pixel);
-    gl.uniform1f(u.uLod, Math.max(0, Math.log2(pixel) - 0.4));
+    gl.uniform1f(u.uLod, Math.max(0, Math.log2(pixel) - 0.7));
     gl.uniform1f(u.uBreath, pose.breath);
     gl.uniform2f(u.uShift, pose.headX, pose.headY);
     gl.uniform2f(u.uTurn, pose.yaw, pose.pitch);
@@ -581,20 +670,28 @@ export class PortraitRenderer {
     gl.uniform3fv(u.uLook, this.look);
     gl.uniform4fv(u.uMouth, this.mouth);
     gl.uniform2fv(u.uMouthMore, this.mouthMore);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, TILES[0] * TILES[1]);
   }
 
-  /** Free every WebGL object and give the context back; browsers allow only a few at a time. */
+  /** Free all pictures. One surface is kept, others go back: browsers allow only a few at a time. */
   dispose(): void {
-    const { gl } = this;
+    const { canvas, gl, program } = this;
+    this.dropped = true;
     for (const texture of [this.portrait, this.still, this.curves]) {
       if (texture) gl.deleteTexture(texture);
     }
     if (this.vertices) gl.deleteVertexArray(this.vertices);
-    if (this.program) gl.deleteProgram(this.program);
     this.portrait = this.still = this.curves = null;
     this.vertices = null;
     this.program = null;
+    canvas.width = canvas.height = 1;
+    if (program && !PortraitRenderer.spare && !gl.isContextLost()) {
+      PortraitRenderer.spare = { canvas, gl, program };
+      // Nobody draws here for a while, so nothing else would send the deletions off.
+      gl.flush();
+      return;
+    }
+    if (program) gl.deleteProgram(program);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 
@@ -607,7 +704,10 @@ export class PortraitRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, picture);
+    // Room for all sizes at once; otherwise the graphics driver allocates everything twice.
+    const { width, height } = picture as { width: number; height: number };
+    gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(Math.max(width, height))), gl.RGB8, width, height);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGB, gl.UNSIGNED_BYTE, picture);
     gl.generateMipmap(gl.TEXTURE_2D);
     return texture;
   }

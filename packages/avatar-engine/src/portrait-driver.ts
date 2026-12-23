@@ -216,7 +216,7 @@ export class LivingPortraitDriver implements ITutorVideoDriver {
         config.puppet?.manifestUrl ?? `/static/avatars/packs/${config.characterId}/portrait.json`;
       const [landmarks, picture] = await Promise.all([loadLandmarks(manifest), loadPicture(this.anchorImage)]);
       try {
-        if (seq === this.mountSeq) this.bringToLife(landmarks, picture, config.random);
+        if (seq === this.mountSeq) await this.bringToLife(landmarks, picture, seq, config.random);
       } finally {
         release(picture);
       }
@@ -407,14 +407,19 @@ export class LivingPortraitDriver implements ITutorVideoDriver {
     container.replaceChildren(root);
   }
 
-  private bringToLife(landmarks: PortraitLandmarks, picture: Picture, random?: () => number): void {
+  private async bringToLife(landmarks: PortraitLandmarks, picture: Picture, seq: number, random?: () => number): Promise<void> {
+    const geometry = compilePortrait(landmarks);
+    const renderer = await PortraitRenderer.create(geometry, landmarks.canvas, picture);
     const { root } = this;
-    const canvas = document.createElement("canvas");
+    if (seq !== this.mountSeq || !root) {
+      renderer?.dispose();
+      return;
+    }
+    if (!renderer) throw new Error("This browser cannot draw the portrait with WebGL 2.");
+    const { canvas } = renderer;
     canvas.className = "tvb-canvas";
     canvas.setAttribute("aria-hidden", "true");
-    const geometry = compilePortrait(landmarks);
-    const renderer = PortraitRenderer.create(canvas, geometry, landmarks.canvas, picture);
-    if (!renderer || !root) throw new Error("This browser cannot draw the portrait with WebGL 2.");
+    canvas.style.opacity = "0";
     this.size = landmarks.canvas;
     this.canvas = canvas;
     this.geometry = geometry;
@@ -460,8 +465,8 @@ export class LivingPortraitDriver implements ITutorVideoDriver {
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.canvas?.removeEventListener("webglcontextlost", this.onContextLost);
     this.canvas?.removeEventListener("webglcontextrestored", this.onContextRestored);
-    this.renderer?.dispose();
     this.canvas?.remove();
+    this.renderer?.dispose();
     this.renderer = null;
     this.canvas = null;
     this.geometry = null;
@@ -658,8 +663,9 @@ export class LivingPortraitDriver implements ITutorVideoDriver {
     window.clearTimeout(this.contextTimer);
     const { mountSeq: seq } = this;
     const picture = await loadPicture(this.anchorImage).catch(() => null);
+    const drawable = picture !== null && Boolean(await this.renderer?.rebuild(picture));
     if (seq === this.mountSeq && this.renderer) {
-      if (picture && this.renderer.build(picture)) {
+      if (drawable) {
         this.contextLost = false;
         this.paint();
         this.run();
