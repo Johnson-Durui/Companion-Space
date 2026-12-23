@@ -89,7 +89,7 @@ class Player:
         for mark, part in (
             ("你在扮演一名学生", "student"), ("学科审读人", "facts"), ("听课的教研员", "teaching"),
             ("<one_page_brief>", "brief"), ("<solve>", "solve"), ("<mapping>", "mapping"),
-            ("<intent>", "understand"), ("<recap>", "recap"),
+            ("<intent>", "understand"), ("<recap>", "recap"), ("<page_belief>", "belief"),
         ):
             if mark in told:
                 return part
@@ -144,6 +144,9 @@ class Player:
 
     def _recap(self, *_: str) -> str:
         return "<recap>弄清了铅笔为什么看着断了：拐弯的是光。</recap>"
+
+    def _belief(self, *_: str) -> str:
+        return '<page_belief>{"believed": "以为目光从眼睛射出去，进水被折弯", "quote": "视线被水折弯"}</page_belief>'
 
     def _live(self, _: str, user: str) -> str:
         order = user.split("导演指令：", 1)[-1]

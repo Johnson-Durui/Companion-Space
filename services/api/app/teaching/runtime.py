@@ -30,7 +30,7 @@ from app.teaching.evidence import OBJECTIVE_TYPES
 from app.teaching.finish import finish_lesson
 from app.teaching.lsp_parser import LspEvent
 from app.teaching.minigames import MinigameEngine
-from app.teaching.misconceptions import open_misconceptions
+from app.teaching.misconceptions import note_belief, open_misconceptions
 from app.teaching.preparation import prepare_upcoming_lessons, queue_upcoming_lessons
 from app.teaching.realizer import Realizer
 from app.teaching.speech_text import clean_speech
@@ -345,6 +345,8 @@ class LessonRuntime:
                 **event,
             }
 
+        if one_page.is_page_plan(plan):
+            state = one_page.keep_words(state, event)
         event = await self._understand(event, state, ask, item, plan)
         if event["type"] == "prefill":
             return [event]
@@ -724,18 +726,29 @@ class LessonRuntime:
                 intensity=(next_state.get("focus") or {}).get("intensity"),
             )
 
-        recap, cards = None, ()
+        recap, cards, believed = None, (), None
         if next_state.get("stage") == "done":
             status = "done"
-            recap, cards = await finish_lesson(
+            finishing = finish_lesson(
                 self.repository, self.gateway, self.space_id, self.lesson_id, plan, next_state,
             )
             if one_page.is_page_plan(plan):
+                (recap, cards), believed = await asyncio.gather(
+                    finishing, one_page.wrong_belief(self.gateway, plan, next_state),
+                )
                 cards = one_page.cards_for_tomorrow(cards, plan, next_state)
                 recap["review_cards_created"] = len(cards)
+                recap |= {
+                    "summary": recap["summary"] or plan["segments"][0]["goal"],
+                    "believed": believed, "own_words": one_page.own_summary(next_state),
+                }
+            else:
+                recap, cards = await finishing
         recorded = await self._commit(
             lesson, gen, events, next_state, board, status=status, observation=observation, recap=recap, cards=cards,
         )
+        if believed:
+            await asyncio.to_thread(self._remember_belief, plan["segments"][0]["kp_id"], believed)
         if delivered_praise_ids:
             await asyncio.to_thread(consume_pending_praise, self.repository, delivered_praise_ids)
         if status == "done" and not one_page.is_page_plan(plan):
@@ -806,6 +819,10 @@ class LessonRuntime:
     def _speak(self, plan: dict, decision: Decision, **given):
         guide = one_page.guide_for(plan, decision)
         return self.realizer.run(decision, **given, **({"guide": guide} if guide else {}))
+
+    def _remember_belief(self, kp_id: str, belief: str) -> None:
+        with self.repository.connection() as conn:
+            note_belief(conn, self.space_id, kp_id, belief)
 
     def _page_context(self, context: dict, plan: dict, state: dict) -> dict:
         with self.repository.connection() as conn:

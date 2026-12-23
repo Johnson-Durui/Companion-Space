@@ -83,6 +83,8 @@ class PageModel(LLMGateway):
         self.brief: dict | Exception | str = deepcopy(BRIEF)
         self.photo: str | Exception = ""
         self.reason = "sound"
+        self.belief: dict | Exception = {"believed": "", "quote": ""}
+        self.recap: str | Exception = "弄清了铅笔为什么看着断了。"
         self.told: list[str] = []
         self.asked_for: list[str] = []
         self.briefed_with: list[dict] = []
@@ -129,7 +131,13 @@ class PageModel(LLMGateway):
                 return parse(f"<intent>answer</intent><reason>{self.reason}</reason><evidence>{said}</evidence>")
             return parse(f"<intent>question</intent><evidence>{_text(variables['candidate_answer'])}</evidence>")
         if prompt_name == "analysis/lesson_recap":
-            return parse("<recap>弄清了铅笔为什么看着断了。</recap>")
+            if isinstance(self.recap, Exception):
+                raise self.recap
+            return parse(f"<recap>{self.recap}</recap>")
+        if prompt_name == "analysis/page_belief":
+            if isinstance(self.belief, Exception):
+                raise self.belief
+            return parse(f"<page_belief>{json.dumps(self.belief, ensure_ascii=False)}</page_belief>")
         raise AssertionError(f"Unexpected model call: {prompt_name}")
 
 

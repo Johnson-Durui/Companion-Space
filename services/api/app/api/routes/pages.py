@@ -84,6 +84,8 @@ class PageLessonView(BaseModel):
     started: bool
     tutor_id: str | None
     recap: str | None
+    # What the learner believed wrongly, in one sentence, when their own words showed it.
+    believed: str | None
     created_at: str
 
 

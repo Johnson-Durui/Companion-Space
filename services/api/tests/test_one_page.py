@@ -11,6 +11,7 @@ import pytest
 
 from app.analysis.course_data import PAGE_DESK_ID
 from app.api.deps import get_container
+from app.api.routes.lessons import get_lesson_recap_summary
 from app.main import create_app
 from app.providers.errors import ProviderUnavailableError
 from app.repositories.mixins.common import utcnow
@@ -20,7 +21,9 @@ from app.teaching.misconceptions import note_answer
 from app.teaching.runtime import LessonRuntime
 from fakes.page_lesson import BRIEF, PageModel, connect
 
-REFRACTION = (Path(__file__).resolve().parents[3] / "content" / "pages" / "refraction.pdf").read_bytes()
+PAGES = Path(__file__).resolve().parents[3] / "content" / "pages"
+REFRACTION = (PAGES / "refraction.pdf").read_bytes()
+OTHER_PAGE = (PAGES / "conditional-probability.pdf").read_bytes()
 QUESTION = "铅笔明明是直的，为什么看着断了？"
 
 
@@ -276,6 +279,63 @@ def test_a_question_in_between_is_answered_from_this_page_alone(container):
     assert "法线是什么？" in answer and "goes beyond the page" in answer
     assert "这一句属于别的课" not in answer
     assert "入射角" in answer
+
+
+def test_what_the_learner_believed_is_kept_for_another_day_and_another_page(container):
+    container.gateway.belief = {"believed": "以为目光从眼睛射出去", "quote": "目光斜着进水"}
+    evening = Evening(container, predict="是目光斜着\n进水就折弯了吧", summary="光从笔尖来，出水时拐了弯")
+    _play(container, evening)
+
+    # Every answer was right, so only the learner's own words can have shown it.
+    assert container.pages.lesson(evening.lesson["id"])["believed"] == "以为目光从眼睛射出去"
+    with container.repository.connection() as conn:
+        held = [tuple(row) for row in conn.execute("SELECT text, count, resolved_at FROM misconceptions")]
+    assert held == [("以为目光从眼睛射出去", 1, None)]
+    recap = container.repository.get_lesson(PAGE_DESK_ID, evening.lesson["lesson_id"])["recap"]
+    assert recap["own_words"] == "光从笔尖来，出水时拐了弯"
+    shown = get_lesson_recap_summary(evening.lesson["lesson_id"], container, None)
+    assert (shown.believed, shown.own_words) == (recap["believed"], recap["own_words"])
+    assert shown.page_lesson_id == evening.lesson["id"]
+
+    other = Evening(container, predict="不知道", summary="分母不一样")
+    container.gateway.told.clear()
+
+    async def next_page():
+        await container.jobs.start()
+        try:
+            source = await container.pages.take_in("b.pdf", OTHER_PAGE)
+            other.lesson = await container.pages.open_lesson(source["material_id"], 1, question="为什么才 16.7%？")
+            await _settled(container)
+        finally:
+            await container.jobs.aclose()
+    asyncio.run(next_page())
+    plan = _plan(container, other.lesson)
+    assert plan["believed_elsewhere"] == [{"page": "折射与看到的位置", "believed": "以为目光从眼睛射出去"}]
+    assert container.gateway.briefed_with[-1]["learner_context"]["believed_on_other_pages"] == plan["believed_elsewhere"]
+    explaining = one_page.guide_for(plan, Decision("EXPLAIN", {}, None, {}))
+    assert "Only when the very same idea is at work" in explaining.instruction
+    assert "believed_on_other_pages" in one_page.tell({}, plan, {})
+
+
+def test_a_belief_that_the_learner_never_voiced_is_not_put_in_their_mouth(container):
+    container.gateway.belief = {"believed": "以为水把铅笔压弯了", "quote": "水把铅笔压弯了"}
+    evening = Evening(container, predict="是光的缘故吧", summary="光拐了弯")
+    _play(container, evening)
+    assert container.pages.lesson(evening.lesson["id"])["believed"] is None
+    with container.repository.connection() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM misconceptions").fetchone()[0] == 0
+
+
+def test_a_lesson_ends_with_its_question_for_tomorrow_even_when_the_model_is_gone_by_then(container):
+    gone = ProviderUnavailableError(provider="test", public_detail="gone")
+    container.gateway.belief = container.gateway.recap = gone
+    evening = Evening(container, predict="不知道", summary="光拐了弯")
+    _play(container, evening)
+    lesson = container.pages.lesson(evening.lesson["id"])
+    assert lesson["lesson_status"] == "done" and lesson["believed"] is None
+    assert lesson["recap"] == BRIEF["point"]["summary"]
+    with container.repository.connection() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM review_cards").fetchone()[0] == 1
 
 
 def test_the_page_is_told_once_and_nothing_stands_between_it_and_the_learner(container):

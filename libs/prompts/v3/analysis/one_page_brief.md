@@ -4,7 +4,7 @@ A learner has put one page on the desk because something on it does not make sen
 {{student_question}}
 {{learner_context}}
 
-`page_content` is the only source of facts. `student_question` holds the learner's own words and what they marked on the page; either can be missing. If both are missing, choose the step on this page that most learners trip over. `learner_context` holds their level, ideas they held wrongly before, and questions they have already met.
+`page_content` is the only source of facts. `student_question` holds the learner's own words and what they marked on the page; either can be missing. If both are missing, choose the step on this page that most learners trip over. `learner_context` holds their level, ideas they held wrongly before, what they mixed up on other pages, and questions they have already met. Use a mix-up from another page only when the very same idea is at work on this one.
 
 <one_page_brief>
 {

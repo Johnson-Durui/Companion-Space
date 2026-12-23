@@ -6209,6 +6209,8 @@ export interface components {
         LessonRecapSummary: {
             /** Abandoned */
             abandoned: boolean;
+            /** Believed */
+            believed?: string | null;
             /** Course Id */
             course_id: string;
             /** Finished At */
@@ -6218,6 +6220,10 @@ export interface components {
             /** Mastery Changes */
             mastery_changes?: components["schemas"]["MasteryChange"][];
             next?: components["schemas"]["NextPlanItem"] | null;
+            /** Own Words */
+            own_words?: string | null;
+            /** Page Lesson Id */
+            page_lesson_id?: string | null;
             plan_change?: components["schemas"]["RecapPlanChange"] | null;
             /** Review Cards Created */
             review_cards_created?: number | null;
@@ -7405,6 +7411,8 @@ export interface components {
         };
         /** PageLessonView */
         PageLessonView: {
+            /** Believed */
+            believed: string | null;
             /** Created At */
             created_at: string;
             /** Error */

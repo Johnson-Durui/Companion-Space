@@ -38,6 +38,7 @@ _SOLVERS = 2
 _FIGURES_READ = 2
 _VISION_SECONDS = 25
 _WORTH_WAITING_FOR = timedelta(minutes=4)
+_REPLIES_KEPT, _WORDS = 8, 300
 _KINDS = ("visual", "intuition", "example", "contrast", "analogy", "formal")
 _FIRST_APPROACHES = (
     ("visual", "Show the situation of this page with a drawing, a table of two cases or a few steps, "
@@ -56,11 +57,12 @@ def is_page_plan(plan: Mapping[str, Any]) -> bool:
 
 def first_plan(
     *, title: str, kp_id: str, deck: Mapping[str, Any], request: Mapping[str, Any], figures: Sequence[dict] = (),
-    look_at: int | None = None,
+    look_at: int | None = None, elsewhere: Sequence[Mapping[str, str]] = (),
 ) -> dict[str, Any]:
     """The plan a lesson opens with: the page, the learner's question, and nothing invented.
 
     ``look_at`` is the passage the learner marked. The page comes up with that place lit.
+    ``elsewhere`` is what the learner believed wrongly on other pages and has not settled yet.
     """
     slide = deck["slides"][0]
     source = slide["source_ref"]
@@ -109,6 +111,7 @@ def first_plan(
         },
         "request": dict(request),
         "figures": list(figures),
+        "believed_elsewhere": [dict(entry) for entry in elsewhere],
         "unsure": [],
         "preparing": True,
         "preparing_since": utcnow().isoformat(),
@@ -184,6 +187,55 @@ async def work_out(
         cache=True,
         max_tokens=6000,
     )
+
+
+def keep_words(state: Mapping[str, Any], event: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep what the learner says in their own words until the lesson ends. Taps and choices are no words."""
+    said = {"ask_reply": event.get("value"), "student_utterance": event.get("text")}.get(str(event.get("type")))
+    if not isinstance(said, str) or not said.strip():
+        return dict(state)
+    entry = {"in_reply_to": str(event.get("purpose") or "nothing, they spoke up"), "text": said.strip()[:_WORDS]}
+    return {**state, "said": [*(state.get("said") or []), entry][-_REPLIES_KEPT:]}
+
+
+def own_summary(state: Mapping[str, Any]) -> str | None:
+    """The learner's own sentence at the end, the best thing a page can be remembered by."""
+    return next((
+        entry["text"] for entry in reversed(state.get("said") or []) if entry["in_reply_to"] == "summary"
+    ), None)
+
+
+async def wrong_belief(gateway: LLMGateway, plan: Mapping[str, Any], state: Mapping[str, Any]) -> str | None:
+    """What the learner believed wrongly, shown by their own words. The end of a lesson never waits on it in vain."""
+    said = list(state.get("said") or [])
+    asked = (plan.get("request") or {}).get("question")
+    if asked:
+        said.insert(0, {"in_reply_to": "what they came with", "text": asked})
+    if not said:
+        return None
+    segment = plan["segments"][0]
+    words = "".join("".join(entry["text"].split()) for entry in said)
+
+    def read(raw: str) -> str | None:
+        data = _parse_tagged_json(raw, "page_belief")
+        believed, quote = (str(data.get(key) or "").strip() for key in ("believed", "quote"))
+        shown = "".join(quote.split())
+        return believed[:120] if believed and len(shown) >= 2 and shown in words else None
+
+    try:
+        return await gateway.complete_tagged(
+            "analysis", "analysis/page_belief",
+            {
+                "course_context": _data("course_context", {
+                    "title": plan["title"], "idea": segment["goal"], "keypoints": segment["keypoints"],
+                    "often_mixed_up": segment["misconceptions"],
+                }),
+                "learner_context": _data("learner_context", {"said": said}),
+            },
+            parse=read, cache=True, max_tokens=300,
+        )
+    except (ProviderError, ValueError):
+        return None
 
 
 def _data(name: str, value: object) -> str:
@@ -370,6 +422,10 @@ _DRAWING_NOT_READ = (
     "matters say in half a sentence that you only have the words of the page."
 )
 _DOUBTS = " If page_doubts touches what you are explaining, say so in one plain sentence."
+_ELSEWHERE = (
+    " believed_on_other_pages lists what this learner mixed up on earlier pages. Only when the very same idea is at work "
+    "here, say in half a sentence that it is the one from that page. Otherwise do not mention the list."
+)
 
 
 def guide_for(plan: Mapping[str, Any], decision: Decision) -> BeatGuide | None:
@@ -383,7 +439,8 @@ def guide_for(plan: Mapping[str, Any], decision: Decision) -> BeatGuide | None:
         return BeatGuide(_ONE_MORE)
     if decision.move == "EXPLAIN" and "next_step_prompt" not in decision.args:
         return BeatGuide(
-            _EXPLAIN + (_DRAWING_NOT_READ if unread else "") + (_DOUBTS if plan.get("unsure") else ""),
+            _EXPLAIN + (_DRAWING_NOT_READ if unread else "") + (_DOUBTS if plan.get("unsure") else "")
+            + (_ELSEWHERE if plan.get("believed_elsewhere") else ""),
         )
     if decision.move == "STUDENT_SUMMARY":
         return BeatGuide(_SUMMARY)
@@ -435,6 +492,8 @@ def tell(
         told["page_doubts"] = list(plan["unsure"])
     if held_before:
         told["held_wrongly_before"] = list(held_before)
+    if plan.get("believed_elsewhere"):
+        told["believed_on_other_pages"] = list(plan["believed_elsewhere"])
     told["lesson_record"] = {
         "questions_asked": len(state.get("items_done") or {}),
         "question_tomorrow": bool(plan.get("items")),

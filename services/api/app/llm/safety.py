@@ -121,6 +121,14 @@ _REGISTERED_ENTRYPOINTS: tuple[LLMEntrypoint, ...] = (
         safety_policy="analysis",
     ),
     LLMEntrypoint(
+        id="analysis/page_belief",
+        module="app.teaching.one_page",
+        method="complete_tagged",
+        prompt_name="analysis/page_belief",
+        purpose="Name what a learner believed wrongly, from their own words, so that it can come back another day",
+        safety_policy="analysis",
+    ),
+    LLMEntrypoint(
         id="one_page.transcribe_page",
         module="app.teaching.one_page",
         method="transcribe_page",

@@ -67,6 +67,7 @@ def test_a_whole_lesson_is_recorded_through_the_classroom(lesson):
     assert [event["seq"] for event in recording["events"]] == list(range(1, len(recording["events"]) + 1))
     assert recording["recap"]["summary"].startswith("弄清了铅笔")
     assert recording["tomorrow"][0]["front"]
+    assert recording["noted"] == ["以为目光从眼睛射出去，进水被折弯"]
     assert recording["page"]["marked"] and "眼睛觉察不到" in recording["page"]["text"]
     assert (folder / "page.jpg").read_bytes()[:3] == b"\xff\xd8\xff"
     assert any(read_sketch(data["content"]) for data in _of(recording, "board") if data.get("type") == "sketch")

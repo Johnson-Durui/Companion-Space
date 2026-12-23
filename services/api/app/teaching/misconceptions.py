@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Mapping
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -32,8 +32,17 @@ def note_answer(conn: sqlite3.Connection, space_id: str, observation: Mapping[st
         return
     detail = observation.get("detail") or {}
     belief = " ".join(str(detail.get("misconception") or detail.get("gap") or "").split())[:_LONGEST]
-    if verdict not in {"incorrect", "partial"} or not belief:
-        return
+    if verdict in {"incorrect", "partial"} and belief:
+        _note(conn, space_id, kp_id, belief, now)
+
+
+def note_belief(conn: sqlite3.Connection, space_id: str, kp_id: str, belief: str) -> None:
+    """Record a belief that the learner put into words, without any question having been answered."""
+    if text := " ".join(belief.split())[:_LONGEST]:
+        _note(conn, space_id, kp_id, text, utcnow())
+
+
+def _note(conn: sqlite3.Connection, space_id: str, kp_id: str, belief: str, now: datetime) -> None:
     seen = conn.execute(
         """UPDATE misconceptions SET count = count + 1, last_seen_at = ?, resolved_at = NULL
            WHERE space_id = ? AND kp_id = ? AND text = ?""",
@@ -53,6 +62,18 @@ def open_misconceptions(conn: sqlite3.Connection, space_id: str, kp_id: str, *, 
         str(row["text"]) for row in conn.execute(
             """SELECT text FROM misconceptions WHERE space_id = ? AND kp_id = ? AND resolved_at IS NULL
                ORDER BY last_seen_at DESC, count DESC LIMIT ?""",
+            (space_id, kp_id, limit),
+        )
+    ]
+
+
+def believed_elsewhere(conn: sqlite3.Connection, space_id: str, kp_id: str, *, limit: int = 3) -> list[dict[str, str]]:
+    """What is still open on other points of this course, the most recent first."""
+    return [
+        {"page": str(row["name"]), "believed": str(row["text"])} for row in conn.execute(
+            """SELECT k.name, m.text FROM misconceptions m JOIN knowledge_points k ON k.id = m.kp_id
+               WHERE m.space_id = ? AND m.kp_id != ? AND m.resolved_at IS NULL
+               ORDER BY m.last_seen_at DESC LIMIT ?""",
             (space_id, kp_id, limit),
         )
     ]

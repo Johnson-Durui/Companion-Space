@@ -32,7 +32,7 @@ from app.services.jobs import Job, JobFailure, JobProgress, JobRunner, ReportPro
 from app.services.settings_store import get_setting
 from app.services.tutor_catalog import TutorCatalog
 from app.teaching import one_page
-from app.teaching.misconceptions import open_misconceptions
+from app.teaching.misconceptions import believed_elsewhere, open_misconceptions
 from app.teaching.slide_decks import _i18n
 
 type SourceKind = Literal["pdf", "slides", "document", "image", "text"]
@@ -449,10 +449,12 @@ class PageDesk:
             PAGE_DESK_ID, deck_id, title=title, kp_ids=[kp_id], est_minutes=one_page.MINUTES,
         )
         marked = next((number for number in summary["request"]["passages"] if number in page.pointable), None)
+        with self.repository.connection() as conn:
+            elsewhere = believed_elsewhere(conn, PAGE_DESK_ID, kp_id)
         saved = self.repository.get_lesson_plan(PAGE_DESK_ID, item_id) or self.repository.save_lesson_plan(
             PAGE_DESK_ID, item_id, plan=one_page.first_plan(
                 title=title, kp_id=kp_id, deck=deck, request=summary["request"], figures=page.figures,
-                look_at=page.pointable.index(marked) + 1 if marked else None,
+                look_at=page.pointable.index(marked) + 1 if marked else None, elsewhere=elsewhere,
             ),
         )
         assert saved is not None
@@ -635,9 +637,11 @@ class PageDesk:
                 )
             ]
             wrong = open_misconceptions(conn, PAGE_DESK_ID, kp_id)
+            elsewhere = believed_elsewhere(conn, PAGE_DESK_ID, kp_id)
         return page, before, {
             **({"level": profile["level"]} if profile.get("level") else {}),
             **({"held_wrongly_before": wrong} if wrong else {}),
+            **({"believed_on_other_pages": elsewhere} if elsewhere else {}),
             **({"questions_seen": seen} if seen else {}),
         }
 
@@ -705,6 +709,7 @@ class PageDesk:
             "started": bool(row["started"]),
             "tutor_id": row["tutor_id"] or summary.get("character_id"),
             "recap": recap.get("summary"),
+            "believed": recap.get("believed"),
             "created_at": row["created_at"],
         }
 

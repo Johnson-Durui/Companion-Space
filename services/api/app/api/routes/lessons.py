@@ -15,6 +15,7 @@ from app.learning.styles import STYLE_IDS, initial_lesson_style
 from app.services.settings_store import get_setting
 from app.services.tutor_catalog import Character, StyleId
 from app.teaching.live import LiveLesson
+from app.teaching.one_page import is_page_plan
 from app.teaching.planner import LessonPlanner
 
 router = APIRouter()
@@ -140,6 +141,10 @@ class LessonRecapSummary(BaseModel):
     finished_at: str | None = None
     summary: str | None = None
     review_cards_created: int | None = None
+    # A lesson on one page also keeps what the learner believed at first and how they put it in the end.
+    believed: str | None = None
+    own_words: str | None = None
+    page_lesson_id: str | None = None
     stats: RecapStats
     mastery_changes: list[MasteryChange] = Field(default_factory=list)
     next: NextPlanItem | None = None
@@ -588,6 +593,7 @@ def get_lesson_recap_summary(lesson_id: str, container: Container, _: Owner) -> 
                 diff=active_plan.get("diff") if active_plan else None,
             )
 
+    plan = (saved_plan or {}).get("plan") or {}
     raw_cards_created = recap.get("review_cards_created")
     review_cards_created = int(raw_cards_created) if isinstance(raw_cards_created, int) else None
     raw_summary = recap.get("summary")
@@ -602,6 +608,9 @@ def get_lesson_recap_summary(lesson_id: str, container: Container, _: Owner) -> 
         finished_at=ended_at,
         summary=summary_text,
         review_cards_created=review_cards_created,
+        believed=recap.get("believed"),
+        own_words=recap.get("own_words"),
+        page_lesson_id=plan["deck_id"] if is_page_plan(plan) else None,
         stats=RecapStats(
             active_ms=int(state.get("active_ms", 0) or 0),
             keypoints_done=keypoints_done,
