@@ -80,6 +80,8 @@ docs/archive/              旧文档归档（不再维护）
 
 通用规则：实体与关系用关系表，JSON 列只存值对象与单行运行态；所有带 `space_id` 的表外键 `ON DELETE CASCADE` 并建索引。
 
+连接规则：每次读写用一个短连接，另有一个连接从启动保持到退出（`SQLiteRepository.stay_open()` 与 `close()`）。最后一个连接关闭时 SQLite 会删除日志文件；如果日志文件反复创建和删除，下一次写入可能报 "attempt to write a readonly database"，在装有安全软件的 Windows 上尤其常见。
+
 ### 4.2 表结构
 
 ```sql
