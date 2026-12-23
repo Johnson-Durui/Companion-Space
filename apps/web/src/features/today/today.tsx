@@ -71,7 +71,7 @@ import {
   TutorRoomBackdrop,
   resolveTimeOfDay,
 } from "../visuals";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { silenceReason, useTutorSpeech } from "../voice/use-tutor-speech";
 
 const copy = t.today;
 const sprintCopy = t.sprint;
@@ -652,7 +652,7 @@ export default function TodayPage() {
                       role="status"
                       className="text-caption font-medium text-accent-strong hover:underline"
                     >
-                      {t.speech.unavailable} · {t.speech.fixVoice}
+                      {silenceReason(speech.degradedReason)} · {t.speech.fixVoice}
                     </Link>
                   ) : null}
                   {quickImportCourseId ? (
@@ -692,7 +692,7 @@ export default function TodayPage() {
                     </div>
                     {speech.unavailable ? (
                       <div className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
-                        <span role="status">{t.speech.unavailable}</span>
+                        <span role="status">{silenceReason(speech.degradedReason)}</span>
                         <Link
                           to="/settings/tutor"
                           className="font-medium text-accent-strong hover:underline"

@@ -26,7 +26,7 @@ import {
   toast,
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { silenceReason, useTutorSpeech } from "../voice/use-tutor-speech";
 import { EDGE_VOICE_CHOICES, TUTOR_THEME_CHOICES, type TutorThemeChoice } from "./voice-catalog";
 
 const copy = t.tutorsGallery;
@@ -349,7 +349,7 @@ export function ImportTutorWizardDialog({
               </Button>
             </div>
             {speech.unavailable ? (
-              <p role="status" className="text-caption text-fg-tertiary">{t.speech.unavailable}</p>
+              <p role="status" className="text-caption text-fg-tertiary">{silenceReason(speech.degradedReason)}</p>
             ) : null}
 
             {saveAndFinish.isError ? <Problem error={saveAndFinish.error} /> : null}

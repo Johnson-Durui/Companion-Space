@@ -206,6 +206,7 @@ On machines with a CUDA-capable NVIDIA GPU, you can run optional local sidecars 
 
 - **Local Storage & Isolation**: Course files, FSRS progress, and encrypted credentials (`vault.json`) live locally in `storage/` (configurable via `COMPANION_DATA_DIR`), strictly partitioned per course by `space_id`. On Windows, close the app and run [`课程备份与恢复.bat`](课程备份与恢复.bat) (or cross-platform `python -m scripts.course_backup`) to archive courses without copying the credential vault.
 - **Zero Telemetry & Ephemeral Voice**: Loopback-only (`127.0.0.1:8000`) with zero telemetry. Raw `16 kHz` microphone audio and the live classroom transcript drawer (`Shift+T`) stay strictly in memory and are never written to disk.
+- **You Choose the Tutor's Voice**: Until you do, nothing the tutor says leaves this PC. Microsoft's online voice sounds most natural and receives every sentence to turn it into speech. A voice on this PC or captions alone send nothing. With an AI model on this PC, the local voice is the default.
 - **Your Provider Determines Data Routing**: Cloud APIs and networked CLI logins receive relevant excerpts, questions, images, or audio when you study. Review each role’s provider before importing sensitive materials, and verify critical AI explanations against your original textbook.
 
 Further reading: [Privacy & Data](docs/privacy-and-data.md) · [Security Model](docs/security-model.md) · [Teaching & Content Safety](docs/safety-policy.md) · [Report a Vulnerability Privately](SECURITY.md)

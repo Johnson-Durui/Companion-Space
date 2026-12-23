@@ -26,7 +26,7 @@ import { restoreClassroom } from "../classroom/lesson-state";
 import { SlideDeckStage, type ClassroomDeckSurfaceMode } from "../classroom/slide-deck-stage";
 import { captionDelay } from "../classroom/timeline";
 import { MicroBurst } from "../visuals";
-import { prepareTutorSpeech, useTutorSpeech, type SpeakResult } from "../voice/use-tutor-speech";
+import { prepareTutorSpeech, silenceReason, type SpeakResult, useTutorSpeech } from "../voice/use-tutor-speech";
 import t from "../../locales/zh-CN.json";
 import { ReplayStage } from "./replay-stage";
 import { fetchSample, sampleTrackKey, type Sample } from "./sample-api";
@@ -674,7 +674,7 @@ function SampleRecording({
               data-testid="sample-voice-degraded-link"
               className="hidden items-center gap-1.5 rounded-full border border-warn/40 bg-warn-soft px-2.5 py-0.5 text-caption font-medium text-warn-text hover:underline md:inline-flex"
             >
-              <span>{t.speech.unavailable}</span>
+              <span>{silenceReason(speech.degradedReason)}</span>
               <span>· {t.speech.fixVoice}</span>
             </Link>
           ) : null}

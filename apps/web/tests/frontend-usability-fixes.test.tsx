@@ -228,8 +228,8 @@ describe("Frontend usability bug fixes", () => {
     expect(calledInit.body.default).toBeNull();
     expect(calledInit.body.characters).toMatchObject({
       "tutor-lanyin": {
-        engine: "edge",
-        voice_id: "zh-CN-XiaoyiNeural",
+        engine: "this_pc",
+        voice_id: "",
       },
     });
   });
@@ -504,6 +504,7 @@ describe("Frontend usability bug fixes", () => {
     const spoken: ControlledUtterance[] = [];
     vi.stubGlobal("SpeechSynthesisUtterance", ControlledUtterance);
     vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [{ name: "Huihui", voiceURI: "huihui", lang: "zh-CN", localService: true }],
       speak: vi.fn((u: ControlledUtterance) => {
         spoken.push(u);
       }),

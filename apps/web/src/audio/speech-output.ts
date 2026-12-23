@@ -1,3 +1,4 @@
+import { voiceOnThisDevice, whenVoicesAreListed } from "./browser-voice";
 import { CSA1_FLAG_LAST, OrderedGenerationQueue, parseCsa1Frame } from "./protocol";
 import { VoiceLipSyncAnalyser } from "../features/voice/voice-lip-sync-analyser";
 import type {
@@ -574,14 +575,26 @@ export class SpeechOutput {
       this.active = null;
       return;
     }
+    whenVoicesAreListed(() => {
+      if (this.active === active) this.speakOnThisDevice(active, text, voice);
+    });
+  }
+
+  private speakOnThisDevice(active: ActivePlayback, text: string, voice: BrowserVoice) {
+    const speaker = voiceOnThisDevice(voice.lang, voice.voiceId);
+    if (!speaker) {
+      const error = new Error("The browser has no voice on this device.");
+      active.reject(error);
+      this.callbacks.onError?.(error);
+      this.active = null;
+      return;
+    }
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = voice.lang ?? "zh-CN";
+    utterance.voice = speaker;
+    utterance.lang = speaker.lang;
     utterance.pitch = voice.pitch ?? 1;
     utterance.rate = voice.rate ?? 1;
     utterance.volume = this.muted ? 0 : this.volume;
-    utterance.voice = window.speechSynthesis.getVoices().find((candidate) =>
-      candidate.voiceURI === voice.voiceId || candidate.name === voice.voiceId
-    ) ?? null;
     utterance.onstart = () => {
       if (this.utterance === utterance) this.callbacks.onSegmentStart?.(active.gen, active.seg);
     };

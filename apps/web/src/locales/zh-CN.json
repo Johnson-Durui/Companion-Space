@@ -7,6 +7,8 @@
     "settings": "设置",
     "diagnostics": "测试对话",
     "local": "只在本机运行",
+    "online": "使用联网服务",
+    "onlineDetail": "会收到内容的服务：{services}",
     "aiNotReady": "还差连接 AI 服务",
     "aiNotReadyShort": "待连 AI",
     "skip": "跳到主要内容",
@@ -492,6 +494,26 @@
     "offlineBlockedVoice": "离线档需要仅使用本机缓存的语音服务。",
     "offlineSttMissing": "请先在在线档下载本机识别模型，再切回离线档。"
   },
+  "voiceChoice": {
+    "question": "老师的声音从哪里来？",
+    "lead": "选好之前，老师说的话不会离开这台电脑。以后随时能改。",
+    "listen": "听一听",
+    "goesTo": "老师说的每句话都会发给 {service}。",
+    "options": {
+      "online": {
+        "title": "微软在线语音",
+        "hint": "最自然。老师说的每句话会发给微软转成声音，要联网，不用注册。"
+      },
+      "this_pc": {
+        "title": "这台电脑上的声音",
+        "hint": "什么都不发出去。装了离线语音就用它，否则用系统自带的声音，会生硬一些。"
+      },
+      "captions": {
+        "title": "只看字幕",
+        "hint": "没有声音，课按阅读速度往下走。"
+      }
+    }
+  },
   "voiceSettings": {
     "scope": "声音用在哪里",
     "defaultVoice": "默认声音",
@@ -522,14 +544,16 @@
     "speakNow": "说一句话，说完后点“说完了”。",
     "noSpeech": "没有识别到可用的话。",
     "engines": {
-      "edge": "Edge 在线语音",
+      "edge": "微软在线语音（Edge）",
       "openai_compat": "OpenAI 兼容语音",
       "elevenlabs": "ElevenLabs",
       "local_neural": "本地神经语音",
       "local_sherpa_tts": "离线神经语音（本机克隆）",
       "gemini_tts": "Gemini 原生语音",
       "gpt_sovits": "GPT-SoVITS",
-      "browser": "浏览器语音"
+      "browser": "浏览器语音",
+      "this_pc": "这台电脑上的声音",
+      "text": "只看字幕"
     },
     "presetsHeading": "推荐音色与本地引擎预设",
     "presetsHint": "一键套用本地离线神经语音或高表现力音色预设。",
@@ -1255,6 +1279,8 @@
   },
   "speech": {
     "unavailable": "声音暂时用不了",
+    "notChosen": "还没选老师的声音从哪里来",
+    "captionsOnly": "你选了只看字幕",
     "browserFallback": "已切换为浏览器朗读",
     "tryBrowser": "临时用浏览器朗读",
     "fixVoice": "配置语音",

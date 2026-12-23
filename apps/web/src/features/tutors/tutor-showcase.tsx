@@ -18,7 +18,7 @@ import {
 import t from "../../locales/zh-CN.json";
 import { TeacherPreview } from "../characters/teacher-preview";
 import { normalizeWordTimingStartMs } from "../characters/video-config";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { silenceReason, useTutorSpeech } from "../voice/use-tutor-speech";
 
 const copy = t.tutorsGallery;
 const BUILTIN_RIG25D_IDS = new Set([
@@ -456,7 +456,7 @@ export function TutorShowcase({
             {speech.unavailable ? (
               <div className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
                 <p role="status" data-testid="tutor-speech-status">
-                  {t.speech.unavailable}
+                  {silenceReason(speech.degradedReason)}
                 </p>
                 <button
                   type="button"

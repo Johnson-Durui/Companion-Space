@@ -7,6 +7,7 @@ import { listCourses } from "../features/courses/api";
 import { getEnrollment, getLearnerProfile, learnerKeys } from "../features/learner/api";
 import { fetchSessionIdentity } from "../features/parent/api";
 import { useReadiness } from "../features/settings/use-readiness";
+import { onlineServicesOf, useRuntimeStatus } from "../features/settings/use-runtime-status";
 import { TutorCallOverlay } from "../features/study-room/TutorCallOverlay";
 import { useActiveTutor } from "../features/tutors/use-active-tutor";
 import { applyAudienceTheme } from "../styles/tutor-themes";
@@ -97,6 +98,8 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
   const readiness = useReadiness(sessionReady);
   const { tutor } = useActiveTutor(sessionReady);
   const aiReady = !sessionReady || readiness.isPending || readiness.readyForLessons;
+  const runtime = useRuntimeStatus(sessionReady && readiness.readyForLessons);
+  const onlineServices = onlineServicesOf(runtime.data?.capabilities ?? {});
   const [spacesOpen, setSpacesOpen] = useState(false);
   const [clockTick, setClockTick] = useState(() => Date.now());
   const [snoozedUntil, setSnoozedUntil] = useState<Record<string, number>>({});
@@ -331,16 +334,23 @@ export function AppShell({ sessionReady = false, children }: AppShellProps) {
                 </nav>
               </Popover>
 
-              {aiReady ? (
-                <span
+              {aiReady ? runtime.data ? (
+                <Link
+                  to="/settings/ai"
                   data-testid="readiness-indicator"
                   data-ready="true"
+                  title={onlineServices.length
+                    ? t.app.onlineDetail.replace("{services}", onlineServices.join("、"))
+                    : undefined}
                   className="hidden lg:inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line-subtle bg-surface-card/85 px-3 text-caption font-medium text-fg-secondary whitespace-nowrap shadow-1"
                 >
-                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-ok ring-3 ring-ok-soft" />
-                  <span>{t.app.local}</span>
-                </span>
-              ) : (
+                  <span
+                    aria-hidden="true"
+                    className={clsx("h-2 w-2 rounded-full ring-3", onlineServices.length ? "bg-accent ring-accent-soft" : "bg-ok ring-ok-soft")}
+                  />
+                  <span>{onlineServices.length ? t.app.online : t.app.local}</span>
+                </Link>
+              ) : null : (
                 <Link
                   to="/settings/ai"
                   data-testid="readiness-indicator"
