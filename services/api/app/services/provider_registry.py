@@ -19,9 +19,9 @@ from pydantic import BaseModel, Field, TypeAdapter
 
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.llm.presets import ProviderPreset, Role, RoleAssignment, get_preset
-from app.llm.tagged_grammar import LOCAL_TAGGED_OUTPUT_PARAM
+from app.llm.requests import Learned, build_request, send
 from app.models.domain import ModelAssignment, ProviderCapability, ProviderConnection
-from app.providers.base import LLMProvider, LLMRequest, Message, ProviderAdapter
+from app.providers.base import LLMProvider, Message, ProviderAdapter
 from app.providers.cli_utils import (
     LOCAL_CLI_PATHS_KEY,
     SUPPORTED_CLI_IDS,
@@ -120,6 +120,9 @@ class RoleTestResult(BaseModel):
     latency_ms: int
     code: str | None = None
     message: str | None = None
+    left_out: list[str] = Field(
+        default_factory=list, description="Settings of this role that the model does not accept. The app leaves them out.",
+    )
 
 
 class QuickConnectSlot(BaseModel):
@@ -240,6 +243,7 @@ class ProviderRegistryService:
         self.offline = offline
         self._role_key = "offline_model_roles" if offline else "model_roles"
         self._write_lock = threading.RLock()
+        self._learned: dict[tuple[str, datetime, str], Learned] = {}
 
     async def aclose(self) -> None:
         """Adapters close streams and clients at the end of each request."""
@@ -478,6 +482,11 @@ class ProviderRegistryService:
         self._ensure_capability(connection, _ROLE_CAPABILITIES[role])
         return ResolvedRole(assignment, connection, self._build_adapter(connection), using_analysis_fallback)
 
+    def learned(self, connection: ProviderConnection, assignment: RoleAssignment) -> Learned:
+        """What this model has shown so far. Another model, key, address or setting starts from nothing."""
+        key = (connection.id, connection.updated_at, assignment.model_dump_json())
+        return self._learned.setdefault(key, Learned())
+
     async def probe_unsaved_models(
         self,
         *,
@@ -670,10 +679,11 @@ class ProviderRegistryService:
     ) -> RoleTestResult:
         started = monotonic()
         outer_timeout = max(20.0, _probe_timeout_s(assignment.params, default=12.0) + 8.0)
+        learned = self.learned(connection, assignment)
         try:
             async with asyncio.timeout(outer_timeout):
                 adapter = await asyncio.to_thread(self._build_adapter, connection)
-                message = await _probe_role(adapter, role, assignment)
+                message = await _probe_role(adapter, role, assignment, learned)
         except ProviderError as error:
             return RoleTestResult(
                 role=role, ok=False, latency_ms=round((monotonic() - started) * 1000),
@@ -690,6 +700,7 @@ class ProviderRegistryService:
             latency_ms=round((monotonic() - started) * 1000),
             code="stt_verified_silent" if message else "ok",
             message=message,
+            left_out=[setting for setting in learned.refused if setting.partition(".")[0] in assignment.params],
         )
 
     async def preview_speech(
@@ -814,7 +825,9 @@ def _probe_png() -> str:
     return base64.b64encode(b"".join(parts)).decode()
 
 
-async def _probe_role(adapter: ProviderAdapter, role: Role, assignment: RoleAssignment) -> str | None:
+async def _probe_role(
+    adapter: ProviderAdapter, role: Role, assignment: RoleAssignment, learned: Learned,
+) -> str | None:
     model = assignment.model
     error = ProviderProtocolError(provider=adapter.name, public_detail=f"The {role} test returned no usable result.")
     if role == "embedding":
@@ -842,28 +855,12 @@ async def _probe_role(adapter: ProviderAdapter, role: Role, assignment: RoleAssi
         params = assignment.params
         budget = params.get("probe_max_tokens", 96)
         limit = budget if isinstance(budget, int) and not isinstance(budget, bool) and budget > 0 else 96
-        probe_timeout = _probe_timeout_s(params, default=12.0)
-        controlled = {
-            "max_tokens", "probe_max_tokens", "probe_timeout_s",
-            "temperature", "timeout_s", "json_object", "stop",
-            LOCAL_TAGGED_OUTPUT_PARAM,
-        }
-        try:
-            request = LLMRequest(
-                model=model, system="This is a connection check.",
-                messages=[Message(role="user", content=content)],
-                max_tokens=limit, timeout_s=probe_timeout,
-                temperature=params.get("temperature"),
-                stop=params.get("stop"),
-                json_object=params.get("json_object", False),
-                extra_body={key: value for key, value in params.items() if key not in controlled},
-            )
-        except ValueError:
-            raise ProviderConfigurationError(
-                provider=adapter.name, public_detail="Review the request options in the role settings.",
-            ) from None
+        request = build_request(
+            assignment, provider=adapter.name, system="This is a connection check.",
+            messages=[Message(role="user", content=content)], max_tokens=limit, timeout_s=60,
+        ).model_copy(update={"timeout_s": _probe_timeout_s(params, default=12.0)})
         visible = []
-        async with aclosing(adapter.stream(request)) as stream:
+        async with aclosing(send(adapter, request, learned)) as stream:
             async for chunk in stream:
                 visible.append(chunk.text)
                 if chunk.finish_reason == "length":

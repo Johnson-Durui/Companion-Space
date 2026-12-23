@@ -16,6 +16,7 @@ from app.providers.errors import (
     ProviderTimeoutError,
     ProviderUnavailableError,
 )
+from app.providers.refusals import raise_for_refusal
 from app.providers.sse import SSEJSONEvent, iter_sse_json
 from app.providers.thinking import ThinkingFilter
 from app.providers.url_policy import validate
@@ -89,6 +90,7 @@ class AnthropicLLMProvider(LLMProvider):
                 async with client.stream(
                     "POST", "messages", headers=self._headers(accept_sse=True), json=payload,
                 ) as response:
+                    await raise_for_refusal(response, request, provider=self.name)
                     await self._raise_for_status(response, operation="chat stream")
                     async for event in self._iter_sse_events(response):
                         body = self._coerce_mapping(event.data)

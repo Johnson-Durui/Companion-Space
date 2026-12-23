@@ -8,7 +8,6 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from contextvars import ContextVar
 from contextlib import aclosing, asynccontextmanager
 from typing import TypeVar
-from urllib.parse import urlsplit
 
 import numpy as np
 
@@ -16,6 +15,7 @@ from app.llm.cache import LLMResult, delete_cached, get_cached, make_key, put_ca
 from app.llm.errors import LLMOutputError
 from app.llm.presets import Role
 from app.llm.prompts import DATA_POLICY, data_block, render_prompt
+from app.llm.requests import build_request, send
 from app.llm.safety import apply_safety_layer
 from app.llm.tagged import strip_fence
 from app.llm.tagged_grammar import LLAMA_CPP_NON_REASONING, LLAMA_CPP_QWEN, LOCAL_TAGGED_OUTPUT_PARAM, LocalTaggedVariant
@@ -31,10 +31,6 @@ _STRUCTURE_ERRORS = (ValueError, TypeError, KeyError, IndexError, LLMOutputError
 _IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 _MAX_IMAGE_BYTES = 8 * 1024 * 1024
 usage_observer: ContextVar[Callable[[int, int], None] | None] = ContextVar("usage_observer", default=None)
-_REQUEST_FIELDS = {
-    "max_tokens", "temperature", "timeout_s", "json_object", "stop", "probe_max_tokens",
-    LOCAL_TAGGED_OUTPUT_PARAM,
-}
 
 
 class LLMGateway:
@@ -331,31 +327,15 @@ class LLMGateway:
         entrypoint: str | None = None,
     ) -> tuple[ResolvedRole, LLMRequest]:
         resolved = await asyncio.to_thread(self.registry.resolve_role, role)
-        params = resolved.assignment.params
-        if temperature is None:
-            hostname = urlsplit(getattr(resolved.connection, "base_url", None) or "").hostname
-            default_checker_temperature = resolved.using_analysis_fallback and (
-                hostname != "api.openai.com" or params.get("reasoning_effort") == "none"
-            )
-            temperature = 0.2 if default_checker_temperature else params.get("temperature")
-        safe_system = apply_safety_layer(system, role=role, entrypoint=entrypoint)
-        default_timeout = 180 if role == "analysis" and max_tokens >= 8192 else 60
-        try:
-            return resolved, LLMRequest(
-                model=resolved.assignment.model,
-                system=safe_system,
-                messages=messages,
-                max_tokens=max_tokens,
-                temperature=temperature,
-                stop=params.get("stop"),
-                timeout_s=params.get("timeout_s", default_timeout),
-                json_object=params.get("json_object", False),
-                extra_body={key: value for key, value in params.items() if key not in _REQUEST_FIELDS},
-            )
-        except ValueError:
-            raise ProviderConfigurationError(
-                provider=resolved.connection.provider, public_detail="Review the request options in the role settings.",
-            ) from None
+        return resolved, build_request(
+            resolved.assignment,
+            provider=resolved.connection.provider,
+            system=apply_safety_layer(system, role=role, entrypoint=entrypoint),
+            messages=messages,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            timeout_s=180 if role == "analysis" and max_tokens >= 8192 else 60,
+        )
 
     async def _stream(
         self, role: Role, resolved: ResolvedRole, request: LLMRequest, cancel: asyncio.Event | None = None,
@@ -365,13 +345,14 @@ class LLMGateway:
             raise ProviderConfigurationError(
                 provider=adapter.name, public_detail="Select a chat-capable model for this role.",
             )
+        learned = self.registry.learned(resolved.connection, resolved.assignment)
         visible = False
         finish_reason = None
         tokens_in = tokens_out = 0
         async with self._capacity(role):
             try:
                 async with (
-                    aclosing(adapter.stream(request)) as stream,
+                    aclosing(send(adapter, request, learned)) as stream,
                     aclosing(_until_cancelled(stream, cancel)) as chunks,
                 ):
                     async for chunk in chunks:

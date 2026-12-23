@@ -25,6 +25,7 @@ from app.providers.errors import (
     ProviderTimeoutError,
     ProviderUnavailableError,
 )
+from app.providers.refusals import raise_for_refusal
 from app.providers.sse import iter_sse_json
 from app.providers.thinking import ThinkingFilter
 from app.providers.url_policy import validate
@@ -97,6 +98,7 @@ class OpenAICompatibleProvider(LLMProvider):
         async with self._client(request.timeout_s) as client:
             try:
                 async with client.stream("POST", "chat/completions", json=payload) as response:
+                    await raise_for_refusal(response, request, provider=self.name)
                     self._raise_for_status(response)
                     async for event in iter_sse_json(response.aiter_lines(), provider=self.name):
                         chunk = self._parse_chat_stream_event(event.data)

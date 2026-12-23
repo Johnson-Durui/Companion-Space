@@ -1,0 +1,196 @@
+"""Each service is connected the way a learner connects it and answers by its own published rules."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+
+import pytest
+
+from app.analysis.item_verifier import ItemVerifier
+from app.llm.gateway import LLMGateway
+from app.llm.presets import RoleAssignment, get_preset
+from app.providers.base import LLMRequest, Message
+from app.providers.errors import ProviderProtocolError
+from app.services import provider_registry
+from app.services.provider_registry import ProviderRegistryService
+from app.services.repository import SQLiteRepository
+from app.services.vault import VaultService
+from fakes.model_services import SERVICES, ModelService
+
+EXAM_QUESTION = {"type": "numeric", "stem": "What is 12 + 30?", "answer": "42"}
+
+
+@pytest.fixture
+def model_registry(isolated_settings):
+    repository = SQLiteRepository(isolated_settings)
+    vault = VaultService(isolated_settings, repository)
+    vault.bootstrap()
+    return ProviderRegistryService(repository, vault)
+
+
+@pytest.fixture
+def connect(model_registry, monkeypatch):
+    """Save a connection and lead every adapter of the app to the stand-in for that service."""
+
+    def connect_to(service_name: str, *, params: dict | None = None, **details):
+        service = ModelService(service_name, **details)
+        build = provider_registry.build_provider_adapter
+        monkeypatch.setattr(
+            provider_registry, "build_provider_adapter",
+            lambda connection, **options: service.attach(build(connection, **options)),
+        )
+        preset = get_preset(service_name)
+        chosen = None if preset.models.get("analysis") else next(iter(service.rules["models"]))
+        connection = model_registry.save_connection(
+            preset_id=service_name, api_key="isolated-test-key",
+            role_models={"live": chosen, "analysis": chosen} if chosen else None,
+        )
+        if params is not None:
+            roles = model_registry.get_roles()
+            roles["analysis"] = roles["analysis"].model_copy(
+                update={"params": {**roles["analysis"].params, **params}},
+            )
+            model_registry.set_roles(roles)
+        return service, connection["id"]
+
+    return connect_to
+
+
+def ask(gateway: LLMGateway, role: str) -> str:
+    return asyncio.run(gateway.complete_text(role, "Help.", [Message(role="user", content="Hello")])).text
+
+
+@pytest.mark.parametrize("service_name", SERVICES)
+def test_a_connected_service_passes_its_test_and_then_does_the_work(model_registry, connect, service_name):
+    service, connection_id = connect(service_name)
+    gateway = LLMGateway(model_registry)
+
+    results = asyncio.run(gateway.test_connection(connection_id))
+    assert {result.role: result.code for result in results if not result.ok} == {}
+    checked = asyncio.run(ItemVerifier(gateway).verify(EXAM_QUESTION))
+    assert checked["status"] == "verified"
+    assert ask(gateway, "analysis") == "Ready"
+    if "live" in model_registry.get_roles():
+        assert ask(gateway, "live") == "Ready"
+
+    # A preset sends what the service documents. What the reference does not list is tried once per role.
+    refused = [set(exchange.body) & set(service.rules.get("not_in_the_reference", ())) for exchange in service.refused]
+    assert all(refused)
+
+
+def test_the_app_adds_no_temperature_of_its_own(model_registry, connect):
+    service, _ = connect("deepseek")
+    gateway = LLMGateway(model_registry)
+    asyncio.run(ItemVerifier(gateway).verify(EXAM_QUESTION))
+    ask(gateway, "analysis")
+    assert service.exchanges and all("temperature" not in exchange.body for exchange in service.exchanges)
+
+
+def test_a_temperature_set_by_the_learner_is_sent_where_the_service_takes_it(model_registry, connect):
+    service, _ = connect("deepseek", params={"temperature": 0.3})
+    ask(LLMGateway(model_registry), "analysis")
+    assert service.exchanges[-1].body["temperature"] == 0.3
+    assert not service.refused
+
+
+@pytest.mark.parametrize("service_name", ["anthropic", "moonshot"])
+def test_a_refused_temperature_is_left_out_said_and_not_tried_again(model_registry, connect, service_name):
+    service, connection_id = connect(service_name, params={"temperature": 0.3})
+    gateway = LLMGateway(model_registry)
+
+    assert asyncio.run(ItemVerifier(gateway).verify(EXAM_QUESTION))["status"] == "verified"
+    assert ask(gateway, "analysis") == "Ready"
+    assert [exchange.body.get("temperature") for exchange in service.exchanges] == [0.3, None, None]
+
+    result = next(
+        result for result in asyncio.run(gateway.test_connection(connection_id)) if result.role == "analysis"
+    )
+    assert result.ok
+    assert result.left_out == ["temperature"]
+    # The learner's own setting stays saved: another model may take it.
+    assert model_registry.get_roles()["analysis"].params["temperature"] == 0.3
+
+
+def test_a_setting_of_the_preset_that_another_model_refuses_is_left_out(model_registry, connect):
+    service, connection_id = connect("anthropic")
+    model_registry.set_roles({"analysis": RoleAssignment(
+        connection_id=connection_id, model="claude-haiku-4-5-20251001",
+        params={"thinking": {"type": "adaptive"}, "output_config": {"effort": "low"}},
+    )})
+    assert ask(LLMGateway(model_registry), "analysis") == "Ready"
+    assert "thinking" not in service.exchanges[-1].body
+    assert "output_config" not in service.exchanges[-1].body
+
+
+@pytest.mark.parametrize("service_name", ["anthropic", "deepseek", "gemini"])
+def test_settings_meant_for_the_app_never_leave_it(model_registry, connect, service_name):
+    service, connection_id = connect(service_name, params={"probe_timeout_s": 30, "probe_max_tokens": 4096})
+    gateway = LLMGateway(model_registry)
+    ask(gateway, "analysis")
+    asyncio.run(gateway.test_connection(connection_id))
+    assert not service.refused
+
+
+def test_a_refusal_that_is_not_about_a_setting_stays_an_error(model_registry, connect):
+    service, connection_id = connect("deepseek")
+    model_registry.set_roles({"analysis": RoleAssignment(connection_id=connection_id, model="no-such-model")})
+    with pytest.raises(ProviderProtocolError) as failure:
+        ask(LLMGateway(model_registry), "analysis")
+    assert failure.value.upstream_status == 404
+    assert len(service.exchanges) == 1
+
+
+REQUEST = LLMRequest(
+    model="selected", system="Help.", messages=[Message(role="user", content="Hello")],
+    temperature=0.2, stop=["END"], json_object=True,
+    extra_body={
+        "top_p": 0.8, "thinking": {"type": "disabled"}, "reasoning_effort": "none",
+        "output_config": {"effort": "low"}, "generationConfig": {"thinkingConfig": {"thinkingBudget": 0}},
+    },
+)
+
+
+@pytest.mark.parametrize(("message", "expected"), [
+    ("Unsupported value: 'temperature' does not support 0.2 with this model. Only the default (1) value is supported.",
+     ("temperature",)),
+    ("invalid temperature: only 1 is allowed for this model", ("temperature",)),
+    ("`temperature` may only be set to 1 when thinking is enabled.", ("temperature",)),
+    ("`temperature` and `top_p` cannot both be specified for this model.", ("temperature", "top_p")),
+    ("Unsupported parameter: 'response_format' is not supported with this model.", ("json_object",)),
+    ("stop_sequences: Extra inputs are not permitted", ("stop",)),
+    ("reasoning_effort: Extra inputs are not permitted", ("reasoning_effort",)),
+    ("This model does not support the effort parameter.", ("output_config", "reasoning_effort")),
+    ("top_k: Extra inputs are not permitted", ()),
+    ("The model `selected` does not exist.", ()),
+    ("messages: at least one message is required", ()),
+    ("", ()),
+])
+def test_the_refused_setting_is_read_from_the_answer_of_the_service(message, expected):
+    from app.providers.refusals import refused_settings
+
+    assert set(refused_settings(REQUEST, message)) == set(expected)
+
+
+@pytest.mark.parametrize("message", [
+    "Budget 0 is invalid. This model only works in thinking mode.",
+    "Thinking level MINIMAL is not supported for this model.",
+])
+def test_a_refused_way_of_thinking_is_read_from_the_answer(message):
+    from app.providers.refusals import refused_settings
+
+    request = REQUEST.model_copy(update={
+        "extra_body": {"generationConfig": {"thinkingConfig": {"thinkingBudget": 0}, "topP": 0.9}},
+    })
+    assert refused_settings(request, message) == ("generationConfig.thinkingConfig",)
+
+
+def test_an_answer_that_repeats_the_question_names_no_setting():
+    """Some servers send the rejected input back; the words in it are not the reason."""
+    from app.providers.refusals import explanation
+
+    body = json.dumps({"detail": [{
+        "loc": ["body", "messages"], "msg": "Input should be a valid list", "input": "set the temperature and stop",
+    }]}).encode()
+    assert "temperature" not in explanation(body)
+    assert "valid list" in explanation(body)
