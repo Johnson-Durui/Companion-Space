@@ -7,6 +7,7 @@ from pathlib import Path
 from threading import Event
 
 import pytest
+from app.api.deps import build_container
 from app.core.config import Settings
 from app.services import repository as repository_module
 from app.services.repository import CURRENT_SCHEMA_VERSION, SQLiteRepository
@@ -209,3 +210,18 @@ def test_busy_timeout_is_applied_before_the_migration_lock(
 
     with repository.connection() as conn:
         assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 500
+
+
+def test_the_log_of_the_database_stays_while_the_app_runs(tmp_path: Path) -> None:
+    """Without it, a connection opened while the log is being removed can only read, and a lesson breaks off."""
+    container = build_container(_settings(tmp_path))
+    log = container.settings.metadata_db_path.with_name(f"{container.settings.metadata_db_path.name}-wal")
+    for number in range(3):
+        with container.repository.connection() as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS probe (number INTEGER)")
+            conn.execute("INSERT INTO probe VALUES (?)", (number,))
+        assert log.exists()
+
+    container.close()
+
+    assert not log.exists()

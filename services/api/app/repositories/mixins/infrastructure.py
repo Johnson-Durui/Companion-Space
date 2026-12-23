@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import sqlite3
+import weakref
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from collections.abc import Callable
@@ -53,6 +54,7 @@ from app.services.material_storage import canonicalize_legacy_material_storage_k
 class InfrastructureMixin:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        self._steady: weakref.finalize | None = None
         self.settings.storage_root.mkdir(parents=True, exist_ok=True)
         self.settings.spaces_root.mkdir(parents=True, exist_ok=True)
         self.settings.characters_root.mkdir(parents=True, exist_ok=True)
@@ -81,6 +83,23 @@ class InfrastructureMixin:
             for column_name, statement in column_statements.items():
                 if column_name not in columns:
                     conn.execute(statement)
+
+    def stay_open(self) -> None:
+        """Keep one connection open for as long as the app runs.
+
+        SQLite removes its write-ahead log when the last connection closes. Every piece of work here opens a
+        connection of its own, so the log came and went all the time. A connection that was opened in just that
+        moment could only read, and a lesson broke off with "attempt to write a readonly database".
+        """
+        if self._steady is None:
+            conn = sqlite3.connect(self.settings.metadata_db_path, check_same_thread=False)
+            conn.execute("PRAGMA user_version").fetchone()
+            self._steady = weakref.finalize(self, conn.close)
+
+    def close(self) -> None:
+        if self._steady is not None:
+            self._steady()
+            self._steady = None
 
     @contextmanager
     def connection(self):
