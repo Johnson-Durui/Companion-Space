@@ -9,7 +9,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from app.api.deps import ServiceContainer, get_container, require_owner
-from app.core.errors import ResourceNotFoundError
+from app.core.errors import CodedValueError, ResourceNotFoundError
 
 router = APIRouter(prefix="/courses", dependencies=[Depends(require_owner)])
 Container = Annotated[ServiceContainer, Depends(get_container)]
@@ -24,6 +24,7 @@ class LessonHistory(BaseModel):
     summary_first_line: str | None = None
     keypoints_done: int = 0
     keypoints_total: int = 0
+    has_recording: bool = True
 
 
 class LegacyHistory(BaseModel):
@@ -114,7 +115,8 @@ def course_history(course_id: str, container: Container) -> CourseHistory:
         rows = conn.execute(
             """SELECT lessons.id, plan_items.title, COALESCE(lessons.ended_at, lessons.started_at) AS updated_at,
                       lessons.status, lessons.started_at, lessons.ended_at, lessons.state_json, lessons.recap_json,
-                      lesson_plans.plan_json
+                      lesson_plans.plan_json,
+                      EXISTS (SELECT 1 FROM lesson_events WHERE lesson_id = lessons.id) AS has_recording
                FROM lessons
                JOIN plan_items ON plan_items.id = lessons.plan_item_id AND plan_items.space_id = lessons.space_id
                LEFT JOIN lesson_plans ON lesson_plans.id = lessons.lesson_plan_id AND lesson_plans.space_id = lessons.space_id
@@ -135,6 +137,7 @@ def course_history(course_id: str, container: Container) -> CourseHistory:
                 summary_first_line=_first_line(row["recap_json"]),
                 keypoints_done=done,
                 keypoints_total=total,
+                has_recording=row["has_recording"],
             )
         )
     return CourseHistory(
@@ -142,6 +145,17 @@ def course_history(course_id: str, container: Container) -> CourseHistory:
         lessons=lessons,
         legacy=[LegacyHistory(id=row.id, updated_at=row.updated_at) for row in container.repository.list_sessions(course_id)],
     )
+
+
+@router.delete("/{course_id}/history/{lesson_id}", status_code=204)
+def delete_class_recording(course_id: str, lesson_id: str, container: Container) -> None:
+    """Delete what was said and shown in a class. The summary, the answers and the progress stay."""
+    try:
+        found = container.repository.delete_lesson_recording(course_id, lesson_id)
+    except ValueError:
+        raise CodedValueError("lesson_not_over", "This class is not over yet.", status_code=409) from None
+    if not found:
+        raise ResourceNotFoundError("Classroom not found", code="lesson_not_found")
 
 
 def _quote_markdown(value: str) -> str:

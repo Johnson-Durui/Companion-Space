@@ -348,7 +348,13 @@
     "pause": "暂停",
     "position": "课堂时间线",
     "emptyCaption": "字幕将在老师开口时显示。",
-    "exportBoard": "下载白板 Markdown"
+    "exportBoard": "下载白板 Markdown",
+    "deleteRecording": "删除课堂记录",
+    "deleteRecordingOf": "删除「{title}」的课堂记录",
+    "deleteRecordingTitle": "删除「{title}」的课堂记录？",
+    "deleteRecordingBody": "老师说过的话和板书会从本机删除，这节课不能再回放。小结、作答、复习卡和掌握情况都会保留。",
+    "recordingDeleted": "课堂记录已删除",
+    "recordingDeletedHint": "老师说过的话和板书已从本机删除。小结、作答、复习卡和掌握情况仍然保留。"
   },
   "characters": {
     "heading": "角色库",
@@ -820,7 +826,7 @@
     "boardNextPage": "下一页",
     "boardJumpLatestPage": "回到最新页",
     "transcriptTitle": "对话记录",
-    "transcriptHint": "仅在本次课堂内存留存，离开后自动清除",
+    "transcriptHint": "这里的文字离开课堂就清空。老师说的话和板书会存在本机，用来回放，可在课程记录里删除。",
     "transcriptEmpty": "老师和你的对话会按时间顺序显示在这里。",
     "transcriptRecognizing": "正在识别你的语音…",
     "viewSplit": "并排显示",
@@ -1151,6 +1157,7 @@
     "lesson_action_failed": "刚才的操作未能完成，请重试。",
     "lesson_busy": "老师还在处理上一句，稍等一下。",
     "lesson_not_found": "未找到这节课。",
+    "lesson_not_over": "这节课还没有结束，结束后才能删除课堂记录。",
     "lesson_plan_unavailable": "这节课的教案暂时不可用。",
     "invalid_answer": "没看懂这个回答，换种说法或点「我不会」。",
     "knowledge_point_not_found": "未找到这个知识点。",

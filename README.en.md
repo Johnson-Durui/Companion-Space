@@ -205,7 +205,8 @@ On machines with a CUDA-capable NVIDIA GPU, you can run optional local sidecars 
 ### Privacy Posture & Honest Boundaries
 
 - **Local Storage & Isolation**: Course files, FSRS progress, and encrypted credentials (`vault.json`) live locally in `storage/` (configurable via `COMPANION_DATA_DIR`), strictly partitioned per course by `space_id`. On Windows, close the app and run [`课程备份与恢复.bat`](课程备份与恢复.bat) (or cross-platform `python -m scripts.course_backup`) to archive courses without copying the credential vault.
-- **Zero Telemetry & Ephemeral Voice**: Loopback-only (`127.0.0.1:8000`) with zero telemetry. Raw `16 kHz` microphone audio and the live classroom transcript drawer (`Shift+T`) stay strictly in memory and are never written to disk.
+- **Zero Telemetry & Ephemeral Voice**: Loopback-only (`127.0.0.1:8000`) with zero telemetry. Raw `16 kHz` microphone audio stays in memory and is never written to disk.
+- **Class records are stored on your computer, and you can delete them**: What the tutor says, the board, and the questions are written to the local database, so that a class can go on after a break and be replayed later. Your answers and their marks are kept as learning records. You can delete the record of a class under **Course history** at any time; the summary, your answers, and your progress stay. Deleting a course also deletes the model replies cached for it.
 - **Your Provider Determines Data Routing**: Cloud APIs and networked CLI logins receive relevant excerpts, questions, images, or audio when you study. Review each role’s provider before importing sensitive materials, and verify critical AI explanations against your original textbook.
 
 Further reading: [Privacy & Data](docs/privacy-and-data.md) · [Security Model](docs/security-model.md) · [Teaching & Content Safety](docs/safety-policy.md) · [Report a Vulnerability Privately](SECURITY.md)

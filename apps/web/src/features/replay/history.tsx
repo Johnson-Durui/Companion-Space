@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import { api, bodyOf, type Character } from "../../app/api";
+import { api, bodyOf, ensureOK, publicMessage, type Character } from "../../app/api";
 import { Loading, Problem } from "../../app/ui";
-import { Badge, Card, Clock, EmptyState, Play, TutorAvatar } from "../../ui";
+import { Badge, Button, Card, Clock, ConfirmDialog, EmptyState, Play, Trash2, TutorAvatar, toast } from "../../ui";
 import { fetchLesson, fetchLessonEvents } from "../classroom/lesson-api";
 import { captionDelay, type LessonEvent } from "../classroom/timeline";
 import { useActiveTutor } from "../tutors/use-active-tutor";
@@ -120,6 +120,22 @@ export function LessonHistoryPage() {
       </main>
     );
   }
+  if (history.data.length === 0) {
+    return (
+      <main id="main" className="mx-auto max-w-[640px] p-8">
+        <h1 className="sr-only">{t.app.titles.lessonHistory}</h1>
+        <EmptyState
+          title={copy.recordingDeleted}
+          description={copy.recordingDeletedHint}
+          action={
+            <Link className="button quiet min-h-11" to={`/courses/${lesson.data.course_id}/history`}>
+              {copy.heading}
+            </Link>
+          }
+        />
+      </main>
+    );
+  }
   return (
     <LessonRecording
       events={history.data}
@@ -140,6 +156,23 @@ export function CourseHistoryPage({ embedded = false }: { embedded?: boolean } =
       api
         .GET("/api/v2/courses/{course_id}/history", { params: { path: { course_id: courseId! } } })
         .then(bodyOf),
+  });
+
+  const queryClient = useQueryClient();
+  const [toDelete, setToDelete] = useState<{ id: string; title: string } | null>(null);
+  const deleteRecording = useMutation({
+    mutationFn: async (lessonId: string) => {
+      const { response, error } = await api.DELETE("/api/v2/courses/{course_id}/history/{lesson_id}", {
+        params: { path: { course_id: courseId!, lesson_id: lessonId } },
+      });
+      ensureOK(response, error);
+    },
+    onSuccess: (_, lessonId) => {
+      setToDelete(null);
+      queryClient.removeQueries({ queryKey: ["lesson-events", lessonId] });
+      void queryClient.invalidateQueries({ queryKey: ["course-history", courseId] });
+    },
+    onError: (error) => toast.error(publicMessage(error) ?? t.common.error),
   });
 
   const lessonRows = history.data?.lessons;
@@ -218,10 +251,25 @@ export function CourseHistoryPage({ embedded = false }: { embedded?: boolean } =
                               {viz.historyRecap}
                             </Link>
                           ) : null}
-                          <Link className="button quiet min-h-11" to={`/lessons/${lesson.id}/history`}>
-                            <Play size={14} aria-hidden="true" />
-                            <span>{viz.historyReplay}</span>
-                          </Link>
+                          {lesson.has_recording ? (
+                            <>
+                              <Link className="button quiet min-h-11" to={`/lessons/${lesson.id}/history`}>
+                                <Play size={14} aria-hidden="true" />
+                                <span>{viz.historyReplay}</span>
+                              </Link>
+                              <Button
+                                variant="ghost"
+                                className="min-h-11"
+                                aria-label={copy.deleteRecordingOf.replace("{title}", lesson.title)}
+                                onClick={() => setToDelete({ id: lesson.id, title: lesson.title })}
+                              >
+                                <Trash2 size={14} aria-hidden="true" />
+                                <span>{copy.deleteRecording}</span>
+                              </Button>
+                            </>
+                          ) : (
+                            <span className="self-center text-caption text-fg-tertiary">{copy.recordingDeleted}</span>
+                          )}
                         </div>
                       </Card>
                     </li>
@@ -252,6 +300,21 @@ export function CourseHistoryPage({ embedded = false }: { embedded?: boolean } =
           </Card>
         )}
       </section>
+
+      <ConfirmDialog
+        open={toDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setToDelete(null);
+        }}
+        title={copy.deleteRecordingTitle.replace("{title}", toDelete?.title ?? "")}
+        description={copy.deleteRecordingBody}
+        confirmLabel={copy.deleteRecording}
+        cancelLabel={t.common.keep}
+        pending={deleteRecording.isPending}
+        onConfirm={() => {
+          if (toDelete) deleteRecording.mutate(toDelete.id);
+        }}
+      />
 
       {/* Hide legacy conversations completely when there are none (U5 §5.8) */}
       {history.data.legacy.length > 0 ? (

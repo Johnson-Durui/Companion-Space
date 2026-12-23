@@ -270,6 +270,27 @@ class TeachingMixin:
             ).fetchone()
         return _decode(updated) if updated is not None else None
 
+    def delete_lesson_recording(self, space_id: str, lesson_id: str) -> bool:
+        """Delete what was said and shown in a class that is over. Results, summary and progress stay."""
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            lesson = conn.execute(
+                "SELECT status, state_json FROM lessons WHERE space_id = ? AND id = ?", (space_id, lesson_id),
+            ).fetchone()
+            if lesson is None:
+                return False
+            if lesson["status"] not in _TERMINAL:
+                raise ValueError("The words of a class can only be deleted when the class is over")
+            state = json.loads(lesson["state_json"] or "{}")
+            for key in ("active_ask", "playback_after_seq"):
+                state.pop(key, None)
+            conn.execute("DELETE FROM lesson_events WHERE lesson_id = ?", (lesson_id,))
+            conn.execute(
+                "UPDATE lessons SET board_json = '{}', state_json = ? WHERE space_id = ? AND id = ?",
+                (_encode(state), space_id, lesson_id),
+            )
+        return True
+
     def append_lesson_board_block(
         self, space_id: str, lesson_id: str, *, block: dict, t_ms: int,
     ) -> int | None:
