@@ -14,13 +14,9 @@ from app.analysis.item_verifier import ItemVerifier
 from app.analysis.results import _point_rows
 from app.core.errors import ResourceNotFoundError
 from app.learning.mastery import (
-    Evidence,
-    EvidenceSource,
     ItemType,
-    classify_mastery,
-    initial_mastery_probability,
-    update_mastery_probability,
 )
+from app.learning.evidence import record_evidence
 from app.learning.replanning import rebuild_course_plan
 from app.llm.gateway import LLMGateway
 from app.llm.presets import Role, RoleAssignment
@@ -595,82 +591,14 @@ def _record_paper_review_evidence(
         if detail.get("review_item_id") == review_item_id:
             return False
 
-    current = conn.execute(
-        "SELECT * FROM kp_mastery WHERE space_id = ? AND kp_id = ?",
-        (space_id, kp_id),
-    ).fetchone()
-    enrollment = conn.execute(
-        "SELECT enrollment_json FROM course_enrollment WHERE space_id = ?",
-        (space_id,),
-    ).fetchone()
-    settings = json.loads(enrollment["enrollment_json"]) if enrollment else {}
-    before = current["p"] if current else initial_mastery_probability(settings.get("self_level", "never"))
-    verdict = "correct" if is_correct else "incorrect"
-    ev = Evidence(
-        source=cast(EvidenceSource, "paper_review"),
-        verdict=verdict,
-        hint_level=0,
-        item_type=item_type,
-        judged_by="exact",
-        n_options=n_options,
-    )
-    after = update_mastery_probability(before, ev)
-    day = now.date().isoformat()
-    clean = is_correct
-    item_ref = item_bank_id or f"paper_review:{review_item_id}"
-    clean_item = clean and conn.execute(
-        "SELECT 1 FROM evidence WHERE space_id = ? AND item_ref = ? AND verdict = 'correct' AND hint_level = 0",
-        (space_id, item_ref),
-    ).fetchone()
-    clean_day = clean and current and current["last_clean_day"] == day
-    count = (current["evidence_count"] if current else 0) + 1
-    clean_count = (current["clean_correct_count"] if current else 0) + int(clean and not clean_item)
-    clean_days = (current["clean_days"] if current else 0) + int(clean and not clean_day)
-    objective_clean = bool(current and current["objective_clean"]) or (clean and item_type in {"choice", "multi", "numeric"})
-    status = classify_mastery(
-        after,
-        evidence_count=count,
-        taught=bool(current and current["taught_at"]),
-        clean_correct_count=clean_count,
-        clean_days=clean_days,
-        objective_clean=objective_clean,
-    )
-    detail_payload = {
-        "review_id": review_id,
-        "review_item_id": review_item_id,
-        "error_category": error_category,
-        "self_explanation": self_explanation,
-    }
-    conn.execute(
-        """INSERT INTO evidence(
-            id, space_id, kp_id, item_ref, source, verdict, hint_level, item_type, n_options,
-            judged_by, via, retry, p_before, p_after, detail_json, created_at)
-           VALUES (?, ?, ?, ?, 'paper_review', ?, 0, ?, ?, 'exact', 'control', 0, ?, ?, ?, ?)""",
-        (
-            str(uuid4()), space_id, kp_id, item_ref, verdict, item_type, n_options,
-            before, after, dumps(detail_payload), now.isoformat(),
-        ),
-    )
-    conn.execute(
-        """INSERT INTO kp_mastery(
-            space_id, kp_id, p, status, evidence_count, clean_correct_count, clean_days,
-            last_clean_day, objective_clean, inferred, last_evidence_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-           ON CONFLICT(space_id, kp_id) DO UPDATE SET
-             p = excluded.p,
-             status = excluded.status,
-             evidence_count = excluded.evidence_count,
-             clean_correct_count = excluded.clean_correct_count,
-             clean_days = excluded.clean_days,
-             last_clean_day = excluded.last_clean_day,
-             objective_clean = excluded.objective_clean,
-             inferred = 0,
-             last_evidence_at = excluded.last_evidence_at""",
-        (
-            space_id, kp_id, after, status, count, clean_count, clean_days,
-            day if clean else (current["last_clean_day"] if current else None),
-            int(objective_clean), now.isoformat(),
-        ),
+    record_evidence(
+        conn, space_id, kp_id, item_ref=item_bank_id or f"paper_review:{review_item_id}", source="paper_review",
+        verdict="correct" if is_correct else "incorrect", item_type=item_type, n_options=n_options, now=now,
+        objective=item_type in {"choice", "multi", "numeric"},
+        detail={
+            "review_id": review_id, "review_item_id": review_item_id,
+            "error_category": error_category, "self_explanation": self_explanation,
+        },
     )
     return True
 
