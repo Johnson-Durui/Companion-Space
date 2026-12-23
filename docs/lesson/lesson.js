@@ -120,9 +120,9 @@ function pageSheet(lesson, marks, focus) {
   const place = () => {
     const box = slide.bullets[focus - 1]?.bbox;
     if (!box || !paper.clientHeight) return;
-    const middle = ((box[1] + box[3]) / 2) * paper.clientHeight;
-    const room = sheet.clientHeight * 0.78;
-    paper.style.transform = `translateY(${-Math.max(0, Math.min(paper.clientHeight - sheet.clientHeight, middle - room))}px)`;
+    // The passage stands at the lower edge, because the figure it talks about is usually above it.
+    const [top, bottom] = [box[1] * paper.clientHeight - 14, box[3] * paper.clientHeight + 14 - sheet.clientHeight];
+    paper.style.transform = `translateY(${-Math.max(0, Math.min(paper.clientHeight - sheet.clientHeight, top, bottom))}px)`;
   };
   picture.addEventListener("load", place);
   new ResizeObserver(place).observe(sheet);
