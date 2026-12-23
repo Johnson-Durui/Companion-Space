@@ -14,6 +14,8 @@ VALID_STYLES = frozenset({"guided", "direct", "analogy", "exam", "rigorous"})
 VALID_MINIGAME_MECHANICS = frozenset({
     "auto", "concept_match", "sequence_order", "bucket_sort", "spot_error", "speed_blitz", "playable_world",
 })
+# Questions without a grade. A learner may leave one unanswered and go on.
+_PASSABLE_ASKS = frozenset({"predict", "summary", "probe", "next_step", "micro_recap", "focus_check"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +93,8 @@ def decide(state: State, event: Event, learner: Mapping[str, Any], plan: LessonP
         return _move("BREAK", ask={"kind": "ack", "purpose": "break"}, patch=patch)
     if action == "show_answer" and active_item:
         return _show_solution(current, plan, active_item, patch)
+    if _passes_open_ask(action, event, active_ask):
+        return _ask_reply(current, {"purpose": active_ask["purpose"], "passed": True}, learner, plan, patch)
     if action == "hint" and active_item:
         return _hint(current, active_item, patch)
     if action == "hint":
@@ -184,6 +188,8 @@ def decide(state: State, event: Event, learner: Mapping[str, Any], plan: LessonP
             item_id = prereq.get("check")
             ask = _item_ask(str(item_id), "prereq")
             return _move("OPEN", ask=ask, patch=_ask_patch(ask))
+        if _pacing(plan).get("ask_first"):
+            return _move("OPEN", ask={"kind": "open", "purpose": "predict"}, patch={"predicted_kp": True})
         return _move("OPEN")
 
     if event_type == "beat_done":
@@ -234,8 +240,12 @@ def _ask_reply(
     if not isinstance(active, Mapping) or active.get("kind") == "item" or purpose != active.get("purpose"):
         return Decision(None, {"reply_stale": True, "purpose": purpose}, None, {})
     patch.update({"active_ask": None, "offtopic_streak": 0, "unclear_streak": 0})
+    # The learner left the question open. That is no mistake and no evidence.
+    passed = bool(event.get("passed"))
 
     if purpose == "predict":
+        if current.get("stage") == "opening":
+            patch["stage"] = "teaching"
         approach = _next_approach(current, learner, plan, patch)
         return _pending_move(
             "EXPLAIN",
@@ -243,27 +253,24 @@ def _ask_reply(
             {
                 "keypoint": current.get("kp_cursor", 0),
                 "approach": approach,
-                "prediction": event.get("value"),
+                **({"passed": True} if passed else {"prediction": event.get("value")}),
                 "prediction_prompt": active.get("spoken_prompt", []),
             },
             patch,
         )
 
     if purpose == "summary":
-        omissions = deepcopy(event.get("omissions", []))
-        return _move(
-            "TRANSITION",
-            args={
-                "summary_omissions": omissions,
-                "summary_keypoints": _segment(current, plan).get("keypoints", []),
+        report = {
+            **({"passed": True} if passed else {
+                "summary_omissions": deepcopy(event.get("omissions", [])),
                 "student_summary": event.get("value"),
-            },
-            patch={
-                **patch,
-                "seg_idx": int(current.get("seg_idx", 0)) + 1,
-                **_new_segment_patch(),
-            },
-        )
+            }),
+            "summary_keypoints": _segment(current, plan).get("keypoints", []),
+        }
+        if _pacing(plan).get("summary_last") and not current.get("items_done") and _select_check(current, plan):
+            # The questions of a short lesson can arrive after its last explanation. One still belongs in it.
+            return _move("TRANSITION", args={**report, "continues": True}, patch=patch)
+        return _leave_segment(current, plan, patch, report)
 
     if purpose == "probe":
         item = deepcopy(current.get("item") or {})
@@ -300,7 +307,11 @@ def _ask_reply(
                 }
             ]
         _queue_wrap_if_pending(current, patch)
-        return _move("FEEDBACK_PARTIAL", args={"evidence": evidence, "explain_reason": True}, patch=patch)
+        return _move(
+            "FEEDBACK_PARTIAL",
+            args={"evidence": evidence, "explain_reason": True, **({"passed": True} if passed else {})},
+            patch=patch,
+        )
 
     if purpose in {"break", "focus_break"}:
         choice = str(event.get("value", "continue"))
@@ -332,7 +343,7 @@ def _ask_reply(
         args: dict[str, Any] = {
             "keypoint": max(0, int(current.get("kp_cursor", 0)) - 1),
             "approach": approach,
-            "student_next_step": event.get("value"),
+            **({"passed": True} if passed else {"student_next_step": event.get("value")}),
             "next_step_prompt": active.get("spoken_prompt", []),
         }
         if isinstance(active.get("target"), str) and active["target"]:
@@ -450,6 +461,7 @@ def _teaching_next(current: dict[str, Any], learner: Mapping[str, Any], plan: Le
             return _move("PRACTICE_ITEM", args={"item_id": item_id}, ask=ask, patch={**patch, "stage": "practice", **_ask_patch(ask, item)})
         return _move("WRAP", patch={**patch, "stage": "wrap"})
     segment = segments[seg_idx]
+    pacing = _pacing(plan)
     if int(current.get("explains_since_check", 0)) >= 1:
         latest_keypoint = int(current.get("kp_cursor", 0)) - 1
         item_id = _select_check(
@@ -463,7 +475,12 @@ def _teaching_next(current: dict[str, Any], learner: Mapping[str, Any], plan: Le
     cursor = int(current.get("kp_cursor", 0))
     keypoints = segment.get("keypoints", [])
     if cursor < len(keypoints):
-        if cursor == 0 and not current.get("skip_used") and _mastery(learner, segment.get("kp_id")) >= 0.7:
+        if (
+            cursor == 0
+            and pacing.get("test_out", True)
+            and not current.get("skip_used")
+            and _mastery(learner, segment.get("kp_id")) >= 0.7
+        ):
             item_id = _select_check(current, plan, allow_all_keypoints=True, objective_only=True, highest=True)
             if item_id:
                 ask = _item_ask(item_id, "verify_skip")
@@ -477,17 +494,24 @@ def _teaching_next(current: dict[str, Any], learner: Mapping[str, Any], plan: Le
             if isinstance(target_slide, int) and target_slide >= 1:
                 patch["slide_no"] = target_slide
         return _pending_move("EXPLAIN", current, {"keypoint": cursor, "approach": approach}, patch)
+    summary_last = bool(pacing.get("summary_last")) and seg_idx + 1 == len(segments)
     if int(current.get("seg_clean_streak", 0)) >= 2:
-        if (seg_idx + 1) % 2 == 0:
+        if summary_last and not current.get("summary_asked"):
+            return _ask_summary(patch)
+        if (seg_idx + 1) % 2 == 0 and not summary_last:
             return _move("STUDENT_SUMMARY", ask={"kind": "summary", "purpose": "summary"}, patch=patch)
-        return _move("TRANSITION", patch={**patch, "seg_idx": seg_idx + 1, **_new_segment_patch()})
+        return _leave_segment(current, plan, patch)
     item_id = _select_check(current, plan)
     if item_id:
         ask = _item_ask(item_id, "check")
         return _move("CHECK", args={"item_id": item_id}, ask=ask, patch={**patch, **_ask_patch(ask)})
     minigame_segs = list(current.get("minigame_segs") or [])
     seg_mg = segment.get("minigame")
-    if seg_idx not in minigame_segs and (seg_mg or current.get("deck_id") or plan.get("deck_id")):
+    if (
+        pacing.get("auto_minigame", True)
+        and seg_idx not in minigame_segs
+        and (seg_mg or current.get("deck_id") or plan.get("deck_id"))
+    ):
         chosen_mech = seg_mg if isinstance(seg_mg, str) and seg_mg in VALID_MINIGAME_MECHANICS else "auto"
         return _move(
             "MINIGAME",
@@ -495,7 +519,49 @@ def _teaching_next(current: dict[str, Any], learner: Mapping[str, Any], plan: Le
             ask={"kind": "minigame", "purpose": "minigame"},
             patch={**patch, "minigame_segs": [*minigame_segs, seg_idx]},
         )
-    return _move("TRANSITION", args={"needs_practice": True}, patch={**patch, "seg_idx": seg_idx + 1, **_new_segment_patch()})
+    if summary_last and not current.get("summary_asked"):
+        return _ask_summary(patch)
+    return _leave_segment(current, plan, patch, {"needs_practice": True})
+
+
+def _pacing(plan: LessonPlan) -> Mapping[str, Any]:
+    """The pace a plan sets for itself. A plan without one runs the way every course lesson does.
+
+    ask_first      open with one small question and explain after the reply
+    summary_last   ask for the learner's own words once before the lesson closes
+    auto_minigame  offer a game when the questions have run out (default: yes)
+    test_out       let a learner who seems to know the point skip it with a question (default: yes)
+    """
+    pacing = plan.get("pacing")
+    return pacing if isinstance(pacing, Mapping) else {}
+
+
+def _passes_open_ask(action: str, event: Event, active_ask: Any) -> bool:
+    if not isinstance(active_ask, Mapping) or active_ask.get("kind") == "item":
+        return False
+    purpose = active_ask.get("purpose")
+    if action in {"skip", "show_answer", "continue"}:
+        return purpose in _PASSABLE_ASKS
+    # "No idea" is a fair answer to a guess. What helps then is the explanation itself.
+    return purpose == "predict" and action in {"confused", "hint"} and not _selected_target_id(event)
+
+
+def _ask_summary(patch: dict[str, Any]) -> Decision:
+    return _move(
+        "STUDENT_SUMMARY", ask={"kind": "summary", "purpose": "summary"}, patch={**patch, "summary_asked": True},
+    )
+
+
+def _leave_segment(
+    current: Mapping[str, Any], plan: LessonPlan, patch: dict[str, Any], args: dict[str, Any] | None = None,
+) -> Decision:
+    """Go on to the next segment. A short lesson closes at once, without a bridge to nothing."""
+    seg_idx = int(current.get("seg_idx", 0))
+    onward = {**patch, "seg_idx": seg_idx + 1, **_new_segment_patch()}
+    last = seg_idx + 1 >= len(plan.get("segments", []))
+    if last and _pacing(plan).get("summary_last") and not _next_practice(current, plan):
+        return _move("WRAP", args=args, patch={**onward, "stage": "wrap"})
+    return _move("TRANSITION", args=args, patch=onward)
 
 
 def _confused(current: dict[str, Any], learner: Mapping[str, Any], plan: LessonPlan, patch: dict[str, Any]) -> Decision:
