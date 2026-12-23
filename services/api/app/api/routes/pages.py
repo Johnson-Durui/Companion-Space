@@ -151,6 +151,14 @@ async def paste_page(payload: PageText, container: Container) -> PageSourceView:
     return PageSourceView(**await container.pages.take_text(payload.text))
 
 
+@router.post("/pages/samples/{name}", status_code=201)
+async def take_sample_page(
+    name: Literal["refraction", "conditional-probability", "carving-the-boat"], container: Container,
+) -> PageSourceView:
+    """One of the three pages that come with the app, for whoever has none at hand."""
+    return PageSourceView(**await container.pages.take_sample(name))
+
+
 @router.get("/pages/{material_id}/{page_no}")
 async def look_at_page(material_id: str, page_no: PageNumber, container: Container) -> PageView:
     source = await asyncio.to_thread(container.pages.source, material_id)

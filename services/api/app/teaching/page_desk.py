@@ -191,6 +191,12 @@ class PageDesk:
         title = _short(_plain(lay_out(text)[0][0]), 40)
         return await self._keep("page.md", text.encode(), MaterialMetadata(role="notes"), text[:500], 1, title=title)
 
+    async def take_sample(self, name: str) -> dict[str, Any]:
+        path = self.settings.repo_root / "content" / "pages" / f"{name}.pdf"
+        if not path.is_file():
+            raise ResourceNotFoundError("This page did not come with the app.", code="page_not_found")
+        return await self.take_in(f"{_i18n()['page_samples'][name]}.pdf", await asyncio.to_thread(path.read_bytes))
+
     async def _keep(
         self, filename: str, data: bytes, metadata: MaterialMetadata, sample: str, estimated: int,
         *, title: str | None = None,

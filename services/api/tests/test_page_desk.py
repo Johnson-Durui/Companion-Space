@@ -391,3 +391,14 @@ def test_the_desk_stays_out_of_the_courses_and_their_dashboard(client, owner_tok
     dashboard = client.get("/api/v2/courses/dashboard", headers=headers)
     assert dashboard.status_code == 200
     assert "随手一页" not in dashboard.text and PAGE_DESK_ID not in dashboard.text
+
+
+@pytest.mark.parametrize(
+    ("name", "title"),
+    [("refraction", "光的折射"), ("conditional-probability", "条件概率"), ("carving-the-boat", "刻舟求剑")],
+)
+def test_the_three_pages_that_come_with_the_app_can_be_opened(container, name, title) -> None:
+    source = _run(container.pages.take_sample(name))
+    assert (source["kind"], source["title"], source["page_count"]) == ("pdf", title, 1)
+    assert container.pages.page(source["material_id"], 1).readable
+    assert _run(container.pages.take_sample(name))["material_id"] == source["material_id"]

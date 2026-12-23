@@ -24,6 +24,11 @@
   "page_desk_name": "随手一页",
   "page_photo": "一张照片",
   "page_figure": "图",
+  "page_samples": {
+    "refraction": "光的折射",
+    "conditional-probability": "条件概率",
+    "carving-the-boat": "刻舟求剑"
+  },
   "deck_default_unit": "课件核心单元",
   "deck_untitled": "未命名教学课件",
   "deck_summary_goal": "掌握本节课件的核心要点与易错边界",
