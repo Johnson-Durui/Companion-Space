@@ -24,11 +24,13 @@ from app.supervision.reports import (
     get_parent_settings,
     peek_pending_praise,
 )
-from app.teaching.director import Director
+from app.teaching import one_page
+from app.teaching.director import Decision, Director
 from app.teaching.evidence import OBJECTIVE_TYPES
 from app.teaching.finish import finish_lesson
 from app.teaching.lsp_parser import LspEvent
 from app.teaching.minigames import MinigameEngine
+from app.teaching.misconceptions import open_misconceptions
 from app.teaching.preparation import prepare_upcoming_lessons, queue_upcoming_lessons
 from app.teaching.realizer import Realizer
 from app.teaching.speech_text import clean_speech
@@ -350,6 +352,8 @@ class LessonRuntime:
             return await self._commit(lesson, lesson["gen"], [], state, board, status="paused")
         learner = await asyncio.to_thread(self._learner)
         decision = Director.decide(state, event, learner, plan)
+        if prepared is None:
+            plan, decision = await self._when_worked_out(lesson, plan, state, event, learner, decision, playing=False)
         next_state = {**state, **decision.state_patch}
 
         # G-I6: no-op focus events never emit raw lesson_events rows.
@@ -480,6 +484,8 @@ class LessonRuntime:
                 student_slide_no=event.get("slide_no") if isinstance(event.get("slide_no"), int) else None,
             )
             active_slide_ctx = context.get("active_slide")
+            if one_page.is_page_plan(plan):
+                context = await asyncio.to_thread(self._page_context, context, plan, next_state)
             if (
                 isinstance(active_slide_ctx, dict)
                 and isinstance(active_slide_ctx.get("slide_block_spec"), dict)
@@ -602,7 +608,7 @@ class LessonRuntime:
                     ]
             if decision.move == "ANSWER_QUESTION":
                 question_text = str(decision.args.get("question") or "").strip()
-                if question_text:
+                if question_text and not one_page.is_page_plan(plan):
                     segments = plan.get("segments") or []
                     seg_idx = next_state.get("seg_idx", 0)
                     active_kp_id = segments[seg_idx]["kp_id"] if seg_idx < len(segments) else None
@@ -646,8 +652,8 @@ class LessonRuntime:
                 if parked is not None:
                     active_or_parked = active_or_parked or parked
                     context["protect_parked_item"] = True
-            generated_events = prepared.events if cached else self.realizer.run(
-                decision, context=context, board=board, item=active_or_parked,
+            generated_events = prepared.events if cached else self._speak(
+                plan, decision, context=context, board=board, item=active_or_parked,
             )
             async for generated in _as_async(generated_events):
                 if generated.type == "say":
@@ -662,11 +668,9 @@ class LessonRuntime:
                 stem = clean_speech(outbound_item.get("stem_spoken") or outbound_item["stem"], question=True)
                 if stem:
                     await say({"text": stem, "emotion": "neutral"})
-            if decision.move == "PREDICT" or (
-                decision.move == "REEXPLAIN"
-                and isinstance(next_state.get("active_ask"), dict)
-                and next_state["active_ask"].get("purpose") == "next_step"
-            ):
+            if decision.move in {"OPEN", "PREDICT", "REEXPLAIN"} and (decision.ask or {}).get("purpose") in {
+                "predict", "next_step",
+            }:
                 next_state["active_ask"] = {
                     **next_state["active_ask"],
                     "spoken_prompt": [row["data"]["text"] for row in events if row["type"] == "say"],
@@ -726,12 +730,15 @@ class LessonRuntime:
             recap, cards = await finish_lesson(
                 self.repository, self.gateway, self.space_id, self.lesson_id, plan, next_state,
             )
+            if one_page.is_page_plan(plan):
+                cards = one_page.cards_for_tomorrow(cards, plan, next_state)
+                recap["review_cards_created"] = len(cards)
         recorded = await self._commit(
             lesson, gen, events, next_state, board, status=status, observation=observation, recap=recap, cards=cards,
         )
         if delivered_praise_ids:
             await asyncio.to_thread(consume_pending_praise, self.repository, delivered_praise_ids)
-        if status == "done":
+        if status == "done" and not one_page.is_page_plan(plan):
             replanned = await rebuild_course_plan(
                 self.repository, self.gateway, self.space_id, today=date.today(), reason="lesson_finished",
             )
@@ -755,23 +762,55 @@ class LessonRuntime:
             return None
         plan = saved["plan"]
         state = lesson["state"]
-        decision = Director.decide(state, {"type": "beat_done"}, await asyncio.to_thread(self._learner), plan)
+        event, learner = {"type": "beat_done"}, await asyncio.to_thread(self._learner)
+        decision = Director.decide(state, event, learner, plan)
+        plan, decision = await self._when_worked_out(lesson, plan, state, event, learner, decision, playing=True)
         if not decision.move or decision.move == "MINIGAME":
             return None
         decision_item = plan["items"].get(decision.args.get("item_id"))
         outbound_item = _item_for_ask(decision.ask, plan)
+        next_state = {**state, **decision.state_patch}
         context = await asyncio.to_thread(
-            self._context, lesson, plan, {**state, **decision.state_patch}, decision.args, move=decision.move,
+            self._context, lesson, plan, next_state, decision.args, move=decision.move,
         )
+        if one_page.is_page_plan(plan):
+            context = await asyncio.to_thread(self._page_context, context, plan, next_state)
         board = {key: dict(value) for key, value in (lesson["board"] or {}).items()}
         events = tuple([
-            event async for event in self.realizer.run(
-                decision, context=context, board=board, item=decision_item or outbound_item,
+            event async for event in self._speak(
+                plan, decision, context=context, board=board, item=decision_item or outbound_item,
             )
         ])
         return PreparedBeat(
             expected_seq=lesson["seq"], move=decision.move, args=decision.args, ask=decision.ask, events=events,
         )
+
+    async def _when_worked_out(
+        self, lesson: dict, plan: dict, state: dict, event: dict, learner: dict, decision: Decision, *, playing: bool,
+    ) -> tuple[dict, Decision]:
+        """Give a lesson on one page a moment to finish what this beat would need."""
+        waited = 0.0
+        while waited < one_page.patience(plan, state, decision, playing=playing):
+            await asyncio.sleep(one_page.POLL_SECONDS)
+            waited += one_page.POLL_SECONDS
+            saved = await asyncio.to_thread(
+                self.repository.get_lesson_plan, self.space_id, lesson["plan_item_id"],
+                lesson_plan_id=lesson["lesson_plan_id"],
+            )
+            if saved is None:
+                break
+            plan = saved["plan"]
+            decision = Director.decide(state, event, learner, plan)
+        return plan, decision
+
+    def _speak(self, plan: dict, decision: Decision, **given):
+        guide = one_page.guide_for(plan, decision)
+        return self.realizer.run(decision, **given, **({"guide": guide} if guide else {}))
+
+    def _page_context(self, context: dict, plan: dict, state: dict) -> dict:
+        with self.repository.connection() as conn:
+            held = open_misconceptions(conn, self.space_id, plan["segments"][0]["kp_id"])
+        return one_page.tell(context, plan, state, held_before=held)
 
     async def _commit(
         self, lesson: dict, gen: int, events: list[dict], state: dict, board: dict,
@@ -923,7 +962,7 @@ class LessonRuntime:
                 None, "OPEN", "EXPLAIN", "REEXPLAIN", "REPEAT", "EXAMPLE", "BACKFILL", "ANSWER_QUESTION",
             }:
                 excerpts = retrieve_for_kp(self.repository, space_id=self.space_id, kp_id=segment["kp_id"], k=4)
-                if move != "ANSWER_QUESTION":
+                if move != "ANSWER_QUESTION" or one_page.is_page_plan(plan):
                     # Related search results can include the exercise sheet and its answer key.
                     excerpts = [
                         part for part in excerpts if part.source_ref

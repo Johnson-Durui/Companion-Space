@@ -531,6 +531,7 @@ def _pacing(plan: LessonPlan) -> Mapping[str, Any]:
     summary_last   ask for the learner's own words once before the lesson closes
     auto_minigame  offer a game when the questions have run out (default: yes)
     test_out       let a learner who seems to know the point skip it with a question (default: yes)
+    reteach        after two questions that went wrong explain once more in another way (default: offer a break)
     """
     pacing = plan.get("pacing")
     return pacing if isinstance(pacing, Mapping) else {}
@@ -669,7 +670,13 @@ def _show_solution(current: dict[str, Any], plan: LessonPlan, active_item: Mappi
         else _variant_for(item_id, current, plan)
     )
     failed_items = int(patch["failed_items"])
-    if failed_items >= 2 and not current.get("wrap_pending"):
+    if failed_items >= 2 and not current.get("wrap_pending") and _pacing(plan).get("reteach"):
+        again: dict[str, Any] = {"failed_items": 0}
+        explained = _pending_move("REEXPLAIN", current, {"approach": _next_approach(current, {}, plan, again)}, again)
+        patch["queued"] = [
+            {"move": explained.move, "args": explained.args, "ask": None, "state_patch": explained.state_patch},
+        ]
+    elif failed_items >= 2 and not current.get("wrap_pending"):
         break_ask = {"kind": "ack", "purpose": "break"}
         queued = [
             {

@@ -56,8 +56,12 @@ def is_page_plan(plan: Mapping[str, Any]) -> bool:
 
 def first_plan(
     *, title: str, kp_id: str, deck: Mapping[str, Any], request: Mapping[str, Any], figures: Sequence[dict] = (),
+    look_at: int | None = None,
 ) -> dict[str, Any]:
-    """The plan a lesson opens with: the page, the learner's question, and nothing invented."""
+    """The plan a lesson opens with: the page, the learner's question, and nothing invented.
+
+    ``look_at`` is the passage the learner marked. The page comes up with that place lit.
+    """
     slide = deck["slides"][0]
     source = slide["source_ref"]
     aim = request.get("question") or request.get("marked") or title
@@ -70,7 +74,9 @@ def first_plan(
             "slide_no": 1,
             "title": str(slide.get("title") or ""),
             "layout_kind": str(slide.get("layout_kind") or "bullets"),
-            "slide_block_spec": build_slide_block_spec(dict(deck), slide),
+            "slide_block_spec": build_slide_block_spec(
+                dict(deck), slide, active_bullet=look_at, spotlight_bbox=request.get("region"),
+            ),
             "speaker_notes": str(slide.get("speaker_notes") or "")[:1500],
             "ai_script": {},
             "kp_ids": [kp_id],
@@ -98,7 +104,9 @@ def first_plan(
         "practice": [],
         "wrap": {"summary_points": [], "cards": []},
         "items": {},
-        "pacing": {"ask_first": True, "summary_last": True, "auto_minigame": False, "test_out": False},
+        "pacing": {
+            "ask_first": True, "summary_last": True, "auto_minigame": False, "test_out": False, "reteach": True,
+        },
         "request": dict(request),
         "figures": list(figures),
         "unsure": [],

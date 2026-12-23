@@ -69,11 +69,21 @@ class Page:
     notes: str = ""
 
     @property
+    def pointable(self) -> list[int]:
+        """The numbers of the passages the board can point at. A table hangs beside them as a whole."""
+        return [number for number, passage in enumerate(self.passages, 1) if not _is_table(passage.text)]
+
+    @property
     def figures(self) -> list[dict[str, Any]]:
         return [
-            {"bullet": number, "bbox": list(passage.bbox), "labels": passage.text}
-            for number, passage in enumerate(self.passages, 1) if passage.figure and passage.bbox
+            {"bullet": bullet, "bbox": list(passage.bbox), "labels": passage.text}
+            for bullet, passage in enumerate((self.passages[number - 1] for number in self.pointable), 1)
+            if passage.figure and passage.bbox
         ]
+
+
+def _is_table(text: str) -> bool:
+    return text.lstrip().startswith("|")
 
 
 def _characters(text: str) -> int:
@@ -91,7 +101,7 @@ def _plain(text: str) -> str:
 
 def _pieces(paragraph: str) -> Iterable[str]:
     """Cut a long paragraph at sentence ends, so that a teacher can point at one part of it."""
-    if len(paragraph) <= _LONGEST_PASSAGE or paragraph.lstrip().startswith("|"):
+    if len(paragraph) <= _LONGEST_PASSAGE or _is_table(paragraph):
         yield paragraph
         return
     piece = ""
@@ -415,11 +425,9 @@ class PageDesk:
                             "text": (_figure_text(passage.text) if passage.figure else passage.text)[:360],
                             **({"bbox": list(passage.bbox)} if passage.bbox else {}),
                         }
-                        for passage in page.passages if not passage.text.lstrip().startswith("|")
+                        for passage in page.passages if not _is_table(passage.text)
                     ],
-                    "tables": [
-                        passage.text for passage in page.passages if passage.text.lstrip().startswith("|")
-                    ][:2],
+                    "tables": [passage.text for passage in page.passages if _is_table(passage.text)][:2],
                     "images": [],
                     "has_page_image": page.has_picture,
                 },
@@ -440,9 +448,11 @@ class PageDesk:
         item_id = self.repository.ensure_deck_plan_item(
             PAGE_DESK_ID, deck_id, title=title, kp_ids=[kp_id], est_minutes=one_page.MINUTES,
         )
+        marked = next((number for number in summary["request"]["passages"] if number in page.pointable), None)
         saved = self.repository.get_lesson_plan(PAGE_DESK_ID, item_id) or self.repository.save_lesson_plan(
             PAGE_DESK_ID, item_id, plan=one_page.first_plan(
                 title=title, kp_id=kp_id, deck=deck, request=summary["request"], figures=page.figures,
+                look_at=page.pointable.index(marked) + 1 if marked else None,
             ),
         )
         assert saved is not None

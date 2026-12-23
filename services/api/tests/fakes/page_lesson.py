@@ -82,6 +82,7 @@ class PageModel(LLMGateway):
         super().__init__(registry)
         self.brief: dict | Exception | str = deepcopy(BRIEF)
         self.photo: str | Exception = ""
+        self.reason = "sound"
         self.told: list[str] = []
         self.asked_for: list[str] = []
         self.briefed_with: list[dict] = []
@@ -123,6 +124,9 @@ class PageModel(LLMGateway):
             } == options
             return parse(f"<mapping><choice>{solved['answer'] if fits else 'INVALID'}</choice></mapping>")
         if prompt_name == "live/understand":
+            if (_inside(variables["item_context"])["active_ask"] or {}).get("purpose") == "probe":
+                said = _text(variables["candidate_answer"])
+                return parse(f"<intent>answer</intent><reason>{self.reason}</reason><evidence>{said}</evidence>")
             return parse(f"<intent>question</intent><evidence>{_text(variables['candidate_answer'])}</evidence>")
         if prompt_name == "analysis/lesson_recap":
             return parse("<recap>弄清了铅笔为什么看着断了。</recap>")
