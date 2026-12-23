@@ -114,8 +114,6 @@ def resolve_sherpa_tts_dir(settings: Settings | None = None) -> Path | None:
                 cache_root = Path(env_cache)
                 candidates.append(cache_root / SHERPA_KOKORO_MODEL_ID)
                 candidates.append(cache_root)
-            candidates.append(Path("F:/Gemini/caches/sherpa-tts") / SHERPA_KOKORO_MODEL_ID)
-            candidates.append(Path("F:/Gemini/caches/sherpa-tts"))
 
     for candidate in candidates:
         try:
@@ -143,7 +141,6 @@ def resolve_zipvoice_tts_dir(settings: Settings | None = None) -> Path | None:
             env_cache = os.getenv("SHERPA_TTS_CACHE_DIR", "").strip()
             if env_cache:
                 candidates.append(Path(env_cache) / SHERPA_ZIPVOICE_MODEL_ID)
-            candidates.append(Path("F:/Gemini/caches/sherpa-tts") / SHERPA_ZIPVOICE_MODEL_ID)
 
     for candidate in candidates:
         try:

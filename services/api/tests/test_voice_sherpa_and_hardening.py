@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import os
 import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -578,11 +579,11 @@ def test_resolve_sherpa_tts_dir_respects_builtin_flag(tmp_path: Path) -> None:
 
 @pytest.mark.skipif(
     importlib.util.find_spec("sherpa_onnx") is None
-    or not Path("F:/Gemini/caches/sherpa-tts/sherpa-onnx-zipvoice-distill-int8-zh-en-emilia/vocos_24khz.onnx").is_file(),
+    or not Path(os.getenv("SHERPA_TTS_CACHE_DIR") or "no-models", "sherpa-onnx-zipvoice-distill-int8-zh-en-emilia/vocos_24khz.onnx").is_file(),
     reason="Real ZipVoice int8 model not present on F: cache",
 )
 def test_real_zipvoice_zero_shot_cloning_produces_clean_24k_pcm() -> None:
-    zv_dir = Path("F:/Gemini/caches/sherpa-tts/sherpa-onnx-zipvoice-distill-int8-zh-en-emilia")
+    zv_dir = Path(os.getenv("SHERPA_TTS_CACHE_DIR") or "no-models", "sherpa-onnx-zipvoice-distill-int8-zh-en-emilia")
     engine = local_sherpa_tts_engine(None, zipvoice_dir=zv_dir, num_threads=8)
     service = TTSService({"local_sherpa_tts": engine}, default_engine="local_sherpa_tts")
 
@@ -615,11 +616,11 @@ def test_real_zipvoice_zero_shot_cloning_produces_clean_24k_pcm() -> None:
 
 @pytest.mark.skipif(
     importlib.util.find_spec("sherpa_onnx") is None
-    or not Path("F:/Gemini/caches/sherpa-tts/kokoro-int8-multi-lang-v1_1/model.int8.onnx").is_file(),
+    or not Path(os.getenv("SHERPA_TTS_CACHE_DIR") or "no-models", "kokoro-int8-multi-lang-v1_1/model.int8.onnx").is_file(),
     reason="Real Kokoro int8 model not present on F: cache",
 )
 def test_real_kokoro_int8_synthesis_produces_audible_24k_pcm() -> None:
-    model_dir = Path("F:/Gemini/caches/sherpa-tts/kokoro-int8-multi-lang-v1_1")
+    model_dir = Path(os.getenv("SHERPA_TTS_CACHE_DIR") or "no-models", "kokoro-int8-multi-lang-v1_1")
     engine = local_sherpa_tts_engine(model_dir, num_threads=4)
     service = TTSService({"local_sherpa_tts": engine}, default_engine="local_sherpa_tts")
 

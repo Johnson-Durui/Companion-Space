@@ -4,11 +4,11 @@
 
 ## 真实模型验证
 
-命令在仓库根目录运行。工作目录和报告使用 E 盘独立空间。每次运行创建新数据库。
+命令在仓库根目录运行。工作目录和报告放在 `evals/out/`，它不进版本库。每次运行创建新数据库。
 
 ```powershell
 $env:PYTHONPATH = "services/api"
-$evalWorkspace = "E:\Codex\Companion-Space-acceptance\work\representative-runs"
+$evalWorkspace = "evals\out\representative-runs"
 & .\.venv\Scripts\python.exe -m evals.representative_lessons --mode online --provider codex-app-server --workspace $evalWorkspace --probe-only
 & .\.venv\Scripts\python.exe -m evals.representative_lessons --mode offline --provider ollama --workspace $evalWorkspace --model $env:REP_LOCAL_TEXT_MODEL --vision-model $env:REP_LOCAL_VISION_MODEL --embedding-model $env:REP_LOCAL_EMBED_MODEL --probe-only
 ```

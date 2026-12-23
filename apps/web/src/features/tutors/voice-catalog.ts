@@ -25,7 +25,7 @@ export const EDGE_VOICE_CHOICES: readonly VoiceChoice[] = [
   { id: "anime-girl-tsundere", label: "二次元 · 傲娇极客少女", note: "免密钥 · 清脆灵动节奏快" },
   { id: "anime-girl-healing", label: "二次元 · 治愈系同桌少女", note: "免密钥 · 柔和甜润伴学感" },
   { id: "anime-girl-cool", label: "二次元 · 飒爽高马尾学姐", note: "免密钥 · 干练清亮重逻辑" },
-  { id: "anime-boy-sunny", label: "二次元 · 阳光犬系学长少年", note: "免密钥 · 温暖朝气少年音" },
+  { id: "anime-boy-sunny", label: "二次元 · 阳光元气学长少年", note: "免密钥 · 温暖朝气少年音" },
   { id: "anime-boy-rebel", label: "二次元 · 桀骜嘴硬竞赛少年", note: "免密钥 · 少年感爽利节奏" },
   { id: "anime-boy-cool", label: "二次元 · 清冷学生会长少年", note: "免密钥 · 干净克制青年音" },
   { id: "anime-boy-scholar", label: "二次元 · 博物实验导师少年", note: "免密钥 · 温和笃定求证音" },

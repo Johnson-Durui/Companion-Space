@@ -8,7 +8,7 @@ Uses strictly clean Apache-2.0 Gemini Nano Banana 3 anchor/still/turnaround artw
 `tools/puppet/rig25d_pipeline.py` and validates with `tools/puppet/validate_puppet.py --strict`.
 
 Usage:
-  F:\\Gemini\\envs\\local-avatar-venv\\Scripts\\python.exe tools/puppet/rig25d_general.py \\
+  python tools/puppet/rig25d_general.py \\
       --character all --export-pack
 """
 
@@ -1185,7 +1185,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo-root", default=str(Path(__file__).resolve().parents[2]))
     parser.add_argument(
         "--assets-src-root",
-        default=r"F:\Gemini\outputs\banana3-new-tutors-20261209",
+        default="work/new-tutors",
     )
     parser.add_argument("--export-pack", action="store_true")
     parser.add_argument("--webp-quality", type=int, default=80)

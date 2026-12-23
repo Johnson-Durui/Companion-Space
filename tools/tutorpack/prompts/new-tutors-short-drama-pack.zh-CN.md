@@ -2,7 +2,7 @@
 
 > **专属定制环境**：
 > - **生图与改图引擎**：**OpenAI Images 2.6 (`imange2.6`)**（`9:16` 竖屏 `1024×1792` → 标准母版 `1080×1920` 与视频基准帧 `576×1024`）
-> - **本地视频与原声引擎**：**本地 ComfyUI `MiniMax H3-Base`（`F:\Codex\MiniMax-H3`，首尾帧 `FL2VA` 模式 + 8 步加速 LoRA + `minimax_h3_audio_vae_fp32` 音频解码）**，无缝对接仓库 `tools/tutorpack/generate-prompts.mjs` 与 `run-h3-batch.mjs`
+> - **本地视频与原声引擎**：**本地 ComfyUI `MiniMax H3-Base`（`<ComfyUI 目录>`，首尾帧 `FL2VA` 模式 + 8 步加速 LoRA + `minimax_h3_audio_vae_fp32` 音频解码）**，无缝对接仓库 `tools/tutorpack/generate-prompts.mjs` 与 `run-h3-batch.mjs`
 > - **零付费语音方案**：**GeminiFlow 原生二次元表现力 TTS** / **免费 Edge TTS 青春调音** / **从本地 H3 `intro_voice` 提取 24 kHz 干音喂给本地零样本克隆**（全程无需单独购买商业语音 Key）
 > - **角色方向**：**6 位全新零撞型高颜值二次元少男少女（`07`–`12`：3 位二次元少年 + 3 位二次元少女）**，与现有 6 位内置老师（`雪川 / 沈砚 / 岚玥 / 初棠 / 青衡 / 澜音`）完全错位互补，充满新番男女主与二次元精品短剧的鲜活生命力。
 
@@ -29,7 +29,7 @@
 
 ## 一、根治“站桩单调感”：二次元短剧感 `Images 2.6` 构图 × 本地 `MiniMax H3` 黄金法则
 
-复盘现有 `tools/tutorpack/generate-prompts.mjs` 与 `F:\Codex\MiniMax-H3` 的真实出片表现，之所以旧片段有时显得“像静态立绘只动嘴”，根源不在模型算力，而在 **立绘裁切余量** 与 **H3 动作提示词写法** 的三个细节。借鉴当前爆款二次元 AI 短剧与互动影游（参考调研 `V02 / V04 / V05`），只需做好以下 5 条规则，流畅度立刻质的飞跃：
+复盘现有 `tools/tutorpack/generate-prompts.mjs` 与 `<ComfyUI 目录>` 的真实出片表现，之所以旧片段有时显得“像静态立绘只动嘴”，根源不在模型算力，而在 **立绘裁切余量** 与 **H3 动作提示词写法** 的三个细节。借鉴当前爆款二次元 AI 短剧与互动影游（参考调研 `V02 / V04 / V05`），只需做好以下 5 条规则，流畅度立刻质的飞跃：
 
 ### 1. `Images 2.6` 竖屏 `9:16` 胸腰中景构图（留足上身前倾、歪头与手势空间）
 - **告别紧贴大头照**：头部高度控制在画幅约 **`34%–38%`**（发顶 `crownY ≈ 0.14–0.17`，双眼 `eyeY ≈ 0.36–0.39`，下巴 `chinY ≈ 0.51–0.54`），完整画出**双肩、胸口、上腰腹与自然垂落两侧的上臂**。
@@ -417,7 +417,7 @@ Avoid: text, letters, watermark, logo, signature, border, UI elements, hands in 
 
 ## 四、本地 `MiniMax H3-Base (FL2VA)` 二次元短剧级连贯动作提示词（破除 `sitting almost still`）
 
-下面专门针对你的本地 `F:\Codex\MiniMax-H3` 首尾帧管线（`Picture 1` = `Picture 2` = `hub/<编号>-<拼音>-576x1024.png`），重写了 **消除僵硬感、充满二次元番剧微动态（呼吸前倾 + 偏头挑眉 + 呆毛/双马尾/高马尾轻摆 + 弹性手势起落）** 的英文标准 `FL2VA` 提示词模板。
+下面专门针对你的本地 `<ComfyUI 目录>` 首尾帧管线（`Picture 1` = `Picture 2` = `hub/<编号>-<拼音>-576x1024.png`），重写了 **消除僵硬感、充满二次元番剧微动态（呼吸前倾 + 偏头挑眉 + 呆毛/双马尾/高马尾轻摆 + 弹性手势起落）** 的英文标准 `FL2VA` 提示词模板。
 
 > **100% 遵守本地 H3 严苛自检**：全文无任何否定词（`no/not/without/never`）、无画外禁词、帧数严格为 `17k + 5`（`124f = 5.17s` / `141f = 5.88s` / `158f = 6.58s` / `192f = 8.00s`），讲话槽位均用 `(S1) says: <d>[Chinese] ...</d>` 驱动灵动动漫微口型！
 
@@ -549,7 +549,7 @@ non_diegetic_music: N/A
 
 以下 6 个角色数据对象已严格按照 `tools/tutorpack/generate-prompts.mjs` 的 **全部自动校验规则**（零英文否定词、零画外违禁词、`introLine` 精确匹配 192 帧语音时长、`dna` 合规词检、丰富的二次元 `manner` / `fidget` / `greet` / `celebrate` 动态弧线）编写校验完毕。
 
-你可以将它们按需追加到 `tools/tutorpack/tutors-data.json` 数组末尾，立刻用 `generate-prompts.mjs` + `run-h3-batch.mjs` 投喂给 `F:\Codex\MiniMax-H3` 批量渲染：
+你可以将它们按需追加到 `tools/tutorpack/tutors-data.json` 数组末尾，立刻用 `generate-prompts.mjs` + `run-h3-batch.mjs` 投喂给 `<ComfyUI 目录>` 批量渲染：
 
 ```json
 [
@@ -860,7 +860,7 @@ non_diegetic_music: N/A
 
 ### 6.2 路线二（100% 本地 GPU 零成本闭环）：用本地 `MiniMax H3` 的 `intro_voice` 免费提炼 24 kHz 专属参考干音！
 
-还记得 `run-h3-batch.mjs` 第 117–120 行的隐藏宝藏吗？当任务带 `keep_audio: true`（即 `intro_voice` 槽位）时，本机 `F:\Codex\MiniMax-H3` 会自动加载 **`minimax_h3_audio_vae_fp32.safetensors`**，直接根据你的 `voice` 英文音色设定与 `<d>[Chinese] ...</d>` 台词，免费合成为角色量身定制的高自然度二次元少男少女原声！
+还记得 `run-h3-batch.mjs` 第 117–120 行的隐藏宝藏吗？当任务带 `keep_audio: true`（即 `intro_voice` 槽位）时，本机 `<ComfyUI 目录>` 会自动加载 **`minimax_h3_audio_vae_fp32.safetensors`**，直接根据你的 `voice` 英文音色设定与 `<d>[Chinese] ...</d>` 台词，免费合成为角色量身定制的高自然度二次元少男少女原声！
 
 你可以把这条原声提取出来，直接作为本地零样本语音克隆（`GPT-SoVITS 127.0.0.1:9880` 或本地 `Qwen3-TTS 127.0.0.1:8001`）的黄金参考音频：
 
@@ -877,8 +877,8 @@ non_diegetic_music: N/A
 | **12 · 苏绯羽** | `精神不错，把肩膀挺直！别在细枝末节里打转，先抓紧最核心的三个采分点，学姐带你漂亮拿满分。` |
 
 ```powershell
-# 先双击启动 F:\Codex\MiniMax-H3\Start-H3.cmd（监听 127.0.0.1:8188），然后单独跑 intro_voice 3 个种子：
-node tools/tutorpack/run-h3-batch.mjs --comfy "F:\Codex\MiniMax-H3" --tutor lingyao --slot intro_voice --takes 3
+# 先双击启动 <ComfyUI 目录>\Start-H3.cmd（监听 127.0.0.1:8188），然后单独跑 intro_voice 3 个种子：
+node tools/tutorpack/run-h3-batch.mjs --comfy "<ComfyUI 目录>" --tutor lingyao --slot intro_voice --takes 3
 ```
 
 #### 第 2 步：一行 FFmpeg 从挑中的 MP4 提取纯净 `24 kHz / 16-bit / 单声道` 克隆参考 WAV
@@ -905,7 +905,7 @@ ffmpeg -i "outputs\老师素材扩展\02-视频提示词\回传\07-lingyao\选�
 #### 路径 B：本地 `MiniMax H3` 动态短片 + `Images 2.6` 表情图完整打包 `.tutorpack`
 
 ```powershell
-Set-Location "C:\Users\22379\Desktop\虚拟形象\Companion-Space-v2"
+Set-Location "<仓库目录>"
 $env:TUTORPACK_FFMPEG = "ffmpeg"
 $env:TUTORPACK_FFPROBE = "ffprobe"
 
