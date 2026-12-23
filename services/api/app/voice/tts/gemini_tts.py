@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app.providers.base import iter_pcm16_audio_chunks
-from app.providers.url_policy import is_local_endpoint, validate
+from app.providers.url_policy import is_local_endpoint, may_use_proxy, validate
 from app.voice.tts.pipeline import EngineAudioChunk, SpeechEngine, SpeechSynthesisError, VoiceSpec
 
 _RATE_PARAM = re.compile(r"rate\s*=\s*(\d+)", re.IGNORECASE)
@@ -272,6 +272,7 @@ def gemini_tts_engine(
             timeout=timeout,
             transport=transport,
             follow_redirects=False,
+            trust_env=may_use_proxy(api_root),
         ) as client:
             try:
                 response = await client.post(endpoint, json=payload)

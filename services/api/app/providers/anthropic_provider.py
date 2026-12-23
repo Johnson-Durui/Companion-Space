@@ -19,7 +19,7 @@ from app.providers.errors import (
 from app.providers.refusals import raise_for_refusal
 from app.providers.sse import SSEJSONEvent, iter_sse_json
 from app.providers.thinking import ThinkingFilter
-from app.providers.url_policy import validate
+from app.providers.url_policy import may_use_proxy, validate
 
 DEFAULT_ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1"
 DEFAULT_ANTHROPIC_VERSION = "2023-06-01"
@@ -163,6 +163,7 @@ class AnthropicLLMProvider(LLMProvider):
             timeout=self.timeout if timeout is None else timeout,
             transport=self.transport,
             follow_redirects=False,
+            trust_env=may_use_proxy(self.base_url),
         )
 
     def _headers(self, *, accept_sse: bool = False) -> dict[str, str]:

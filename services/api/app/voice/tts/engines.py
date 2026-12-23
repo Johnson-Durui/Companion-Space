@@ -552,7 +552,7 @@ def gpt_sovits_engine(
                 payload[key] = options[key]
 
         async with httpx.AsyncClient(
-            base_url=f"{root}/", timeout=timeout, transport=transport, follow_redirects=False,
+            base_url=f"{root}/", timeout=timeout, transport=transport, follow_redirects=False, trust_env=False,
         ) as client:
             try:
                 async with client.stream("POST", "tts", json=payload) as response:

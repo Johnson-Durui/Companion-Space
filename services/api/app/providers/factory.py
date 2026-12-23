@@ -97,7 +97,7 @@ def build_provider_adapter(
             raise _missing_key(provider)
         return OpenAICompatibleProvider(
             api_key=api_key, base_url=connection.base_url or roots[provider],
-            provider_name=provider, timeout=45, trust_env=not offline,
+            provider_name=provider, timeout=45,
         )
     if provider in {"anthropic", "gemini", "elevenlabs"} and not api_key:
         raise _missing_key(provider)

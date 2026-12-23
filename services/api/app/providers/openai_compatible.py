@@ -28,7 +28,7 @@ from app.providers.errors import (
 from app.providers.refusals import raise_for_refusal
 from app.providers.sse import iter_sse_json
 from app.providers.thinking import ThinkingFilter
-from app.providers.url_policy import validate
+from app.providers.url_policy import may_use_proxy, validate
 
 
 class OpenAICompatibleProvider(LLMProvider):
@@ -40,7 +40,6 @@ class OpenAICompatibleProvider(LLMProvider):
         provider_name: str,
         timeout: float,
         transport: httpx.AsyncBaseTransport | None = None,
-        trust_env: bool = True,
     ) -> None:
         normalized_provider_name = provider_name.strip()
         if not normalized_provider_name:
@@ -67,7 +66,6 @@ class OpenAICompatibleProvider(LLMProvider):
         self.base_url = validate(base_url, provider=self.name)
         self.timeout = timeout
         self._transport = transport
-        self._trust_env = trust_env
 
     async def _stream_once(self, request: LLMRequest) -> AsyncIterator[StreamChunk]:
         official = httpx.URL(self.base_url).host == "api.openai.com"
@@ -291,7 +289,7 @@ class OpenAICompatibleProvider(LLMProvider):
             timeout=self.timeout if timeout is None else timeout,
             transport=self._transport,
             follow_redirects=False,
-            trust_env=self._trust_env,
+            trust_env=may_use_proxy(self.base_url),
         )
 
     async def _request_json(
