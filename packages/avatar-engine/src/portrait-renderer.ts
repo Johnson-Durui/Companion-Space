@@ -191,6 +191,23 @@ vec2 swayStrands(vec2 q) {
   return moved;
 }
 
+// A narrow strip of skin that grows would show every hair and lash in it as a long streak. What
+// grows a lot is filled with the skin of its surroundings, the bright parts counting most.
+vec3 grownSkin(sampler2D picture, int row, vec4 box, float x, float v) {
+  vec3 sum = vec3(0.0);
+  float weight = 0.0;
+  for (int k = -4; k <= 4; k++) {
+    float side = x + float(k) * 4.5 * uScale;
+    vec4 at = curveAt(row, (side - box.x) / (box.y - box.x));
+    vec3 skin = pick(picture, vec2(side, mix(at.x, at.y, v)));
+    float light = dot(skin, vec3(0.299, 0.587, 0.114));
+    float share = (1.0 - abs(float(k)) / 5.5) * light * light * light;
+    sum += share * skin;
+    weight += share;
+  }
+  return sum / max(weight, 1e-4);
+}
+
 vec3 paintEye(sampler2D picture, int index, int row, vec2 q) {
   vec4 box = uEyeBox[index];
   float along = (q.x - box.x) / (box.y - box.x);
@@ -205,11 +222,14 @@ vec3 paintEye(sampler2D picture, int index, int row, vec2 q) {
   vec2 upper = vec2(q.x, q.y - drop);
   float band = max(fold, lash - 11.0 * uScale);
   float sink = 0.13 * travel.y;
+  float grown = 0.0;
   if (q.y < brow + sink) {
     upper.y = q.y - sink * smoothstep(brow - ${BROW_REACH.toFixed(1)} * uScale, brow + sink, q.y);
   } else if (q.y < fold + travel.y) {
     float u = clamp((q.y - brow - sink) / (fold - brow + travel.y - sink), 0.0, 1.0);
     upper.y = q.y - mix(sink, travel.y, mix(u, ease(u), 0.25));
+    grown = smoothstep(1.5, 4.0, 1.0 + (travel.y - sink) / max(0.5, fold - brow))
+      * smoothstep(0.0, 1.6, q.y - brow - sink) * smoothstep(0.0, 1.6, fold + travel.y - q.y);
   } else if (q.y < band + drop) {
     float u = (q.y - fold - travel.y) / max(0.5, band - fold + drop - travel.y);
     upper.y = q.y - mix(travel.y, drop, clamp(u, 0.0, 1.0));
@@ -244,7 +264,9 @@ vec3 paintEye(sampler2D picture, int index, int row, vec2 q) {
 
   float half_ = 0.6 * uPixel;
   vec3 below = mix(eyeball, pick(picture, lower), smoothstep(rim - half_, rim + half_, q.y));
-  return mix(pick(picture, upper), below, smoothstep(edge - half_, edge + half_, q.y));
+  vec3 above = pick(picture, upper);
+  if (grown > 0.0) above = mix(above, grownSkin(picture, row, box, q.x, clamp((upper.y - brow) / max(0.5, fold - brow), 0.0, 1.0)), grown);
+  return mix(above, below, smoothstep(edge - half_, edge + half_, q.y));
 }
 
 vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
@@ -258,13 +280,15 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
   // Narrower, wider or rounder: the corners slide, the cheeks give way.
   float x = q.x - middle;
   float y = q.y;
-  float near = 1.0 - smoothstep(0.0, 1.0, abs(y - arch.x) / ((y < arch.x ? 42.0 : 62.0) * uScale));
+  // The lower lip narrows with them, the line of the jaw next to it hardly moves.
+  float lips = y < arch.x ? 0.0 : 0.2 * (span.z + shape.y);
+  float near = 1.0 - smoothstep(0.0, 1.0, (abs(y - arch.x) - lips) / ((y < arch.x ? 42.0 : 57.0) * uScale));
   float width = mix(1.0, shape.z, near);
   float outer = halfWidth * 1.9;
   float corner = halfWidth * width;
   float away = abs(x);
   float beyond = clamp((away - corner) / (outer - corner), 0.0, 1.0);
-  away = away < corner ? away / width : mix(halfWidth, outer, beyond) + max(0.0, away - outer);
+  away = away < corner ? away / width : away + (halfWidth - corner) * (1.0 - beyond) * (1.0 - beyond);
   float t = sign(x) * away / halfWidth;
   y += shape.w * arch.z * min(t * t, 1.0) * near * (1.0 - ease(beyond));
 
