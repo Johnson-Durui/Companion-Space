@@ -6,7 +6,7 @@ httpcore==1.0.9
 argon2-cffi==25.1.0
 cryptography==50.0.0
 google-genai==2.13.0
-pypdf==6.21.4
+pypdf==7.4.2
 pypdfium2==5.15.2
 python-pptx==1.0.2
 python-docx==1.2.0

@@ -9,6 +9,7 @@ COPY packages/board/package.json packages/board/package.json
 RUN npm ci --ignore-scripts
 COPY apps/web apps/web
 COPY packages packages
+COPY libs libs
 COPY content content
 RUN npm run build --workspace web
 
