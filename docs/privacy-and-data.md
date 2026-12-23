@@ -34,4 +34,5 @@ Use `python -m scripts.course_backup backup DATA_DIR NEW_ZIP` from the applicati
 Use `python -m scripts.course_backup restore ZIP NEW_DATA_DIR` to verify and restore into a fresh directory. Start with `COMPANION_DATA_DIR` pointing at that directory and reconnect model providers if needed. The previous data directory remains available.
 
 - Deleting a course from **Course Hub → More → Delete Course** removes its materials, chunks, plans, lessons, and review records from your local data directory.
+- Removing one file from **Course Hub → Materials** deletes the file, its pages and text excerpts, and the questions you have not answered. Questions you have already met stay in this course together with your answers, review cards, and mistake book. Delete the course to remove them as well.
 - If you back up `storage/` (or `companion_data` in Docker), treat the backup archive as confidential personal data and prefer encrypted storage if copying it off your machine.

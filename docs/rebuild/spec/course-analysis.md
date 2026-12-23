@@ -133,7 +133,7 @@ S1 解析 → S2 结构 → S3 切块与索引 → S4 知识点抽取(map) → S
 3. **rubric 题**（`explain/steps`）：checker 只看题干作答，再用模板 `analysis/rubric_cover` 判断每个必需给分点是否被覆盖；全覆盖 → `verified`；否则让出题方重写 rubric 一次，仍不通过 → 丢弃。
 4. **结果的用途**：只有 `verified` 可用于判分、诊断与掌握度；`disputed` 只可在课堂上"一起分析"并注明"这道题的答案有争议"；生成题不是 `verified` 就丢弃并补题。
 5. **入库**：每道 `verified` 的题写入 `item_bank`（`origin ∈ exam | textbook | generated`，真题带 `exam_item_id`）。`item_bank.id` 是题目的唯一身份：教案里的题带 `bank_id`，证据与复习卡的 `item_ref` 都存它。
-6. 取值统一：`exam_items.answer_status ∈ official_verified | official_disputed | solved_verified | unverified`；`item_bank.verify_status` 与教案 `items[].verify.status ∈ verified | disputed | unverified`。
+6. 取值统一：`exam_items.answer_status ∈ official_verified | official_disputed | solved_verified | unverified`；教案 `items[].verify.status ∈ verified | disputed | unverified`；`item_bank.verify_status ∈ verified | retired | withdrawn`，含义见 `DECISIONS.md`「题目停用而不删除」。
 
 ### S7 考情统计（纯代码）
 
