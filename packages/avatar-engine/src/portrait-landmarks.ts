@@ -396,17 +396,27 @@ export function compilePortrait(landmarks: PortraitLandmarks): PortraitGeometry 
     const tall = 1 - smoothFade((opening(middle) / width - 0.48) / 0.12);
     const fall = (LID_SHARE + (TALL_LID_SHARE - LID_SHARE) * tall) * opening(middle);
     const crest = upperAt(middle) + fall;
-    // The inner corner comes down by a seventh of the width at most.
-    const cornerShare = Math.min(0.55, (0.145 * width) / fall);
+    // How far the lashes may come down, seen from the crest (0) to a corner (1). The inner corner
+    // holds the lid, the outer one goes along.
+    const most = (aside: number, inner: boolean) =>
+      fall * (inner ? 1.05 + 0.9 * aside - 1.4 * aside * aside : 1.05 - 0.42 * aside * aside);
+    const least = (inner: boolean) => fall * (inner ? 0.2 : 0.4);
+    // The arch ends at corners that lie within these limits, so that it runs into them evenly.
+    const archEnd = (corner: number, inner: boolean, sag: number) => {
+      const from = upperAt(corner) - crest;
+      const lowest = inner ? Math.min(most(1, true), Math.max(0.145 * width, sag * width - from - 0.03 * width)) : most(1, false);
+      return Math.max(from + least(inner), Math.min(from + lowest, sag * width));
+    };
+    const [innerEnd, outerEnd] = outer > 0
+      ? [archEnd(left, true, 0.075), archEnd(right, false, 0.045)]
+      : [archEnd(right, true, 0.075), archEnd(left, false, 0.045)];
     const lashDrop = (x: number) => {
       const s = fromInner(x);
       const at = Math.max(0, Math.min(1, s));
-      const closed = crest + width * (at < CREST ? 0.075 * ((CREST - at) / CREST) ** 2 : 0.045 * ((at - CREST) / (1 - CREST)) ** 2);
-      const wanted = closed - upperAt(Math.max(left, Math.min(right, x)));
-      const aside = at < CREST ? (CREST - at) / CREST : (at - CREST) / (1 - CREST);
-      const least = fall * (at < CREST ? 0.2 : 0.4);
-      const most = fall * (at < CREST ? 1.05 + 0.9 * aside - (1.95 - cornerShare) * aside * aside : 1.05 - 0.42 * aside * aside);
-      const drop = softMin(softMax(wanted, least, 3 * scale), most, 3 * scale);
+      const inner = at < CREST;
+      const aside = inner ? (CREST - at) / CREST : (at - CREST) / (1 - CREST);
+      const wanted = crest + (inner ? innerEnd : outerEnd) * aside * aside - upperAt(Math.max(left, Math.min(right, x)));
+      const drop = softMin(softMax(wanted, least(inner), 3 * scale), most(aside, inner), 3 * scale);
       const outside = s < 0 ? (-s * width) / (22 * scale) : s > 1 ? ((s - 1) * width) / (48 * scale) : 0;
       return drop * smoothFade(outside);
     };
