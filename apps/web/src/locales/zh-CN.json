@@ -2293,7 +2293,7 @@
     "checklistTitle": "今日冲刺四步清单",
     "stepDone": "已完成",
     "stepTodo": "去完成",
-    "finalWindowNote": "考前最后三天不再安排新课，只做巩固与限时演练。",
+    "finalWindowNote": "考前最后三天不开整节新课。每天几次短课：先练错题，再学分量最重的内容。",
     "recitationProgress": "必背进度 {done} / {total}",
     "examEveTitle": "考前清单",
     "examEveRest": "今晚早点休息，不刷难题，只翻一遍高频易错清单。",
