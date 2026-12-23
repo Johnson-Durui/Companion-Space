@@ -334,8 +334,9 @@ export interface PortraitGeometry extends FaceGeometry {
 }
 
 const TYPICAL_EYE_DISTANCE = 205;
-/** Share of the opening that the upper lid closes; the lower lid does the rest. */
+/** Share of the opening that the upper lid closes; the lower lid does the rest, more of it in very tall eyes. */
 const LID_SHARE = 0.7;
+const TALL_LID_SHARE = 0.6;
 /** Highest point of the closed lash line, from the inner corner (0) to the outer one (1). */
 const CREST = 0.55;
 /** How far above its lower edge the brow still follows the lid. */
@@ -392,8 +393,11 @@ export function compilePortrait(landmarks: PortraitLandmarks): PortraitGeometry 
     // whole, wing of lashes included, and the lower lid rises to meet it.
     const fromInner = (x: number) => (outer > 0 ? x - left : right - x) / width;
     const middle = outer > 0 ? left + CREST * width : right - CREST * width;
-    const fall = LID_SHARE * opening(middle);
+    const tall = 1 - smoothFade((opening(middle) / width - 0.48) / 0.12);
+    const fall = (LID_SHARE + (TALL_LID_SHARE - LID_SHARE) * tall) * opening(middle);
     const crest = upperAt(middle) + fall;
+    // The inner corner comes down by a seventh of the width at most.
+    const cornerShare = Math.min(0.55, (0.145 * width) / fall);
     const lashDrop = (x: number) => {
       const s = fromInner(x);
       const at = Math.max(0, Math.min(1, s));
@@ -401,7 +405,7 @@ export function compilePortrait(landmarks: PortraitLandmarks): PortraitGeometry 
       const wanted = closed - upperAt(Math.max(left, Math.min(right, x)));
       const aside = at < CREST ? (CREST - at) / CREST : (at - CREST) / (1 - CREST);
       const least = fall * (at < CREST ? 0.2 : 0.4);
-      const most = fall * (at < CREST ? 1.05 + 0.9 * aside - 1.4 * aside * aside : 1.05 - 0.42 * aside * aside);
+      const most = fall * (at < CREST ? 1.05 + 0.9 * aside - (1.95 - cornerShare) * aside * aside : 1.05 - 0.42 * aside * aside);
       const drop = softMin(softMax(wanted, least, 3 * scale), most, 3 * scale);
       const outside = s < 0 ? (-s * width) / (22 * scale) : s > 1 ? ((s - 1) * width) / (48 * scale) : 0;
       return drop * smoothFade(outside);

@@ -238,10 +238,12 @@ vec3 paintEye(sampler2D picture, int index, int row, vec2 q) {
   // The last row of the lashes already holds some of the eyeball; it stays behind.
   float edge = lash + drop - 1.5 * uScale * uLook[index].x;
 
-  // Lower lid: comes up to meet the lashes. Outside the corners the skin below simply gives way.
+  // Lower lid: comes up to meet the lashes, and most of the skin that follows is that next to it.
+  // Outside the corners the skin below simply gives way.
   float rim = lid - lift;
   vec2 lower = q;
-  lower.y += lift * (1.0 - smoothstep(0.0, 22.0 * uScale + 2.4 * lift, q.y - rim));
+  float below_ = 1.0 - clamp((q.y - rim) / (22.0 * uScale + 2.7 * lift), 0.0, 1.0);
+  lower.y += lift * below_ * below_ * below_ * (4.0 - 3.0 * below_);
   lower.y -= travel.w * drop * (1.0 - smoothstep(0.0, 8.0 * uScale + 2.4 * drop, q.y - edge));
 
   // Eyeball: the iris moves as one piece, the white gives way towards the corners. What the lids
@@ -315,22 +317,22 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
   float gap = bottom - top;
   float ownLine = 0.25 * span.w * smoothstep(0.0, 3.0 * span.w, gap);
   vec2 source = vec2(middle + t * halfWidth, y);
-  float hidden = mix(0.6 * span.w, 6.0 * uScale, smoothstep(0.45, 0.82, abs(t))) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
+  float hidden = mix(0.6 * span.w, 8.0 * uScale, smoothstep(0.45, 0.82, abs(t))) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
   float beside;
   if (y < 0.5 * (top + bottom)) {
     float s = max(0.0, top - y);
     float way = mix(line + ownLine - top, shape.x * bow, smoothstep(0.0, 10.0 * uScale, s));
     source.y = top - s + way * (1.0 - smoothstep(0.0, 1.0, s / (0.72 * (line - uNose.y))));
-    beside = -max(0.0, hidden * (1.0 - smoothstep(0.0, 14.0 * uScale, s)) - s);
+    beside = -max(0.0, hidden * (1.0 - smoothstep(0.0, 16.0 * uScale, s)) - s);
   } else {
     // The lip drops as one piece; between lip and chin its way shortens to that of the jaw.
     float s = max(0.0, y - bottom);
     float side = 1.0 - smoothstep(0.35, 1.0, abs(q.x - uChin.x) / (190.0 * uScale));
     float toChin = uChin.y - line;
-    float way = mix(bottom - line, shape.y * bow, smoothstep(0.0, 10.0 * uScale, s));
+    float way = mix(bottom - line, shape.y * bow, smoothstep(0.0, 10.0 * uScale + 2.0 * abs(line - smoothLine), s));
     way = mix(way, jaw * side, smoothstep(span.z + 2.0, 0.92 * toChin, s));
     source.y = bottom + s - way * (1.0 - smoothstep(uChin.y - 4.0, uChin.y + 95.0 * uScale, y));
-    beside = max(0.0, hidden * (1.0 - smoothstep(0.0, 14.0 * uScale, s)) - s);
+    beside = max(0.0, hidden * (1.0 - smoothstep(0.0, 16.0 * uScale, s)) - s);
   }
   vec3 skin = pick(picture, source);
   float fading = smoothstep(0.35, 0.65, shape.w);
@@ -345,7 +347,13 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
   float show = uMouthMore[face].x;
   float tall = shape.x + shape.y;
   float teethEnd = max(0.0, 1.0 - (t / 0.86) * (t / 0.86));
-  float teethLow = min(line, smoothLine) - shape.x * bow + show * min(0.42 * tall, 8.5 * uScale) * pow(teethEnd, 0.6);
+  // Their edge ignores the small bends of the drawn line.
+  float bite = 0.5 * min(line, smoothLine);
+  for (float side = -1.0; side < 2.0; side += 2.0) {
+    float next = clamp(t + 0.3 * side, -1.0, 1.0);
+    bite += 0.25 * (min(curveAt(row, 0.5 + 0.5 * next).x, arch.x + arch.y * next + arch.z * next * next) + arch.y * (t - next) + arch.z * (t * t - next * next));
+  }
+  float teethLow = bite - shape.x * bow + show * min(0.42 * tall, 8.5 * uScale) * pow(teethEnd, 0.6);
   float below = max(top, teethLow);
   float across = t / mix(0.88, 0.94, shape.w);
   float tongueTop = bottom - gap * mix(1.12, 0.62, shape.w) * sqrt(max(0.0, 1.0 - across * across));
