@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,6 +13,7 @@ from app.analysis.models import CourseInput
 from app.learning import practice
 from app.learning.review import answer_item
 from app.services.repository import SQLiteRepository
+from app.teaching import page_desk
 
 NOON = datetime(2026, 11, 17, 4, tzinfo=timezone.utc)
 
@@ -193,3 +195,18 @@ def test_a_practice_that_was_opened_and_left_is_no_day_of_study(course, client, 
     headers = {"Authorization": f"Bearer {owner_token}"}
     week = client.get("/api/v2/learner/week-summary", headers=headers).json()
     assert (week["total_minutes"], week["streak_days"]) == (0, 0)
+
+
+@pytest.mark.parametrize(("change", "asked"), [
+    ("UPDATE review_cards SET state = 'archived' WHERE id = 'card-one'", ["card-one", "card-two"]),
+    ("UPDATE item_bank SET verify_status = 'withdrawn' WHERE id = 'two'", ["card-one"]),
+], ids=["a learnt question returns after a long time", "a question with a doubtful answer waits"])
+def test_every_count_of_due_cards_agrees_with_what_the_review_asks(course, monkeypatch, change, asked):
+    repository, course_id = course
+    with repository.connection() as conn:
+        conn.execute(change)
+    later = NOON + timedelta(days=90)
+    assert sorted(card["id"] for card in repository.due_review_cards(course_id, due_at=later.isoformat())) == asked
+
+    monkeypatch.setattr(page_desk, "PAGE_DESK_ID", course_id)
+    assert page_desk.PageDesk.due_reviews(SimpleNamespace(repository=repository), later) == len(asked)
