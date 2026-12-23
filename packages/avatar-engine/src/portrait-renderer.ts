@@ -273,7 +273,14 @@ vec3 paintEye(sampler2D picture, int index, int row, vec2 q) {
   vec3 above = pick(picture, upper);
   float hidden = smoothstep(0.0, thick, drop) * (1.0 - smoothstep(0.9 * thick, 1.5 * thick, abs(upper.y - glass)));
   if (hidden > 0.0) above = mix(above, pick(picture, vec2(q.x, glass + 1.5 * thick)), hidden);
-  if (grown > 0.0) above = mix(above, grownSkin(picture, row, box, q.x, clamp((upper.y - brow) / max(0.5, fold - brow), 0.0, 1.0)), grown);
+  if (grown > 0.0) {
+    float v = clamp((upper.y - brow) / max(0.5, fold - brow), 0.0, 1.0);
+    vec3 skin = grownSkin(picture, row, box, q.x, v);
+    // A strand of hair across the lid stands out from the skin well inside the strip; it stays.
+    float inner = smoothstep(2.0, 5.0, min(v, 1.0 - v) * (fold - brow) / uScale);
+    float strand = smoothstep(0.06, 0.2, abs(dot(skin - above, vec3(0.299, 0.587, 0.114))));
+    above = mix(above, skin, grown * (1.0 - inner * strand));
+  }
   vec3 result = mix(above, below, smoothstep(edge - half_, edge + half_, q.y));
   if (abs(q.y - glass) < thick) result = mix(pick(picture, q), result, smoothstep(0.4 * thick, thick, abs(q.y - glass)));
   return result;
@@ -304,7 +311,9 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
 
   float line = curveAt(row, 0.5 + 0.5 * t).x;
   float smoothLine = arch.x + arch.y * t + arch.z * t * t;
-  float bow = max(0.0, 1.0 - t * t / 0.95);
+  // Round lips open only as far as their painted part goes, not to the ends of the drawn line.
+  float reach = mix(0.975, 0.86, shape.w);
+  float bow = max(0.0, 1.0 - t * t / (reach * reach));
   bow = mix(bow, sqrt(bow), shape.w);
   // Once open, the lips no longer follow every bend of the closed line.
   float parted = step(abs(t), 1.0) * smoothstep(0.0, 9.0 * uScale, shape.x + shape.y);
@@ -313,11 +322,11 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
 
   // The lips keep their own drawing; only the edge itself follows the shape of the opening. The
   // drawn line of the closed mouth parts with them, so its colour and weight stay those of the
-  // portrait. On round lips it fades, and with it the dots that mark its ends.
+  // portrait. On rounder lips it gets shorter from its ends inwards, and at last it is gone.
   float gap = bottom - top;
   float ownLine = 0.25 * span.w * smoothstep(0.0, 3.0 * span.w, gap);
   vec2 source = vec2(middle + t * halfWidth, y);
-  float hidden = mix(0.6 * span.w, 8.0 * uScale, smoothstep(0.45, 0.82, abs(t))) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
+  float hidden = mix(1.2 * span.w, 8.0 * uScale, smoothstep(0.45, 0.82, abs(t))) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
   float beside;
   if (y < 0.5 * (top + bottom)) {
     float s = max(0.0, top - y);
@@ -335,8 +344,9 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
     beside = max(0.0, hidden * (1.0 - smoothstep(0.0, 16.0 * uScale, s)) - s);
   }
   vec3 skin = pick(picture, source);
-  float fading = smoothstep(0.35, 0.65, shape.w);
-  if (fading > 0.0 && beside != 0.0) skin = mix(skin, pick(picture, source + vec2(0.0, beside)), fading);
+  float ends = mix(1.16, 0.74, smoothstep(0.1, 0.6, shape.w));
+  float gone = max(smoothstep(0.45, 0.75, shape.w), smoothstep(ends, ends + 0.14, abs(t)));
+  if (gone > 0.0 && beside != 0.0) skin = mix(skin, pick(picture, source + vec2(0.0, beside)), gone);
   if (gap < 0.05) return skin;
 
   // The inside, the way the illustrators paint it: teeth above, the tongue below in their shadow,
@@ -355,7 +365,7 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
   }
   float teethLow = bite - shape.x * bow + show * min(0.42 * tall, 8.5 * uScale) * pow(teethEnd, 0.6);
   float below = max(top, teethLow);
-  float across = t / mix(0.88, 0.94, shape.w);
+  float across = t / (reach * mix(0.9, 0.96, shape.w));
   float tongueTop = bottom - gap * mix(1.12, 0.62, shape.w) * sqrt(max(0.0, 1.0 - across * across));
   float shadow = 1.0 - smoothstep(0.12, 0.52, (y - max(below, tongueTop)) / max(1.0, bottom - below));
   vec3 inside = mix(tongue, mix(dark, tongue, 0.55), shadow);
