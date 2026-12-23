@@ -22,6 +22,13 @@ from app.voice.tts.pipeline import (
 )
 
 
+def test_split_speech_leaves_numbers_and_quotations_whole() -> None:
+    assert split_speech("水的折射率约1.33，空气约1.00。折射角比30度大吗？") == [
+        "水的折射率约1.33，空气约1.00。", "折射角比30度大吗？",
+    ]
+    assert split_speech("他说：“笔弯了。”你怎么回答？") == ["他说：“笔弯了。”", "你怎么回答？"]
+
+
 def test_split_speech_keeps_end_punctuation_and_splits_long_comma_clauses() -> None:
     text = "你好！How are you? 这是一段很长的话，它需要在逗号处拆开，否则单句合成会太慢。"
 

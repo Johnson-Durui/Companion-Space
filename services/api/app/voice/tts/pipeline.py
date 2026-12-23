@@ -11,7 +11,8 @@ from app.teaching.speech_text import clean_speech
 from app.voice.tts.prosody import derive_prosody
 
 AudioFormat = Literal["pcm_s16le", "mp3"]
-_SENTENCE = re.compile(r".*?[.!?。！？；;…\n]+|.+$", re.DOTALL)
+# The point in 1.33 ends nothing, and a closing quotation mark belongs to the sentence before it.
+_SENTENCE = re.compile(r".*?(?:[!?。！？；;…\n]|\.(?!\d))+[”’」』）]*|.+$", re.DOTALL)
 _CLAUSE = re.compile(r".*?[,，、]|.+$", re.DOTALL)
 _END = object()
 

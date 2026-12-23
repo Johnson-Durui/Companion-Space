@@ -1,5 +1,7 @@
 import random
 
+import pytest
+
 from app.teaching.lsp_parser import LspParser
 from app.teaching.validators import answer_leaks, build_forbidden, clean_speech, validate_board
 
@@ -69,6 +71,23 @@ def test_answer_leakage_respects_question_and_visible_board():
 
 def test_speech_is_clean_and_board_only_addresses_existing_lines():
     assert clean_speech('**Think** $x+y$ # `inline code`') == 'Think x加y'
+
+
+@pytest.mark.parametrize('sentence', [
+    '对，你抓的正是出水后进眼睛的那一段，直着往回推，这步站得住。',
+    '你说得对，笔没弯，是光出水拐了弯，眼睛当它直着来，就看浅了。',
+    '有个同学跟你说“是水把铅笔弄弯了一点，抽出来它才又变直。”你怎么讲给他听？',
+    '嗯…好。先看左边、右边、上边和下边，再看中间，最后看它们连起来像不像一把尺子。',
+])
+def test_a_long_sentence_is_said_in_parts_and_loses_nothing_on_the_way(sentence):
+    parser = LspParser()
+    parts = [
+        clean_speech(event.data['text']) for event in [*parser.feed(f'<say>{sentence}</say>'), *parser.finish()]
+    ]
+    assert len(parts) > 1 and ''.join(parts) == sentence
+    assert all(len(part) <= 28 for part in parts)
+    # Neither a single word nor a closing quotation mark is a line of its own.
+    assert all(len(part) > 3 for part in parts)
     events, _, _ = parse(['<board id=b type=steps>one\ntwo</board><mark target=b.2/><point target=b.3/>'])
     board = {}
     assert [validate_board(event, board) for event in events] == [True, True, False]

@@ -219,6 +219,8 @@ def _insert_breath_pauses(text: str) -> str:
 def clean_speech(text: str, *, question: bool = False) -> str:
     terms = speech_terms()
     templates = _templates()
+    # A clause that ends with a comma goes on in the next line. Read or heard without it, two clauses run together.
+    goes_on = next((mark for mark in "，、,…" if text.rstrip().endswith(mark)), "")
 
     text = _CODE.sub("", text)
     text = _MD_LINK.sub(r"\1", text)
@@ -269,5 +271,5 @@ def clean_speech(text: str, *, question: bool = False) -> str:
     text = _DUP_BANG.sub("！", text)
     text = _DUP_QMARK.sub("？", text)
     text = _COMMA_BEFORE_END.sub(r"\1", text)
-    text = text.strip("，、")
-    return text.strip()
+    text = text.strip("，、").strip()
+    return text + goes_on if text and text[-1] not in ",.!?。！？；…" else text
