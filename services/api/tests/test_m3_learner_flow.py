@@ -164,6 +164,16 @@ def test_placement_selection_propagation_and_planner_are_deterministic():
     assert single["deferred"] == []
 
 
+def test_without_an_exam_date_lessons_are_still_on_the_students_days():
+    points = [PlanningPoint(f"k{number}", f"Topic {number}", "concept", 2, number, (), 1.0, 0.1) for number in range(5)]
+    plan = build_plan(
+        points, today=date(2026, 12, 21), exam_date=None, weekly_days=[6, 7], session_minutes=30, has_practice=set(), has_mock=False,
+    )
+    assert [item["scheduled_date"] for item in plan["items"]] == [
+        "2026-12-26", "2026-12-27", "2027-01-02", "2027-01-03", "2027-01-09",  # Saturdays and Sundays
+    ]
+
+
 def test_plan_ready_callback_receives_the_persisted_plan_id():
     calls = []
 

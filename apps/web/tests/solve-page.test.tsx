@@ -152,6 +152,7 @@ describe("SolvePage dual-loop UI & honest verification", () => {
             mastery_status: "shaky",
             answer: "B",
             solution: "30 / 2 = 15",
+            comment: "",
             submitted_at: "2026-11-23T10:05:00Z",
           },
         },

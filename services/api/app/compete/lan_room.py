@@ -16,7 +16,7 @@ from app.compete.challenges import generate_neutral_nickname, render_qr_svg
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.services.guest_tokens import DEFAULT_GUEST_ROOM_TTL_SECONDS, GuestTokenManager
 from app.services.qr_svg import encode_qr_modules
-from app.teaching.understanding import InvalidAnswer, grade_objective
+from app.teaching.understanding import grade_objective
 
 OBJECTIVE_TYPES = ("choice", "multi", "numeric", "short")
 RoomStatus = Literal["lobby", "active", "finished"]
@@ -93,7 +93,7 @@ class LanAnswerResult(BaseModel):
     room_id: str
     item_id: str
     participant_id: str
-    verdict: Literal["correct", "incorrect", "dont_know"]
+    verdict: Literal["correct", "incorrect", "dont_know", "unjudged"]
     correct_count: int
     answered_count: int
 
@@ -403,14 +403,10 @@ class LanCompetitionRoomManager:
             if item_id in participant.answers:
                 raise CodedValueError("room_already_answered", "Answer already recorded for this question.", status_code=409)
 
-            try:
-                graded = grade_objective(current, answer, dont_know=dont_know)
-            except InvalidAnswer as exc:
-                raise CodedValueError("invalid_answer", str(exc), status_code=400) from None
-
-            verdict = graded["verdict"]
+            verdict = grade_objective(current, answer, dont_know=dont_know)["verdict"]
             participant.answers[item_id] = verdict
-            participant.answered_count += 1
+            # Rules alone decide in a race. What they leave open counts neither for nor against anyone.
+            participant.answered_count += int(verdict != "unjudged")
             participant.total_ms += max(0, int(elapsed_ms))
             if verdict == "correct":
                 participant.correct_count += 1

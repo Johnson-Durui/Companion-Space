@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from typing import Any, Literal
 from uuid import uuid4
 
+from app.core.days import today as local_today
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.services.repository import SQLiteRepository
 from app.specialties._common import now_iso, require_course
@@ -145,7 +146,7 @@ def list_due_followups(repository: SQLiteRepository, *, today: date | None = Non
         rows = conn.execute(
             """SELECT * FROM specialty_followups WHERE due_on <= ? AND second_json IS NULL
                ORDER BY due_on, created_at, id LIMIT 30""",
-            ((today or date.today()).isoformat(),),
+            ((today or local_today()).isoformat(),),
         ).fetchall()
     return [_hydrate(row) for row in rows]
 
@@ -191,7 +192,7 @@ def schedule_followup(
             """INSERT INTO specialty_followups (id, space_id, kind, source_id, focus_key, due_on, first_json, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(space_id, kind, source_id, focus_key) DO NOTHING""",
-            (str(uuid4()), space_id, kind, source_id, focus, ((today or date.today()) + timedelta(days=clamped_days)).isoformat(),
+            (str(uuid4()), space_id, kind, source_id, focus, ((today or local_today()) + timedelta(days=clamped_days)).isoformat(),
              json.dumps(first, ensure_ascii=False), now_iso()),
         )
         row = conn.execute(

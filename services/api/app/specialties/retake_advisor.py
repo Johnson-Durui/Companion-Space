@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
+from app.core.days import today as local_today
 from app.core.errors import CodedValueError
 from app.services.repository import SQLiteRepository
 from app.specialties._common import resolve_course_track
@@ -125,7 +126,7 @@ def analyze_retake_roi(
     target_already_met = current_overall >= d_target
 
     eligible_set = set(mod.eligible_sections) if (mod is not None and mod.eligible_sections) else set(d_scores.keys())
-    ref_day = today or date.today()
+    ref_day = today or local_today()
     days_elapsed: int | None = None
     days_remaining: int | None = None
     within_window = True

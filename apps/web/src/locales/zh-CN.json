@@ -363,7 +363,13 @@
     "pause": "暂停",
     "position": "课堂时间线",
     "emptyCaption": "字幕将在老师开口时显示。",
-    "exportBoard": "下载白板 Markdown"
+    "exportBoard": "下载白板 Markdown",
+    "deleteRecording": "删除课堂记录",
+    "deleteRecordingOf": "删除「{title}」的课堂记录",
+    "deleteRecordingTitle": "删除「{title}」的课堂记录？",
+    "deleteRecordingBody": "老师说过的话和板书会从本机删除，这节课不能再回放。小结、作答、复习卡和掌握情况都会保留。",
+    "noRecording": "没有课堂记录",
+    "noRecordingHint": "本机没有这节课的老师讲话和板书，可能已被删除，因此无法回放。小结、作答、复习卡和掌握情况不受影响。"
   },
   "characters": {
     "heading": "角色库",
@@ -861,7 +867,7 @@
     "boardNextPage": "下一页",
     "boardJumpLatestPage": "回到最新页",
     "transcriptTitle": "对话记录",
-    "transcriptHint": "仅在本次课堂内存留存，离开后自动清除",
+    "transcriptHint": "这里的文字离开课堂就清空。老师说的话和板书会存在本机，用来回放，可在课程记录里删除。",
     "transcriptEmpty": "老师和你的对话会按时间顺序显示在这里。",
     "transcriptRecognizing": "正在识别你的语音…",
     "viewSplit": "并排显示",
@@ -1077,7 +1083,30 @@
       "correct": "答对了",
       "incorrect": "再想想",
       "partial": "有一部分答对了",
-      "dont_know": "先听老师的提示"
+      "dont_know": "先听老师的提示",
+      "skipped": "没有作答",
+      "unreadable": "没读出来，不计分",
+      "unjudged": "没能判定，不计分"
+    }
+  },
+  "answerReading": {
+    "reasons": {
+      "empty": "还没有作答。",
+      "option": "没找到对应的选项。",
+      "calculation": "这里要写算好的结果，不是算式。",
+      "several": "看到了好几个数，只写最后的答案。",
+      "unit": "没认出这个单位。",
+      "not_a_value": "看不出最后的答案是什么。",
+      "not_number": "没读出数字。",
+      "not_readable": "没读懂这个回答。",
+      "unjudged": "这次没能判断对错，不算你错。请对照解析自己核对。"
+    },
+    "expected": {
+      "number": "请写一个数，例如 3.5、1/2 或 2×10^3。",
+      "numberWithUnit": "请写一个数和单位，例如 3.5 {unit}。",
+      "option": "请选一个选项，例如 B。",
+      "options": "请选出所有正确的选项，例如 AC。",
+      "text": "请用一个词或一句话回答。"
     }
   },
   "review": {
@@ -1088,7 +1117,7 @@
     "startLesson": "进入课堂",
     "course": "课程",
     "heading": "复习与错题本",
-    "lead": "按到期顺序复习，答对的错题会在隔天两次净对后自动归档。",
+    "lead": "按到期顺序复习。一道错题在两个不同的日子都独立答对，就移出错题本；隔很久还会再抽查一次。",
     "open": "开始复习",
     "daily": "每日复习",
     "queue": "到期卡片",
@@ -1104,7 +1133,7 @@
     "knowledgePoint": "知识点",
     "all": "全部",
     "since": "起始日期",
-    "archived": "查看已归档",
+    "archived": "查看已学会的错题",
     "original": "当时的答案",
     "reason": "错因",
     "unknown": "未记录",
@@ -1286,6 +1315,7 @@
     "lesson_action_failed": "刚才的操作未能完成，请重试。",
     "lesson_busy": "老师还在处理上一句，稍等一下。",
     "lesson_not_found": "未找到这节课。",
+    "lesson_not_over": "这节课还没有结束，结束后才能删除课堂记录。",
     "lesson_plan_unavailable": "这节课的教案暂时不可用。",
     "invalid_answer": "没看懂这个回答，换种说法或点「我不会」。",
     "knowledge_point_not_found": "未找到这个知识点。",
@@ -1869,6 +1899,7 @@
     "reviewCorrect": "答对了",
     "reviewIncorrect": "再记一下",
     "reviewDontKnow": "先看解析",
+    "reviewUnjudged": "没能判断对错，自己核对",
     "reviewRated": "已记录自评",
     "reviewCorrectAnswer": "正确答案",
     "reviewSolution": "解析",
@@ -1880,7 +1911,7 @@
     "reviewSummaryTitle": "这轮复习完成了",
     "reviewSummaryDone": "共复习 {count} 张",
     "reviewSummaryCorrect": "答对 {count} 张",
-    "reviewSummaryArchived": "稳固归档 {count} 道错题",
+    "reviewSummaryArchived": "{count} 道错题已学会，移出错题本",
     "reviewSummaryMastery": "掌握度变化",
     "mistakeGroupCount": "{count} 道错题",
     "mistakeRedo": "现在重做",
@@ -2262,7 +2293,7 @@
     "checklistTitle": "今日冲刺四步清单",
     "stepDone": "已完成",
     "stepTodo": "去完成",
-    "finalWindowNote": "考前最后三天不再安排新课，只做巩固与限时演练。",
+    "finalWindowNote": "考前最后三天不开整节新课。每天几次短课：先练错题，再学分量最重的内容。",
     "recitationProgress": "必背进度 {done} / {total}",
     "examEveTitle": "考前清单",
     "examEveRest": "今晚早点休息，不刷难题，只翻一遍高频易错清单。",
@@ -2481,6 +2512,7 @@
     "noData": "本周暂无学习记录。"
   },
   "compete": {
+    "verdicts": { "correct": "答对了", "incorrect": "再想想", "dont_know": "先跳过", "unjudged": "没能判定，不计分" },
     "heading": "学习竞技台",
     "lead": "和上周的自己竞速、与 AI 陪练切磋，或邀请同桌组队打卡。",
     "aiBadge": "AI",
@@ -2647,7 +2679,9 @@
       "checkBtn": "核对听写结果",
       "uncertainTitle": "以下字词识别不够把握，请点选确认",
       "confirmCharBtn": "确认字词",
-      "missedQueued": "错词已自动加入后续复习队列。",
+      "missedQueued": "写错和漏写的词已加入复习。",
+      "skipped": "没写",
+      "capitals": "注意大小写",
       "scoreSummary": "本次听写对 {correct} / {total} 词"
     },
     "recitation": {
@@ -2678,6 +2712,12 @@
       "verdictCorrect": "正确",
       "verdictWrong": "有误",
       "verdictUncertain": "不确定（待人工核对）",
+      "verdictSkipped": "没有作答",
+      "verdictUnreadable": "没读出来",
+      "uncertainReasons": {
+        "not_verified": "这道题没有可靠的参考答案，无法判定对错。",
+        "not_comparable": "这次没能把你的答案和参考答案对上，请自己核对。"
+      },
       "noSpoilerNote": "当前仅标记对错，不直接泄露完整答案。",
       "selfExplainLabel": "先说说你觉得卡在哪一步（选填）",
       "selfExplainPlaceholder": "写一句你的思路，再看下一级提示…",

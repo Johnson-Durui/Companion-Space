@@ -7,19 +7,25 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from app.api.deps import ServiceContainer, get_container, require_owner
+from app.core.days import local_day
+from app.core.days import today as local_today
 from app.core.errors import ResourceNotFoundError
 
 router = APIRouter(dependencies=[Depends(require_owner)])
 Container = Annotated[ServiceContainer, Depends(get_container)]
 
 
-def _parse_iso_day(value: str | None) -> date | None:
-    if not value or len(value) < 10:
-        return None
+def _day_of(value: str | None) -> date | None:
     try:
-        return date.fromisoformat(value[:10])
+        return local_day(value) if value else None
     except ValueError:
         return None
+
+
+# A practice counts from its first to its last answer or until it was handed in; one that was only opened is no study.
+_PRACTICE_TIMES = """SELECT r.started_at, r.duration_seconds, COALESCE(r.submitted_at, MAX(a.submitted_at)) AS ended_at
+    FROM practice_runs r JOIN practice_answers a ON a.run_id = r.id
+    WHERE a.answer_json IS NOT NULL AND a.answer_json NOT IN ('null', '""', '[]') {where} GROUP BY r.id"""
 
 
 def _week_monday(day: date) -> date:
@@ -48,7 +54,7 @@ def _duration_seconds(started_at: str | None, ended_at: str | None, state_json: 
 def course_progress(course_id: str, container: Container) -> dict:
     if container.repository.get_course_enrollment(course_id) is None:
         raise ResourceNotFoundError("Course not found", code="course_not_found")
-    today = date.today()
+    today = local_today()
     this_monday = _week_monday(today)
     week_starts = [this_monday - timedelta(weeks=offset) for offset in range(7, -1, -1)]
     weekly_seconds: dict[date, float] = {ws: 0.0 for ws in week_starts}
@@ -74,15 +80,15 @@ def course_progress(course_id: str, container: Container) -> dict:
             (course_id,),
         ).fetchall()
         practice_rows = conn.execute(
-            "SELECT started_at, submitted_at, deadline_at, duration_seconds FROM practice_runs WHERE space_id = ?",
-            (course_id,),
+            _PRACTICE_TIMES.format(where="AND r.space_id = ?"), (course_id,),
         ).fetchall()
-        trend = [dict(row) for row in conn.execute(
-            """SELECT substr(created_at, 1, 10) AS day, ROUND(AVG(p_after), 4) AS probability,
-                      COUNT(*) AS evidence_count FROM evidence WHERE space_id = ?
-               GROUP BY substr(created_at, 1, 10) ORDER BY day""",
-            (course_id,),
-        )]
+        by_day: dict[date, list[float]] = {}
+        for row in conn.execute("SELECT created_at, p_after FROM evidence WHERE space_id = ?", (course_id,)):
+            by_day.setdefault(local_day(row["created_at"]), []).append(float(row["p_after"] or 0))
+        trend = [
+            {"day": day.isoformat(), "probability": round(sum(values) / len(values), 4), "evidence_count": len(values)}
+            for day, values in sorted(by_day.items())
+        ]
         enrollment = conn.execute(
             "SELECT enrollment_json FROM course_enrollment WHERE space_id = ?",
             (course_id,),
@@ -95,7 +101,7 @@ def course_progress(course_id: str, container: Container) -> dict:
             lessons_completed += 1
         secs = _duration_seconds(row["started_at"], row["ended_at"], row["state_json"])
         lesson_seconds += secs
-        day = _parse_iso_day(row["ended_at"] or row["started_at"])
+        day = _day_of(row["ended_at"] or row["started_at"])
         if day:
             wk = _week_monday(day)
             if wk in weekly_seconds:
@@ -103,10 +109,9 @@ def course_progress(course_id: str, container: Container) -> dict:
 
     practice_seconds = 0.0
     for row in practice_rows:
-        raw_secs = _duration_seconds(row["started_at"], row["submitted_at"] or row["deadline_at"])
-        capped = min(float(row["duration_seconds"] or 0), raw_secs)
+        capped = min(float(row["duration_seconds"] or 0), _duration_seconds(row["started_at"], row["ended_at"]))
         practice_seconds += capped
-        day = _parse_iso_day(row["submitted_at"] or row["started_at"])
+        day = _day_of(row["ended_at"])
         if day:
             wk = _week_monday(day)
             if wk in weekly_seconds:
@@ -168,7 +173,7 @@ def kp_timeline(course_id: str, kp_id: str, container: Container) -> dict:
 
 @router.get("/learner/week-summary")
 def learner_week_summary(container: Container) -> dict:
-    today = date.today()
+    today = local_today()
     days_list = [today - timedelta(days=offset) for offset in range(6, -1, -1)]
     day_seconds: dict[date, float] = {d: 0.0 for d in days_list}
     active_days_all: set[date] = set()
@@ -176,7 +181,7 @@ def learner_week_summary(container: Container) -> dict:
 
     with container.repository.connection() as conn:
         for row in conn.execute("SELECT started_at, ended_at, status, state_json FROM lessons"):
-            day = _parse_iso_day(row["ended_at"] or row["started_at"])
+            day = _day_of(row["ended_at"] or row["started_at"])
             secs = _duration_seconds(row["started_at"], row["ended_at"], row["state_json"])
             if day:
                 if row["status"] == "done" and day in day_seconds:
@@ -185,18 +190,14 @@ def learner_week_summary(container: Container) -> dict:
                     active_days_all.add(day)
                 if day in day_seconds:
                     day_seconds[day] += secs
-        for row in conn.execute("SELECT started_at, submitted_at, deadline_at, duration_seconds FROM practice_runs"):
-            day = _parse_iso_day(row["submitted_at"] or row["started_at"])
-            raw_secs = _duration_seconds(row["started_at"], row["submitted_at"] or row["deadline_at"])
-            capped = min(float(row["duration_seconds"] or 0), raw_secs)
+        for row in conn.execute(_PRACTICE_TIMES.format(where="")):
+            day = _day_of(row["ended_at"])
+            capped = min(float(row["duration_seconds"] or 0), _duration_seconds(row["started_at"], row["ended_at"]))
             if day:
                 active_days_all.add(day)
                 if day in day_seconds:
                     day_seconds[day] += capped
-        for row in conn.execute("SELECT DISTINCT substr(created_at, 1, 10) AS day FROM evidence"):
-            day = _parse_iso_day(row["day"])
-            if day:
-                active_days_all.add(day)
+        active_days_all.update(local_day(row["created_at"]) for row in conn.execute("SELECT created_at FROM evidence"))
 
     # Calculate current streak (starting today or yesterday if today not yet studied)
     streak = 0

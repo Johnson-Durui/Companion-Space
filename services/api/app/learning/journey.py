@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.core.days import today as local_today
 from app.services.jobs import latest_analysis_job
 from app.services.repository import SQLiteRepository
 
@@ -172,7 +173,7 @@ def load_course_journeys(
 ) -> dict[str, CourseJourney]:
     if not course_ids:
         return {}
-    ref_today = today or date.today()
+    ref_today = today or local_today()
     today_iso = ref_today.isoformat()
     placeholders = ",".join("?" for _ in course_ids)
     params = tuple(course_ids)

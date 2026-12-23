@@ -15,6 +15,8 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from uuid import uuid4
 
+from app.core.days import day_span, day_start, local_day
+from app.core.days import today as local_today
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.repositories.mixins.common import utcnow
 from app.services.repository import SQLiteRepository
@@ -145,7 +147,7 @@ def award_xp(
     canonical = _XP_SOURCE_ALIASES.get(source, source)
     now_dt = _ensure_utc(now)
     now_iso = now_dt.isoformat()
-    today_iso = now_dt.date().isoformat()
+    today_begins, today_ends = day_span(local_day(now_dt))
 
     exp = resolve_course_experience(repository, space_id)
     default_goal = int(exp["weekly_goal_days_default"])
@@ -206,10 +208,10 @@ def award_xp(
                 conn.execute(
                     f"""SELECT COUNT(*) FROM xp_events
                         WHERE kp_id = ?
-                          AND substr(created_at, 1, 10) = ?
+                          AND created_at >= ? AND created_at < ?
                           AND source IN ({placeholders})
                           AND delta > 0""",
-                    (kp_id, today_iso, *sorted(_ITEM_DIMINISH_SOURCES)),
+                    (kp_id, today_begins, today_ends, *sorted(_ITEM_DIMINISH_SOURCES)),
                 ).fetchone()[0]
             )
             if prior_count >= after_count:
@@ -220,8 +222,8 @@ def award_xp(
             today_sum = int(
                 conn.execute(
                     """SELECT COALESCE(SUM(delta), 0) FROM xp_events
-                       WHERE source = ? AND substr(created_at, 1, 10) = ? AND delta > 0""",
-                    (canonical, today_iso),
+                       WHERE source = ? AND created_at >= ? AND created_at < ? AND delta > 0""",
+                    (canonical, today_begins, today_ends),
                 ).fetchone()[0]
             )
             remaining = max(0, daily_cap - today_sum)
@@ -284,7 +286,7 @@ def _sync_streak_state(
 
     now_dt = _ensure_utc(now)
     now_iso = now_dt.isoformat()
-    today = now_dt.date()
+    today = local_day(now_dt)
     exp = resolve_course_experience(repository, space_id)
     default_goal = int(exp["weekly_goal_days_default"])
     meta = _load_meta(repository)
@@ -333,9 +335,7 @@ def _sync_streak_state(
                 else:
                     # Streak breaks at end of the first missed day
                     first_missed = last_day + timedelta(days=1)
-                    break_dt = datetime(
-                        first_missed.year, first_missed.month, first_missed.day, tzinfo=timezone.utc,
-                    ) + timedelta(days=1)
+                    break_dt = datetime.fromisoformat(day_start(first_missed + timedelta(days=1)))
                     if now_dt - break_dt <= timedelta(hours=recovery_hours):
                         meta["pre_break_streak"] = daily_streak
                         meta_changed = True
@@ -389,7 +389,7 @@ def record_valid_study_session(
 
     now_dt = _ensure_utc(now)
     now_iso = now_dt.isoformat()
-    today = now_dt.date()
+    today = local_day(now_dt)
     today_iso = today.isoformat()
 
     is_valid_session = bool(completed_lesson) or float(study_minutes) >= min_minutes
@@ -946,7 +946,7 @@ def get_rewards_state(
     sprint_hidden = bool(exp["sprint_mode"])
     gamification_visible = gamification_enabled and not sprint_hidden
 
-    week_key = _iso_week_key(now_dt.date())
+    week_key = _iso_week_key(local_day(now_dt))
     valid_days_by_week = meta.get("valid_days_by_week") or {}
     weekly_valid_days = list(valid_days_by_week.get(week_key) or [])
 
@@ -1146,7 +1146,7 @@ def detect_fresh_start(
     course_id: str | None = None,
 ) -> dict[str, Any]:
     """Detect Fresh Start cards (Monday, 1st of month, Sep 1 / Mar 1) and non-collectible seasonal badges."""
-    target = on_date or date.today()
+    target = on_date or local_today()
     catalog = get_rewards_catalog()
     profile = repository.get_learner_profile() or {}
     birthday_md = str(profile.get("birthday_md") or "").strip()
@@ -1259,7 +1259,7 @@ def create_time_capsule(
                VALUES (?, ?, ?, ?, NULL, ?)""",
             (capsule_id, space_id, clean_message, parsed_unlock.isoformat(), created_at),
         )
-    is_unlocked = parsed_unlock <= now_dt.date()
+    is_unlocked = parsed_unlock <= local_day(now_dt)
     return {
         "id": capsule_id,
         "space_id": space_id,
@@ -1279,7 +1279,7 @@ def list_time_capsules(
     open_unlocked: bool = False,
 ) -> list[dict[str, Any]]:
     """List time capsules; hides sealed message text until unlock_date is reached."""
-    today_date = today or date.today()
+    today_date = today or local_today()
     today_iso = today_date.isoformat()
     now_iso = utcnow().isoformat()
 

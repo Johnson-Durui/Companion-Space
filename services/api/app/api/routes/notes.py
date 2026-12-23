@@ -8,6 +8,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import ServiceContainer, get_container, require_owner
+from app.learning.evidence import mark_stored
 from app.learning.notes import (
     add_note_block,
     answer_reader_quick_check,
@@ -104,6 +105,8 @@ class ReaderQuizAnswerResponse(BaseModel):
     mastery_status: str
     answer: str | None = None
     solution: str | None = None
+    comment: str = ""
+    note: str | None = None
 
 
 class CourseNoteSummary(BaseModel):
@@ -229,6 +232,9 @@ async def submit_reader_quick_check(
         item_id,
         answer=payload.answer,
         dont_know=payload.dont_know,
+        graded=await mark_stored(
+            container.repository, container.gateway, course_id, item_id, payload.answer, dont_know=payload.dont_know,
+        ),
     )
 
 

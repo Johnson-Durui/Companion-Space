@@ -14,12 +14,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from app.analysis.item_verifier import ItemVerifier, numeric_value
 from app.analysis.retrieval import retrieve_structured_pages
 from app.core.errors import CodedValueError, ResourceNotFoundError
-from app.learning.mastery import (
-    Evidence,
-    classify_mastery,
-    initial_mastery_probability,
-    update_mastery_probability,
-)
+from app.learning.evidence import option_count, record_evidence
 from app.learning.memory import record_trace
 from app.learning.practice import _add_wrong_card
 from app.llm.errors import LLMOutputError
@@ -29,7 +24,7 @@ from app.providers.errors import ProviderConfigurationError, ProviderError
 from app.repositories.mixins.common import utcnow
 from app.repositories.question_bank import ANSWERABLE
 from app.services.repository import SQLiteRepository
-from app.teaching.understanding import InvalidAnswer, grade_objective
+from app.learning.answer_marking import grade_objective, mark_answer
 from app.teaching.validators import answer_leaks, build_forbidden
 
 _LOG = logging.getLogger(__name__)
@@ -571,15 +566,10 @@ async def create_solve_session(
     return await asyncio.to_thread(_insert)
 
 
-def _deterministic_match(attempt: str, verified_answer: str) -> bool:
-    left = attempt.strip()
-    right = verified_answer.strip()
-    if not left or not right:
-        return False
-    if left.casefold() == right.casefold():
-        return True
-    left_num, right_num = numeric_value(left), numeric_value(right)
-    return left_num is not None and right_num is not None and left_num == right_num
+def _rule_verdict(stem: str, attempt: str, verified_answer: str) -> str:
+    """`correct` or `incorrect` if the attempt is a bare result, otherwise something a model has to look at."""
+    item = {"type": "short", "stem": stem, "answer": verified_answer, "verify": {"status": "verified"}}
+    return mark_answer(item, attempt)["verdict"]
 
 
 async def step_solve_session(
@@ -720,7 +710,8 @@ async def step_solve_session(
             "text": idea,
             "created_at": now,
         })
-        if verify_status == "verified" and verified_answer and _deterministic_match(idea, verified_answer):
+        by_rule = _rule_verdict(row["stem"], idea, verified_answer) if verified_answer else "unjudged"
+        if by_rule == "correct":
             state["solved"] = True
             state["revealed"] = True
             turns.append({
@@ -753,6 +744,8 @@ async def step_solve_session(
                 max_tokens=512,
             )
             verdict = feedback["verdict"] if verify_status == "verified" else "discuss"
+            if by_rule == "incorrect" and verdict == "correct":
+                verdict = "partial"  # another value than the result: at best a step on the way
             reply = feedback["reply"]
             if verify_status == "verified" and verdict == "correct":
                 state["solved"] = True
@@ -973,6 +966,7 @@ def submit_mimic_answer(
     answer: object,
     dont_know: bool = False,
     now: datetime | None = None,
+    graded: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Deterministically grade a verified mimic item, record BKT evidence, and enqueue review on miss."""
     submitted = now.astimezone(timezone.utc) if now else _now()
@@ -1003,102 +997,28 @@ def submit_mimic_answer(
         item = json.loads(bank_row["item_json"])
         item.update(id=str(bank_row["id"]), kp_id=str(bank_row["kp_id"]), type=str(bank_row["type"]))
         item["verify"] = {"status": "verified"}
-        try:
-            graded = grade_objective(item, answer, dont_know=dont_know)
-        except InvalidAnswer as exc:
-            raise CodedValueError("invalid_answer", str(exc)) from None
+        graded = graded or grade_objective(item, answer, dont_know=dont_know)
 
         # Follow learner-model-and-planning.md §2.2: post-reveal isomorphic variants carry hint_level=1 (w=0.6)
         hint_level = 1 if (state.get("revealed") and not state.get("solved")) else 0
-        kp_id = str(bank_row["kp_id"])
-        current = conn.execute(
-            "SELECT * FROM kp_mastery WHERE space_id = ? AND kp_id = ?",
-            (space_id, kp_id),
-        ).fetchone()
-        enrollment = conn.execute(
-            "SELECT enrollment_json FROM course_enrollment WHERE space_id = ?",
-            (space_id,),
-        ).fetchone()
-        settings = json.loads(enrollment["enrollment_json"]) if enrollment else {}
-        before = float(current["p"]) if current else initial_mastery_probability(settings.get("self_level", "never"))
-        option_count = len(item.get("options") or []) if item["type"] == "choice" else None
-        ev = Evidence("practice", graded["verdict"], hint_level, item["type"], "exact", option_count)
-        after = update_mastery_probability(before, ev)
-
-        clean = graded["verdict"] == "correct" and hint_level == 0
-        clean_item = clean and conn.execute(
-            "SELECT 1 FROM evidence WHERE space_id = ? AND item_ref = ? AND verdict = 'correct' AND hint_level = 0",
-            (space_id, item_id),
-        ).fetchone()
-        day = submitted.date().isoformat()
-        clean_day = clean and current and current["last_clean_day"] == day
-        count = (int(current["evidence_count"]) if current else 0) + 1
-        clean_count = (int(current["clean_correct_count"]) if current else 0) + int(clean and not clean_item)
-        days = (int(current["clean_days"]) if current else 0) + int(clean and not clean_day)
-        objective = bool(current and current["objective_clean"]) or clean
-        status = classify_mastery(
-            after,
-            evidence_count=count,
-            taught=bool(current and current["taught_at"]),
-            clean_correct_count=clean_count,
-            clean_days=days,
-            objective_clean=objective,
+        change = record_evidence(
+            conn, space_id, item["kp_id"], item_ref=item_id, source="practice", verdict=graded["verdict"],
+            item_type=item["type"], n_options=option_count(item), hint_level=hint_level, judged_by=graded["judged_by"],
+            detail={"answer": graded.get("value"), "solve_session_id": session_id}, now=submitted,
         )
-
-        conn.execute(
-            """INSERT INTO evidence(
-                   id, space_id, kp_id, item_ref, source, verdict, hint_level, item_type,
-                   n_options, judged_by, via, p_before, p_after, detail_json, created_at
-               ) VALUES (?, ?, ?, ?, 'practice', ?, ?, ?, ?, 'exact', 'control', ?, ?, ?, ?)""",
-            (
-                str(uuid4()),
-                space_id,
-                kp_id,
-                item_id,
-                graded["verdict"],
-                hint_level,
-                item["type"],
-                option_count,
-                before,
-                after,
-                json.dumps({"answer": graded.get("value"), "solve_session_id": session_id}, ensure_ascii=False),
-                submitted.isoformat(),
-            ),
-        )
-        conn.execute(
-            """INSERT INTO kp_mastery(
-                   space_id, kp_id, p, status, evidence_count, clean_correct_count,
-                   clean_days, last_clean_day, objective_clean, inferred, last_evidence_at
-               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-               ON CONFLICT(space_id, kp_id) DO UPDATE SET
-                   p=excluded.p, status=excluded.status, evidence_count=excluded.evidence_count,
-                   clean_correct_count=excluded.clean_correct_count, clean_days=excluded.clean_days,
-                   last_clean_day=excluded.last_clean_day, objective_clean=excluded.objective_clean,
-                   inferred=0, last_evidence_at=excluded.last_evidence_at""",
-            (
-                space_id,
-                kp_id,
-                after,
-                status,
-                count,
-                clean_count,
-                days,
-                day if clean else (current["last_clean_day"] if current else None),
-                objective,
-                submitted.isoformat(),
-            ),
-        )
-        if graded["verdict"] != "correct":
+        if graded["verdict"] in {"incorrect", "dont_know"}:
             _add_wrong_card(conn, space_id, item, submitted)
 
         result = {
             "item_id": item_id,
             "verdict": graded["verdict"],
+            "comment": graded.get("gap") or "",
+            "note": graded.get("note"),
             "learner_answer": graded.get("value"),
             "hint_level": hint_level,
-            "p_before": before,
-            "p_after": after,
-            "mastery_status": status,
+            "p_before": change.before,
+            "p_after": change.after,
+            "mastery_status": change.status,
             "answer": item.get("answer"),
             "solution": item.get("solution") or str(item.get("answer") or ""),
             "submitted_at": submitted.isoformat(),

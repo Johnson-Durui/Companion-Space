@@ -4,11 +4,12 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import date
 from time import time_ns
 
 from app.analysis.retrieval import retrieve_for_kp, retrieve_with_structure
+from app.core.days import today as local_today
 from app.core.errors import CodedValueError
+from app.learning.answer_marking import InvalidAnswer, grade_answer, invalid_answer
 from app.learning.memory import build_compact_memory_summary
 from app.learning.replanning import rebuild_course_plan
 from app.llm.gateway import LLMGateway
@@ -35,7 +36,7 @@ from app.teaching.preparation import prepare_upcoming_lessons, queue_upcoming_le
 from app.teaching.realizer import Realizer
 from app.teaching.speech_text import clean_speech
 from app.teaching.slide_decks import build_slide_block_spec
-from app.teaching.understanding import InvalidAnswer, canonical_item_type, grade_objective, understand
+from app.teaching.understanding import canonical_item_type, understand
 from app.teaching.validators import board_lines, build_forbidden, validate_board
 
 _INTRO = {"OPEN", "CHECK", "PRACTICE_ITEM", "VERIFY_SKIP", "BACKFILL"}
@@ -221,7 +222,7 @@ class LessonRuntime:
                 """SELECT p.title FROM plan_items p
                    JOIN study_plans s ON s.id = p.plan_id AND s.space_id = p.space_id
                    WHERE s.space_id = ? AND s.status = 'active'
-                     AND p.kind = 'lesson' AND p.status = 'todo' AND p.id != ?
+                     AND p.kind IN ('lesson', 'review') AND p.status = 'todo' AND p.id != ?
                    ORDER BY p.ord, p.id LIMIT 1""",
                 (self.space_id, current_plan_item_id),
             ).fetchone()
@@ -704,7 +705,7 @@ class LessonRuntime:
             if proof and (proof.get("record", True) or retry):
                 observed_item = _item_for_ask({"kind": "item", "item_id": proof["item_id"]}, plan)
                 observation = {
-                    **proof, "item": observed_item, "via": event.get("via", "text"),
+                    **proof, "item": observed_item, "via": event.get("via", "text"), "judged_by": event.get("judged_by"),
                     "detail": {key: event[key] for key in ("value", "gap", "misconception") if key in event},
                 }
                 approaches = state.get("approaches_used", [])
@@ -758,7 +759,7 @@ class LessonRuntime:
             await asyncio.to_thread(consume_pending_praise, self.repository, delivered_praise_ids)
         if status == "done" and not one_page.is_page_plan(plan):
             replanned = await rebuild_course_plan(
-                self.repository, self.gateway, self.space_id, today=date.today(), reason="lesson_finished",
+                self.repository, self.gateway, self.space_id, today=local_today(), reason="lesson_finished",
             )
             if replanned is not None:
                 if self.jobs is None:
@@ -898,7 +899,11 @@ class LessonRuntime:
         if event["type"] != "student_answer" or not item or event.get("item_id") != ask.get("item_id"):
             return event
         if item["type"] in OBJECTIVE_TYPES:
-            result = grade_objective(item, event.get("value"), dont_know=bool(event.get("dont_know")))
+            result = await grade_answer(
+                self.gateway, item, event.get("value"), dont_know=bool(event.get("dont_know")), patience=20,
+            )
+            if result["verdict"] == "unjudged":
+                raise invalid_answer(item, "unjudged")  # the question stays open for other words
         elif event.get("dont_know"):
             result = {"verdict": "dont_know"}
         else:

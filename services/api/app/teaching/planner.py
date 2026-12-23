@@ -619,7 +619,7 @@ class LessonPlanner:
 
     def _load_inputs(self, space_id: str, plan_item_id: str) -> _Inputs:
         row = self.repository.get_plan_item(space_id, plan_item_id)
-        if row is None or row["kind"] != "lesson":
+        if row is None or row["kind"] not in {"lesson", "review"}:
             raise LessonPlanError("Lesson plan item not found.")
         kp_ids = row.get("kp_ids") or []
         if not kp_ids:

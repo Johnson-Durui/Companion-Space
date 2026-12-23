@@ -8,6 +8,8 @@ from functools import lru_cache
 from typing import Any
 from uuid import uuid4
 
+from app.core.days import day_span, day_start, local_day
+from app.core.days import today as local_today
 from app.core.config import APP_ROOT
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.repositories.mixins.common import utcnow
@@ -567,13 +569,13 @@ def _window_metrics(
 ) -> dict[str, Any]:
     start_iso = start_day.isoformat()
     end_iso = end_day.isoformat()
+    begins, ends = day_span(start_day, end_day)
     ev_rows = conn.execute(
         """SELECT verdict, hint_level, retry, p_before, p_after, detail_json
            FROM evidence
            WHERE space_id = ?
-             AND substr(created_at, 1, 10) >= ?
-             AND substr(created_at, 1, 10) <= ?""",
-        (space_id, start_iso, end_iso),
+             AND created_at >= ? AND created_at < ?""",
+        (space_id, begins, ends),
     ).fetchall()
 
     total = len(ev_rows)
@@ -597,9 +599,8 @@ def _window_metrics(
         """SELECT id, status, state_json
            FROM lessons
            WHERE space_id = ?
-             AND substr(COALESCE(ended_at, started_at), 1, 10) >= ?
-             AND substr(COALESCE(ended_at, started_at), 1, 10) <= ?""",
-        (space_id, start_iso, end_iso),
+             AND COALESCE(ended_at, started_at) >= ? AND COALESCE(ended_at, started_at) < ?""",
+        (space_id, begins, ends),
     ).fetchall()
     lessons_completed = sum(1 for r in lesson_rows if r["status"] == "done")
     total_active_ms = sum(
@@ -614,18 +615,16 @@ def _window_metrics(
            FROM lesson_focus f
            JOIN lessons l ON l.id = f.lesson_id
            WHERE f.space_id = ?
-             AND substr(COALESCE(l.ended_at, l.started_at), 1, 10) >= ?
-             AND substr(COALESCE(l.ended_at, l.started_at), 1, 10) <= ?""",
-        (space_id, start_iso, end_iso),
+             AND COALESCE(l.ended_at, l.started_at) >= ? AND COALESCE(l.ended_at, l.started_at) < ?""",
+        (space_id, begins, ends),
     ).fetchone()
 
     review_count = int(
         conn.execute(
             """SELECT COUNT(*) FROM review_cards
                WHERE space_id = ?
-                 AND substr(created_at, 1, 10) >= ?
-                 AND substr(created_at, 1, 10) <= ?""",
-            (space_id, start_iso, end_iso),
+                 AND created_at >= ? AND created_at < ?""",
+            (space_id, begins, ends),
         ).fetchone()[0]
     )
 
@@ -659,7 +658,7 @@ def generate_report(
         raise CodedValueError("invalid_report_kind", "Report kind must be 'weekly' or 'stage_4w'.")
     course = _ensure_course_exists(repository, space_id)
 
-    end_day = period_end or date.today()
+    end_day = period_end or local_today()
     span_days = 7 if period_kind == "weekly" else 28
     start_day = end_day - timedelta(days=span_days - 1)
     prev_end = start_day - timedelta(days=1)
@@ -997,7 +996,7 @@ def get_parent_overview(
     now_dt = now or utcnow()
     if now_dt.tzinfo is None:
         now_dt = now_dt.replace(tzinfo=timezone.utc)
-    cutoff = (now_dt.date() - timedelta(days=6)).isoformat()
+    cutoff = day_start(local_day(now_dt) - timedelta(days=6))
 
     settings = get_parent_settings(repository)
     rewards = get_rewards_state(repository, now=now_dt)
@@ -1022,7 +1021,7 @@ def get_parent_overview(
                       COALESCE(SUM(drift_count), 0) AS drift_count,
                       COALESCE(SUM(micro_checks_count), 0) AS micro_checks_count
                FROM lesson_focus
-               WHERE substr(updated_at, 1, 10) >= ?""",
+               WHERE updated_at >= ?""",
             (cutoff,),
         ).fetchone()
         change_log_count = int(

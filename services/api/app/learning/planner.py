@@ -6,6 +6,7 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from math import ceil
 
+from app.learning.sprint_plan import SPRINT_DAYS, build_sprint_plan
 
 _BASE_MINUTES = {"concept": 10, "theorem": 12, "formula": 8, "method": 15, "skill": 15, "fact": 5}
 _DIFFICULTY = {1: 0.8, 2: 1.0, 3: 1.3}
@@ -34,6 +35,15 @@ class PlanningPoint:
         return self.weight * (1 - self.probability)
 
 
+def _next_study_days(today: date, weekdays: set[int], count: int) -> list[date]:
+    dates, cursor = [], today
+    while len(dates) < count:
+        cursor += timedelta(days=1)
+        if not weekdays or cursor.isoweekday() in weekdays:
+            dates.append(cursor)
+    return dates
+
+
 def _study_dates(today: date, end: date, weekdays: set[int]) -> list[date]:
     dates, cursor = [], today + timedelta(days=1)
     while cursor < end:
@@ -60,8 +70,10 @@ def _closure(point_id: str, points: dict[str, PlanningPoint], selected: set[str]
 def build_plan(
     points: list[PlanningPoint], *, today: date, exam_date: date | None,
     weekly_days: list[int], session_minutes: int, has_practice: set[str], has_mock: bool,
-    single_lesson: bool = False,
+    single_lesson: bool = False, mistakes: dict[str, int] | None = None, previous: dict | None = None, done_today: int = 0,
 ) -> dict:
+    """Plan the course. In the last days before an exam, `mistakes` (open ones by topic), the `previous`
+    plan and the number of sessions already done today are taken into account."""
     eligible = {point.id: point for point in points if not point.assumed and point.status != "mastered" and point.probability < 0.85}
     adjusted = {key: point.weight * (1.5 if point.highlighted else 1) for key, point in eligible.items()}
     cap = (sum(adjusted.values()) / len(adjusted) * 6) if adjusted else 1
@@ -108,57 +120,14 @@ def build_plan(
             "capacity_minutes": session_minutes,
             "single_lesson": True,
         }
-    if exam_date is not None and 0 <= (exam_date - today).days <= 3:
-        focus_kps = [
-            key
-            for key, _ in sorted(
-                eligible.items(),
-                key=lambda pair: (-pair[1].value, pair[1].order, pair[0]),
-            )[:6]
-        ]
-        review_schedule = dates or [
-            today + timedelta(days=offset)
-            for offset in range(1, max(1, (exam_date - today).days) + 1)
-        ]
-        if exam_date == today:
-            review_schedule = [today]
-        items = []
-        if focus_kps or has_practice:
-            review_kps = focus_kps or sorted(has_practice)[:6]
-            items.append({
-                "kind": "review",
-                "kp_ids": review_kps,
-                "title": "Final review",
-                "est_minutes": session_minutes,
-                "why": [
-                    {
-                        "kp_id": key,
-                        "weight": round(eligible[key].weight, 4),
-                        "mastery": round(eligible[key].probability, 4),
-                    }
-                    for key in review_kps
-                    if key in eligible
-                ],
-            })
-        if has_mock:
-            items.append({
-                "kind": "mock",
-                "kp_ids": [],
-                "title": "Practice exam",
-                "est_minutes": session_minutes,
-            })
-        for idx, item in enumerate(items):
-            slot_date = review_schedule[min(idx, len(review_schedule) - 1)]
-            item["scheduled_date"] = slot_date.isoformat()
-        deferred = list(eligible.keys())
-        return {
-            "items": items,
-            "deferred": deferred,
-            "deferred_weight": round(sum(eligible[key].weight for key in deferred), 4),
-            "over_capacity": False,
-            "capacity_minutes": round(len(review_schedule) * session_minutes * 0.65),
-            "final_review_only": True,
+    if exam_date is not None and 0 <= (exam_date - today).days <= SPRINT_DAYS:
+        everything = {
+            point.id: eligible.get(point.id) or replace(point, weight=min(point.weight, cap) / total_weight) for point in points
         }
+        return build_sprint_plan(
+            eligible, everything, today=today, exam_date=exam_date, weekdays=set(weekly_days), session_minutes=session_minutes,
+            has_practice=has_practice, has_mock=has_mock, mistakes=mistakes, kept=_fixed_items(previous), done_today=done_today,
+        )
     capacity = len(dates) * session_minutes * 0.65 if dates else None
     selected, selection_order = set(), []
     remaining = capacity
@@ -214,7 +183,7 @@ def build_plan(
         items.insert(min(len(items), max(1, round(len(items) * 0.8))), {
             "kind": "mock", "kp_ids": [], "title": "Mock exam", "est_minutes": session_minutes,
         })
-    schedule = dates if dates else [today + timedelta(days=index + 1) for index in range(len(items))]
+    schedule = dates if dates else _next_study_days(today, set(weekly_days), len(items))
     for item, scheduled in zip(items, schedule, strict=False):
         item["scheduled_date"] = scheduled.isoformat()
     overflow = items[len(schedule):] if dates else []
@@ -285,6 +254,14 @@ def compute_plan_diff(
     }
 
 
+def _fixed_items(previous: dict | None) -> list[dict]:
+    """What a new plan keeps: everything begun, done, skipped or fixed by the student."""
+    return [
+        item for item in (previous or {}).get("items", [])
+        if item.get("pinned") or item.get("status") in {"active", "done", "skipped"}
+    ]
+
+
 def _priority(item: dict) -> float:
     reasons = item.get("why", [])
     value = sum(reason.get("weight", 0) * (1 - reason.get("mastery", 0)) for reason in reasons)
@@ -298,10 +275,7 @@ def stabilize_plan(generated: dict, previous: dict | None, *, threshold: float =
     result = deepcopy(generated)
     fresh = result["items"]
     fresh_by_key = {_item_key(item): item for item in fresh}
-    frozen = [
-        item for item in previous.get("items", [])
-        if item.get("pinned") or item.get("status") in {"active", "done", "skipped"}
-    ]
+    frozen = _fixed_items(previous)
     frozen_keys = {_item_key(item) for item in frozen}
     fresh = [item for item in fresh if _item_key(item) not in frozen_keys]
 

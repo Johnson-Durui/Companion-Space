@@ -24,12 +24,13 @@ from app.analysis.representative_lessons import (
 from app.analysis.results import CourseResults
 from app.api.deps import ServiceContainer, get_container, require_owner
 from app.api.job_events import job_progress_response
+from app.core.days import today as local_today
 from app.core.errors import ResourceNotFoundError
 from app.learning.journey import CourseJourney, load_course_journeys
 from app.learning.profiles import (
     CourseEnrollment, EnrollmentSettings, SchoolExam, effective_target_date, next_school_exam,
 )
-from app.learning.replanning import reschedule_course_plan
+from app.learning.replanning import refresh_plan, reschedule_course_plan
 from app.learning.sprint import (
     SprintChecklistResponse, build_sprint_checklist, is_sprint_eligible,
 )
@@ -178,12 +179,15 @@ def course_journey(course_id: str, container: Container) -> CourseJourney:
 
 @router.get("/courses/dashboard")
 def course_dashboard(container: Container) -> list[CourseDashboard]:
-    today = date.today()
+    today = local_today()
     now = datetime.now(timezone.utc).isoformat()
     with container.repository.connection() as conn:
         space_rows = [dict(row) for row in conn.execute(
             "SELECT id, track_id, subject_id FROM study_spaces WHERE id != ?", (PAGE_DESK_ID,),
         )]
+    for row in space_rows:
+        refresh_plan(container.repository, row["id"], today=today)
+    with container.repository.connection() as conn:
         course_ids = [row["id"] for row in space_rows]
         space_meta = {row["id"]: row for row in space_rows}
         planned = {
@@ -205,7 +209,7 @@ def course_dashboard(container: Container) -> list[CourseDashboard]:
                                    COALESCE(p.scheduled_date, ''), p.ord, p.id
                         ) AS choice
                  FROM plan_items p JOIN study_plans s ON s.id=p.plan_id AND s.space_id=p.space_id
-                 WHERE s.status='active' AND p.kind='lesson'
+                 WHERE s.status='active' AND p.kind IN ('lesson', 'review')
                    AND (p.status='active' OR (p.status='todo' AND p.scheduled_date<=?))
                ) SELECT space_id,id,title,est_minutes,status,kind,lesson_id,why_text FROM eligible WHERE choice=1""",
             (today.isoformat(),),
@@ -224,7 +228,7 @@ def course_dashboard(container: Container) -> list[CourseDashboard]:
                                    COALESCE(p.scheduled_date, ''), p.ord, p.id
                         ) AS choice
                  FROM plan_items p JOIN study_plans s ON s.id=p.plan_id AND s.space_id=p.space_id
-                 WHERE s.status='active' AND p.kind!='lesson'
+                 WHERE s.status='active' AND p.kind NOT IN ('lesson', 'review')
                    AND (p.status='active' OR (p.status='todo' AND p.scheduled_date<=?))
                ) SELECT space_id,id,title,est_minutes,status,kind,lesson_id FROM eligible WHERE choice=1""",
             (today.isoformat(),),
@@ -235,7 +239,7 @@ def course_dashboard(container: Container) -> list[CourseDashboard]:
         for row in conn.execute(
             """SELECT p.space_id, p.id
                FROM plan_items p JOIN study_plans s ON s.id=p.plan_id AND s.space_id=p.space_id
-               WHERE s.status='active' AND p.kind='lesson'
+               WHERE s.status='active' AND p.kind IN ('lesson', 'review')
                ORDER BY p.space_id, p.ord, p.id""",
         ):
             pos_map, total = lesson_positions.get(row["space_id"], ({}, 0))
@@ -256,7 +260,7 @@ def course_dashboard(container: Container) -> list[CourseDashboard]:
         }
         reviews = {row["space_id"]: row["n"] for row in conn.execute(
             f"""SELECT space_id, COUNT(*) AS n FROM review_cards
-               WHERE state!='archived' AND COALESCE(due_at, '')<=? AND {CARD_IS_ASKED} GROUP BY space_id""",
+               WHERE COALESCE(due_at, '')<=? AND {CARD_IS_ASKED} GROUP BY space_id""",
             (now,),
         )}
         projections = {row["space_id"]: dict(row) for row in conn.execute(
@@ -390,7 +394,7 @@ async def reschedule_course(
     payload: RescheduleRequest,
     container: Container,
 ) -> RescheduleResponse:
-    ref_day = payload.today or date.today()
+    ref_day = payload.today or local_today()
     outcome = await reschedule_course_plan(
         container.repository,
         container.gateway,

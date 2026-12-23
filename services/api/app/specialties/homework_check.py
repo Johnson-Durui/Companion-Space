@@ -10,6 +10,9 @@ from uuid import uuid4
 
 from app.analysis.item_verifier import ItemVerifier, numeric_value
 from app.core.errors import CodedValueError, ResourceNotFoundError
+from app.core.fixed_copy import fixed_copy
+from app.learning.answer_marking import OBJECTIVE_TYPES, invalid_answer, mark_answer, settle
+from app.learning.answer_reader import FORMS
 from app.llm.gateway import LLMGateway
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
@@ -18,11 +21,11 @@ from app.providers.errors import ProviderError
 from app.services.repository import SQLiteRepository
 from app.specialties._common import (
     json_block,
-    normalize_token_text,
     now_iso,
     register_specialty_entrypoint,
     require_course,
 )
+from app.teaching.understanding import canonical_item_type
 from app.teaching.validators import answer_leaks, build_forbidden
 
 register_specialty_entrypoint(
@@ -48,17 +51,50 @@ register_specialty_entrypoint(
     safety_policy="analysis",
 )
 
-_NUMBERED_ITEM_RE = re.compile(r"(?:^|\n)\s*(\d+)[\.\)\u3001]\s*")
-_STUDENT_ANS_RE = re.compile(r"(?:Answer|Ans|Reply)\s*[:\uff1a]\s*(.+)$", re.IGNORECASE)
+_ITEM_NUMBER = re.compile(r"(?:^|\n)\s*[(\uff08]?(\d{1,3})\s*([.)\u3001\uff0e\uff09])\s*")
+
+
+def _mark(words: list[str]) -> re.Pattern[str]:
+    return re.compile(rf"(?i)(?<![^\W\d_])(?:{'|'.join(map(re.escape, words))})\s*[:\uff1a]\s*")
+
+
+_ANSWER_MARK, _WORKING_MARK = _mark(FORMS["homework_answer"]), _mark(FORMS["homework_working"])
+_CALCULATION = re.compile(r"([\d\s.,+\-\u2212*/\u00d7\u00f7()\uff08\uff09%^]*\d[\s)\uff09%]*[=\uff1d])(.*)", re.DOTALL)
+
+
+def _stem_and_answer(block: str) -> tuple[str, str]:
+    """Split one item of a page into the question and what the student wrote."""
+    answers, working = list(_ANSWER_MARK.finditer(block)), _WORKING_MARK.search(block)
+    if answers:
+        first = min(answers[0].start(), working.start() if working else len(block))
+        return block[:first].strip(), block[answers[-1].end():].strip()
+    if working:
+        return block[:working.start()].strip(), block[working.end():].strip()
+    calculation = _CALCULATION.fullmatch(block)
+    return (calculation[1].strip(), calculation[2].strip()) if calculation else (block, "")
+
+
+def _item_numbers(page: str) -> list[re.Match[str]]:
+    """Where the items of a page begin. "2.5" at the start of a line is a number, unless it goes on with the count."""
+    found = list(_ITEM_NUMBER.finditer(page))
+    decimals = [match for match in found if match[2] in ".\uff0e" and page[match.end(2):match.end(2) + 1].isdigit()]
+    clear = {match[1] for match in found if match not in decimals}
+    taken: list[re.Match[str]] = []
+    for match in found:
+        goes_on = not taken or int(match[1]) == int(taken[-1][1]) + 1
+        if match not in decimals or (match[1] not in clear and goes_on):
+            taken.append(match)
+    return taken
 
 
 def _split_page_into_items(page_text: str) -> list[dict[str, Any]]:
     cleaned = page_text.strip()
     if not cleaned:
         return []
-    matches = list(_NUMBERED_ITEM_RE.finditer(cleaned))
+    matches = _item_numbers(cleaned)
     if not matches:
-        return [{"item_no": "1", "stem": cleaned, "student_answer": "", "type": "short"}]
+        stem, answer = _stem_and_answer(cleaned)
+        return [{"item_no": "1", "stem": stem, "student_answer": answer, "type": "short"}]
     items: list[dict[str, Any]] = []
     for idx, match in enumerate(matches):
         start = match.end()
@@ -66,12 +102,7 @@ def _split_page_into_items(page_text: str) -> list[dict[str, Any]]:
         block = cleaned[start:end].strip()
         if not block:
             continue
-        student_answer = ""
-        stem = block
-        ans_match = _STUDENT_ANS_RE.search(block)
-        if ans_match:
-            student_answer = ans_match.group(1).strip()
-            stem = block[: ans_match.start()].strip()
+        stem, student_answer = _stem_and_answer(block)
         items.append({
             "item_no": match.group(1),
             "stem": stem,
@@ -81,18 +112,29 @@ def _split_page_into_items(page_text: str) -> list[dict[str, Any]]:
     return items
 
 
-def _deterministic_answer_match(student_answer: str, verified_answer: str) -> bool | None:
-    left = normalize_token_text(student_answer)
-    right = normalize_token_text(verified_answer)
-    if not left or not right:
-        return False
-    if left.casefold() == right.casefold():
-        return True
-    left_num = numeric_value(left)
-    right_num = numeric_value(right)
-    if left_num is not None and right_num is not None:
-        return left_num == right_num
-    return None
+def _question(item: dict[str, Any], verified_answer: str) -> dict[str, Any]:
+    kind = canonical_item_type(item.get("type"))
+    return {
+        "id": item.get("item_no"), "type": kind if kind in OBJECTIVE_TYPES else "short", "stem": item["stem"],
+        "options": item.get("options"), "answer": verified_answer, "solution": item.get("solution"),
+        "verify": {"status": "verified"},
+    }
+
+
+_STATUS = {"unjudged": "uncertain", "partial": "incorrect"}
+
+
+async def _check_answer(gateway: LLMGateway, item: dict[str, Any], answer: str, verified_answer: str) -> dict[str, Any]:
+    """`skipped` for an empty answer, `unreadable` with what is expected, `uncertain` if nobody can compare it."""
+    question = _question(item, verified_answer)
+    marked = await settle(gateway, question, mark_answer(question, answer))
+    status = _STATUS.get(marked["verdict"], marked["verdict"])
+    return {
+        "status": status,
+        "is_correct": {"correct": True, "incorrect": False}.get(status),
+        "reading": {"reason": marked["reason"], "expected": marked["expected"]} if status == "unreadable" else None,
+        "uncertain_reason": "not_comparable" if status == "uncertain" else None,
+    }
 
 
 def _public_check_item(item: dict[str, Any]) -> dict[str, Any]:
@@ -106,14 +148,15 @@ def _public_check_item(item: dict[str, Any]) -> dict[str, Any]:
         "status": item["status"],
         "is_correct": item["is_correct"],
         "verifier_status": item["verifier_status"],
-        "needs_revision": item["status"] == "incorrect",
+        "needs_revision": item["status"] in {"incorrect", "skipped", "unreadable"},
         "self_explanation_prompt": item["status"] == "incorrect",
+        "reading": item.get("reading"),
         "self_explanation": item.get("self_explanation"),
         "attempt_count": int(item.get("attempt_count", 0)),
         "answer_revealed": revealed,
     }
     if item["status"] == "uncertain":
-        public["uncertain_reason"] = item.get("verify_reason") or "Item could not be independently verified."
+        public["uncertain_reason"] = item.get("uncertain_reason") or "not_verified"
     if revealed:
         public["demonstration"] = item.get("demonstration")
     return public
@@ -201,20 +244,13 @@ async def check_homework(
             continue
 
         verified_str = str(solved_answer).strip()
-        direct = _deterministic_answer_match(student_answer, verified_str)
-        if direct is None:
-            is_correct = await verifier._equivalent(student_answer, verified_str)
-        else:
-            is_correct = direct
-
         stored_items.append({
             "item_no": item_no,
             "stem": stem,
             "type": item_type,
             "options": entry.get("options"),
             "student_answer": student_answer,
-            "status": "correct" if is_correct else "incorrect",
-            "is_correct": is_correct,
+            **await _check_answer(gateway, {**entry, "item_no": item_no, "stem": stem}, student_answer, verified_str),
             "verifier_status": "verified",
             "verify_reason": verify_reason,
             "verified_answer": verified_str,
@@ -305,8 +341,7 @@ async def _generate_revision_guidance(
             )
             return res.text.strip(), False, None
         except ProviderError as exc:
-            fallback = str(item.get("solution") or f"Verified result: {verified_answer}")
-            return fallback, True, exc.public_detail
+            return str(item.get("solution") or fixed_copy("homework_demo_unavailable")), True, exc.public_detail
 
     hint_level = 1 if attempt_count == 1 else 2
     system = (
@@ -338,10 +373,7 @@ async def _generate_revision_guidance(
         degrade_reason = exc.public_detail
 
     if not hint_text:
-        if hint_level == 1:
-            hint_text = "Re-read the given conditions carefully and identify which rule or operation applies first."
-        else:
-            hint_text = "Check each intermediate step and verify your substitution before writing the final value."
+        hint_text = fixed_copy("homework_hint_reread" if hint_level == 1 else "homework_hint_check_steps")
     return hint_text, degraded, degrade_reason
 
 
@@ -424,30 +456,27 @@ async def revise_homework_item(
 
     verified_answer = str(target["verified_answer"])
     cleaned_revised = (revised_answer or "").strip()
+    checked: dict[str, Any] | None = None
+    if cleaned_revised or not request_hint:
+        checked = await _check_answer(gateway, target, cleaned_revised, verified_answer)
+        problem = {"skipped": "empty", "uncertain": "unjudged", "unreadable": (checked["reading"] or {}).get("reason")}
+        if checked["status"] in problem:
+            if not request_hint:  # say what is expected; an answer that was not marked costs no attempt
+                raise invalid_answer(_question(target, verified_answer), problem[checked["status"]])
+            checked = None
     attempt_count = int(target.get("attempt_count", 0)) + 1
     target["attempt_count"] = attempt_count
-
-    is_correct = False
-    if cleaned_revised:
-        target["student_answer"] = cleaned_revised
-        direct = _deterministic_answer_match(cleaned_revised, verified_answer)
-        if direct is None:
-            is_correct = await ItemVerifier(gateway)._equivalent(cleaned_revised, verified_answer)
-        else:
-            is_correct = direct
+    if checked:
+        target.update(checked, student_answer=cleaned_revised)
 
     hint: str | None = None
     demonstration: dict[str, Any] | None = None
     degraded = False
     degrade_reason: str | None = None
 
-    if is_correct:
-        target["status"] = "correct"
-        target["is_correct"] = True
+    if target["status"] == "correct":
         hint_stage = "solved"
     else:
-        target["status"] = "incorrect"
-        target["is_correct"] = False
         guidance, degraded, degrade_reason = await _generate_revision_guidance(
             gateway,
             target,

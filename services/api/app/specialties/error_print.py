@@ -6,6 +6,7 @@ import json
 from typing import Any
 from urllib.parse import urlencode
 
+from app.learning.dictation_cue import dictation_cue
 from app.services.qr_svg import encode_qr_modules
 from app.services.repository import SQLiteRepository
 from app.specialties._common import now_iso, require_course
@@ -153,7 +154,7 @@ def build_printable_error_book(
                 "item_type": "dictation",
                 "kp_id": row["kp_id"],
                 "kp_name": row["kp_name"],
-                "stem": str(row["front"] or ""),
+                "stem": dictation_cue(str(row["front"] or ""), str(row["back"] or "")),
                 "options": None,
                 "blank_space": _blank_space_for("dictation"),
                 "deep_link": deep_link,

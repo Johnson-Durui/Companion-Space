@@ -14,6 +14,7 @@ import {
   Upload,
   XCircle,
 } from "../../ui";
+import { explainReading } from "../../app/answer-reading";
 import t from "../../locales/zh-CN.json";
 import {
   reviseHomeworkItem,
@@ -190,6 +191,10 @@ export function HomeworkCheckPanel({ courseId }: HomeworkCheckPanelProps) {
                       <Badge tone="warn" icon={<HelpCircle size={12} aria-hidden="true" />}>
                         {copy.verdictUncertain}
                       </Badge>
+                    ) : status === "skipped" || status === "unreadable" ? (
+                      <Badge tone="warn" icon={<HelpCircle size={12} aria-hidden="true" />}>
+                        {status === "skipped" ? copy.verdictSkipped : copy.verdictUnreadable}
+                      </Badge>
                     ) : (
                       <Badge tone="retry" icon={<XCircle size={12} aria-hidden="true" />}>
                         {copy.verdictWrong}
@@ -198,10 +203,15 @@ export function HomeworkCheckPanel({ courseId }: HomeworkCheckPanelProps) {
                   </div>
 
                   {status === "uncertain" && item.uncertain_reason ? (
-                    <p className="text-caption text-warn-text">{item.uncertain_reason}</p>
+                    <p className="text-caption text-warn-text">
+                      {copy.uncertainReasons[item.uncertain_reason as keyof typeof copy.uncertainReasons] ?? copy.verdictUncertain}
+                    </p>
+                  ) : null}
+                  {item.reading && status !== "correct" ? (
+                    <p className="text-caption text-warn-text">{explainReading(item.reading)}</p>
                   ) : null}
 
-                  {status === "incorrect" ? (
+                  {status === "incorrect" || status === "skipped" || status === "unreadable" ? (
                     <div className="grid gap-2.5 border-t border-line-subtle pt-3">
                       <Field label={copy.selfExplainLabel}>
                         <TextInput

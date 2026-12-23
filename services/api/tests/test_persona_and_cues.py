@@ -4,6 +4,7 @@ import asyncio
 import json
 import random
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_container
@@ -259,6 +260,62 @@ def test_realizer_keeps_unspaced_and_mixed_speech_within_clause_and_beat_limits(
             assert "".join(spoken) == sample[:budget]
             if "workshop" in sample:
                 assert any("workshop" in part for part in spoken)
+
+
+CHINESE = [
+    "先看这个式子，等号左边是速度的变化量，单位是米每秒。", "右边是快慢的变化率乘上时间，单位也正好是米每秒，两边对得上。",
+    "所以只要知道初速度、变化率和时间，就能算出末速度。", "注意这里要求变化率保持不变，如果它也在变，这个式子就不能直接用。",
+    "最后一步特别关键，代入数字之前一定要先统一单位，否则答案会差很多倍。", "把这三步连起来，就是解这一类题的完整过程，后面每道题都会用到。",
+]
+ENGLISH = [
+    "Look at the left side first: it is the change in velocity, in metres per second.",
+    "On the right we have acceleration times time, which has the same unit.",
+    "So once you know the start speed, the acceleration and the time, you can find the final speed.",
+    "Be careful, because this only works while the acceleration stays the same all the way.",
+    "Before you put in any numbers, make sure that all of them are in the same units.",
+    "These three steps belong together, and we will need them for every problem that follows.",
+]
+
+
+def _words(text: str) -> str:
+    return "".join(filter(str.isalnum, text))
+
+
+def _heard(events) -> list[str]:
+    return [event.data["text"] for event in events if event.type == "say"]
+
+
+@pytest.mark.parametrize("pace", ["slow", "normal", "fast"])
+@pytest.mark.parametrize("sentences", [CHINESE, ENGLISH], ids=["Chinese", "English"])
+@pytest.mark.parametrize("together", [True, False], ids=["one-block", "one-block-each"])
+def test_the_tutor_never_stops_in_the_middle_of_a_sentence(sentences, pace, together):
+    blocks = [" ".join(sentences)] if together else sentences
+    gateway = _CaptureGateway(["".join(f"<say>{block}</say>" for block in blocks)])
+    events = _run_realizer(Realizer(gateway), {"title": "Motion", "pace": pace}, Decision("EXPLAIN", {}, None, {}))
+    lines = _heard(events)
+    heard = _words("".join(lines))
+    ends = [_words("".join(sentences[:count])) for count in range(1, len(sentences) + 1)]
+    assert heard in ends
+    assert lines[-1][-1] in ".。"
+    # Letters are spoken about three times as fast as Chinese characters: both languages get the same time.
+    seconds = len(heard) / (4.5 if sentences is CHINESE else 11.5)
+    limit = {"slow": 90, "normal": 140, "fast": 200}[pace] / 4.5
+    assert heard == ends[-1] or 0.7 * limit <= seconds <= 1.3 * limit
+
+
+def test_a_long_first_sentence_is_finished():
+    sentence = "这个结论成立的前提是，" + "我们先把每一个条件都检查一遍，" * 7 + "然后才能往下走。"
+    events = _run_realizer(
+        Realizer(_CaptureGateway([f"<say>{sentence}</say><say>接着看下一步。</say>"])),
+        {"title": "Motion", "pace": "slow"}, Decision("EXPLAIN", {}, None, {}),
+    )
+    assert _words("".join(_heard(events))) == _words(sentence)
+
+
+def test_the_tutor_is_told_how_much_to_say_in_either_language():
+    gateway = _CaptureGateway(["<say>Fine.</say>"])
+    _run_realizer(Realizer(gateway), {"title": "Motion", "pace": "normal"}, Decision("EXPLAIN", {}, None, {}))
+    assert "at most 140 Chinese characters, or 70 words in a language with letters" in gateway.calls[0][1]
 
 
 def test_realizer_auto_interleaves_dynamic_cues_across_multi_sentence_explanations():

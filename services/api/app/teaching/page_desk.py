@@ -28,6 +28,7 @@ from app.learning.styles import initial_lesson_style
 from app.llm.gateway import LLMGateway
 from app.providers.errors import MissingRoleError, ProviderConfigurationError, ProviderError, provider_error_code
 from app.repositories.mixins.common import utcnow
+from app.repositories.question_bank import CARD_IS_ASKED
 from app.services.jobs import Job, JobFailure, JobProgress, JobRunner, ReportProgress
 from app.services.settings_store import get_setting
 from app.services.tutor_catalog import TutorCatalog
@@ -739,8 +740,8 @@ class PageDesk:
     def due_reviews(self, now: datetime | None = None) -> int:
         with self.repository.connection() as conn:
             row = conn.execute(
-                """SELECT COUNT(*) AS due FROM review_cards
-                   WHERE space_id = ? AND state != 'archived' AND COALESCE(due_at, '') <= ?""",
+                f"""SELECT COUNT(*) AS due FROM review_cards
+                    WHERE space_id = ? AND COALESCE(due_at, '') <= ? AND {CARD_IS_ASKED}""",
                 (PAGE_DESK_ID, (now or datetime.now(timezone.utc)).isoformat()),
             ).fetchone()
         return int(row["due"])

@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.days import today as local_today
 from app.learning.profiles import EnrollmentSettings, LearnerProfile
 from app.llm.json_guard import read_tagged_json
 from app.llm.prompts import data_block
@@ -155,7 +155,7 @@ async def extract_slots(
     fields = allowed_fields(topic, track_id)
     scope = {
         "topic": topic,
-        "today": date.today().isoformat(),
+        "today": local_today().isoformat(),
         "$defs": _FIELD_DEFINITIONS,
         "fields": {field: _FIELD_SCHEMA[field] for field in fields if field in _FIELD_SCHEMA},
         **context,

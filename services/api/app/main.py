@@ -115,7 +115,7 @@ async def character_in_use(_: Request, exc: CharacterInUseError) -> JSONResponse
 
 async def invalid_request(request: Request, exc: ValueError) -> JSONResponse:
     if code := getattr(exc, "code", None):
-        return _error(getattr(exc, "status_code", 400), code, str(exc))
+        return _error(getattr(exc, "status_code", 400), code, str(exc), **getattr(exc, "extra", {}))
     # Nobody wrote this text for the reader. It may come from a library and quote paths or what the learner wrote.
     _LOG.warning("%s %s was refused", request.method, request.url.path, exc_info=exc)
     return _error(400, "invalid_request", "The app could not use this request.")

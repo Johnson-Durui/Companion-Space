@@ -25,7 +25,7 @@ PAPER = """# Final paper 2024
 3) Momentum of three carts: 50 + 8 = ? Answer: 58 Points: 3
 4) Energy of one cart: 20 + 1 = ? Answer: 21 Points: 2
 """
-ANSWERS = {"12 + 30": "41", "7 + 6": "B", "3 + 4": "1"}  # one wrong, one right, one wrong; the rest left out
+ANSWERS = {"12 + 30": "41", "7 + 6": "B", "50 + 8": "59", "3 + 4": "1"}  # one right, three wrong: three cards
 
 
 @pytest.fixture()

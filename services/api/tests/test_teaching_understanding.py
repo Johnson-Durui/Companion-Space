@@ -51,7 +51,9 @@ def test_objective_grading_uses_verified_reference_and_ignores_invalid_submissio
 
     short = _verified("short", accepted=["First", "Second"], answer="First")
     assert grade_objective(short, "  Second ")["verdict"] == "correct"
-    assert grade_objective(short, "second")["verdict"] == "incorrect"
+    # A small letter is not another answer; another word is left open instead of being called wrong.
+    assert grade_objective(short, "second")["verdict"] == "correct"
+    assert grade_objective(short, "third")["verdict"] == "unjudged"
 
 
 @pytest.fixture

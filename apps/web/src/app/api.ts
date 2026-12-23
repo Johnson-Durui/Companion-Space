@@ -1,6 +1,7 @@
 import { createApiClient } from "@companion-space/api-client";
 import type { paths } from "@companion-space/api-client/schema";
 import t from "../locales/zh-CN.json";
+import { explainReading, type AnswerReading } from "./answer-reading";
 
 export const api = createApiClient(window.location.origin);
 export const sessionKey = ["session"] as const;
@@ -50,6 +51,10 @@ export function errorCodeOf(error: unknown): string | undefined {
 
 export function publicMessage(error: unknown) {
   const code = errorCodeOf(error);
+  if (code === "invalid_answer") {
+    const hint = explainReading(error as AnswerReading);
+    if (hint) return hint;
+  }
   if (code && Object.hasOwn(t.errors, code)) {
     return t.errors[code as keyof typeof t.errors];
   }

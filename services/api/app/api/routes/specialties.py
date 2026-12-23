@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import ServiceContainer, get_container, require_owner, require_roles
+from app.core.days import day_start
 from app.core.errors import CodedValueError
 from app.specialties._common import require_course
 from app.specialties.case_template import build_case_template
@@ -1000,7 +1001,7 @@ async def get_error_book_print(
         container.repository,
         course_id,
         kp_id=kp_id,
-        since=since.isoformat() if since else None,
+        since=day_start(since) if since else None,
         include_archived=include_archived,
         include_dictation=include_dictation,
         limit=limit,

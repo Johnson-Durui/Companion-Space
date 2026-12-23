@@ -1,7 +1,6 @@
-from datetime import datetime, timezone
-
 from pydantic import BaseModel
 
+from app.core.days import today as local_today
 from app.llm.presets import Role
 from app.services.repository import SQLiteRepository
 
@@ -18,7 +17,7 @@ class UsageRow(BaseModel):
 def record_usage(
     repository: SQLiteRepository, role: Role, model: str, tokens_in: int = 0, tokens_out: int = 0,
 ) -> None:
-    day = datetime.now(timezone.utc).date().isoformat()
+    day = local_today().isoformat()
     with repository.connection() as conn:
         conn.execute(
             """

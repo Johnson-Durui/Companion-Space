@@ -7,16 +7,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.analysis.results import CourseResults
 from app.api.deps import ServiceContainer, get_container, require_owner
+from app.core.days import today as local_today
 from app.core.errors import CodedValueError, ResourceNotFoundError
+from app.learning.answer_marking import grade_answer, mark_answer, reading_of, settle
+from app.learning.evidence import option_count
 from app.learning.interview import (
     InterviewAnswer, TOPICS, allowed_fields, extract_slots, map_teacher_hints, merge_answer,
     render_question, slots_for_track, topics_for_track,
 )
 from app.learning.mastery import Evidence, initial_mastery_probability, update_mastery_probability
 from app.learning.placement import PlacementCandidate, inferred_updates, select_candidate, should_stop
-from app.learning.planner import PlanningPoint, build_plan, persist_plan, stabilize_plan
-from app.learning.profiles import CourseEnrollment, EnrollmentSettings, LearnerProfile, effective_target_date
+from app.learning.planner import persist_plan
+from app.learning.profiles import CourseEnrollment, EnrollmentSettings, LearnerProfile
 from app.providers.errors import ProviderError
+from app.learning.replanning import make_plan, refresh_plan
 from app.services.jobs import latest_analysis_job
 from app.services.settings_store import get_setting, put_setting
 from app.teaching.preparation import queue_upcoming_lessons
@@ -71,7 +75,7 @@ class PlacementSummary(BaseModel):
 
 class PlanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    today: date = Field(default_factory=date.today)
+    today: date = Field(default_factory=local_today)
     reason: Literal["setup", "diagnostic", "schedule_changed", "manual"] = "manual"
     single_lesson: bool = False
 
@@ -345,39 +349,38 @@ def get_placement(course_id: str, container: Container) -> PlacementResult:
     return _placement_result(container, course_id, datetime.now(timezone.utc))
 
 
-def _is_correct(item: dict, answer: object) -> bool:
-    expected = item.get("answer")
-    if item["type"] == "multi":
-        return {str(value).strip().upper() for value in (answer if isinstance(answer, list) else [])} == {
-            str(value).strip().upper() for value in (expected if isinstance(expected, list) else str(expected or "").split(","))
-        }
-    if item["type"] == "numeric":
-        try:
-            return abs(float(answer) - float(expected)) <= 1e-9
-        except (TypeError, ValueError):
-            return False
-    return str(answer).strip().casefold() == str(expected).strip().casefold()
+def _open_question(container: ServiceContainer, course_id: str, item_id: str) -> dict:
+    _course_or_404(container, course_id)
+    item = next((entry for entry in container.repository.diagnostic_items(course_id) if entry["id"] == item_id), None)
+    if item is None or item_id in container.repository.answered_diagnostic_items(course_id):
+        raise ResourceNotFoundError("Diagnostic item not found", code="diagnostic_item_not_found")
+    return {**item, "verify": {"status": "verified"}}
 
 
 @router.post("/courses/{course_id}/placement/answer")
-def answer_placement(course_id: str, payload: PlacementAnswer, container: Container) -> PlacementResult:
+async def answer_placement(course_id: str, payload: PlacementAnswer, container: Container) -> PlacementResult:
+    item = await asyncio.to_thread(_open_question, container, course_id, payload.item_id)
+    graded = await grade_answer(container.gateway, item, payload.answer, dont_know=payload.dont_know, patience=20)
+    return await asyncio.to_thread(_count_placement_answer, container, course_id, item, graded)
+
+
+def _count_placement_answer(container: ServiceContainer, course_id: str, item: dict, graded: dict) -> PlacementResult:
     enrollment = _course_or_404(container, course_id)
-    item = next((entry for entry in container.repository.diagnostic_items(course_id) if entry["id"] == payload.item_id), None)
-    if item is None or payload.item_id in container.repository.answered_diagnostic_items(course_id):
-        raise ResourceNotFoundError("Diagnostic item not found", code="diagnostic_item_not_found")
     points = {point["id"]: point for point in _initial_points(container, course_id, enrollment)}
     point = points[item["kp_id"]]
-    verdict = "dont_know" if payload.dont_know else ("correct" if _is_correct(item, payload.answer) else "incorrect")
-    options = item.get("options", {})
+    # An answer that nobody can judge says nothing about the student; the question is done all the same.
+    verdict = "revealed" if graded["verdict"] == "unjudged" else graded["verdict"]
     evidence = Evidence(
-        source="diagnostic", verdict=verdict, hint_level=0, item_type=item["type"], judged_by="exact",
-        n_options=len(options) if item["type"] == "choice" else None,
+        source="diagnostic", verdict=verdict, hint_level=0, item_type=item["type"], judged_by=graded["judged_by"],
+        n_options=option_count(item),
     )
     updated = update_mastery_probability(point["p"], evidence)
     container.repository.save_diagnostic_evidence(
-        course_id, point["id"], item["id"], verdict=verdict, item_type=item["type"],
+        course_id, point["id"], item["id"], verdict=verdict, item_type=item["type"], judged_by=graded["judged_by"],
         n_options=evidence.n_options, p_before=point["p"], p_after=updated,
     )
+    if verdict == "revealed":
+        return _placement_result(container, course_id, datetime.now(timezone.utc))
     refreshed = container.repository.learning_points(course_id)
     probabilities = {entry["id"]: entry["p"] for entry in refreshed}
     prerequisites = {entry["id"]: entry["prerequisite_ids"] for entry in refreshed}
@@ -408,6 +411,7 @@ def restart_placement(course_id: str, container: Container) -> PlacementResult:
 @router.get("/courses/{course_id}/plan")
 def get_plan(course_id: str, container: Container) -> dict:
     _course_or_404(container, course_id)
+    refresh_plan(container.repository, course_id, today=local_today())
     return container.repository.current_plan(course_id) or {"items": [], "deferred": [], "version": 0}
 
 
@@ -428,42 +432,11 @@ async def create_plan(course_id: str, payload: PlanRequest, container: Container
             mapping_status = "mapped"
         except (ProviderError, ValueError):
             mapping_status = "unavailable"
-    planning_points = [PlanningPoint(
-        id=point["id"], name=point["name"], kind=point["kind"], difficulty=point["difficulty"],
-        order=point["ord"], prerequisites=tuple(point["prerequisite_ids"]), weight=point["weight"],
-        probability=point["p"], assumed=bool(point["assumed"]), status=point["status"],
-        highlighted=point["id"] in highlighted,
-    ) for point in points]
-    with container.repository.connection() as connection:
-        practice = {row["kp_id"] for row in connection.execute(
-            """SELECT DISTINCT kp_id FROM item_bank WHERE space_id = ? AND purpose IN ('practice', 'check')
-               AND verify_status = 'verified' AND reserved = 0""", (course_id,),
-        )}
-        has_mock = bool(connection.execute(
-            "SELECT 1 FROM exam_papers WHERE space_id = ? AND reserved_for_mock = 1 LIMIT 1", (course_id,),
-        ).fetchone())
-    target_date, target_name, is_school_target = effective_target_date(settings, payload.today)
-    result = build_plan(
-        planning_points, today=payload.today, exam_date=target_date,
-        weekly_days=settings.weekly_days, session_minutes=settings.session_minutes,
-        has_practice=practice, has_mock=has_mock,
-        single_lesson=payload.single_lesson,
+    previous = None if payload.reason == "setup" else await asyncio.to_thread(container.repository.current_plan, course_id)
+    result = await asyncio.to_thread(
+        make_plan, container.repository, course_id, settings, points, today=payload.today, highlighted=highlighted,
+        hints_mapping=mapping_status, previous=previous, single_lesson=payload.single_lesson,
     )
-    result["params"] = {
-        "today": payload.today.isoformat(),
-        "exam_date": settings.exam_date.isoformat() if settings.exam_date else None,
-        "effective_target_date": target_date.isoformat() if target_date else None,
-        "effective_target_name": target_name,
-        "is_school_exam_target": is_school_target,
-        "final_review_only": bool(result.get("final_review_only", False)),
-        "single_lesson": bool(result.get("single_lesson", False)),
-        "hints_mapping": mapping_status, "highlighted_kp_ids": sorted(highlighted),
-        "deferred_weight": result.get("deferred_weight"),
-        "over_capacity": result.get("over_capacity"),
-        "capacity_minutes": result.get("capacity_minutes"),
-    }
-    if payload.reason != "setup" and not result.get("final_review_only") and not result.get("single_lesson"):
-        result = stabilize_plan(result, container.repository.current_plan(course_id))
     ready: list[str] = []
     saved = persist_plan(
         container.repository, course_id, result, reason=payload.reason, on_plan_ready=ready.append,
@@ -491,33 +464,60 @@ def adjust_plan_item(item_id: str, payload: PlanItemPatch, container: Container)
 
 
 @router.post("/plan-items/{item_id}/skip-quiz")
-def skip_quiz(item_id: str, payload: SkipQuizRequest, container: Container) -> dict:
+async def skip_quiz(item_id: str, payload: SkipQuizRequest, container: Container) -> dict:
+    """Show that a lesson is not needed: one question per topic, all of them right without help.
+
+    `readings` names answers that are missing or could not be read; the quiz is then not decided yet.
+    `unjudged` names answers that nobody could compare with the solution.
+    """
+    plan_item, questions = await asyncio.to_thread(_skip_questions, container, item_id)
+    if not questions:
+        return {"available": False, "passed": False, "questions": []}
+    result: dict = {
+        "available": True, "passed": False, "readings": {}, "unjudged": [],
+        "questions": [{key: value for key, value in question.items() if key not in {"answer", "solution", "verify", "rubric"}}
+                      for question in questions],
+    }
+    if payload.answers is None:
+        return result
+    answers = {question["id"]: payload.answers.get(question["id"]) for question in questions}
+    readings = {question["id"]: reading_of(question, answers[question["id"]]) for question in questions}
+    result["readings"] = {key: reading for key, reading in readings.items() if reading["status"] != "ok"}
+    if result["readings"]:
+        return result
+    marks = await asyncio.gather(*(
+        settle(container.gateway, question, mark_answer(question, answers[question["id"]]), patience=30) for question in questions
+    ))
+    result["unjudged"] = [question["id"] for question, mark in zip(questions, marks, strict=True) if mark["verdict"] == "unjudged"]
+    result["passed"] = all(mark["verdict"] == "correct" for mark in marks)
+    if result["passed"]:
+        await asyncio.to_thread(_skip_lesson, container, plan_item, questions, marks)
+    return result
+
+
+def _skip_questions(container: ServiceContainer, item_id: str) -> tuple[dict, list[dict]]:
     plan_item = container.repository.locate_plan_item(item_id)
     if plan_item is None:
         raise ResourceNotFoundError("Plan item not found", code="plan_item_not_found")
     questions = container.repository.skip_quiz_items(plan_item["space_id"], plan_item["kp_ids"])
     if len(questions) != len(plan_item["kp_ids"]):
-        return {"available": False, "passed": False, "questions": []}
-    public = [{key: value for key, value in question.items() if key not in {"answer", "solution", "verify", "rubric"}}
-              for question in questions]
-    if payload.answers is None:
-        return {"available": True, "passed": False, "questions": public}
-    passed = all(question["id"] in payload.answers and _is_correct(question, payload.answers[question["id"]])
-                 for question in questions)
-    if passed:
-        points = {point["id"]: point for point in container.repository.learning_points(plan_item["space_id"])}
-        for question in questions:
-            point = points[question["kp_id"]]
-            options = question.get("options", {})
-            evidence = Evidence(
-                source="skip_verify", verdict="correct", hint_level=0, item_type=question["type"],
-                judged_by="exact", n_options=len(options) if question["type"] == "choice" else None,
-            )
-            updated = update_mastery_probability(point["p"], evidence)
-            container.repository.save_diagnostic_evidence(
-                plan_item["space_id"], point["id"], question["id"], verdict="correct",
-                item_type=question["type"], n_options=evidence.n_options,
-                p_before=point["p"], p_after=updated, source="skip_verify",
-            )
-        container.repository.mark_plan_item_skipped(plan_item["space_id"], item_id)
-    return {"available": True, "passed": passed, "questions": public}
+        return plan_item, []
+    return plan_item, [{**question, "verify": {"status": "verified"}} for question in questions]
+
+
+def _skip_lesson(container: ServiceContainer, plan_item: dict, questions: list[dict], marks: list[dict]) -> None:
+    course_id = plan_item["space_id"]
+    points = {point["id"]: point for point in _initial_points(container, course_id, _course_or_404(container, course_id))}
+    for question, mark in zip(questions, marks, strict=True):
+        point = points[question["kp_id"]]
+        evidence = Evidence(
+            source="skip_verify", verdict="correct", hint_level=0, item_type=question["type"],
+            judged_by=mark["judged_by"], n_options=option_count(question),
+        )
+        updated = update_mastery_probability(point["p"], evidence)
+        container.repository.save_diagnostic_evidence(
+            plan_item["space_id"], point["id"], question["id"], verdict="correct",
+            item_type=question["type"], n_options=evidence.n_options, judged_by=mark["judged_by"],
+            p_before=point["p"], p_after=updated, source="skip_verify",
+        )
+    container.repository.mark_plan_item_skipped(plan_item["space_id"], plan_item["id"])

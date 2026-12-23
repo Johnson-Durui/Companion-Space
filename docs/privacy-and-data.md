@@ -21,13 +21,16 @@ Companion Space is built around a strict **local-first** principle: your textboo
 
 - **Course materials & parsed index**: Uploaded PDF, PPTX, DOCX, Markdown, plain-text, and image files alongside extracted chunks, page references, and course maps.
 - **Verified item bank & study plans**: Extracted/generated check items, verification status, learner interview preferences, placement results, and versioned study plans.
-- **Learning evidence & FSRS cards**: Objective/rubric grading records, per-knowledge-point mastery probabilities, review flashcards, mistake cards, lesson events, and recaps.
+- **Learning evidence & FSRS cards**: Your answers with their marks, per-knowledge-point mastery probabilities, review flashcards, mistake cards, and class summaries.
+- **Class records**: What the tutor says, the board, and the questions of every class (`lesson_events` in `companion.db`). They let a class go on after a break or a restart, and they are what a replay plays. What you say or type in between is sent to your model provider to be understood, and is not part of the record. Answers to questions are kept as learning evidence.
+- **Your own words for the next class**: A few of them are kept in `companion.db`, so that a class can take them up again: the question you start a page lesson with, what you expected, your summary, and what your answers showed that you had misunderstood (`lesson_plans`, `lessons`, `misconceptions`). Deleting a class record leaves them; deleting the course, or the page lesson, removes them.
+- **Cached model replies**: What your model answered outside live teaching, for example about a textbook page (`llm_cache` in `companion.db`), so that an interrupted analysis does not pay twice. Each reply is kept with the course it is about.
 - **Settings & custom tutors**: Partitioned user preferences, imported portraits / `.tutorpack` archives, and the encrypted `vault.json` credential store.
 
 ### Kept Strictly Ephemeral in Memory (Never Persisted to Disk)
 
 - **Raw microphone audio**: Live `16 kHz` PCM16 voice buffers and Silero VAD frames exist only in memory during active speech capture and are discarded immediately after transcription.
-- **Live classroom transcript drawer (`Shift+T`)**: The real-time interleaved speech/input transcript inside an active classroom session stays strictly in browser memory and is never written to disk or server logs.
+- **The transcript drawer (`Shift+T`)**: The list of what you and the tutor said is held in the browser and emptied when you leave the class. The tutor's sentences are stored separately as part of the class record (see above). Nothing said in class is written to server logs.
 - **Streaming deltas & audio chunks**: Partial LLM token streams, TTS audio buffers, and short-lived owner session tokens.
 
 ## Cross-Course Isolation
@@ -40,6 +43,7 @@ Use `python -m scripts.course_backup backup DATA_DIR NEW_ZIP` from the applicati
 
 Use `python -m scripts.course_backup restore ZIP NEW_DATA_DIR` to verify and restore into a fresh directory. Start with `COMPANION_DATA_DIR` pointing at that directory and reconnect model providers if needed. The previous data directory remains available.
 
-- Deleting a course from **Course Hub → More → Delete Course** removes its materials, chunks, plans, lessons, and review records from your local data directory.
+- **Course history → Delete class record** removes what the tutor said and showed in one class. The summary, your answers, your review cards, and your progress stay. The class can't be replayed afterwards.
+- Deleting a course from **Course Hub → More → Delete Course** removes its materials, chunks, plans, lessons, class records, review records, and cached model replies from your local data directory. Cached replies whose course is unknown (kept by version 1) are removed with the first course you delete.
 - Removing one file from **Course Hub → Materials** deletes the file, its pages and text excerpts, and the questions you have not answered. Questions you have already met stay in this course together with your answers, review cards, and mistake book. Delete the course to remove them as well.
 - If you back up `storage/` (or `companion_data` in Docker), treat the backup archive as confidential personal data and prefer encrypted storage if copying it off your machine.

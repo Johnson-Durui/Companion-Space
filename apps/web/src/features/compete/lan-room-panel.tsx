@@ -410,7 +410,7 @@ export function LanRoomPanel({
                   </div>
                   {lastAnswer && lastAnswer.item_id === liveState.current_item.item_id ? (
                     <Badge tone={lastAnswer.verdict === "correct" ? "ok" : "retry"}>
-                      {lastAnswer.verdict} ({lastAnswer.correct_count}/{lastAnswer.answered_count})
+                      {t.compete.verdicts[lastAnswer.verdict as keyof typeof t.compete.verdicts] ?? ""} ({lastAnswer.correct_count}/{lastAnswer.answered_count})
                     </Badge>
                   ) : null}
                 </div>

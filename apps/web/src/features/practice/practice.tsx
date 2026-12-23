@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import clsx from "clsx";
 import { browserApiFetch } from "@companion-space/api-client";
+import { explainReading, type AnswerReading } from "../../app/answer-reading";
 import { ensureOK, publicMessage } from "../../app/api";
 import { Loading, Problem } from "../../app/ui";
 import { FocusShell } from "../../shell/FocusShell";
@@ -57,6 +58,9 @@ type Debrief = {
   stem?: string;
   learner_answer?: unknown;
   verdict: string;
+  comment?: string;
+  reason?: string | null;
+  expected?: AnswerReading["expected"];
   score: number;
   max_score: number;
   answer: unknown;
@@ -178,6 +182,7 @@ export default function Practice() {
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
   const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({});
   const [saveErrors, setSaveErrors] = useState<Record<string, unknown>>({});
+  const [readings, setReadings] = useState<Record<string, AnswerReading | undefined>>({});
   const [seconds, setSeconds] = useState(-1);
   const [liveTimerAnnouncement, setLiveTimerAnnouncement] = useState("");
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
@@ -229,8 +234,8 @@ export default function Practice() {
   });
 
   function persist(item_id: string, answer: string | string[]) {
-    if (!run) return Promise.resolve();
-    return request(`/api/v2/practice/${encodeURIComponent(run.id)}/answer`, {
+    if (!run) return Promise.resolve(undefined);
+    return request<{ reading?: AnswerReading }>(`/api/v2/practice/${encodeURIComponent(run.id)}/answer`, {
       method: "PUT",
       body: JSON.stringify({ item_id, answer }),
     });
@@ -245,7 +250,8 @@ export default function Practice() {
       return nextMap;
     });
     try {
-      await persist(item_id, next);
+      const saved = await persist(item_id, next);
+      setReadings((prev) => ({ ...prev, [item_id]: saved?.reading }));
       setSaveStates((prev) => ({ ...prev, [item_id]: "saved" }));
     } catch (cause) {
       setSaveStates((prev) => ({ ...prev, [item_id]: "failed" }));
@@ -525,6 +531,11 @@ export default function Practice() {
                       <span>{formatAnswerValue(entry.answer)}</span>
                     </p>
                     <p className="text-fg-secondary">{entry.solution}</p>
+                    {entry.comment || (entry.verdict !== "skipped" && entry.reason) ? (
+                      <p className="text-fg-secondary" data-testid="practice-marking-note">
+                        {entry.comment || explainReading(entry)}
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap gap-2">
@@ -734,6 +745,12 @@ export default function Practice() {
                 onChange={(event) => updateAnswer(currentItem, event.target.value)}
               />
             )}
+
+            {readings[currentItem.id]?.reason && readings[currentItem.id]?.reason !== "empty" ? (
+              <p role="status" className="text-ui text-warn-text" data-testid="practice-reading">
+                {explainReading(readings[currentItem.id])}
+              </p>
+            ) : null}
 
             {saveErrors[currentItem.id] ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/35 bg-danger-soft px-3.5 py-2.5 text-ui text-danger-text">

@@ -774,6 +774,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/courses/{course_id}/history/{lesson_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Class Recording
+         * @description Delete what was said and shown in a class. The summary, the answers and the progress stay.
+         */
+        delete: operations["delete_class_recording_api_v2_courses__course_id__history__lesson_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/courses/{course_id}/homework": {
         parameters: {
             query?: never;
@@ -2864,7 +2884,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Skip Quiz */
+        /**
+         * Skip Quiz
+         * @description Show that a lesson is not needed: one question per topic, all of them right without help.
+         *
+         *     `readings` names answers that are missing or could not be read; the quiz is then not decided yet.
+         *     `unjudged` names answers that nobody could compare with the solution.
+         */
         post: operations["skip_quiz_api_v2_plan_items__item_id__skip_quiz_post"];
         delete?: never;
         options?: never;
@@ -2983,7 +3009,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Finish Practice */
+        /**
+         * Finish Practice
+         * @description Hand in and mark. Called again for a finished practice, it only looks at what is still open.
+         */
         post: operations["finish_practice_api_v2_practice__run_id__submit_post"];
         delete?: never;
         options?: never;
@@ -5893,7 +5922,7 @@ export interface components {
              * Verdict
              * @enum {string}
              */
-            verdict: "correct" | "incorrect" | "dont_know";
+            verdict: "correct" | "incorrect" | "dont_know" | "unjudged";
         };
         /** LanJoinResponse */
         LanJoinResponse: {
@@ -6196,6 +6225,11 @@ export interface components {
              * @default 0
              */
             active_ms: number;
+            /**
+             * Has Recording
+             * @default true
+             */
+            has_recording: boolean;
             /** Id */
             id: string;
             /**
@@ -7949,6 +7983,14 @@ export interface components {
             /** Item Id */
             item_id: string;
         };
+        /** PracticeStart */
+        PracticeStart: {
+            /**
+             * Restart
+             * @default false
+             */
+            restart: boolean;
+        };
         /** PracticeSummaryRequest */
         PracticeSummaryRequest: {
             /** Item Results */
@@ -8227,10 +8269,17 @@ export interface components {
         ReaderQuizAnswerResponse: {
             /** Answer */
             answer?: string | null;
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
             /** Item Id */
             item_id: string;
             /** Mastery Status */
             mastery_status: string;
+            /** Note */
+            note?: string | null;
             /** P After */
             p_after: number;
             /** P Before */
@@ -9322,6 +9371,11 @@ export interface components {
             /** Answer */
             answer?: string | null;
             /**
+             * Comment
+             * @default
+             */
+            comment: string;
+            /**
              * Hint Level
              * @default 0
              */
@@ -9332,6 +9386,8 @@ export interface components {
             learner_answer?: unknown;
             /** Mastery Status */
             mastery_status: string;
+            /** Note */
+            note?: string | null;
             /** P After */
             p_after: number;
             /** P Before */
@@ -12307,6 +12363,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CourseHistory"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_class_recording_api_v2_courses__course_id__history__lesson_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path: {
+                course_id: string;
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -17544,7 +17633,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PracticeStart"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

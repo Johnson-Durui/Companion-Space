@@ -380,7 +380,10 @@ export function DictationPanel({
                     )}
                     <span>{item.word}</span>
                   </span>
-                  <span className="text-fg-secondary">{item.written || "—"}</span>
+                  <span className="text-fg-secondary">
+                    {item.status === "skipped" ? copy.skipped : item.written || "—"}
+                    {item.note === "capitals" ? ` · ${copy.capitals}` : ""}
+                  </span>
                 </li>
               ))}
             </ul>

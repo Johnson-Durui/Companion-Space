@@ -20,12 +20,8 @@ from app.analysis.item_verifier import ItemVerifier
 from app.analysis.retrieval import retrieve_for_kp
 from app.core.config import APP_ROOT
 from app.core.errors import CodedValueError, ResourceNotFoundError
-from app.learning.mastery import (
-    Evidence,
-    classify_mastery,
-    initial_mastery_probability,
-    update_mastery_probability,
-)
+from app.learning.evidence import record_evidence
+from app.learning.review import bring_back_card
 from app.llm.errors import LLMOutputError
 from app.llm.gateway import LLMGateway
 from app.llm.json_guard import read_tagged_json
@@ -1438,11 +1434,7 @@ def _schedule_fsrs_card(conn: sqlite3.Connection, *, space_id: str, kp_id: str, 
     now_iso = now.isoformat()
 
     if item_ref:
-        existing = conn.execute(
-            "SELECT 1 FROM review_cards WHERE space_id = ? AND item_ref = ? AND state != 'archived'",
-            (space_id, item_ref),
-        ).fetchone()
-        if existing is not None:
+        if bring_back_card(conn, space_id, item_ref, now):
             return
         bank_exists = conn.execute(
             f"SELECT 1 FROM item_bank WHERE space_id = ? AND id = ? AND {ANSWERABLE}",
@@ -1487,110 +1479,21 @@ def _record_verified_mastery(
     detail: dict[str, Any],
     now: datetime,
 ) -> MasteryDeltaView:
-    source: Literal["lesson_check", "practice"] = "lesson_check" if lesson_id else "practice"
-    current = conn.execute(
-        "SELECT * FROM kp_mastery WHERE space_id = ? AND kp_id = ?",
-        (space_id, kp_id),
-    ).fetchone()
-    enrollment = conn.execute(
-        "SELECT enrollment_json FROM course_enrollment WHERE space_id = ?",
-        (space_id,),
-    ).fetchone()
-    setup = json.loads(enrollment["enrollment_json"]) if enrollment and enrollment["enrollment_json"] else {}
-    self_level = setup.get("self_level", "never")
-    if self_level not in {"never", "attended_but_lost", "basic", "strong"}:
-        self_level = "never"
-    before = float(current["p"]) if current else initial_mastery_probability(self_level)
-    safe_hint = min(3, max(0, int(hint_level)))
-    ev = Evidence(
-        source=source,
-        verdict=verdict,
-        hint_level=safe_hint,
-        item_type="choice",
-        judged_by="exact",
-        n_options=max(2, int(n_options)),
-        retry=retry,
+    change = record_evidence(
+        conn, space_id, kp_id, item_ref=item_ref, source="lesson_check" if lesson_id else "practice", verdict=verdict,
+        item_type="choice", n_options=max(2, int(n_options)), hint_level=min(3, max(0, int(hint_level))), retry=retry,
+        lesson_id=lesson_id, taught=bool(lesson_id), detail=detail, now=now,
     )
-    after = update_mastery_probability(before, ev)
-    day = now.date().isoformat()
-    clean = verdict == "correct" and safe_hint == 0 and not retry
-    prev_clean_same_ref = clean and conn.execute(
-        """SELECT 1 FROM evidence
-           WHERE space_id = ? AND item_ref = ? AND verdict = 'correct' AND hint_level = 0 AND retry = 0""",
-        (space_id, item_ref),
-    ).fetchone()
-    count = (int(current["evidence_count"]) if current else 0) + 1
-    clean_count = (int(current["clean_correct_count"]) if current else 0) + int(clean and not prev_clean_same_ref)
-    prev_day = current["last_clean_day"] if current else None
-    clean_days = (int(current["clean_days"]) if current else 0) + int(clean and prev_day != day)
-    objective_clean = bool(current and current["objective_clean"]) or clean
-    taught = bool(lesson_id) or bool(current and current["taught_at"])
-    status = classify_mastery(
-        after,
-        evidence_count=count,
-        taught=taught,
-        clean_correct_count=clean_count,
-        clean_days=clean_days,
-        objective_clean=objective_clean,
-    ) or "learning"
-
-    conn.execute(
-        """INSERT INTO evidence (
-               id, space_id, kp_id, lesson_id, item_ref, source, verdict, hint_level,
-               item_type, n_options, judged_by, via, retry, p_before, p_after, detail_json, created_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'choice', ?, 'exact', 'control', ?, ?, ?, ?, ?)""",
-        (
-            str(uuid4()),
-            space_id,
-            kp_id,
-            lesson_id,
-            item_ref,
-            source,
-            verdict,
-            safe_hint,
-            max(2, int(n_options)),
-            int(retry),
-            before,
-            after,
-            json.dumps(detail, ensure_ascii=False),
-            now.isoformat(),
-        ),
-    )
-    conn.execute(
-        """INSERT INTO kp_mastery (
-               space_id, kp_id, p, status, evidence_count, clean_correct_count,
-               clean_days, last_clean_day, objective_clean, inferred, taught_at, last_evidence_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
-           ON CONFLICT(space_id, kp_id) DO UPDATE SET
-               p = excluded.p,
-               status = excluded.status,
-               evidence_count = excluded.evidence_count,
-               clean_correct_count = excluded.clean_correct_count,
-               clean_days = excluded.clean_days,
-               last_clean_day = excluded.last_clean_day,
-               objective_clean = excluded.objective_clean,
-               inferred = 0,
-               taught_at = COALESCE(kp_mastery.taught_at, excluded.taught_at),
-               last_evidence_at = excluded.last_evidence_at""",
-        (
-            space_id,
-            kp_id,
-            after,
-            status,
-            count,
-            clean_count,
-            clean_days,
-            day if clean else prev_day,
-            int(objective_clean),
-            now.isoformat() if lesson_id else None,
-            now.isoformat(),
-        ),
-    )
+    if lesson_id:
+        conn.execute(
+            "UPDATE kp_mastery SET taught_at = COALESCE(taught_at, ?) WHERE space_id = ? AND kp_id = ?",
+            (now.isoformat(), space_id, kp_id),
+        )
     return MasteryDeltaView(
         kp_id=kp_id,
-        p_before=round(before, 4),
-        p_after=round(after, 4),
-        status=status,
+        p_before=round(change.before, 4),
+        p_after=round(change.after, 4),
+        status=change.status or "learning",
     )
 
 

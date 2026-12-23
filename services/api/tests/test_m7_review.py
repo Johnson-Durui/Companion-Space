@@ -55,23 +55,25 @@ def test_flashcards_use_fsrs_without_creating_mastery_evidence(isolated_settings
         assert conn.execute("SELECT COUNT(*) FROM evidence WHERE space_id = ?", (course_id,)).fetchone()[0] == 0
 
 
-def test_item_review_updates_mastery_and_archives_after_two_clean_days(isolated_settings):
+def test_item_review_updates_mastery_and_leaves_the_book_after_two_known_days(isolated_settings):
     repository = SQLiteRepository(isolated_settings)
     course_id, now = _seed(repository)
 
     wrong = answer_item(repository, "item-card", "A", now=now)
     same_day = answer_item(repository, "item-card", "B", now=now + timedelta(hours=1))
     next_day = answer_item(repository, "item-card", "B", now=now + timedelta(days=1))
+    third_day = answer_item(repository, "item-card", "B", now=now + timedelta(days=2))
 
     assert wrong["rating"] == "again"
-    assert same_day["state"] == "active"
-    assert next_day["state"] == "archived"
+    # An hour after the solution was shown the right answer is no proof yet: only two later days count.
+    assert same_day["state"] == next_day["state"] == "active"
+    assert third_day["state"] == "archived"
     with repository.connection() as conn:
         mastery = conn.execute(
             "SELECT evidence_count, clean_correct_count, clean_days FROM kp_mastery WHERE space_id = ? AND kp_id = 'kp1'",
             (course_id,),
         ).fetchone()
-        assert tuple(mastery) == (3, 1, 2)
+        assert tuple(mastery) == (4, 1, 2)
         details = json.loads(conn.execute(
             "SELECT detail_json FROM evidence WHERE space_id = ? AND verdict = 'incorrect'",
             (course_id,),

@@ -27,14 +27,43 @@ from app.teaching.lsp_parser import (
 from app.teaching.speech_text import clean_speech
 from app.teaching.validators import answer_leaks, board_words, build_forbidden, validate_board
 
+# How much the tutor says in one beat, in Chinese characters. A sentence that has begun is always finished.
 _BUDGET = {"slow": 90, "normal": 140, "fast": 200}
+_RUN_OVER = 1.25  # how far the last sentence may go beyond the budget
+_SENTENCE_END = re.compile(r"[.!?\u3002\uff01\uff1f\u2026][\"')\]\u201d\u2019\uff09\u300b\u300d\u300f]*\s*$")
 _SPEECH_WORD = re.compile(r"[A-Za-z0-9]+(?:['’.-][A-Za-z0-9]+)*[.,!?;:]?")
 
 
-def _next_speech_clause(text: str, remaining: int) -> tuple[str, str]:
-    """Respect the beat budget and avoid splitting a word that fits a fresh clause."""
+def _char_time(char: str) -> float:
+    """The time a character takes, compared with a Chinese one. Three letters are spoken in that time."""
+    return 1.0 if char.isdigit() or char >= "\u2e80" else 1 / 3
+
+
+def _speech_time(text: str) -> float:
+    return sum(map(_char_time, text))
+
+
+def _sentence_at(events: list[LspEvent], position: int) -> list[str]:
+    """The clauses from here to the end of the sentence; the parser hands over one clause at a time."""
+    clauses = []
+    for event in events[position:]:
+        if event.type != "say":
+            break
+        clauses.append(event.data["text"])
+        if _SENTENCE_END.search(clauses[-1]):
+            break
+    return clauses
+
+
+def _next_speech_clause(text: str, remaining: float) -> tuple[str, str]:
+    """Split speech into lines, never inside a word that fits a line of its own."""
     width = 45
-    end = min(width, remaining, len(text))
+    end, used = 0, 0.0
+    for char in text[:width]:
+        used += _char_time(char)
+        if used > remaining + 1e-6:
+            break
+        end += 1
     if end < len(text):
         for word in _SPEECH_WORD.finditer(text):
             if word.start() >= end:
@@ -609,7 +638,10 @@ class Realizer:
             if isinstance(recent_action, str) and recent_action in _AVATAR_BRIDGE:
                 instruction_parts.append(_AVATAR_BRIDGE[recent_action])
 
-        instruction_parts.append(f"Total spoken text: at most {budget} characters.")
+        instruction_parts.append(
+            f"Total spoken text: at most {budget} Chinese characters, or {budget // 2} words in a language with letters. "
+            "End with a complete sentence."
+        )
         instruction = " ".join(instruction_parts)
         choreo = "" if is_debrief else "\n" + (
             guide.choreography if guide and guide.choreography
@@ -706,7 +738,7 @@ class Realizer:
     ) -> AsyncIterator[LspEvent]:
         parser = LspParser(board)
         blocks = {block_id: dict(block) for block_id, block in board.items()}
-        spoken = 0
+        spoken = 0.0  # in Chinese characters
         say_count = 0
         invalid_ops = 0
         budget_exhausted = False
@@ -718,14 +750,26 @@ class Realizer:
             nonlocal spoken, say_count, invalid_ops, budget_exhausted
             nonlocal saw_board_in_beat, has_gesture_since_last_say, last_gesture
 
-            for event in events:
+            clauses_left, endless = 0, False
+            for position, event in enumerate(events):
                 if event.type == "say":
                     text = clean_speech(event.data["text"])
+                    if not clauses_left:  # a sentence begins: say all of it or nothing
+                        sentence = _sentence_at(events, position)
+                        clauses_left = len(sentence)
+                        whole = spoken + sum(_speech_time(clean_speech(clause)) for clause in sentence)
+                        complete = _SENTENCE_END.search(sentence[-1]) is not None
+                        if say_count and (spoken >= budget or whole > budget * _RUN_OVER):
+                            budget_exhausted = True
+                        endless = whole > budget * (2 if complete else _RUN_OVER)
+                    clauses_left -= 1
+                    if endless and say_count and spoken + _speech_time(text) > budget:
+                        budget_exhausted = True
                     if budget_exhausted or not text:
                         continue
                     emotion = normalize_emotion(event.data.get("emotion"), default="neutral")
                     while text:
-                        phrase, text = _next_speech_clause(text, budget - spoken)
+                        phrase, text = _next_speech_clause(text, budget - spoken if endless else budget * 2)
                         if not phrase:
                             budget_exhausted = True
                             break
@@ -745,7 +789,7 @@ class Realizer:
                             if synthesized is not None:
                                 last_gesture = synthesized.get("gesture")
                                 yield LspEvent("cue", synthesized)
-                        spoken += len(phrase)
+                        spoken += _speech_time(phrase)
                         say_count += 1
                         has_gesture_since_last_say = False
                         yield LspEvent("say", {"text": phrase, "emotion": emotion if emotion in _EMOTIONS else "neutral"})
