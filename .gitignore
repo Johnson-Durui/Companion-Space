@@ -50,8 +50,6 @@ playwright-report/
 test-results/
 .playwright-report-*/
 .test-results-*/
-infra/caddy/data/
-infra/caddy/config/
 .omx/
 docs/promo/*.mp4
 docs/promo/frames/

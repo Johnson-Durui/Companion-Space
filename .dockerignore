@@ -37,8 +37,6 @@ test-results/
 dist/
 coverage/
 storage/
-infra/caddy/data/
-infra/caddy/config/
 backups/
 docs/promo/*.mp4
 docs/promo/frames/
