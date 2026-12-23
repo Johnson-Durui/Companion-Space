@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import uuid4
 
+from app.core.days import day_span, local_day
 from app.learning.answer_marking import MARKED, OBJECTIVE_TYPES, is_empty, mark_answer, reading_of, settle
 from app.learning.evidence import option_count, record_evidence
 from app.learning.review import bring_back_card
@@ -382,9 +383,15 @@ def _settle_answer(conn, run, item: dict, result: dict, now: datetime) -> None:
     )
     if verdict not in MARKED:
         return
+    shown_today = conn.execute(
+        """SELECT 1 FROM practice_answers a JOIN practice_runs r ON r.id = a.run_id
+           WHERE a.item_ref = ? AND r.id != ? AND r.submitted_at >= ? AND r.submitted_at < ? LIMIT 1""",
+        (item["id"], run["id"], *day_span(local_day(now))),
+    ).fetchone()
     record_evidence(
         conn, run["space_id"], item["kp_id"], item_ref=item["id"], source="practice", verdict=verdict,
         item_type=item["type"], n_options=option_count(item), judged_by=result["judged_by"], now=now,
+        retry=shown_today is not None,
         detail={"answer": result.get("value"), "gap": result.get("gap", ""), "practice_run_id": run["id"]},
     )
     if verdict != "correct":

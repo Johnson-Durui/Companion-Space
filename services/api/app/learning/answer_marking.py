@@ -32,6 +32,7 @@ from app.learning.answer_reader import (
     unit_readings,
     units_like,
 )
+from app.core.errors import CodedValueError
 from app.llm.prompts import data_block
 from app.llm.safety import LLMEntrypoint, register_llm_entrypoint
 from app.llm.tagged import parse_blocks
@@ -55,7 +56,7 @@ MARKED = frozenset({"correct", "partial", "incorrect", "dont_know"})  # what may
 Relation = Literal["same", "different", "unsure"]
 
 
-class InvalidAnswer(ValueError):
+class InvalidAnswer(CodedValueError):
     """The answer is empty or cannot be read for this kind of question.
 
     `reason` names what went wrong and `expected` what the question asks for, so that the page can
@@ -63,9 +64,10 @@ class InvalidAnswer(ValueError):
     """
 
     def __init__(self, message: str, *, reason: str = "not_readable", expected: dict | None = None) -> None:
-        super().__init__(message)
+        super().__init__("invalid_answer", message)
         self.reason = reason
         self.expected = expected or {}
+        self.extra = {"reason": self.reason, "expected": self.expected}
 
 
 @dataclass(frozen=True, slots=True)
@@ -757,17 +759,18 @@ _MESSAGES = {
     "not_a_value": "Enter one number, not a range.",
     "not_number": "Enter a valid numeric answer.",
     "not_readable": "The answer could not be read.",
+    "unjudged": "The answer could not be compared with the solution. Try other words.",
 }
 
 
-def _invalid(item: Mapping[str, Any], reason: str) -> InvalidAnswer:
+def invalid_answer(item: Mapping[str, Any], reason: str) -> InvalidAnswer:
     return InvalidAnswer(_MESSAGES.get(reason, _MESSAGES["not_readable"]), reason=reason, expected=expected_form(item))
 
 
 def read_answer(item: Mapping[str, Any], value: object) -> str | list[str]:
     """The answer as it will be marked, or `InvalidAnswer` if it is empty or cannot be read."""
     if is_empty(value):
-        raise _invalid(item, "empty")
+        raise invalid_answer(item, "empty")
     kind = item.get("type")
     try:
         if kind in {"choice", "multi"}:
@@ -775,9 +778,9 @@ def read_answer(item: Mapping[str, Any], value: object) -> str | list[str]:
         if kind == "numeric" and _reference_quantity(item) is not None:
             read_quantity(value, question_of(item).words)
     except Unreadable as problem:
-        raise _invalid(item, problem.reason) from None
+        raise invalid_answer(item, problem.reason) from None
     if isinstance(value, bool) or not isinstance(value, (str, int, float)):
-        raise _invalid(item, "not_readable")
+        raise invalid_answer(item, "not_readable")
     return str(value).strip()
 
 
@@ -942,6 +945,6 @@ async def grade_answer(
 
 __all__ = [
     "MARKED", "OBJECTIVE_TYPES", "Comparison", "InvalidAnswer", "compare_answer", "compare_texts", "expected_form",
-    "grade_answer", "grade_objective", "is_empty", "mark_answer", "question_of", "read_answer", "reading_of", "settle",
+    "grade_answer", "grade_objective", "invalid_answer", "is_empty", "mark_answer", "question_of", "read_answer", "reading_of", "settle",
     "text_key",
 ]

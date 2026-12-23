@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import ServiceContainer, get_container, require_owner
+from app.learning.evidence import mark_stored
 from app.teaching.solve import (
     _MAX_IMAGE_BYTES,
     create_solve_session,
@@ -91,6 +92,8 @@ class SolveMimicResult(BaseModel):
     mastery_status: str
     answer: str | None = None
     solution: str | None = None
+    comment: str = ""
+    note: str | None = None
     submitted_at: str
 
 
@@ -251,4 +254,7 @@ async def answer_solve_mimic(
         item_id,
         answer=payload.answer,
         dont_know=payload.dont_know,
+        graded=await mark_stored(
+            container.repository, container.gateway, course_id, item_id, payload.answer, dont_know=payload.dont_know,
+        ),
     )

@@ -23,7 +23,7 @@ from app.llm.tagged import parse_blocks
 from app.providers.errors import ProviderConfigurationError, ProviderError
 from app.repositories.mixins.common import utcnow
 from app.services.repository import SQLiteRepository
-from app.teaching.understanding import InvalidAnswer, grade_objective
+from app.learning.answer_marking import grade_objective, mark_answer
 from app.teaching.validators import answer_leaks, build_forbidden
 
 _LOG = logging.getLogger(__name__)
@@ -585,15 +585,10 @@ async def create_solve_session(
     return await asyncio.to_thread(_insert)
 
 
-def _deterministic_match(attempt: str, verified_answer: str) -> bool:
-    left = attempt.strip()
-    right = verified_answer.strip()
-    if not left or not right:
-        return False
-    if left.casefold() == right.casefold():
-        return True
-    left_num, right_num = numeric_value(left), numeric_value(right)
-    return left_num is not None and right_num is not None and left_num == right_num
+def _rule_verdict(stem: str, attempt: str, verified_answer: str) -> str:
+    """`correct` or `incorrect` if the attempt is a bare result, otherwise something a model has to look at."""
+    item = {"type": "short", "stem": stem, "answer": verified_answer, "verify": {"status": "verified"}}
+    return mark_answer(item, attempt)["verdict"]
 
 
 async def step_solve_session(
@@ -734,7 +729,8 @@ async def step_solve_session(
             "text": idea,
             "created_at": now,
         })
-        if verify_status == "verified" and verified_answer and _deterministic_match(idea, verified_answer):
+        by_rule = _rule_verdict(row["stem"], idea, verified_answer) if verified_answer else "unjudged"
+        if by_rule == "correct":
             state["solved"] = True
             state["revealed"] = True
             turns.append({
@@ -767,6 +763,8 @@ async def step_solve_session(
                 max_tokens=512,
             )
             verdict = feedback["verdict"] if verify_status == "verified" else "discuss"
+            if by_rule == "incorrect" and verdict == "correct":
+                verdict = "partial"  # another value than the result: at best a step on the way
             reply = feedback["reply"]
             if verify_status == "verified" and verdict == "correct":
                 state["solved"] = True
@@ -987,6 +985,7 @@ def submit_mimic_answer(
     answer: object,
     dont_know: bool = False,
     now: datetime | None = None,
+    graded: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Deterministically grade a verified mimic item, record BKT evidence, and enqueue review on miss."""
     submitted = now.astimezone(timezone.utc) if now else _now()
@@ -1017,10 +1016,7 @@ def submit_mimic_answer(
         item = json.loads(bank_row["item_json"])
         item.update(id=str(bank_row["id"]), kp_id=str(bank_row["kp_id"]), type=str(bank_row["type"]))
         item["verify"] = {"status": "verified"}
-        try:
-            graded = grade_objective(item, answer, dont_know=dont_know)
-        except InvalidAnswer as exc:
-            raise CodedValueError("invalid_answer", str(exc)) from None
+        graded = graded or grade_objective(item, answer, dont_know=dont_know)
 
         # Follow learner-model-and-planning.md §2.2: post-reveal isomorphic variants carry hint_level=1 (w=0.6)
         hint_level = 1 if (state.get("revealed") and not state.get("solved")) else 0
@@ -1029,12 +1025,14 @@ def submit_mimic_answer(
             item_type=item["type"], n_options=option_count(item), hint_level=hint_level, judged_by=graded["judged_by"],
             detail={"answer": graded.get("value"), "solve_session_id": session_id}, now=submitted,
         )
-        if graded["verdict"] != "correct":
+        if graded["verdict"] in {"incorrect", "dont_know"}:
             _add_wrong_card(conn, space_id, item, submitted)
 
         result = {
             "item_id": item_id,
             "verdict": graded["verdict"],
+            "comment": graded.get("gap") or "",
+            "note": graded.get("note"),
             "learner_answer": graded.get("value"),
             "hint_level": hint_level,
             "p_before": change.before,

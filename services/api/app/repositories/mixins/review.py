@@ -81,6 +81,7 @@ def resolve_original_mistake(conn, space_id: str, card: dict) -> dict | None:
         evidence = conn.execute(
             """SELECT verdict, detail_json, created_at FROM evidence
                WHERE space_id = ? AND item_ref = ? AND verdict IN ('incorrect', 'dont_know', 'revealed')
+                 AND json_extract(detail_json, '$.unjudged') IS NULL
                ORDER BY created_at LIMIT 1""",
             (space_id, ref),
         ).fetchone()
@@ -162,7 +163,7 @@ class ReviewMixin:
         clauses = ["c.space_id = ?", "c.kind = 'item'", (
             "EXISTS (SELECT 1 FROM evidence e WHERE e.space_id = c.space_id "
             "AND (e.item_ref = c.item_ref OR e.item_ref = json_extract(c.source_ref_json, '$.original_item_ref')) "
-            "AND e.verdict IN ('incorrect', 'dont_know', 'revealed'))"
+            "AND e.verdict IN ('incorrect', 'dont_know', 'revealed') AND json_extract(e.detail_json, '$.unjudged') IS NULL)"
         )]
         params: list[object] = [space_id]
         if archived:

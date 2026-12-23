@@ -144,5 +144,7 @@
   "how_many": ["how many", "how much", "多少", "几"],
   "list_words": ["或者", "或", "和", "与", "及", "or", "and"],
   "answer_is": ["答案是", "答案为", "答案选", "the answer is", "answer is", "选择", "选"],
-  "option_words": ["选项", "option", "choice"]
+  "option_words": ["选项", "option", "choice"],
+  "homework_answer": ["my answer", "answer", "ans", "reply", "我的答案", "答案", "答"],
+  "homework_working": ["solution", "working", "我的解答", "解答", "解"]
 }

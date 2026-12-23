@@ -6,11 +6,13 @@ import json
 import re
 import unicodedata
 from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Any
 from uuid import uuid4
 
 from fsrs import Card
 
+from app.core.config import APP_ROOT
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.llm.prompts import data_block
 from app.llm.safety import LLMEntrypoint, register_llm_entrypoint
@@ -29,6 +31,16 @@ def now_utc() -> datetime:
 
 def now_iso() -> str:
     return now_utc().isoformat()
+
+
+@lru_cache(maxsize=1)
+def _fixed_copy() -> dict[str, str]:
+    return json.loads((APP_ROOT / "services/api/app/i18n/zh-CN.json").read_text(encoding="utf-8"))
+
+
+def fixed_copy(key: str) -> str:
+    """A fixed sentence in the language of the app."""
+    return _fixed_copy()[key]
 
 
 def json_block(name: str, value: object) -> str:

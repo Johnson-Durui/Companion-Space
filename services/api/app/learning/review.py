@@ -30,15 +30,17 @@ def _schedule(card: dict, rating: str, now: datetime) -> tuple[str, str]:
 
 
 def rate_flashcard(repository, card_id: str, rating: str, *, now: datetime | None = None) -> dict | None:
+    """The student rates a card. A question is rated by its marking, unless its last answer could not be judged."""
     card = repository.review_card(card_id)
-    if card is None or card["kind"] != "flashcard" or rating not in RATINGS:
+    if card is None or rating not in RATINGS:
         return None
     reviewed_at = _now(now)
     fsrs_json, due_at = _schedule(card, rating, reviewed_at)
     with repository.connection() as conn:
+        if card["kind"] != "flashcard" and not _left_open(conn, card):
+            return None
         conn.execute(
-            """UPDATE review_cards SET fsrs_json = ?, due_at = ?, state = 'active', updated_at = ?
-               WHERE id = ? AND kind = 'flashcard'""",
+            "UPDATE review_cards SET fsrs_json = ?, due_at = ?, state = 'active', updated_at = ? WHERE id = ?",
             (fsrs_json, due_at, reviewed_at.isoformat(), card_id),
         )
         kp_row = (
@@ -64,10 +66,21 @@ def rate_flashcard(repository, card_id: str, rating: str, *, now: datetime | Non
     }
 
 
+def _left_open(conn, card: dict) -> bool:
+    last = conn.execute(
+        "SELECT detail_json, created_at FROM evidence WHERE space_id = ? AND item_ref = ? ORDER BY created_at DESC LIMIT 1",
+        (card["space_id"], card["item_ref"]),
+    ).fetchone()
+    return last is not None and bool(json.loads(last["detail_json"] or "{}").get("unjudged")) and (
+        last["created_at"] >= (card.get("updated_at") or "")
+    )
+
+
 def answer_item(
     repository, card_id: str, answer: object, *, dont_know: bool = False,
-    hint_level: int = 0, now: datetime | None = None,
+    hint_level: int = 0, now: datetime | None = None, graded: dict | None = None,
 ) -> dict | None:
+    """Count an answer to a review question. `graded` is its marking, if a model has already been asked."""
     card = repository.review_card(card_id)
     if card is None or card["kind"] != "item" or not card["item_ref"]:
         return None
@@ -84,10 +97,10 @@ def answer_item(
         item = json.loads(row["item_json"])
         item.update(id=row["id"], kp_id=row["kp_id"], type=row["type"])
         item.setdefault("verify", {"status": row["verify_status"]})
-        result = grade_objective(item, answer, dont_know=dont_know)
+        result = graded or grade_objective(item, answer, dont_know=dont_know)
         verdict = result["verdict"]
-        rating = "again" if verdict != "correct" else ("hard" if hint_level else "good")
-        fsrs_json, due_at = _schedule(card, rating, reviewed_at)
+        rating = None if verdict == "unjudged" else "again" if verdict != "correct" else "hard" if hint_level else "good"
+        fsrs_json, due_at = _schedule(card, rating, reviewed_at) if rating else (None, card["due_at"])
         kp_row = conn.execute(
             "SELECT name FROM knowledge_points WHERE space_id = ? AND id = ?", (card["space_id"], card["kp_id"]),
         ).fetchone() if card.get("kp_id") else None
@@ -104,14 +117,19 @@ def answer_item(
                  AND verdict = 'correct' AND hint_level = 0 AND retry = 0""",
             (card["space_id"], card["item_ref"]),
         )}
-        state = "archived" if verdict == "correct" and len(known_days) >= 2 else "active"
-        conn.execute(
-            """UPDATE review_cards SET fsrs_json = ?, due_at = ?, state = ?, updated_at = ? WHERE id = ?""",
-            (fsrs_json, due_at, state, reviewed_at.isoformat(), card_id),
-        )
+        state = card["state"]
+        if rating:  # an answer that nobody could judge leaves the schedule as it is
+            state = "archived" if verdict == "correct" and len(known_days) >= 2 else "active"
+            conn.execute(
+                "UPDATE review_cards SET fsrs_json = ?, due_at = ?, state = ?, updated_at = ? WHERE id = ?",
+                (fsrs_json, due_at, state, reviewed_at.isoformat(), card_id),
+            )
     return {
         "card_id": card_id,
         "verdict": verdict,
+        "judged_by": result["judged_by"],
+        "note": result.get("note"),
+        "comment": result.get("gap") or "",
         "rating": rating,
         "answer": item.get("answer"),
         "solution": card["back"],

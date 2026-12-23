@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal
@@ -10,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.deps import ServiceContainer, get_container, require_owner
 from app.core.days import day_start
 from app.core.errors import ResourceNotFoundError
+from app.learning.evidence import mark_stored
 from app.learning.review import answer_item, rate_flashcard
 from app.repositories.mixins.review import resolve_original_mistake, resolve_source_citations
 
@@ -87,11 +89,18 @@ def rate_card(card_id: str, payload: RatingRequest, container: Container) -> dic
 
 
 @router.post("/review/cards/{card_id}/answer")
-def answer_review_item(card_id: str, payload: AnswerRequest, container: Container) -> dict:
-    result = answer_item(
-        container.repository, card_id, payload.answer, dont_know=payload.dont_know,
-        hint_level=payload.hint_level,
-    )
+async def answer_review_item(card_id: str, payload: AnswerRequest, container: Container) -> dict:
+    card = await asyncio.to_thread(container.repository.review_card, card_id)
+    graded = None
+    if card is not None and card["kind"] == "item" and card["item_ref"]:
+        graded = await mark_stored(
+            container.repository, container.gateway, card["space_id"], card["item_ref"], payload.answer,
+            dont_know=payload.dont_know,
+        )
+    result = await asyncio.to_thread(
+        answer_item, container.repository, card_id, payload.answer, dont_know=payload.dont_know,
+        hint_level=payload.hint_level, graded=graded,
+    ) if graded else None
     if result is None:
         raise ResourceNotFoundError("Review item not found")
     return result

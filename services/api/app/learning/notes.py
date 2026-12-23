@@ -15,7 +15,7 @@ from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
 from app.repositories.mixins.common import utcnow
 from app.services.repository import SQLiteRepository
-from app.teaching.understanding import InvalidAnswer, grade_objective
+from app.teaching.understanding import grade_objective
 
 _BLOCK_TYPES = frozenset({
     "title", "text", "math", "list", "table", "code", "callout", "steps", "diagram", "plot", "image",
@@ -312,6 +312,7 @@ def answer_reader_quick_check(
     *,
     answer: object,
     dont_know: bool = False,
+    graded: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     submitted = utcnow().astimezone(timezone.utc)
     with repository.connection() as conn:
@@ -326,21 +327,20 @@ def answer_reader_quick_check(
         item = json.loads(bank_row["item_json"])
         item.update(id=str(bank_row["id"]), kp_id=str(bank_row["kp_id"]), type=str(bank_row["type"]))
         item["verify"] = {"status": "verified"}
-        try:
-            graded = grade_objective(item, answer, dont_know=dont_know)
-        except InvalidAnswer as exc:
-            raise CodedValueError("invalid_answer", str(exc)) from None
+        graded = graded or grade_objective(item, answer, dont_know=dont_know)
 
         change = record_evidence(
             conn, space_id, item["kp_id"], item_ref=item_id, source="practice", verdict=graded["verdict"],
             item_type=item["type"], n_options=option_count(item), judged_by=graded["judged_by"],
             detail={"answer": graded.get("value"), "surface": "read"}, now=submitted,
         )
-        if graded["verdict"] != "correct":
+        if graded["verdict"] in {"incorrect", "dont_know"}:
             _add_wrong_card(conn, space_id, item, submitted)
     return {
         "item_id": item_id,
         "verdict": graded["verdict"],
+        "comment": graded.get("gap") or "",
+        "note": graded.get("note"),
         "p_before": change.before,
         "p_after": change.after,
         "mastery_status": change.status,

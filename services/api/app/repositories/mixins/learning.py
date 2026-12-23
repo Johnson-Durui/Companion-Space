@@ -164,7 +164,7 @@ class LearningMixin:
     def save_diagnostic_evidence(
         self, space_id: str, kp_id: str, item_ref: str, *, verdict: str,
         item_type: str, n_options: int | None, p_before: float, p_after: float,
-        source: str = "diagnostic",
+        source: str = "diagnostic", judged_by: str = "exact",
     ) -> None:
         from app.learning.mastery import classify_mastery
 
@@ -188,9 +188,9 @@ class LearningMixin:
             conn.execute(
                 """INSERT INTO evidence(id, space_id, kp_id, item_ref, source, verdict,
                          item_type, n_options, judged_by, via, p_before, p_after, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'exact', 'control', ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'control', ?, ?, ?)""",
                 (str(uuid4()), space_id, kp_id, item_ref, source, verdict, item_type, n_options,
-                 p_before, p_after, now),
+                 judged_by, p_before, p_after, now),
             )
 
     def answered_diagnostic_items(self, space_id: str) -> set[str]:

@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from app.core.days import day_span, local_day
+from app.learning.answer_marking import grade_answer
 from app.learning.mastery import (
     INITIAL_PRIORS,
     MAX_PROBABILITY,
@@ -39,6 +41,29 @@ def option_count(item: dict[str, Any]) -> int | None:
     return len(item.get("options") or []) or None if item.get("type") == "choice" else None
 
 
+def stored_item(repository, space_id: str, item_id: str) -> dict[str, Any] | None:
+    """A verified question from the bank, ready to be marked."""
+    with repository.connection() as conn:
+        row = conn.execute(
+            "SELECT id, kp_id, type, item_json FROM item_bank WHERE id = ? AND space_id = ? AND verify_status = 'verified'",
+            (item_id, space_id),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        **json.loads(row["item_json"]), "id": row["id"], "kp_id": row["kp_id"], "type": row["type"],
+        "verify": {"status": "verified"},
+    }
+
+
+async def mark_stored(
+    repository, gateway, space_id: str, item_id: str, answer: object, *, dont_know: bool = False,
+) -> dict[str, Any] | None:
+    """Mark a single answer to a question of the bank, with the model's help where a rule cannot decide."""
+    item = await asyncio.to_thread(stored_item, repository, space_id, item_id)
+    return None if item is None else await grade_answer(gateway, item, answer, dont_know=dont_know)
+
+
 def mastery_before(conn: sqlite3.Connection, space_id: str, kp_id: str) -> tuple[sqlite3.Row | None, float]:
     current = conn.execute(
         "SELECT * FROM kp_mastery WHERE space_id = ? AND kp_id = ?", (space_id, kp_id),
@@ -59,7 +84,7 @@ def record_evidence(
     *,
     item_ref: str,
     source: EvidenceSource,
-    verdict: Verdict,
+    verdict: Verdict | Literal["unjudged"],
     item_type: ItemType,
     now: datetime,
     n_options: int | None = None,
@@ -77,6 +102,8 @@ def record_evidence(
     The answer proves something only if it came without help: no hint, and not a second try at a
     question whose solution was on the screen earlier the same day.
     """
+    if verdict == "unjudged":  # nobody knows whether it was right, but now the solution has been seen
+        verdict, detail = "revealed", {**(detail or {}), "unjudged": True}
     current, before = mastery_before(conn, space_id, kp_id)
     day = local_day(now).isoformat()
     retry = retry or conn.execute(
