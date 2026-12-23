@@ -607,6 +607,7 @@ try {
   for (const [name, path] of [
     ["m-today", "/"],
     ["m-welcome", "/welcome"],
+    ["m-welcome-course", "/welcome/course"],
     ["m-courses", "/courses"],
     ["m-course", courseId ? `/courses/${courseId}` : "/courses/browser-today-course"],
     ["m-loop-solve", "/courses/browser-loop-course/solve"],

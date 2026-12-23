@@ -1202,16 +1202,6 @@
   container-type: inline-size;
 }
 
-.sketchCanvas,
-.sketchNotes {
-  --pen-ink: var(--text-primary, #1b2126);
-  --pen-blue: #2a5f96;
-  --pen-red: #b23a2e;
-  --pen-green: #2a6e50;
-  --pen-orange: #a85a12;
-  --pen-gray: #66707a;
-}
-
 .sketchCanvas {
   display: block;
   width: 100%;
@@ -1253,7 +1243,7 @@
 
 .sketchLabel {
   fill: var(--pen);
-  stroke: var(--surface-paper, #fffdf6);
+  stroke: var(--surface-card);
   stroke-width: 1.1;
   stroke-linejoin: round;
   paint-order: stroke;
@@ -1351,5 +1341,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sketch[data-animate] * { animation: none !important; }
+  .sketch[data-animate] :is(.sketchPath[data-dashed], .sketchPath, .sketchFill, .sketchDot, .sketchLabel, .sketchNotes > li) { animation: none; }
 }

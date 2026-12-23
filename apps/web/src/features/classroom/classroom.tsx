@@ -351,7 +351,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
   const [deckDrawerOpen, setDeckDrawerOpen] = useState(false);
   const [overrideDeckId, setOverrideDeckId] = useState<string | null | undefined>(undefined);
   const [browsedSlideNo, setBrowsedSlideNo] = useState<number | null>(null);
-  const [deckSurfaceMode, setDeckSurfaceMode] = useState<ClassroomDeckSurfaceMode>("deck");
+  const [deckSurfaceMode, setDeckSurfaceMode] = useState<ClassroomDeckSurfaceMode | null>(null);
   const [minigameOpen, setMinigameOpen] = useState(false);
   const [minigameSlideNo, setMinigameSlideNo] = useState<number | null>(null);
   const [autoMinigameAckId, setAutoMinigameAckId] = useState<string | null>(null);
@@ -2295,8 +2295,12 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
       : isMobile && canMobileBoard && hasUnreadBoardMinigame
         ? "board"
         : mobileView;
+  // A lesson on a single page follows the tutor: the page while they talk about it, the board as soon as they write.
+  const onePage = deckQuery.data?.slides.length === 1;
+  const tutorWrites = classroom.board.some(({ id, type }) => id === classroom.activeBlockId && type !== "slide");
+  const chosenDeckSurfaceMode = deckSurfaceMode ?? (onePage && tutorWrites ? "board" : "deck");
   const effectiveDeckSurfaceMode: ClassroomDeckSurfaceMode =
-    deckSurfaceMode === "deck" && hasUnreadBoardMinigame ? "split" : deckSurfaceMode;
+    chosenDeckSurfaceMode === "deck" && hasUnreadBoardMinigame ? "split" : chosenDeckSurfaceMode;
   const isMobileBoardPip = isMobile && effectiveMobileView === "board" && canMobileBoard;
   const resolvedPipCorner: MobilePipCorner = pipCorner ?? "top-right";
   const activePipPos =
@@ -2688,6 +2692,7 @@ function Lesson({ id, onResumed }: { id: string; onResumed?: () => void }) {
           deckQuery.data ? (
             <SlideDeckStage
               deck={deckQuery.data}
+              initialView={onePage ? "image" : undefined}
               teacherSlideNo={teacherSlideNo}
               browsedSlideNo={browsedSlideNo}
               surfaceMode={effectiveDeckSurfaceMode}

@@ -26,8 +26,8 @@ test("G-stage desktop sweep: 0 pageerror/console.error, single h1, core invarian
     if (msg.type() === "error") consoleErrors.push(msg.text());
   });
 
-  // 1. /welcome — 7 track cards, zero age/consent/PIN gate
-  await page.goto("/welcome");
+  // 1. /welcome/course — 7 track cards, zero age/consent/PIN gate
+  await page.goto("/welcome/course");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1, { timeout: 15_000 });
   await expect(page.locator('[data-testid^="track-card-"]')).toHaveCount(7, { timeout: 15_000 });
   const welcomeText = (await page.locator("body").textContent()) ?? "";

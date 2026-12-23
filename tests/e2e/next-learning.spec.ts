@@ -21,7 +21,7 @@ test("first course survives a failed enrollment and refresh without creating a d
     createdCoursePath = new URL(route.request().url()).pathname;
     return route.fulfill({ status: 503, json: { detail: "Intentional enrollment failure" } });
   });
-  await page.goto("/welcome");
+  await page.goto("/welcome/course");
   await page.getByTestId("track-card-cet4").click();
   await page.getByTestId("welcome-track-continue").click();
   await page.getByRole("button", { name: t.onboarding.useRecommended }).click();

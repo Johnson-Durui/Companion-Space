@@ -59,6 +59,24 @@
   /* Board highlight */
   --board-focus: color-mix(in srgb, var(--accent) 12%, var(--surface-card));
 
+  /* The tutor's pens on the board */
+  --pen-ink: var(--text-primary);
+  --pen-blue: #2a5f96;
+  --pen-red: #b23a2e;
+  --pen-green: #2a6e50;
+  --pen-orange: #a85a12;
+  --pen-gray: #66707a;
+
+  /* The learner's own page: a sheet of paper and a marker */
+  --sheet: #fffdf6;
+  --sheet-white: #ffffff;
+  --sheet-edge: #ded4bd;
+  --sheet-fold: #efe4cb;
+  --sheet-shade: rgb(92 71 32 / 0.52);
+  --marker: #ffe489;
+  --marker-soft: #fff0b8;
+  --marker-hover: #fff3c4;
+
   /* Elevation shadows (backed by --elev-* so @theme inline shadow-1/2/3 is non-circular) */
   --elev-1: 0 1px 2px rgb(16 24 32 / 0.06), 0 1px 1px rgb(16 24 32 / 0.04);
   --elev-2: 0 4px 12px rgb(16 24 32 / 0.08), 0 2px 4px rgb(16 24 32 / 0.05);

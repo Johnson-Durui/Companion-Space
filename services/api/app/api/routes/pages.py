@@ -53,6 +53,14 @@ class PageSourceView(BaseModel):
     page_count: int
 
 
+class SamplePageView(BaseModel):
+    """A page that comes with the app."""
+
+    name: str
+    subject: str
+    title: str
+
+
 class PassageView(BaseModel):
     number: int
     text: str
@@ -151,11 +159,14 @@ async def paste_page(payload: PageText, container: Container) -> PageSourceView:
     return PageSourceView(**await container.pages.take_text(payload.text))
 
 
+@router.get("/pages/samples")
+def list_sample_pages(container: Container) -> list[SamplePageView]:
+    """The pages that come with the app, for whoever has none at hand."""
+    return [SamplePageView(**page) for page in container.pages.samples()]
+
+
 @router.post("/pages/samples/{name}", status_code=201)
-async def take_sample_page(
-    name: Literal["refraction", "conditional-probability", "carving-the-boat"], container: Container,
-) -> PageSourceView:
-    """One of the three pages that come with the app, for whoever has none at hand."""
+async def take_sample_page(name: str, container: Container) -> PageSourceView:
     return PageSourceView(**await container.pages.take_sample(name))
 
 

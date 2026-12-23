@@ -31,6 +31,9 @@
     background-color: var(--surface-card);
   }
 
+  /* The title takes the focus after a change of page, for screen readers; it is no control and shows no ring. */
+  h1[tabindex="-1"]:focus-visible { outline: none; }
+
   :where(a, button, input, select, textarea, summary, audio, [tabindex]):focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;

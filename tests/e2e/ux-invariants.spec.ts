@@ -4,6 +4,8 @@ import t from "../../apps/web/src/locales/zh-CN.json";
 const ALL_ROUTES = [
   "/",
   "/welcome",
+  "/welcome/course",
+  "/page",
   "/tutors",
   "/tutors/tutor-chutang",
   "/sample-lesson",
@@ -612,8 +614,8 @@ test("I16: at most one tutor <video> plays simultaneously on any page including 
     expect(await countPlayingVideos(), `hovering tutor tile ${i} must keep playing videos <= 1`).toBeLessThanOrEqual(1);
   }
 
-  // 2. /welcome onboarding Step 1 -> Step 3 Tutor Showcase
-  await page.goto("/welcome");
+  // 2. /welcome/course onboarding Step 1 -> Step 3 Tutor Showcase
+  await page.goto("/welcome/course");
   await expect(page.getByTestId("welcome-step-track")).toBeVisible();
   await page.getByTestId("welcome-track-continue").click();
   await page.getByTestId("welcome-details-continue").click();

@@ -276,7 +276,7 @@ describe("G1b Track-Driven Welcome Flow (No Age/PIN/Consent Walls)", () => {
     });
     const host = mount(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/welcome"]}>
+        <MemoryRouter initialEntries={["/welcome/course"]}>
           <Welcome />
         </MemoryRouter>
       </QueryClientProvider>,

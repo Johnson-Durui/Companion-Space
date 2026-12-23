@@ -57,7 +57,7 @@ test("an imported anime portrait can be previewed with pose controls, edited, an
 
 test("welcome page renders anime video box roster without retired 3D models", async ({ page }) => {
   mkdirSync(screenshots, { recursive: true });
-  await page.goto("/welcome");
+  await page.goto("/welcome/course");
   await expect(page.getByTestId("welcome-step-track")).toBeVisible();
   await page.getByTestId("welcome-track-continue").click();
   await page.getByTestId("welcome-details-continue").click();
