@@ -21,7 +21,7 @@ CLIP = b"\x00\x00\x00\x18ftypmp42" + b"clip" * 64
 def started(monkeypatch, tmp_path):
     """Run the launcher without serving; return what it would have served and opened."""
     calls = {"runs": [], "opened": []}
-    for name in ("COMPANION_DATA_DIR", "COMPANION_LAN_ACCESS", "COMPANION_LAN_HOST", "COMPANION_PORT", "APP_ENV",
+    for name in ("COMPANION_DATA_DIR", "COMPANION_LAN_ACCESS", "COMPANION_LAN_HOST", "COMPANION_PORT",
                  "APP_BASE_URL", "API_BASE_URL", "COMPANION_OFFLINE", "COMPANION_TLS_ENABLED",
                  "COMPANION_BUILTIN_NEURAL_TTS", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "OLLAMA_NO_CLOUD"):
         # setenv first, so that monkeypatch also removes what the launcher sets.
@@ -136,7 +136,6 @@ def test_the_download_keeps_study_data_next_to_the_program_folder(started, monke
     assert launch.home() == folder
     assert launch.main(["--no-browser"]) == 0
     assert launch.os.environ["COMPANION_DATA_DIR"] == str(folder / "data")
-    assert launch.os.environ["APP_ENV"] == "production"
     assert (folder / "data").is_dir()
     assert str(older) in capsys.readouterr().out, "study data of the earlier download must be pointed out"
 

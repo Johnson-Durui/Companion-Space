@@ -19,6 +19,7 @@ from app.providers.errors import (
     ProviderUnavailableError,
 )
 
+from app.providers.refusals import raise_for_explanation
 from app.providers.thinking import ThinkingFilter
 
 DEFAULT_TIMEOUT_SECONDS = 45.0
@@ -120,6 +121,10 @@ class GeminiLLMProvider(LLMProvider):
             if visible or hidden:
                 yield StreamChunk(text=visible, reasoning=hidden)
         except Exception as exc:
+            if self._status_code_from_error(exc) == 400:
+                raise_for_explanation(
+                    str(getattr(exc, "message", None) or exc), request, provider=self.name, status=400,
+                )
             raise self._map_error(exc) from None
         finally:
             await client.aio.aclose()

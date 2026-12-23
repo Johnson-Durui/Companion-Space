@@ -32,7 +32,7 @@ import { courseKeys } from "../courses/api";
 import { planItemDisplayTitle } from "../plan/item-kind";
 import { progressKeys } from "../progress/api";
 import { useActiveTutor } from "../tutors/use-active-tutor";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { silenceReason, useTutorSpeech } from "../voice/use-tutor-speech";
 
 const copy = t.practice;
 const viz = t.loopViz;
@@ -571,7 +571,7 @@ export default function Practice() {
                       </p>
                       {speech.unavailable || speech.browserFallback ? (
                         <p role="status" className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
-                          <span>{speech.unavailable ? t.speech.unavailable : t.speech.browserFallback}</span>
+                          <span>{speech.unavailable ? silenceReason(speech.degradedReason) : t.speech.browserFallback}</span>
                           <Link
                             to="/settings/tutor"
                             className="font-medium text-accent-strong hover:underline"

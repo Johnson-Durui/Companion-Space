@@ -50,3 +50,8 @@ def is_local_endpoint(url: str | None) -> bool:
         # Single-label DNS names and these local suffixes need no DNS lookups.
         return "." not in host or host.endswith((".localhost", ".local", ".lan", ".internal"))
     return address.is_loopback or address.is_private or address.is_link_local
+
+
+def may_use_proxy(url: str) -> bool:
+    """A proxy cannot reach this PC or the home network, and it would read what was meant to stay there."""
+    return not is_local_endpoint(url)

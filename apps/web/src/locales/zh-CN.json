@@ -7,6 +7,8 @@
     "settings": "设置",
     "diagnostics": "测试对话",
     "local": "只在本机运行",
+    "online": "使用联网服务",
+    "onlineDetail": "会收到内容的服务：{services}",
     "aiNotReady": "还差连接 AI 服务",
     "aiNotReadyShort": "待连 AI",
     "skip": "跳到主要内容",
@@ -494,6 +496,8 @@
     "missing": "待配置",
     "blocked": "当前不可用",
     "analysis_fallback": "暂用分析模型",
+    "modelEnds": "厂商宣布这个模型 {date} 停用。",
+    "useInstead": "改用 {model}",
     "destinationLocal": "本次在这台电脑处理。",
     "destinationExternal": "本次使用以下服务处理：{services}。",
     "destinationUnknown": "可在 AI 服务设置查看数据处理去向。",
@@ -504,6 +508,26 @@
     "errorVoice": "本地语音加载失败，请检查模型缓存后重试。",
     "offlineBlockedVoice": "离线档需要仅使用本机缓存的语音服务。",
     "offlineSttMissing": "请先在在线档下载本机识别模型，再切回离线档。"
+  },
+  "voiceChoice": {
+    "question": "老师的声音从哪里来？",
+    "lead": "选好之前，老师说的话不会离开这台电脑。以后随时能改。",
+    "listen": "听一听",
+    "goesTo": "老师说的每句话都会发给 {service}。",
+    "options": {
+      "online": {
+        "title": "微软在线语音",
+        "hint": "最自然。老师说的每句话会发给微软转成声音，要联网，不用注册。"
+      },
+      "this_pc": {
+        "title": "这台电脑上的声音",
+        "hint": "什么都不发出去。装了离线语音就用它，否则用系统自带的声音，会生硬一些。"
+      },
+      "captions": {
+        "title": "只看字幕",
+        "hint": "没有声音，课按阅读速度往下走。"
+      }
+    }
   },
   "voiceSettings": {
     "scope": "声音用在哪里",
@@ -535,14 +559,16 @@
     "speakNow": "说一句话，说完后点“说完了”。",
     "noSpeech": "没有识别到可用的话。",
     "engines": {
-      "edge": "Edge 在线语音",
+      "edge": "微软在线语音（Edge）",
       "openai_compat": "OpenAI 兼容语音",
       "elevenlabs": "ElevenLabs",
       "local_neural": "本地神经语音",
       "local_sherpa_tts": "离线神经语音（本机克隆）",
       "gemini_tts": "Gemini 原生语音",
       "gpt_sovits": "GPT-SoVITS",
-      "browser": "浏览器语音"
+      "browser": "浏览器语音",
+      "this_pc": "这台电脑上的声音",
+      "text": "只看字幕"
     },
     "presetsHeading": "推荐音色与本地引擎预设",
     "presetsHint": "一键套用本地离线神经语音或高表现力音色预设。",
@@ -645,6 +671,7 @@
     "test": "测试连接",
     "testing": "正在逐项测试…",
     "testedNone": "这项服务还没有分配使用能力。",
+    "leftOut": "{role}：模型不接受 {settings}，已自动去掉。",
     "keyMissing": "这把 Key 在这台电脑上读不出来了，常见原因是数据从另一台电脑搬来。课程都在，重新填一次 Key 就能继续。",
     "discover": "获取模型列表",
     "fetching": "正在获取…",
@@ -1207,6 +1234,9 @@
     "provider_timeout": "模型请求超时，请稍后重试。",
     "provider_unavailable": "模型服务暂不可用，请检查地址和服务状态。",
     "provider_protocol_error": "模型服务返回了无法读取的回复。",
+    "provider_output_truncated": "模型的回答写到一半就到了长度上限，请重试或换一个模型。",
+    "provider_output_invalid": "模型的回答不符合要求的格式，请重试或换一个模型。",
+    "provider_thought_too_long": "模型一直在思考，没有写出答案。请换一个模型，或调低它的思考强度。",
     "provider_configuration_error": "AI 服务配置有误，请检查服务和能力分配。",
     "provider_error": "模型调用失败，请稍后重试。",
     "offline_provider_forbidden": "离线档只能连接使用数字回环地址的本机模型服务。",
@@ -1222,6 +1252,7 @@
     "provider_unsupported": "请选择受支持的 AI 服务。",
     "provider_label_required": "请填写服务名称。",
     "provider_api_key_required": "请填写密钥。",
+    "provider_key_for_new_address": "地址换了，请填写新地址的密钥。原来的密钥不会发到新地址。",
     "provider_api_key_not_supported": "该本地服务不需要填写密钥。",
     "provider_cli_not_logged_in": "本机 CLI 尚未登录，请先在终端完成登录后重试。",
     "deck_not_found": "未找到这份教学课件。",
@@ -1355,6 +1386,8 @@
   },
   "speech": {
     "unavailable": "声音暂时用不了",
+    "notChosen": "还没选老师的声音从哪里来",
+    "captionsOnly": "你选了只看字幕",
     "browserFallback": "已切换为浏览器朗读",
     "tryBrowser": "临时用浏览器朗读",
     "fixVoice": "配置语音",
@@ -1488,10 +1521,14 @@
     "advanced": "高级（服务地址与名称）",
     "saveAndTest": "保存并测试",
     "testingTitle": "正在检查各项能力…",
-    "testingNotice": "自动测试会发出真实请求并计入少量用量。",
+    "testingNotice": "自动测试会让模型回一句话、解一道小题，计入少量用量。",
     "cancelTest": "取消测试",
     "testPassed": "连接测试通过",
     "testFailed": "暂不可用",
+    "useFor": "用这项服务来做什么？",
+    "nowDoneBy": "现在用 {service}",
+    "nobodyYet": "现在还没有单独的服务",
+    "savedForLater": "一项都不选，就只保存下来，先不使用。",
     "unsupportedCap": "这家不支持，可以以后再补一家",
     "checkKey": "检查密钥",
     "checkSetup": "检查配置",

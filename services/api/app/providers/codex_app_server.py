@@ -33,13 +33,13 @@ from app.providers.thinking import ThinkingFilter
 DEFAULT_TIMEOUT_SECONDS = 90.0
 DEFAULT_CODEX_MODELS: tuple[str, ...] = (
     "gpt-6.2-astra",
+    "gpt-6.3-astra",
     "gpt-6.2-sol",
     "gpt-6.1-terra",
     "gpt-6.1-sol",
     "gpt-6-astra",
     "gpt-6-sol",
     "gpt-6-luna",
-    "gpt-5.6-sol",
 )
 _STREAM_BUFFER_LIMIT = 8 * 1024 * 1024
 

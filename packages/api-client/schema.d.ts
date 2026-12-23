@@ -3816,6 +3816,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/voice/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Voice Choice */
+        get: operations["get_voice_choice_api_v2_voice_choice_get"];
+        /**
+         * Update Voice Choice
+         * @description Remember the answer for all tutors. A voice picked for a single tutor stays as it is.
+         */
+        put: operations["update_voice_choice_api_v2_voice_choice_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/voice/engines": {
         parameters: {
             query?: never;
@@ -4567,10 +4588,18 @@ export interface components {
             preset_id?: string | null;
             /** Provider */
             provider?: string | null;
-            /** Role Models */
+            /**
+             * Role Models
+             * @description Models that the learner picked. They go before those of the preset.
+             */
             role_models?: {
                 [key: string]: string;
             } | null;
+            /**
+             * Use For
+             * @description The work this service was added for, taken over from another service if need be. Without it the service gets only work that no service does yet.
+             */
+            use_for?: ("live" | "analysis" | "checker" | "vision" | "embedding" | "tts" | "stt")[] | null;
         };
         /** ConnectionPatch */
         ConnectionPatch: {
@@ -7112,6 +7141,21 @@ export interface components {
             /** Qr Modules */
             qr_modules: string[];
         };
+        /**
+         * ModelEnding
+         * @description The vendor has announced that this model stops answering on a certain day.
+         */
+        ModelEnding: {
+            /** Instead */
+            instead: string;
+            /** Model */
+            model: string;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+        };
         /** ModelList */
         ModelList: {
             /** Models */
@@ -7992,6 +8036,8 @@ export interface components {
             base_url?: string | null;
             /** Cn Reachable */
             cn_reachable: boolean;
+            /** Ending */
+            ending?: components["schemas"]["ModelEnding"][];
             /** Free Tier Note */
             free_tier_note: string;
             /** Id */
@@ -8577,6 +8623,11 @@ export interface components {
             code?: string | null;
             /** Latency Ms */
             latency_ms: number;
+            /**
+             * Left Out
+             * @description Settings of this role that the model does not accept. The app leaves them out.
+             */
+            left_out?: string[];
             /** Message */
             message?: string | null;
             /** Ok */
@@ -8668,6 +8719,11 @@ export interface components {
         };
         /** RuntimeCapability */
         RuntimeCapability: {
+            /**
+             * Ends On
+             * @description The day on which the vendor switches this model off.
+             */
+            ends_on?: string | null;
             /** Label */
             label?: string | null;
             /** Local */
@@ -8676,6 +8732,11 @@ export interface components {
             model?: string | null;
             /** Reason Code */
             reason_code?: string | null;
+            /**
+             * Replacement
+             * @description The model to use instead.
+             */
+            replacement?: string | null;
             /**
              * State
              * @enum {string}
@@ -10124,6 +10185,40 @@ export interface components {
             /** Voice Id */
             voice_id: string;
         };
+        /** VoiceChoiceState */
+        VoiceChoiceState: {
+            /**
+             * Ask
+             * @description Ask the learner before the first class that speaks.
+             */
+            ask: boolean;
+            /** Choice */
+            choice: ("online" | "this_pc" | "captions") | null;
+            /**
+             * Engine
+             * @description What the learner hears now. browser: the browser's own voice, text: captions.
+             */
+            engine: string;
+            /**
+             * Leaves This Pc
+             * @description Every sentence of the tutor is sent to a service on the internet.
+             */
+            leaves_this_pc: boolean;
+            /**
+             * Service
+             * @description The name of that service.
+             */
+            service: string | null;
+        };
+        /** VoiceChoiceUpdate */
+        VoiceChoiceUpdate: {
+            /**
+             * Choice
+             * @description online: Microsoft's voice, this_pc: a voice on this PC, captions: no voice.
+             * @enum {string}
+             */
+            choice: "online" | "this_pc" | "captions";
+        };
         /** VoiceEngineProbe */
         VoiceEngineProbe: {
             /**
@@ -10142,7 +10237,7 @@ export interface components {
              * Engine
              * @enum {string}
              */
-            engine: "edge" | "openai_compat" | "gemini_tts" | "elevenlabs" | "local_neural" | "local_sherpa_tts" | "gpt_sovits" | "browser";
+            engine: "edge" | "openai_compat" | "gemini_tts" | "elevenlabs" | "local_neural" | "local_sherpa_tts" | "gpt_sovits" | "browser" | "this_pc" | "text";
             /** Model */
             model?: string | null;
             /** Ready */
@@ -10192,10 +10287,9 @@ export interface components {
         VoiceSetting: {
             /**
              * Engine
-             * @default edge
              * @enum {string}
              */
-            engine: "edge" | "openai_compat" | "gemini_tts" | "elevenlabs" | "local_neural" | "local_sherpa_tts" | "gpt_sovits" | "browser";
+            engine: "edge" | "openai_compat" | "gemini_tts" | "elevenlabs" | "local_neural" | "local_sherpa_tts" | "gpt_sovits" | "browser" | "this_pc" | "text";
             /**
              * Model
              * @default
@@ -10233,6 +10327,11 @@ export interface components {
         VoiceSpeakRequest: {
             /** Character Id */
             character_id?: string | null;
+            /**
+             * Engine
+             * @description Let the learner hear a voice before choosing it. The tutor's sample line is spoken, not `text`.
+             */
+            engine?: ("edge" | "openai_compat" | "gemini_tts" | "elevenlabs" | "local_neural" | "local_sherpa_tts" | "gpt_sovits" | "browser" | "this_pc" | "text") | null;
             /** Text */
             text?: string | null;
             /** Voice Id */
@@ -19737,6 +19836,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_voice_choice_api_v2_voice_choice_get: {
+        parameters: {
+            query?: {
+                character_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceChoiceState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_voice_choice_api_v2_voice_choice_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Guest-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceChoiceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceChoiceState"];
                 };
             };
             /** @description Validation Error */

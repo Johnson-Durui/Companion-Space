@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 from app.providers.base import LLMProvider, LLMRequest, StreamChunk
+from fakes.model_services import ordinary_answer
 
 
 @dataclass
@@ -55,3 +56,13 @@ class ScriptedProvider(LLMProvider):
     async def synthesize_speech_stream(self, model, text, voice_id, speed=1.0, sample_rate_hz=24000):
         self.utterances.append((text, voice_id))
         yield b"\x00\x00"
+
+
+class CapableProvider(ScriptedProvider):
+    """Answers each connection check like a model that can do the work, in whatever order they come."""
+
+    async def _stream_once(self, request: LLMRequest) -> AsyncIterator[StreamChunk]:
+        self.calls.append(request)
+        content = request.messages[-1].content
+        asked = content if isinstance(content, str) else " ".join(part.get("text", "") for part in content)
+        yield StreamChunk(text=ordinary_answer(asked), finish_reason="stop")

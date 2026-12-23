@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from app.api.deps import ServiceContainer, get_container, require_owner
 from app.api.local_session import _is_loopback_request, require_local_http
-from app.llm.presets import ProviderPreset, Role, RoleAssignment, list_presets
+from app.llm.presets import ProviderPreset, Role, RoleAssignment, announced_end, list_presets
 from app.providers.errors import ProviderConfigurationError, ProviderError, provider_error_code
 from app.providers.factory import OFFLINE_PROVIDER_ROOTS, provider_runs_locally
 from app.services.local_ai_scanner import (
@@ -52,7 +52,14 @@ class ConnectionCreate(BaseModel):
     label: Label | None = None
     base_url: str | None = Field(default=None, max_length=2048)
     api_key: str = Field(default="", max_length=4096)
-    role_models: dict[Role, str] | None = None
+    role_models: dict[Role, str] | None = Field(
+        default=None, description="Models that the learner picked. They go before those of the preset.",
+    )
+    use_for: list[Role] | None = Field(
+        default=None,
+        description="The work this service was added for, taken over from another service if need be. "
+        "Without it the service gets only work that no service does yet.",
+    )
     overwrite_roles: bool = False
 
 
@@ -240,6 +247,8 @@ class RuntimeCapability(BaseModel):
     model: str | None = None
     local: bool | None = None
     reason_code: str | None = None
+    ends_on: date | None = Field(default=None, description="The day on which the vendor switches this model off.")
+    replacement: str | None = Field(default=None, description="The model to use instead.")
 
 
 class RuntimeStatus(BaseModel):
@@ -257,12 +266,15 @@ def _model_capability(container: ServiceContainer, role: Role) -> RuntimeCapabil
             reason_code=code,
         )
     connection = resolved.connection
+    ending = announced_end(connection.provider, connection.base_url, resolved.assignment.model)
     return RuntimeCapability(
         state="analysis_fallback" if resolved.using_analysis_fallback else "configured",
         label=connection.label,
         model=resolved.assignment.model,
         local=provider_runs_locally(connection.provider, connection.base_url),
         reason_code="analysis_fallback" if resolved.using_analysis_fallback else None,
+        ends_on=ending.on if ending else None,
+        replacement=ending.instead if ending else None,
     )
 
 
@@ -286,7 +298,7 @@ async def get_runtime_status(container: Container, refresh: bool = False) -> Run
         state=("configured" if engine == "edge" else "ready") if active and active["ready"] else "missing",
         label=str(engine),
         model=active.get("model") if active else None,
-        local=engine in {"local_neural", "local_sherpa_tts", "text"},
+        local=not status["leaves_this_pc"],
     )
     return RuntimeStatus(mode="offline" if container.settings.offline_mode else "online", capabilities=caps)
 

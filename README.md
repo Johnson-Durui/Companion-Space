@@ -150,14 +150,17 @@ cd Companion-Space
 <details>
 <summary>使用 Docker Compose 运行</summary>
 
-在已安装 Docker Compose 的环境中，从仓库根目录运行：
+在已安装 Docker Compose 的环境中，从仓库根目录运行，然后用这台电脑的浏览器打开 <http://127.0.0.1:8000>：
 
 ```sh
 docker compose up --build -d
-curl http://127.0.0.1:8000/healthz
 ```
 
-默认仅绑定本机回环 `127.0.0.1:8000`，以只读根文件系统和 `no-new-privileges` 启动，学习数据持久化至挂载在 `/data` 的 `companion_data` 卷。容器不会自动继承宿主机的 CLI 登录。停止服务并保留数据：
+端口只发布在 `127.0.0.1`，别的设备打不开。根文件系统只读，学习数据保存在 `companion_data` 卷。容器用不了这台电脑上的 CLI 登录，也不支持手机上课。
+
+CI 会在 Linux 上构建这个容器，并用浏览器上完样例课。Docker Desktop（Windows、macOS）没有自动检查：如果页面提示「请用本机浏览器打开伴学空间」，请在 `docker compose logs` 里找到被拒绝的地址，加到 `docker-compose.yml` 的 `COMPANION_LOCAL_PEERS`。
+
+停止服务并保留数据：
 
 ```sh
 docker compose down
@@ -180,8 +183,7 @@ docker compose down
 如果你配备支持 CUDA 的 NVIDIA 显卡，可在本地独立运行以下开源 Sidecar（默认仅监听 `127.0.0.1`）：
 
 - **本地神经语音合成（`127.0.0.1:8001`）**：
-  - Windows 原生 CUDA 启动：`.\START-LOCAL-TTS.ps1`（基于 `Qwen/Qwen3-TTS-12Hz-0.6B-Base` 零样本音色克隆，支持 `-CachedOnly` 离线启动）；
-  - 或通过 Docker 启动已有镜像：`.\START-NEURAL-TTS-HOST.ps1`（读取 [`docker-compose.neural-host.yml`](docker-compose.neural-host.yml)）。
+  - Windows 原生 CUDA 启动：`.\START-LOCAL-TTS.ps1`（基于 `Qwen/Qwen3-TTS-12Hz-0.6B-Base` 零样本音色克隆，支持 `-CachedOnly` 离线启动）。
 - **本地实时动态形象驱动（`127.0.0.1:8090`）**：
   - Windows 原生 CUDA 启动：`.\START-LOCAL-AVATAR.ps1`（`Ditto-TalkingHead` FP16 CUDA-Graph 实时口型渲染），或在「设置 → 高级 / 视频形象」中按 [`sidecars/local-gpu-avatar/README.md`](sidecars/local-gpu-avatar/README.md) 联调自定义驱动；断开或显存不足时前端会在 1 秒内自动无感回退到内置短片包或静图。
 
@@ -206,6 +208,7 @@ docker compose down
 
 - **本机存放与课程隔离**：课程资料、FSRS 复习记录与加密密钥库 `vault.json` 默认保存在 `storage/`（可用 `COMPANION_DATA_DIR` 更改目录），所有课程表均按 `space_id` 严格隔离。Windows 下关闭应用后可双击 [`课程备份与恢复.bat`](课程备份与恢复.bat) 打包备份（不含凭据库），跨平台亦可用 `python -m scripts.course_backup`。
 - **零遥测与瞬态语音**：应用默认仅监听 `127.0.0.1:8000`，不含任何埋点或统计上报；实时麦克风 `16 kHz` 原始音频与课堂实时文字流（`Shift+T`）仅驻留内存、永不落盘。
+- **老师的声音由你选**：选好之前，老师说的话不会离开这台电脑。微软在线语音最自然，每句话会发给微软转成声音；也可以用这台电脑上的声音，或只看字幕。AI 运行在本机时，默认用本机的声音。
 - **模型选择决定数据去向**：使用云端 API 或联网 CLI 时，与当前提问相关的资料片段、题目、图片或语音会发往你配置的服务商。导入敏感资料前请核对各角色服务配置；AI 讲解亦可能出错，关键结论请回到教材原页核对。
 
 延伸阅读：[隐私与数据说明](docs/privacy-and-data.md) · [安全模型](docs/security-model.md) · [教学与内容安全](docs/safety-policy.md) · [私下报告安全漏洞](SECURITY.md)

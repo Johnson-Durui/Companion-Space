@@ -174,6 +174,8 @@ for raw in sys.stdin:
             chunks = ["\n\u26a0 Individual quota reached.", " This is what the quota notice starts with."]
         elif has_image:
             chunks = ["red"]
+        elif "<solve>" in json.dumps(prompt):
+            chunks = ["<solve><answer>42</answer><confidence>high</confidence><valid>true</valid></solve>"]
         else:
             chunks = ["<th", "ink>hidden</thi", "nk>Hello ", "world"]
         for text in chunks:

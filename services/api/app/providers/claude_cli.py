@@ -37,9 +37,9 @@ DEFAULT_CLAUDE_CLI_MODELS: tuple[str, ...] = (
     "sonnet",
     "opus",
     "haiku",
-    "claude-sonnet-4-6",
-    "claude-opus-4-6",
-    "claude-haiku-4-5",
+    "claude-sonnet-5-6",
+    "claude-opus-5-6",
+    "claude-haiku-5-5",
 )
 _STREAM_BUFFER_LIMIT = 8 * 1024 * 1024
 

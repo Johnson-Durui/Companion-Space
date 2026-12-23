@@ -13,7 +13,6 @@ import pytest
 from app.api.deps import get_container
 from app.core.config import Settings, get_settings
 from app.main import create_app
-from app.providers.base import StreamChunk
 from app.providers.cli_utils import LOCAL_CLI_PATHS_KEY
 from app.services import provider_registry
 from app.services.local_ai_scanner import (
@@ -23,7 +22,7 @@ from app.services.local_ai_scanner import (
     scan_local_ai_environment,
 )
 from app.services.settings_store import put_setting
-from fakes.fake_llm import Script, ScriptedProvider
+from fakes.fake_llm import CapableProvider
 
 _MINI_CLI = r"""
 import json
@@ -159,14 +158,12 @@ def test_quick_connect_probe_models_and_keyless_vault_resilience(
     headers = _headers(owner_token)
     container = get_container()
 
-    class DiscoverableScriptedProvider(ScriptedProvider):
+    class DiscoverableProvider(CapableProvider):
         async def discover_models(self, capability=None) -> list[str]:
             _ = capability
             return ["qwen2.5vl:7b", "qwen2.5:14b", "bge-m3"]
 
-    provider = DiscoverableScriptedProvider(
-        *(Script((StreamChunk(text="red", finish_reason="stop"),)) for _ in range(8)),
-    )
+    provider = DiscoverableProvider()
     monkeypatch.setattr(provider_registry, "build_provider_adapter", lambda *_a, **_k: provider)
 
     # 1. Probe unsaved models for Ollama before saving connection

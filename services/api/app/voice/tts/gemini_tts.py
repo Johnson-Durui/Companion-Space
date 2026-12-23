@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app.providers.base import iter_pcm16_audio_chunks
-from app.providers.url_policy import is_local_endpoint, validate
+from app.providers.url_policy import is_local_endpoint, may_use_proxy, validate
 from app.voice.tts.pipeline import EngineAudioChunk, SpeechEngine, SpeechSynthesisError, VoiceSpec
 
 _RATE_PARAM = re.compile(r"rate\s*=\s*(\d+)", re.IGNORECASE)
@@ -116,8 +116,20 @@ def normalize_gemini_api_root(base_url: str | None) -> str:
     return validated
 
 
-def build_gemini_director_prompt(
-    text: str,
+def gemini_speech_part(text: str, style: str, *, model: str) -> dict[str, Any]:
+    """The text to speak with the direction for the voice.
+
+    The older preview models take the direction in front of the text. The present ones read the whole text aloud
+    and take the direction in a field of its own.
+    """
+    if not style:
+        return {"text": text}
+    if "preview" in model:
+        return {"text": f"{style}: {text}"}
+    return {"text": text, "speech_metadata": {"style": style}}
+
+
+def gemini_style(
     *,
     voice_name: str,
     rate: float = 1.0,
@@ -125,11 +137,11 @@ def build_gemini_director_prompt(
 ) -> str:
     opts = options or {}
     if opts.get("expressive_prosody") is False or opts.get("director_prompt") == "":
-        return text
+        return ""
 
     custom_style = opts.get("style_prompt") or opts.get("director_prompt")
     if isinstance(custom_style, str) and custom_style.strip():
-        return f"Say in a {custom_style.strip()} tone: {text}"
+        return f"Say in a {custom_style.strip()} tone"
 
     meta = gemini_voice_catalog().get(voice_name, {})
     persona = str(meta.get("director_persona") or "youthful anime tutor").strip()
@@ -143,7 +155,7 @@ def build_gemini_director_prompt(
     else:
         pace_desc = "with natural short-drama conversational rhythm and subtle breath phrasing"
 
-    return f"Speak as a {persona}, {emotion_desc}, {pace_desc}: {text}"
+    return f"Speak as a {persona}, {emotion_desc}, {pace_desc}"
 
 
 def _extract_audio_parts(payload: Any) -> list[tuple[bytes, int]]:
@@ -240,17 +252,12 @@ def gemini_tts_engine(
         if model_name.startswith("models/"):
             model_name = model_name.split("/", 1)[1]
 
-        prompt_text = build_gemini_director_prompt(
-            text,
-            voice_name=voice_name,
-            rate=voice.rate,
-            options=voice.options,
-        )
+        style = gemini_style(voice_name=voice_name, rate=voice.rate, options=voice.options)
         payload: dict[str, Any] = {
             "contents": [
                 {
                     "role": "user",
-                    "parts": [{"text": prompt_text}],
+                    "parts": [gemini_speech_part(text, style, model=model_name)],
                 }
             ],
             "generationConfig": {
@@ -272,6 +279,7 @@ def gemini_tts_engine(
             timeout=timeout,
             transport=transport,
             follow_redirects=False,
+            trust_env=may_use_proxy(api_root),
         ) as client:
             try:
                 response = await client.post(endpoint, json=payload)

@@ -461,7 +461,9 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
       spoken.push(u);
     });
     vi.stubGlobal("SpeechSynthesisUtterance", ControlledUtterance);
-    vi.stubGlobal("speechSynthesis", { speak, cancel });
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [{ name: "Huihui", voiceURI: "huihui", lang: "zh-CN", localService: true }], speak, cancel,
+    });
 
     let resolveSpeechHttp!: (res: SpeakResult) => void;
     vi.spyOn(api, "POST").mockImplementation(
@@ -550,6 +552,7 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
     const spoken: ControlledUtterance[] = [];
     vi.stubGlobal("SpeechSynthesisUtterance", ControlledUtterance);
     vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [{ name: "Huihui", voiceURI: "huihui", lang: "zh-CN", localService: true }],
       speak: vi.fn((u: ControlledUtterance) => {
         spoken.push(u);
       }),
@@ -794,6 +797,7 @@ describe("Tutor lip-sync vs audible speech synchronization", () => {
     const cancel = vi.fn();
     vi.stubGlobal("SpeechSynthesisUtterance", ControlledUtterance);
     vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [{ name: "Huihui", voiceURI: "huihui", lang: "zh-CN", localService: true }],
       speak: vi.fn((u: ControlledUtterance) => {
         spoken.push(u);
       }),

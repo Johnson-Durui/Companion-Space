@@ -72,7 +72,7 @@ import { PlanItemWhyPanel } from "../plan/plan-page";
 import { masteryLabel, masteryLevel } from "../plan/why-sentence";
 import { ConnectWizardDialog } from "../settings/connect-wizard";
 import { useReadiness } from "../settings/use-readiness";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { silenceReason, useTutorSpeech } from "../voice/use-tutor-speech";
 import {
   courseKeys,
   getAnalysis,
@@ -1217,7 +1217,7 @@ function SetupInterviewStep({
         {speech.unavailable || speech.browserFallback ? (
           <div className="flex flex-wrap items-center justify-center gap-1.5 text-center text-caption text-fg-tertiary">
             <span role="status">
-              {speech.unavailable ? t.speech.unavailable : t.speech.browserFallback}
+              {speech.unavailable ? silenceReason(speech.degradedReason) : t.speech.browserFallback}
             </span>
             <Link to="/settings/tutor" className="font-medium text-accent-strong hover:underline">
               {t.speech.fixVoice}

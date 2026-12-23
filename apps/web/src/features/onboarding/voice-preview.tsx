@@ -1,9 +1,9 @@
 import { Button, Play, Square } from "../../ui";
 import t from "../../locales/zh-CN.json";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { silenceReason, useTutorSpeech } from "../voice/use-tutor-speech";
 
 export function VoicePreview({ id, text }: { id: string; text?: string }) {
-  const { speak, stop, loading, speaking, unavailable, warning } = useTutorSpeech();
+  const { speak, stop, loading, speaking, unavailable, warning, degradedReason } = useTutorSpeech();
 
   return (
     <div className="inline-flex flex-wrap items-center gap-2">
@@ -22,7 +22,7 @@ export function VoicePreview({ id, text }: { id: string; text?: string }) {
         <span role="status" className="text-caption text-fg-secondary">{warning}</span>
       ) : null}
       {unavailable ? (
-        <span role="status" className="text-caption text-fg-secondary">{t.speech.unavailable}</span>
+        <span role="status" className="text-caption text-fg-secondary">{silenceReason(degradedReason)}</span>
       ) : null}
     </div>
   );

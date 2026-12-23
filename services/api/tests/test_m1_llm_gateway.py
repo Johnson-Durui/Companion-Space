@@ -20,7 +20,7 @@ from app.services import provider_registry
 from app.services.provider_registry import ProviderRegistryService
 from app.services.repository import SQLiteRepository
 from app.services.vault import VaultService
-from fakes.fake_llm import Script, ScriptedProvider
+from fakes.fake_llm import CapableProvider, Script, ScriptedProvider
 
 
 @pytest.fixture
@@ -65,10 +65,7 @@ def test_no_unconfigured_provider_is_synthesized(model_registry):
 
 
 def test_registry_probes_every_configured_role_with_actual_adapter_methods(model_registry, monkeypatch):
-    provider = ScriptedProvider(*(
-        Script((StreamChunk(text="Red.", finish_reason="stop"),))
-        for _ in range(4)
-    ))
+    provider = CapableProvider()
     setup_gateway(model_registry, monkeypatch, provider, preset="siliconflow")
     connection = model_registry.list_connections()[0]["id"]
     roles = model_registry.get_roles()

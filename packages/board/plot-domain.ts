@@ -23,21 +23,32 @@ function spanOf(values: readonly number[]): Range | null {
   return [low, high];
 }
 
+/** The curves as functions, NaN where they have no value. The texts never become code, which the browser would refuse. */
+export async function plotCurves(spec: PlotSpec): Promise<((scope: Record<string, number>) => number)[]> {
+  const { parse } = await import("mathjs/number");
+  return spec.fn.map((fn) => {
+    const curve = parse(fn).compile();
+    return (scope) => {
+      try {
+        const value: unknown = curve.evaluate({ ...scope });
+        return typeof value === "number" ? value : Number.NaN;
+      } catch {
+        return Number.NaN;
+      }
+    };
+  });
+}
+
 /** The part of the y axis that shows the curves, their points and what the sliders do to them. */
 export async function plotYDomain(spec: PlotSpec): Promise<Range> {
-  const { parse } = await import("mathjs/number");
-  const curves = spec.fn.map((fn) => parse(fn).compile());
+  const curves = await plotCurves(spec);
   const [from, to] = spec.x;
   const sample = (scope: Record<string, number>): number[] => {
     const values: number[] = [];
     for (const curve of curves) {
       for (let index = 0; index <= SAMPLES; index += 1) {
-        try {
-          const value: unknown = curve.evaluate({ ...scope, x: from + ((to - from) * index) / SAMPLES });
-          if (typeof value === "number" && Number.isFinite(value)) values.push(value);
-        } catch {
-          // Outside the domain of the function
-        }
+        const value = curve({ ...scope, x: from + ((to - from) * index) / SAMPLES });
+        if (Number.isFinite(value)) values.push(value);
       }
     }
     return values;

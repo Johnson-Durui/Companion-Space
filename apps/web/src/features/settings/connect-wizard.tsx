@@ -6,6 +6,8 @@ import {
   bodyOf,
   connectionsKey,
   errorCodeOf,
+  fetchConnections,
+  fetchRoles,
   publicMessage,
   rolesKey,
   voiceStatusKey,
@@ -17,6 +19,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   CheckCircle2,
   Dialog,
   Field,
@@ -45,6 +48,7 @@ import { runtimeStatusKey } from "./use-runtime-status";
 
 const copy = t.connectWizard;
 const CAP_KEYS = ["live", "analysis", "checker", "vision", "stt"] as const;
+type Work = (typeof CAP_KEYS)[number];
 
 type FilterMode = "free" | "fast" | "all";
 type WizardStep = 1 | 2 | 3 | 4;
@@ -61,6 +65,7 @@ type RoleTestEntry = {
   ok: boolean;
   code?: string | null;
   latency_ms?: number | null;
+  left_out?: string[];
 };
 
 const FREE_BASES = ["https://open.bigmodel.cn/", "https://api.siliconflow.cn/"];
@@ -99,6 +104,14 @@ function isFreePreset(preset: Preset): boolean {
   );
 }
 
+/** What a model refused. The app leaves it out from then on, and the learner should know. */
+export function leftOutBy(results: RoleTestEntry[]): string[] {
+  return results.filter((entry) => entry.left_out?.length).map((entry) =>
+    t.settings.leftOut
+      .replace("{role}", t.roles[entry.role as keyof typeof t.roles] ?? entry.role)
+      .replace("{settings}", entry.left_out!.join("、")));
+}
+
 export interface ConnectWizardProps {
   onComplete?: () => void;
   onSkip?: () => void;
@@ -115,6 +128,8 @@ export function ConnectWizard({
   const queries = useQueryClient();
   const presets = useQuery({ queryKey: ["presets"], queryFn: fetchPresets });
   const readiness = useReadiness();
+  const roles = useQuery({ queryKey: rolesKey, queryFn: fetchRoles });
+  const connections = useQuery({ queryKey: connectionsKey, queryFn: fetchConnections });
 
   const [step, setStep] = useState<WizardStep>(1);
   const [filter, setFilter] = useState<FilterMode>("free");
@@ -123,6 +138,8 @@ export function ConnectWizard({
   const [label, setLabel] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [selectedModel, setSelectedModel] = useState("");
+  const [modelPicked, setModelPicked] = useState(false);
+  const [chosenWork, setChosenWork] = useState<Partial<Record<Work, boolean>>>({});
   const [probedData, setProbedData] = useState<ProbeModelsResponse | null>(null);
   const [testResults, setTestResults] = useState<RoleTestEntry[]>([]);
   const [testError, setTestError] = useState<unknown>(null);
@@ -138,6 +155,20 @@ export function ConnectWizard({
   const visiblePresets = filteredPresets.length ? filteredPresets : allPresets;
   const chosenPreset =
     allPresets.find((entry) => entry.id === selectedId) ?? visiblePresets[0] ?? null;
+
+  // A second service takes over only what the learner gives it. What nobody does yet is ticked beforehand.
+  const inUse = roles.data ?? {};
+  const asksForWork = Object.keys(inUse).length > 0;
+  const anyModel = Boolean(chosenPreset && !chosenPreset.models.live && chosenPreset.id !== "moonshot");
+  const possibleWork = chosenPreset
+    ? CAP_KEYS.filter((cap) => (anyModel ? cap !== "stt" : presetHasCap(chosenPreset, cap)))
+    : [];
+  const doesWork = (cap: Work) => chosenWork[cap] ?? !inUse[cap];
+  const nowDoneBy = (cap: Work) => {
+    const services = Array.isArray(connections.data) ? connections.data : [];
+    const service = services.find((entry) => entry.id === inUse[cap]?.connection_id);
+    return service ? `${service.label} · ${inUse[cap]?.model}` : null;
+  };
 
   const probeModels = useMutation({
     mutationFn: async () => {
@@ -174,7 +205,7 @@ export function ConnectWizard({
         const modelTags = probedData?.capabilities[manualTrimmed] ?? [];
         const visionPick = modelTags.includes("vision")
           ? manualTrimmed
-          : probedData?.recommended_models.vision;
+          : probedData?.recommended_models.vision ?? (chosenWork.vision ? manualTrimmed : undefined);
         if (visionPick) {
           roleModels.vision = visionPick;
         }
@@ -184,7 +215,7 @@ export function ConnectWizard({
         if (probedData?.recommended_models.embedding) {
           roleModels.embedding = probedData.recommended_models.embedding;
         }
-      } else if (!needsManualModel && manualTrimmed && manualTrimmed !== chosenPreset.models.live) {
+      } else if (!needsManualModel && manualTrimmed && modelPicked) {
         roleModels.live = manualTrimmed;
         roleModels.analysis = manualTrimmed;
         if (chosenPreset.models.vision) {
@@ -200,6 +231,13 @@ export function ConnectWizard({
       };
       if (Object.keys(roleModels).length > 0) {
         payload.role_models = roleModels;
+      }
+      if (asksForWork) {
+        const offered: Partial<Record<LocalRoleKey, string | null>> = { ...chosenPreset.models, ...roleModels };
+        payload.use_for = [
+          ...possibleWork.filter(doesWork).filter((cap) => offered[cap] || (cap === "checker" && offered.analysis)),
+          ...(offered.embedding && !inUse.embedding ? ["embedding"] : []),
+        ];
       }
 
       const created = bodyOf(
@@ -267,6 +305,8 @@ export function ConnectWizard({
     setBaseUrl(preset.base_url ?? "");
     setApiKey("");
     setSelectedModel(preset.models.live ?? "");
+    setModelPicked(false);
+    setChosenWork({});
     setProbedData(null);
     probeModels.reset();
     saveAndTest.reset();
@@ -471,7 +511,10 @@ export function ConnectWizard({
                   aria-label={localAiCopy.pickModelLabel}
                   value={selectedModel || probedData.models[0]}
                   options={probedData.models.map((m) => ({ value: m, label: m }))}
-                  onValueChange={setSelectedModel}
+                  onValueChange={(model) => {
+                    setSelectedModel(model);
+                    setModelPicked(true);
+                  }}
                 />
               ) : null}
 
@@ -495,6 +538,36 @@ export function ConnectWizard({
                 </div>
               ) : null}
             </div>
+          ) : null}
+
+          {asksForWork ? (
+            <fieldset
+              className="grid gap-2.5 rounded-md border border-line-subtle bg-surface-card p-3.5"
+              data-testid="wizard-use-for"
+            >
+              <legend className="sr-only">{copy.useFor}</legend>
+              <span aria-hidden="true" className="text-ui font-medium text-fg-primary">{copy.useFor}</span>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {possibleWork.map((cap) => (
+                  <Checkbox
+                    key={cap}
+                    name={`use_for_${cap}`}
+                    label={copy.caps[cap]}
+                    description={nowDoneBy(cap)
+                      ? copy.nowDoneBy.replace("{service}", nowDoneBy(cap) ?? "")
+                      : copy.nobodyYet}
+                    checked={doesWork(cap)}
+                    onChange={(event) => {
+                      const { checked } = event.currentTarget;
+                      setChosenWork((current) => ({ ...current, [cap]: checked }));
+                    }}
+                  />
+                ))}
+              </div>
+              {possibleWork.some(doesWork) ? null : (
+                <p className="text-caption text-fg-secondary" role="status">{copy.savedForLater}</p>
+              )}
+            </fieldset>
           ) : null}
 
           <details className="rounded-md border border-line-subtle bg-surface-card px-4 py-3">
@@ -672,6 +745,9 @@ export function ConnectWizard({
               );
             })}
           </div>
+          {leftOutBy(testResults).map((line) => (
+            <p key={line} className="text-caption text-fg-secondary">{line}</p>
+          ))}
           {testError ? <Problem error={testError} /> : null}
 
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2">

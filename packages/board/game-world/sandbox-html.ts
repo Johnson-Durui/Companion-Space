@@ -1,7 +1,6 @@
-import { GA_KERNEL_JS_SOURCE } from "./kernel-source";
-import { GA_RENDERERS_JS_SOURCE } from "./renderers-source";
 import { resolveStylePack, STYLE_PACKS } from "./style-packs";
 import type { PlayableWorldPublicSpec, StylePackId } from "./types";
+import { WORLD_DATA_ID, WORLD_SCRIPT_URL } from "./world-script";
 
 function escapeInlineJson(value: unknown): string {
   return JSON.stringify(value)
@@ -27,8 +26,7 @@ export interface BuildSandboxHtmlOptions {
 }
 
 /**
- * Builds a zero-CDN, zero-external-request self-contained HTML5 document for
- * `<iframe sandbox="allow-scripts" srcDoc={...} />`.
+ * Builds the document for `<iframe sandbox="allow-scripts" srcDoc={...} />`. It loads one script, from the app itself.
  */
 export function buildSandboxHtml(
   spec: PlayableWorldPublicSpec,
@@ -334,9 +332,8 @@ export function buildSandboxHtml(
     <div id="ga-preview" data-ga-preview="idle" aria-live="polite"></div>
     <nav id="ga-dock" aria-label="World Actions"></nav>
   </div>
-  <script>${GA_KERNEL_JS_SOURCE}</script>
-  <script>${GA_RENDERERS_JS_SOURCE}</script>
-  <script>window.__GA_BOOTSTRAP__(${payloadJson});</script>
+  <script type="application/json" id="${WORLD_DATA_ID}">${payloadJson}</script>
+  <script src="${WORLD_SCRIPT_URL}"></script>
 </body>
 </html>`;
 }

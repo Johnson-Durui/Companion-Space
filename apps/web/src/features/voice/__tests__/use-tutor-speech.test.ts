@@ -253,6 +253,7 @@ describe("playEncodedSpeech & useTutorSpeech telemetry and honest degradation", 
       constructor(public text: string) {}
     });
     vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [{ name: "Huihui", voiceURI: "huihui", lang: "zh-CN", localService: true }],
       speak: vi.fn((u) => {
         utterances.push(u);
         u.onstart?.();

@@ -367,6 +367,7 @@ def test_b13_unified_tutor_speech_and_preview_compat(isolated_settings):
 
     with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 51004)) as client:
         headers = _auth_headers(container)
+        assert client.put("/api/v2/voice/choice", headers=headers, json={"choice": "online"}).is_success
 
         # With BrowserHarnessGateway (raises EdgeUnavailableError), /voice/speak returns unavailable cleanly
         res = client.post(

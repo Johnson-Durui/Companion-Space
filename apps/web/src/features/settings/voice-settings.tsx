@@ -41,7 +41,8 @@ import {
   SHORT_DRAMA_TTS_PRESETS,
   STUDIO_VOICE_REFERENCES,
 } from "../tutors/voice-catalog";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { silenceReason, useTutorSpeech } from "../voice/use-tutor-speech";
+import { VoiceChoice, voiceChoiceKey } from "../voice/voice-choice";
 import { RuntimeDataNotice } from "./runtime-data-notice";
 import { useRuntimeStatus } from "./use-runtime-status";
 
@@ -74,9 +75,12 @@ interface VoiceEnginesStatus {
   engines: VoiceEngineProbe[];
 }
 
+/** These choices have no list of voices behind them. */
+const VOICELESS_ENGINES: EditableVoiceEngine[] = ["browser", "this_pc", "text"];
+
 const defaultVoice: EditableVoiceSetting = {
-  engine: "local_sherpa_tts",
-  voice_id: "auto",
+  engine: "this_pc",
+  voice_id: "",
   model: "",
   rate: 1,
   pitch: 0,
@@ -158,8 +162,8 @@ type Character = Awaited<ReturnType<typeof fetchCharacters>>[number];
 function normalizeVoiceSetting(raw: unknown): EditableVoiceSetting {
   if (!raw || typeof raw !== "object") return { ...defaultVoice, options: {} };
   const record = raw as Record<string, unknown>;
-  const rawEngine = typeof record.engine === "string" ? record.engine : "edge";
-  const engine = (rawEngine in t.voiceSettings.engines ? rawEngine : "edge") as EditableVoiceEngine;
+  const rawEngine = typeof record.engine === "string" ? record.engine : "this_pc";
+  const engine = (rawEngine in t.voiceSettings.engines ? rawEngine : "this_pc") as EditableVoiceEngine;
   const rawOptions =
     record.options && typeof record.options === "object" && !Array.isArray(record.options)
       ? ({ ...(record.options as Record<string, string | number | boolean>) })
@@ -258,7 +262,7 @@ function VoiceEditor({
 
   const choices = presetChoicesForEngine(draft.engine);
   const voiceMatchesChoice = choices.some((c) => c.value === draft.voice_id);
-  const showCustomInput = draft.engine !== "browser" && (choices.length === 0 || customVoiceMode || !voiceMatchesChoice);
+  const showCustomInput = !VOICELESS_ENGINES.includes(draft.engine) && (choices.length === 0 || customVoiceMode || !voiceMatchesChoice);
 
   const save = useMutation({
     mutationFn: async () =>
@@ -275,6 +279,7 @@ function VoiceEditor({
     onSuccess: (result) => {
       queries.setQueryData(voiceSettingsKey, result);
       void queries.invalidateQueries({ queryKey: voiceEnginesKey });
+      void queries.invalidateQueries({ queryKey: voiceChoiceKey });
       setPresetNotice(false);
       notifySaved();
     },
@@ -332,7 +337,7 @@ function VoiceEditor({
     const nextEngine = next as EditableVoiceEngine;
     const nextChoices = presetChoicesForEngine(nextEngine);
     const nextVoiceId =
-      nextEngine === "browser"
+      VOICELESS_ENGINES.includes(nextEngine)
         ? ""
         : nextChoices.some((c) => c.value === draft.voice_id)
           ? draft.voice_id
@@ -356,7 +361,7 @@ function VoiceEditor({
     : ["local-neural-qwen3", "geminiflow-native-tts", "local-gpt-sovits", "siliconflow-cosyvoice2"].includes(preset.id),
   );
   const engineOptions = offline
-    ? ENGINE_OPTIONS.filter((option) => option.value === "local_neural" || option.value === "local_sherpa_tts")
+    ? ENGINE_OPTIONS.filter((option) => ["local_neural", "local_sherpa_tts", "this_pc", "text"].includes(option.value))
     : ENGINE_OPTIONS;
   const sherpaReady = enginesStatus?.engines.some((e) => e.engine === "local_sherpa_tts" && e.ready);
 
@@ -444,7 +449,7 @@ function VoiceEditor({
             />
           </Field>
 
-          {draft.engine !== "browser" ? (
+          {!VOICELESS_ENGINES.includes(draft.engine) ? (
             <Field label={t.voiceSettings.voiceId}>
               {choices.length > 0 ? (
                 <div className="grid gap-2">
@@ -485,7 +490,7 @@ function VoiceEditor({
           ) : null}
         </div>
 
-        {!["edge", "browser", "gpt_sovits", "local_sherpa_tts"].includes(draft.engine) ? (
+        {!["edge", "gpt_sovits", "local_sherpa_tts", ...VOICELESS_ENGINES].includes(draft.engine) ? (
           <Field label={t.voiceSettings.model}>
             <TextInput
               value={draft.model}
@@ -559,7 +564,7 @@ function VoiceEditor({
         ) : null}
         {speech.unavailable ? (
           <p className="text-caption text-fg-secondary" role="status">
-            {t.speech.unavailable}
+            {silenceReason(speech.degradedReason)}
           </p>
         ) : null}
         {save.isError ? <Problem error={save.error} /> : null}
@@ -681,10 +686,13 @@ export function TutorVoiceSection() {
       pitch: 0,
       options: {},
     };
+  } else if (character && settings.data.default?.engine === character.voice.engine) {
+    initial = characterVoice(character);
   } else {
-    initial = character ? characterVoice(character) : { ...defaultVoice, options: {} };
+    // Without a setting of their own, a tutor follows the choice for all tutors.
+    initial = normalizeVoiceSetting(settings.data.default ?? defaultVoice);
   }
-  if (engines.data?.mode === "offline" && !["local_neural", "local_sherpa_tts"].includes(initial.engine)) {
+  if (engines.data?.mode === "offline" && !["local_neural", "local_sherpa_tts", "this_pc", "text"].includes(initial.engine)) {
     initial = {
       ...initial,
       engine: "local_sherpa_tts",
@@ -731,6 +739,7 @@ export function TutorVoiceSection() {
         <div className="grid gap-1 border-b border-line-subtle pb-3">
           <h3 className="text-body font-semibold text-fg-primary">{t.settings.tutorVoiceHeading}</h3>
         </div>
+        {engines.data?.mode === "online" ? <VoiceChoice characterId={character?.id} /> : null}
         <EngineStatusStrip status={engines.data} retry={() => void engines.refetch()} checking={engines.isFetching} />
         {engines.isError ? <Problem error={engines.error} onRetry={() => void engines.refetch()} /> : null}
         <div className="max-w-sm">

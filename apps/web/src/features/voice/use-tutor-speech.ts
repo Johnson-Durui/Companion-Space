@@ -4,12 +4,15 @@ import type {
   DecodedSpeechChunk,
   WordTiming,
 } from "@companion-space/avatar-engine/types";
+import type { components } from "@companion-space/api-client/schema";
 import { api, bodyOf } from "../../app/api";
+import { voiceOnThisDevice, whenVoicesAreListed } from "../../audio/browser-voice";
 import { buildVoicePresenceInput, resampleBufferToPcm16_24k } from "../../audio/speech-output";
 import {
   createSilentLipSyncFrame,
   WebAudioLipSyncSession,
 } from "./voice-lip-sync-analyser";
+import t from "../../locales/zh-CN.json";
 
 export interface SpeakResult {
   kind: "audio" | "unavailable";
@@ -24,10 +27,14 @@ export interface SpeakResult {
   degraded_from?: string | null;
 }
 
+export type VoiceEngine = NonNullable<components["schemas"]["VoiceSpeakRequest"]["engine"]>;
+
 export interface SpeakParams {
   characterId?: string;
   text?: string;
   voiceId?: string;
+  /** Let the learner hear a voice before choosing it. The server then speaks its own sample line. */
+  engine?: VoiceEngine;
   playbackRate?: number;
   recordedSampleSeq?: number;
   recordedSampleTrack?: string;
@@ -110,6 +117,7 @@ export async function requestTutorSpeech(params: {
   characterId?: string;
   text?: string;
   voiceId?: string;
+  engine?: VoiceEngine;
 }, signal?: AbortSignal): Promise<SpeakResult> {
   warmPlaybackAudioContext();
   return bodyOf(
@@ -119,6 +127,7 @@ export async function requestTutorSpeech(params: {
         character_id: params.characterId ?? null,
         text: params.text ? params.text.slice(0, 240) : null,
         voice_id: params.voiceId ?? null,
+        engine: params.engine ?? null,
       },
     }),
   ) as SpeakResult;
@@ -437,7 +446,6 @@ export function playBrowserSpeech(
   let stopped = false;
   let started = false;
   const utterance = new SpeechSynthesisUtterance(cleaned);
-  utterance.lang = "zh-CN";
   utterance.onstart = () => {
     if (stopped || started) return;
     started = true;
@@ -455,15 +463,22 @@ export function playBrowserSpeech(
     callbacks?.onError?.();
   };
 
-  try {
-    synth.cancel();
-    synth.speak(utterance);
-  } catch {
-    if (!stopped) callbacks?.onError?.();
-    return () => {
-      stopped = true;
-    };
-  }
+  whenVoicesAreListed(() => {
+    if (stopped) return;
+    const speaker = voiceOnThisDevice();
+    if (!speaker) {
+      callbacks?.onError?.();
+      return;
+    }
+    utterance.voice = speaker;
+    utterance.lang = speaker.lang;
+    try {
+      synth.cancel();
+      synth.speak(utterance);
+    } catch {
+      if (!stopped) callbacks?.onError?.();
+    }
+  });
 
   return () => {
     stopped = true;
@@ -493,6 +508,13 @@ export interface UseTutorSpeechReturn {
   engine: string | null;
   degradedFrom: string | null;
   degradedReason: string | null;
+}
+
+/** Say why there is no sound. Not having chosen a voice yet, or having chosen captions, is no fault. */
+export function silenceReason(reason: string | null): string {
+  if (reason === "voice_not_chosen") return t.speech.notChosen;
+  if (reason === "captions_only") return t.speech.captionsOnly;
+  return t.speech.unavailable;
 }
 
 /**
@@ -604,7 +626,7 @@ export function useTutorSpeech(): UseTutorSpeechReturn {
         if (result.kind !== "audio" || !result.audio_b64) {
           const fallbackText = result.text?.trim();
           const explicitBrowser = result.reason_code === "browser_engine";
-          const allowFallback = result.reason_code !== "offline_tts_unavailable" &&
+          const allowFallback = !["offline_tts_unavailable", "captions_only"].includes(result.reason_code ?? "") &&
             (explicitBrowser || params.allowBrowserFallback === true);
           if (!fallbackText || !allowFallback) {
             setLoading(false);

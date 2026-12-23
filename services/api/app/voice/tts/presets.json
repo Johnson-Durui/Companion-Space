@@ -1,6 +1,6 @@
 {
   "gemini_tts": {
-    "default_model": "gemini-2.5-flash-preview-tts",
+    "default_model": "gemini-3.8-flash-tts",
     "default_base_url": "https://generativelanguage.googleapis.com",
     "sample_rate_hz": 24000,
     "voices": {
@@ -200,7 +200,7 @@
       "engine": "gemini_tts",
       "provider": "openai-compatible",
       "base_url": "https://generativelanguage.googleapis.com",
-      "model": "gemini-2.5-flash-preview-tts",
+      "model": "gemini-3.8-flash-tts",
       "supports_zero_shot_reference": false,
       "qualify_model_voice": false,
       "sample_rate_hz": 24000,

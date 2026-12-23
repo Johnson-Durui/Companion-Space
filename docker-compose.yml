@@ -4,10 +4,13 @@ services:
       context: .
       dockerfile: infra/docker/api.Dockerfile
     environment:
-      APP_ENV: production
       APP_BASE_URL: http://127.0.0.1:${COMPANION_PORT:-8000}
       API_BASE_URL: http://127.0.0.1:${COMPANION_PORT:-8000}
       COMPANION_DATA_DIR: /data
+      # The port below is published on this PC only. So a request that comes through the gateway of the
+      # container's network, or through the one of Docker Desktop, is from a browser on this PC. If you publish the
+      # port on another address, take this line out: the whole network would count as this PC.
+      COMPANION_LOCAL_PEERS: gateway,192.168.65.1
     ports:
       - "127.0.0.1:${COMPANION_PORT:-8000}:8000"
     volumes:
