@@ -27,6 +27,7 @@ from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
 from app.providers.errors import ProviderConfigurationError, ProviderError
 from app.repositories.mixins.common import utcnow
+from app.repositories.question_bank import ANSWERABLE
 from app.services.repository import SQLiteRepository
 from app.teaching.understanding import InvalidAnswer, grade_objective
 from app.teaching.validators import answer_leaks, build_forbidden
@@ -373,7 +374,7 @@ def _public_session(conn, row) -> dict[str, Any]:
         placeholders = ",".join("?" for _ in mimic_refs)
         bank_rows = conn.execute(
             f"""SELECT id, kp_id, type, difficulty, item_json FROM item_bank
-                WHERE space_id = ? AND verify_status = 'verified' AND id IN ({placeholders})""",
+                WHERE space_id = ? AND {ANSWERABLE} AND id IN ({placeholders})""",
             (space_id, *mimic_refs),
         ).fetchall()
         bank_by_id = {str(item["id"]): item for item in bank_rows}
@@ -1008,7 +1009,7 @@ def submit_mimic_answer(
         if item_id not in refs:
             raise ResourceNotFoundError("Mimic item not found in this solve session", code="mimic_item_not_found")
         bank_row = conn.execute(
-            "SELECT * FROM item_bank WHERE id = ? AND space_id = ? AND verify_status = 'verified'",
+            f"SELECT * FROM item_bank WHERE id = ? AND space_id = ? AND {ANSWERABLE}",
             (item_id, space_id),
         ).fetchone()
         if bank_row is None:

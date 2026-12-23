@@ -19,6 +19,7 @@ from app.llm.errors import LLMOutputError
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
 from app.repositories.mixins.common import utcnow
+from app.repositories.question_bank import ANSWERABLE
 from app.services.repository import SQLiteRepository
 from app.teaching.understanding import InvalidAnswer, grade_objective
 
@@ -323,7 +324,7 @@ def answer_reader_quick_check(
         conn.execute("BEGIN IMMEDIATE")
         _require_course(conn, space_id)
         bank_row = conn.execute(
-            "SELECT * FROM item_bank WHERE id = ? AND space_id = ? AND verify_status = 'verified' AND reserved = 0",
+            f"SELECT * FROM item_bank WHERE id = ? AND space_id = ? AND {ANSWERABLE} AND reserved = 0",
             (item_id, space_id),
         ).fetchone()
         if bank_row is None:

@@ -7,6 +7,7 @@ from uuid import uuid4
 from fsrs import Card, Rating, Scheduler
 
 from app.learning.mastery import Evidence, classify_mastery, initial_mastery_probability, update_mastery_probability
+from app.repositories.question_bank import ANSWERABLE
 from app.teaching.understanding import grade_objective
 
 RATINGS = {
@@ -31,16 +32,18 @@ def _schedule(card: dict, rating: str, now: datetime) -> tuple[str, str]:
 
 def rate_flashcard(repository, card_id: str, rating: str, *, now: datetime | None = None) -> dict | None:
     card = repository.review_card(card_id)
-    if card is None or card["kind"] != "flashcard" or rating not in RATINGS:
+    if card is None or rating not in RATINGS:
         return None
     reviewed_at = _now(now)
     fsrs_json, due_at = _schedule(card, rating, reviewed_at)
     with repository.connection() as conn:
-        conn.execute(
+        rated = conn.execute(
             """UPDATE review_cards SET fsrs_json = ?, due_at = ?, state = 'active', updated_at = ?
-               WHERE id = ? AND kind = 'flashcard'""",
+               WHERE id = ? AND (kind = 'flashcard' OR NOT EXISTS (SELECT 1 FROM item_bank WHERE id = review_cards.item_ref))""",
             (fsrs_json, due_at, reviewed_at.isoformat(), card_id),
         )
+        if rated.rowcount != 1:
+            return None
         kp_row = (
             conn.execute(
                 """SELECT k.name, COALESCE(m.p, 0) AS p, COALESCE(m.status, 'unseen') AS status
@@ -75,15 +78,14 @@ def answer_item(
     with repository.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
-            """SELECT id, kp_id, type, item_json, verify_status FROM item_bank
-               WHERE id = ? AND space_id = ? AND verify_status = 'verified'""",
+            f"SELECT id, kp_id, type, item_json FROM item_bank WHERE id = ? AND space_id = ? AND {ANSWERABLE}",
             (card["item_ref"], card["space_id"]),
         ).fetchone()
         if row is None:
             return None
         item = json.loads(row["item_json"])
         item.update(id=row["id"], kp_id=row["kp_id"], type=row["type"])
-        item.setdefault("verify", {"status": row["verify_status"]})
+        item["verify"] = {"status": "verified"}
         result = grade_objective(item, answer, dont_know=dont_know)
         verdict = result["verdict"]
         rating = "again" if verdict != "correct" else ("hard" if hint_level else "good")

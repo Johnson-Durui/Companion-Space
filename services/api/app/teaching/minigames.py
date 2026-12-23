@@ -39,6 +39,7 @@ from app.repositories.mixins.minigames import (
     persist_minigame_update,
     save_minigame_session,
 )
+from app.repositories.question_bank import ANSWERABLE
 from app.supervision.rewards import award_xp
 from app.teaching.game_world_builder import build_playable_world, remix_playable_world
 from app.teaching.game_world_kernel import (
@@ -1457,7 +1458,7 @@ def _schedule_fsrs_card(conn: sqlite3.Connection, *, space_id: str, kp_id: str, 
         if existing is not None:
             return
         bank_exists = conn.execute(
-            "SELECT 1 FROM item_bank WHERE space_id = ? AND id = ? AND verify_status = 'verified'",
+            f"SELECT 1 FROM item_bank WHERE space_id = ? AND id = ? AND {ANSWERABLE}",
             (space_id, item_ref),
         ).fetchone()
         if bank_exists is not None:

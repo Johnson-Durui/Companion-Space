@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from app.learning.mastery import Evidence, classify_mastery, initial_mastery_probability, update_mastery_probability
+from app.repositories.question_bank import ANSWERABLE
 from app.teaching.understanding import grade_objective
 
 OBJECTIVE = ("choice", "multi", "numeric", "short")
@@ -141,10 +142,14 @@ def get_run(repository, run_id: str, *, reveal: bool = False) -> dict | None:
             if refs
             else []
         )
-        by_id = {row["id"]: _item(row) for row in rows}
         saved = {row["item_ref"]: dict(row) for row in conn.execute(
             "SELECT * FROM practice_answers WHERE run_id = ?", (run_id,),
         )}
+        # A question that was withdrawn is shown only where it was marked while its answer still counted.
+        by_id = {
+            row["id"]: _item(row) for row in rows
+            if row["verify_status"] != "withdrawn" or saved.get(row["id"], {}).get("verdict")
+        }
         kp_names = {
             row["id"]: row["name"]
             for row in conn.execute(
@@ -168,6 +173,7 @@ def get_run(repository, run_id: str, *, reveal: bool = False) -> dict | None:
     result = dict(run)
     result.pop("item_refs_json")
     result["items"] = items
+    result["missing_items"] = len(refs) - len(present_refs)
     if reveal:
         debrief = []
         for ref in present_refs:
@@ -203,7 +209,7 @@ def get_debrief_item(repository, run_id: str, item_ref: str) -> dict | None:
         if run is None or run["status"] != "submitted" or item_ref not in json.loads(run["item_refs_json"]):
             return None
         row = conn.execute(
-            "SELECT * FROM item_bank WHERE id = ? AND verify_status = 'verified'", (item_ref,),
+            f"SELECT * FROM item_bank WHERE id = ? AND {ANSWERABLE}", (item_ref,),
         ).fetchone()
         answer = conn.execute(
             "SELECT * FROM practice_answers WHERE run_id = ? AND item_ref = ?", (run_id, item_ref),
@@ -248,13 +254,9 @@ def submit_run(repository, run_id: str, *, now: datetime | None = None) -> dict 
         if run["status"] == "submitted":
             return get_run(repository, run_id, reveal=True)
         refs = json.loads(run["item_refs_json"] or "[]")
-        rows = (
-            conn.execute(
-                "SELECT * FROM item_bank WHERE id IN (%s)" % ",".join("?" for _ in refs), refs,
-            ).fetchall()
-            if refs
-            else []
-        )
+        rows = conn.execute(
+            f"SELECT * FROM item_bank WHERE {ANSWERABLE} AND id IN (%s)" % ",".join("?" for _ in refs), refs,
+        ).fetchall()
         answers = {row["item_ref"]: json.loads(row["answer_json"]) if row["answer_json"] else None for row in conn.execute(
             "SELECT item_ref, answer_json FROM practice_answers WHERE run_id = ?", (run_id,),
         )}
@@ -264,7 +266,7 @@ def submit_run(repository, run_id: str, *, now: datetime | None = None) -> dict 
             item = _item(row)
             result = grade_objective(item, answers.get(row["id"]), dont_know=row["id"] not in answers)
             points = conn.execute("SELECT score FROM exam_items WHERE id = ?", (row["exam_item_id"],)).fetchone()
-            maximum = float(points["score"] if points and points["score"] is not None else 1)
+            maximum = float(points["score"] if points and points["score"] is not None else item.get("points") or 1)
             earned = maximum if result["verdict"] == "correct" else 0.0
             total += earned
             conn.execute(
