@@ -1,17 +1,21 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 import unicodedata
 import uuid
 from collections import defaultdict
+from collections.abc import Callable
 from copy import deepcopy
 from functools import lru_cache
+from typing import TypeVar
 
 import numpy as np
 from app.analysis.explicit_exam import parse_explicit_exam
 from app.core.config import APP_ROOT
+from app.llm.errors import LLMOutputError
 from app.llm.gateway import LLMGateway
 from app.llm.prompts import data_block
 from app.llm.tagged import Node, parse_blocks
@@ -24,12 +28,32 @@ from app.llm.tagged_grammar import (
     kp_reduce_grammar,
     source_selection_grammar,
 )
+from app.providers.errors import ProviderError
 from app.rag.embeddings import extract_terms
 
+logger = logging.getLogger(__name__)
 _KP_KINDS = {"concept", "theorem", "formula", "method", "skill", "fact"}
 _IMPORTANCE = {"core": 3, "important": 2, "peripheral": 1}
 _ITEM_TYPES = {"choice", "multi", "numeric", "blank", "short", "proof", "essay", "steps", "explain"}
 _NAMESPACE = uuid.NAMESPACE_URL
+_SUMMARY_LIMIT = 150
+# What models write instead of the given words.
+_KINDS_MEANT = {
+    "definition": "concept", "principle": "concept", "idea": "concept", "law": "theorem", "lemma": "theorem",
+    "rule": "theorem", "property": "theorem", "equation": "formula", "procedure": "method", "algorithm": "method",
+    "technique": "method",
+}
+_IMPORTANCE_MEANT = {
+    "high": "core", "key": "core", "essential": "core", "medium": "important", "normal": "important",
+    "low": "peripheral", "minor": "peripheral",
+}
+_DIFFICULTY_MEANT = {"easy": 1, "basic": 1, "medium": 2, "hard": 3, "difficult": 3, "advanced": 3}
+_ITEM_TYPES_MEANT = {
+    "single": "choice", "single choice": "choice", "single_choice": "choice", "multiple choice": "choice",
+    "multiple_choice": "choice", "multiple": "multi", "multi_choice": "multi", "multi_select": "multi",
+    "fill": "blank", "fill_in": "blank", "fill_blank": "blank", "fill_in_the_blank": "blank", "calculation": "numeric",
+}
+T = TypeVar("T")
 _GROUNDED_KP_FIELDS = {"name", "kind", "importance", "difficulty", "source"}
 
 
@@ -49,12 +73,51 @@ def _text(node: Node, tag: str, *, required: bool = True) -> str:
     return values[0].text.strip()
 
 
+def _optional(node: Node, tag: str) -> str:
+    return "; ".join(text for child in node.many(tag) if (text := child.text.strip()))
+
+
 def _root_nodes(raw: str, tag: str) -> list[Node]:
     opening = len(re.findall(rf"<{re.escape(tag)}(?:\s[^<>]*)?>", raw))
     closing = raw.count(f"</{tag}>")
     if opening != closing:
         raise ValueError(f"Unfinished <{tag}> block.")
     return [node for node in parse_blocks(raw) if node.tag == tag]
+
+
+def _strict_once(read: Callable[[str, bool], T]) -> Callable[[str], T]:
+    """Refuse an incomplete reply once, so that the model is asked again; then take what is usable of the next one."""
+    strict = True
+
+    def parse(raw: str) -> T:
+        nonlocal strict
+        asked_before, strict = not strict, False
+        return read(raw, not asked_before)
+
+    return parse
+
+
+def _read_each(nodes: list[Node], read: Callable[[Node], T], *, strict: bool) -> tuple[list[T], bool]:
+    """Read every block on its own, so that one that cannot be used does not take the others with it."""
+    results, problems = [], []
+    for node in nodes:
+        try:
+            results.append(read(node))
+        except ValueError as error:
+            problems.append(error)
+    if problems and (strict or not results):
+        raise problems[0]
+    return results, not problems
+
+
+def _word(value: str, allowed: object, meant: dict[str, str], otherwise: str) -> str:
+    word = value.strip().casefold()
+    return word if word in allowed else meant.get(word, otherwise)
+
+
+def _difficulty(value: str) -> int:
+    number = re.search(r"\d+", value)
+    return min(3, max(1, int(number[0]))) if number else _DIFFICULTY_MEANT.get(value.strip().casefold(), 2)
 
 
 def _stable_id(*parts: object) -> str:
@@ -65,20 +128,16 @@ def _json_block(name: str, value: object) -> str:
     return data_block(name, json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
 
-def _parse_page_numbers(value: str, valid_pages: set[int]) -> list[int]:
-    pages = {int(match) for match in re.findall(r"\d+", value)}
-    if not pages.issubset(valid_pages):
-        raise ValueError("A cited page is outside the supplied page range.")
-    return sorted(pages)
+def _cited_pages(value: str, supplied: set[int]) -> list[int]:
+    """The cited pages among those that the model was given. "3-5" means three pages."""
+    ranges = [(int(first), int(last or first)) for first, last in re.findall(r"(\d+)(?:\s*[-–—~]\s*(\d+))?", value)]
+    return sorted(page for page in supplied if any(first <= page <= last for first, last in ranges))
 
 
-def _optional_positive_number(value: str, field: str) -> float | None:
-    if not value:
-        return None
-    number = float(value)
-    if not math.isfinite(number) or number <= 0:
-        raise ValueError(f"{field} must be finite and positive.")
-    return number
+def _points(value: str) -> float | None:
+    """The one positive number in a text such as "5" or "5 points"; anything else is not a score."""
+    number = re.fullmatch(r"\D*?(-?\d+(?:\.\d+)?)\D*", value.strip())
+    return float(number[1]) if number and 0 < float(number[1]) < math.inf else None
 
 
 @lru_cache(maxsize=1)
@@ -88,22 +147,20 @@ def _excerpt_labels() -> dict[str, str]:
 
 
 def _parse_kps(
-    raw: str, *, material_id: str, unit_id: str, pages: list[dict],
+    raw: str, strict: bool = True, *, material_id: str, unit_id: str, pages: list[dict],
     excerpts: dict[str, tuple[int, str]] | None = None,
 ) -> dict:
-    valid_pages = {int(page["page_no"]) for page in pages}
-    points = []
+    supplied = {int(page["page_no"]) for page in pages}
     used_excerpts: set[str] = set()
-    for node in _root_nodes(raw, "kp"):
+
+    def read(node: Node) -> dict | None:
         name = _text(node, "name")
-        kind = _text(node, "kind")
-        importance = _text(node, "importance")
-        difficulty = int(_text(node, "difficulty"))
-        if kind not in _KP_KINDS or importance not in _IMPORTANCE or difficulty not in {1, 2, 3}:
-            raise ValueError("Knowledge point enum value is invalid.")
         if excerpts is None:
-            page_numbers = _parse_page_numbers(_text(node, "pages"), valid_pages)
+            # The point comes from these pages in any case, so without a usable page number all of them are cited.
+            page_numbers = _cited_pages(_optional(node, "pages"), supplied) or sorted(supplied)
             summary = _text(node, "summary")
+            if not normalize_name(name) or not summary:
+                raise ValueError("Every knowledge point needs a name and a summary.")
         else:
             source_key = _text(node, "source")
             if (
@@ -112,7 +169,7 @@ def _parse_kps(
             ):
                 raise ValueError("Every knowledge point must select a supplied source passage.")
             if source_key in used_excerpts:
-                continue
+                return None
             page, quote = excerpts[source_key]
             labels = _excerpt_labels()
             if not normalize_name(name) or name not in quote:
@@ -120,37 +177,39 @@ def _parse_kps(
             used_excerpts.add(source_key)
             summary = labels["analysis_source_excerpt"].format(quote=quote)
             page_numbers = [page]
-        if not page_numbers:
-            raise ValueError("A knowledge point must cite an input page.")
-        must_know = [child.text.strip() for child in node.many("must_know") if child.text.strip()]
-        pitfalls = [child.text.strip() for child in node.many("pitfall") if child.text.strip()]
-        question_types = [child.text.strip() for child in node.many("question_type") if child.text.strip()]
-        prerequisites = [child.text.strip() for child in node.many("prerequisite") if child.text.strip()]
-        order = len(points)
-        points.append({
-            "id": f"candidate-{order}",
+
+        def listed(tag: str) -> list[str]:
+            return [text for child in node.many(tag) if (text := child.text.strip())]
+
+        return {
             "unit_id": unit_id,
             "name": name,
             "norm_name": normalize_name(name),
-            "kind": kind,
+            "kind": _word(_optional(node, "kind"), _KP_KINDS, _KINDS_MEANT, "concept"),
             "summary": summary,
-            "must_know": must_know,
-            "formula": _text(node, "formula", required=False) or None,
-            "pitfalls": pitfalls,
-            "question_types": question_types,
-            "importance": importance,
-            "difficulty": difficulty,
+            "must_know": listed("must_know"),
+            "formula": _optional(node, "formula") or None,
+            "pitfalls": listed("pitfall"),
+            "question_types": listed("question_type"),
+            "importance": _word(_optional(node, "importance"), _IMPORTANCE, _IMPORTANCE_MEANT, "important"),
+            "difficulty": _difficulty(_optional(node, "difficulty")),
             "assumed": False,
-            "ord": order,
             "source_refs": [
                 {"material_id": material_id, "page_no": page_no} for page_no in page_numbers
             ],
-            "prerequisite_names": prerequisites,
+            "prerequisite_names": listed("prerequisite"),
             "prerequisite_ids": [],
-        })
-    if not 1 <= len(points) <= 20:
-        raise ValueError("Expected between 1 and 20 knowledge points.")
-    return {"knowledge_points": points}
+        }
+
+    nodes = _root_nodes(raw, "kp")
+    if not nodes and not re.search(r"<none\s*/?>", raw):
+        raise ValueError("Expected <kp> blocks, or <none/> if these pages teach nothing.")
+    read_points, complete = _read_each(nodes, read, strict=strict)
+    points = [
+        {"id": f"candidate-{order}", "ord": order, **point}
+        for order, point in enumerate(point for point in read_points if point)
+    ]
+    return {"knowledge_points": points, "complete": complete}
 
 
 def _source_excerpts(pages: list[dict]) -> dict[str, tuple[int, str]]:
@@ -174,7 +233,7 @@ async def extract_knowledge_points(
     section: dict,
     pages: list[dict],
 ) -> dict:
-    """Extract model-facing KP candidates without repository side effects."""
+    """Extract model-facing KP candidates without repository side effects. `complete` is false if a block was lost."""
     material_id = str(material["id"])
     unit_id = str(section.get("unit_id") or section["id"])
     page_payload = [
@@ -196,49 +255,60 @@ async def extract_knowledge_points(
             ]),
         },
         grammar=source_selection_grammar(len(excerpts)),
-        parse=lambda raw: _parse_kps(
-            raw, material_id=material_id, unit_id=unit_id, pages=page_payload, excerpts=excerpts,
-        ),
+        parse=_strict_once(lambda raw, strict: _parse_kps(
+            raw, strict, material_id=material_id, unit_id=unit_id, pages=page_payload, excerpts=excerpts,
+        )),
     ) if excerpts else None
     return await gateway.complete_tagged(
         "analysis",
         "analysis/kp_extract",
         variables,
-        parse=lambda raw: _parse_kps(
-            raw, material_id=material_id, unit_id=unit_id, pages=page_payload,
-        ),
+        parse=_strict_once(lambda raw, strict: _parse_kps(
+            raw, strict, material_id=material_id, unit_id=unit_id, pages=page_payload,
+        )),
         cache=True,
         max_tokens=6144,
         local_variant=local_variant,
     )
 
 
-def _parse_reduce(raw: str, candidate_keys: set[str]) -> dict:
-    groups = []
-    names = []
+def _parse_reduce(raw: str, strict: bool = True, *, candidate_keys: set[str]) -> dict:
+    """A merge or an order that names something unknown is left out; the points themselves are not touched by it."""
     seen: set[str] = set()
-    for node in _root_nodes(raw, "merge"):
+
+    def merge(node: Node) -> tuple[list[str], str]:
         members = [child.text.strip() for child in node.many("member")]
         if not members or any(member not in candidate_keys or member in seen for member in members):
             raise ValueError("Merge groups must contain unique candidate keys.")
         seen.update(members)
-        groups.append(members)
-        names.append((members, _text(node, "name", required=False)))
-    groups.extend([[key] for key in sorted(candidate_keys - seen)])
-    edges = []
-    for node in _root_nodes(raw, "edge"):
+        return members, _optional(node, "name")
+
+    def edge(node: Node) -> tuple[str, str]:
         before, after = _text(node, "before"), _text(node, "after")
         if before not in candidate_keys or after not in candidate_keys or before == after:
             raise ValueError("Edge refers to an unknown candidate.")
-        edges.append((before, after))
-    external = []
-    for node in _root_nodes(raw, "external"):
-        used_by = [child.text.strip() for child in node.many("used_by")]
-        if any(key not in candidate_keys for key in used_by):
+        return before, after
+
+    def external(node: Node) -> dict:
+        used_by = {child.text.strip() for child in node.many("used_by")}
+        if not used_by <= candidate_keys:
             raise ValueError("External prerequisite refers to an unknown candidate.")
-        if len(set(used_by)) >= 2:
-            external.append({"name": _text(node, "name"), "used_by": sorted(set(used_by))})
-    return {"groups": groups, "names": names, "edges": edges, "external": external}
+        return {"name": _text(node, "name"), "used_by": sorted(used_by)}
+
+    found = {}
+    for tag, read in (("merge", merge), ("edge", edge), ("external", external)):
+        try:
+            found[tag], _ = _read_each(_root_nodes(raw, tag), read, strict=strict)
+        except ValueError:
+            if strict:
+                raise
+            found[tag] = []
+    return {
+        "groups": [members for members, _ in found["merge"]] + [[key] for key in sorted(candidate_keys - seen)],
+        "names": found["merge"],
+        "edges": found["edge"],
+        "external": [entry for entry in found["external"] if len(entry["used_by"]) >= 2],
+    }
 
 
 def _merge_point(group: list[dict], canonical_name: str = "") -> dict:
@@ -290,6 +360,11 @@ def _finalize_reduction(
     points = []
     existing = {(point["unit_id"], point["norm_name"]): point for point in existing_points}
     unit_order = {unit["id"]: int(unit.get("ord", index)) for index, unit in enumerate(units)}
+    # A file that was removed and comes back has new sections. Its points are the old ones, known by their names.
+    without_unit = defaultdict(list)
+    for point in existing_points:
+        if point["unit_id"] not in unit_order:
+            without_unit[point["norm_name"]].append(point)
     groups = _merge_same_names(by_key, reduced["groups"])
     for members in groups:
         merged = _merge_point(
@@ -303,6 +378,8 @@ def _finalize_reduction(
                 for key in members
                 if (by_key[key]["unit_id"], by_key[key]["norm_name"]) in existing
             ), None)
+        if old is None and len(without_unit[merged["norm_name"]]) == 1:
+            old = without_unit.pop(merged["norm_name"])[0]
         merged["id"] = old["id"] if old else _stable_id(
             "kp", course_id, merged["unit_id"], merged["norm_name"],
         )
@@ -424,6 +501,7 @@ async def reduce_knowledge_points(
     existing_points: list[dict] | None = None,
     use_embeddings: bool = False,
 ) -> dict:
+    """Bring points that mean the same together. If the model's reply is of no use, similar points stay apart."""
     if not candidates:
         return {"units": deepcopy(units), "knowledge_points": [], "warnings": []}
     keyed = {
@@ -437,6 +515,7 @@ async def reduce_knowledge_points(
     parent = {key: key for key in keys}
     rank = {key: 0 for key in keys}
     reduced = {"groups": [], "names": [], "edges": [], "external": []}
+    warnings: set[str] = set()
 
     async def reconcile(batch: list[str]) -> None:
         unit_ids = {keyed[key]["unit_id"] for key in batch}
@@ -446,18 +525,23 @@ async def reduce_knowledge_points(
         }
         batch_set = set(batch)
 
-        def parse_batch(raw: str) -> dict:
-            return _parse_reduce(raw, batch_set)
+        def read(raw: str, strict: bool) -> dict:
+            return _parse_reduce(raw, strict, candidate_keys=batch_set)
 
         grammar = kp_reduce_grammar(batch)
-        result = await gateway.complete_tagged(
-            "analysis", "analysis/kp_reduce",
-            variables,
-            parse=parse_batch, cache=True, max_tokens=6144,
-            local_variant=LocalTaggedVariant(
-                "analysis/kp_reduce", variables, grammar, parse_batch, max_tokens=4096,
-            ) if grammar else None,
-        )
+        try:
+            result = await gateway.complete_tagged(
+                "analysis", "analysis/kp_reduce",
+                variables,
+                parse=_strict_once(read), cache=True, max_tokens=6144,
+                local_variant=LocalTaggedVariant(
+                    "analysis/kp_reduce", variables, grammar, _strict_once(read), max_tokens=4096,
+                ) if grammar else None,
+            )
+        except LLMOutputError as error:
+            logger.warning("Similar knowledge points were not merged", extra={"error_type": error.public_code})
+            warnings.add("points_not_merged")
+            return
         for group in result["groups"]:
             for key in group[1:]:
                 _union(parent, rank, group[0], key)
@@ -481,8 +565,14 @@ async def reduce_knowledge_points(
         (members[0], key) for members in neighbors.values() for key in members[1:]
         if keyed[key]["unit_id"] != keyed[members[0]]["unit_id"]
     }
+    vectors = None
     if use_embeddings and len(keys) > 1:
-        vectors = await gateway.embed([f"{point['name']}\n{point['summary']}" for point in candidates], cache=True)
+        try:
+            vectors = await gateway.embed([f"{point['name']}\n{point['summary']}" for point in candidates], cache=True)
+        except ProviderError as error:
+            logger.warning("Knowledge points were not compared by meaning", extra={"error_type": type(error).__name__})
+            warnings.add("points_not_merged")
+    if vectors is not None:
         vectors = vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-12)
         for index, vector in enumerate(vectors):
             scores = vectors[index + 1:] @ vector
@@ -510,7 +600,7 @@ async def reduce_knowledge_points(
         ]
         if proposals:
             group_names[frozenset(members)] = max(proposals, key=lambda proposal: proposal[0])[1]
-    return _finalize_reduction(
+    result = _finalize_reduction(
         course_id=course_id,
         units=units,
         candidates=candidates,
@@ -518,81 +608,105 @@ async def reduce_knowledge_points(
         reduced=reduced,
         group_names=group_names,
     )
+    return {**result, "warnings": sorted(warnings)}
 
 
-def _parse_exam(raw: str, *, course_id: str, material: dict, pages: list[dict], partial: bool = False) -> dict:
-    paper_nodes = _root_nodes(raw, "paper")
-    if len(paper_nodes) != 1:
-        raise ValueError("Expected exactly one paper.")
-    paper_node = paper_nodes[0]
+def _pages_with(text: str, pages: list[dict]) -> list[int]:
+    wanted = normalize_name(text)[:60]
+    return [int(page["page_no"]) for page in pages if wanted and wanted in normalize_name(page["markdown"])]
+
+
+def _parse_exam(
+    raw: str, strict: bool = True, *, course_id: str, material: dict, pages: list[dict], partial: bool = False,
+) -> dict:
+    """Read the paper as it is printed. `_number_questions` then gives every question a label of its own."""
     material_id = str(material["id"])
-    paper_name = _text(paper_node, "name", required=not partial)
-    year_text = _text(paper_node, "year", required=False)
-    score_text = _text(paper_node, "full_score", required=False)
-    year = int(year_text) if year_text else material.get("year")
-    if year is not None and not 1 <= int(year) <= 9999:
-        raise ValueError("Exam year is outside the supported range.")
+    supplied = {int(page["page_no"]) for page in pages}
+    # Two papers in one file have no common name, year or score.
+    paper_nodes = _root_nodes(raw, "paper")
+    paper_node = paper_nodes[0] if len(paper_nodes) == 1 else Node(tag="paper")
+    paper_name = _optional(paper_node, "name")
+    printed_year = re.search(r"(?<!\d)(?:19|20)\d{2}(?!\d)", _optional(paper_node, "year"))
+    year = int(printed_year[0]) if printed_year else material.get("year")
     paper = {
-        "id": _stable_id("paper", course_id, material_id, paper_name, year_text),
+        "id": _stable_id("paper", course_id, material_id, paper_name, printed_year[0] if printed_year else ""),
         "material_id": material_id,
         "name": paper_name,
         "year": int(year) if year is not None else None,
-        "full_score": _optional_positive_number(score_text, "full_score"),
+        "full_score": _points(_optional(paper_node, "full_score")),
         "reserved_for_mock": False,
     }
-    valid_pages = {int(page["page_no"]) for page in pages}
-    items = []
-    by_no: dict[str, str] = {}
-    for order, node in enumerate(_root_nodes(raw, "item")):
-        number = _text(node, "no")
-        if number in by_no:
-            raise ValueError("Exam item numbers must be unique.")
-        item_type = _text(node, "type")
-        if item_type not in _ITEM_TYPES:
-            raise ValueError("Exam item type is invalid.")
+
+    def read(node: Node) -> dict:
         stem = _text(node, "stem")
-        options = {}
+        if not normalize_name(stem):
+            raise ValueError("Every exam item needs its stem.")
+        options: dict[str, str] = {}
         for option in node.many("option"):
-            key, value = _text(option, "key"), _text(option, "text")
-            if key in options:
-                raise ValueError("Exam option keys must be unique.")
-            options[key] = value
-        if item_type in {"choice", "multi"} and len(options) < 2:
+            options.setdefault(_text(option, "key"), _text(option, "text"))
+        item_type = _word(_optional(node, "type"), _ITEM_TYPES, _ITEM_TYPES_MEANT, "short")
+        if strict and item_type in {"choice", "multi"} and len(options) < 2:
             raise ValueError("Choice items require at least two options.")
-        page_numbers = _parse_page_numbers(_text(node, "pages"), valid_pages)
-        if not page_numbers:
-            raise ValueError("An exam item must cite an input page.")
-        item_id = _stable_id("item", course_id, material_id, number, normalize_name(stem))
-        parent_no = _text(node, "parent_no", required=False)
-        item = {
-            "id": item_id,
+        cited = _cited_pages(_optional(node, "pages"), supplied) or _pages_with(stem, pages)
+        return {
+            "id": "",
             "material_id": material_id,
             "paper_id": paper["id"],
-            "parent_item_id": by_no.get(parent_no) if parent_no else None,
-            "no": number,
+            "parent_item_id": None,
+            "no": _optional(node, "no"),
             "type": item_type,
             "stem": stem,
             "options": options,
-            "answer": _text(node, "answer", required=False) or None,
-            "solution": _text(node, "solution", required=False) or None,
-            "score": _optional_positive_number(_text(node, "score", required=False), "score"),
-            "difficulty": int(_text(node, "difficulty", required=False) or "2"),
+            "answer": _optional(node, "answer") or None,
+            "solution": _optional(node, "solution") or None,
+            "score": _points(_optional(node, "score")),
+            "difficulty": _difficulty(_optional(node, "difficulty")),
             "answer_status": "unverified",
             "page_refs": [
-                {"material_id": material_id, "page_no": page_no} for page_no in page_numbers
+                {"material_id": material_id, "page_no": page_no} for page_no in cited
             ],
             "kp_ids": [],
-            "ord": order,
+            "_parent_no": _optional(node, "parent_no"),
         }
-        if item["difficulty"] not in {1, 2, 3}:
-            raise ValueError("Exam item difficulty is invalid.")
-        if partial:
-            item["_parent_no"] = parent_no
-        items.append(item)
-        by_no[number] = item_id
+
+    items, complete = _read_each(_root_nodes(raw, "item"), read, strict=strict)
     if not items and not partial:
         raise ValueError("Expected at least one exam item.")
-    return {"paper": paper, "items": items}
+    return {"paper": paper, "items": items, "complete": complete}
+
+
+def _number_questions(items: list[dict], *, course_id: str) -> set[str]:
+    """Give every question a label of its own and link sub-questions. Return the numbers that are printed only once.
+
+    Two sections of a paper may both start at 1. The second question 1 becomes "1 (2)", and a repeated sub-question
+    is named after its question: "(1)" of question 18 becomes "18(1)".
+    """
+    printed = [_exam_number(item["no"]) for item in items]
+    taken = {number for number in printed if number}
+    seen: set[str] = set()
+    for order, (item, number) in enumerate(zip(items, printed, strict=True), start=1):
+        if number and number not in seen:
+            seen.add(number)
+            continue
+        parent = item["_parent_no"]
+        base = item["no"] or str(order)
+        options = [base] if not number else []
+        options += [f"{parent}{base}"] if parent and _exam_number(parent) != number else []
+        options += [f"{base} ({count})" for count in range(2, len(items) + 2)]
+        label = next(option for option in options if _exam_number(option) not in taken)
+        taken.add(_exam_number(label))
+        item["no"] = label
+    for order, item in enumerate(items):
+        item["ord"] = order
+        item["id"] = _stable_id("item", course_id, item["material_id"], item["no"], normalize_name(item["stem"]))
+    for order, item in enumerate(items):
+        parent = _exam_number(item.pop("_parent_no"))
+        same_number = [other for other, number in enumerate(printed) if parent and number == parent and other != order]
+        # The question printed last before this one, as a sub-question follows its question.
+        before = [other for other in same_number if other < order]
+        found = items[before[-1] if before else same_number[0]] if same_number else None
+        item["parent_item_id"] = found["id"] if found else None
+    return {number for number in printed if number and printed.count(number) == 1}
 
 
 async def _segment_exam_part(
@@ -606,9 +720,9 @@ async def _segment_exam_part(
         "page_content": _json_block("pages", pages),
     }
 
-    def parse_part(raw: str) -> dict:
+    def read(raw: str, strict: bool) -> dict:
         return _parse_exam(
-            raw, course_id=course_id, material=material, pages=pages, partial=part is not None,
+            raw, strict, course_id=course_id, material=material, pages=pages, partial=part is not None,
         )
 
     grammar = exam_segment_grammar([int(p["page_no"]) for p in pages], partial=part is not None)
@@ -616,11 +730,11 @@ async def _segment_exam_part(
         "analysis",
         "analysis/exam_segment",
         variables,
-        parse=parse_part,
+        parse=_strict_once(read),
         cache=True,
         max_tokens=8192,
         local_variant=LocalTaggedVariant(
-            "analysis/exam_segment", variables, grammar, parse_part, max_tokens=6144,
+            "analysis/exam_segment", variables, grammar, _strict_once(read), max_tokens=6144,
         ) if grammar else None,
     )
 
@@ -644,18 +758,23 @@ def _exam_number(value: str) -> str:
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", value)).casefold()
 
 
+def _same_question(one: dict, other: dict) -> bool:
+    """Two neighbouring parts of a paper overlap, so a question can come up in both."""
+    if _exam_number(one["no"]) != _exam_number(other["no"]):
+        return False
+    pages = {ref["page_no"] for ref in one["page_refs"]} & {ref["page_no"] for ref in other["page_refs"]}
+    left, right = normalize_name(one["stem"]), normalize_name(other["stem"])
+    return bool(pages) and (left in right or right in left)
+
+
 def _exam_references(raw: str, pages: set[int], questions: set[str]) -> list[dict]:
     refs = []
     for node in _root_nodes(raw, "reference"):
-        no = _exam_number(_text(node, "no"))
-        if no not in questions:
-            raise ValueError("Answer reference has an unknown question number.")
-        cited = _parse_page_numbers(_text(node, "pages"), pages)
-        answer = _text(node, "answer", required=False)
-        solution = _text(node, "solution", required=False)
-        if not cited or not (answer or solution):
-            raise ValueError("Answer reference must cite an explicit answer or solution.")
-        refs.append({"no": no, "answer": answer, "solution": solution, "pages": cited})
+        no = _exam_number(_optional(node, "no"))
+        answer, solution = _optional(node, "answer"), _optional(node, "solution")
+        if no in questions and (answer or solution):
+            cited = _cited_pages(_optional(node, "pages"), pages)
+            refs.append({"no": no, "answer": answer, "solution": solution, "pages": cited})
     return refs
 
 
@@ -701,55 +820,66 @@ def source_exam_packet(
 async def segment_exam(
     gateway: LLMGateway, *, course_id: str, material: dict, pages: list[dict],
 ) -> dict:
+    """Read a paper question by question. `complete` is false if a part of it could not be read."""
     page_payload = [{"page_no": int(p["page_no"]), "markdown": str(p.get("markdown", ""))} for p in pages]
     if sum(len(page["markdown"]) + 2 for page in page_payload) <= 9_000:
-        return await _segment_exam_part(gateway, course_id, material, page_payload)
+        packet = await _segment_exam_part(gateway, course_id, material, page_payload)
+        _number_questions(packet["items"], course_id=course_id)
+        return packet
 
     parts = _exam_parts(page_payload)
-    packets = [await _segment_exam_part(gateway, course_id, material, part, index + 1) for index, part in enumerate(parts)]
-    paper = next((packet["paper"] for packet in packets if packet["paper"]["name"]), packets[0]["paper"])
-    paper = {**paper, "name": paper["name"] or material.get("exam_name") or material.get("title") or "Exam"}
-    items: dict[str, dict] = {}
+    packets = []
+    failure = None
+    for index, part in enumerate(parts, start=1):
+        try:
+            packets.append(await _segment_exam_part(gateway, course_id, material, part, index))
+        except LLMOutputError as error:
+            logger.warning("A part of a paper could not be read", extra={"error_type": error.public_code})
+            failure = error
+    questions: list[dict] = []
     for packet in packets:
         for item in packet["items"]:
-            key = _exam_number(item["no"])
-            previous = items.get(key)
-            if previous is None:
-                items[key] = item
+            index = next((i for i, other in enumerate(questions) if _same_question(other, item)), None)
+            if index is None:
+                questions.append(item)
                 continue
-            old_pages = {ref["page_no"] for ref in previous["page_refs"]}
-            new_pages = {ref["page_no"] for ref in item["page_refs"]}
-            old_stem, new_stem = normalize_name(previous["stem"]), normalize_name(item["stem"])
-            shared_question = old_pages & new_pages and (old_stem in new_stem or new_stem in old_stem)
-            if not shared_question:
-                raise ValueError("Repeated exam numbers need distinct section qualifiers.")
-            if len(item["stem"]) > len(previous["stem"]):
-                items[key], item = item, previous
-            selected = items[key]
+            longer, shorter = sorted((questions[index], item), key=lambda one: -len(one["stem"]))
             for field in ("answer", "solution"):
-                if selected[field] is None:
-                    selected[field] = item[field]
-    if not items:
-        raise ValueError("Expected at least one exam item.")
+                longer[field] = longer[field] if longer[field] is not None else shorter[field]
+            questions[index] = longer
+    if not questions:
+        raise failure or LLMOutputError(
+            public_detail="The model found no question in the paper.", prompt_name="analysis/exam_segment",
+        )
+    complete = failure is None and all(packet["complete"] for packet in packets)
+    paper = next((packet["paper"] for packet in packets if packet["paper"]["name"]), packets[0]["paper"])
+    paper = {**paper, "name": paper["name"] or material.get("exam_name") or material.get("title") or "Exam"}
+    printed_once = _number_questions(questions, course_id=course_id)
+    items = {_exam_number(item["no"]): item for item in questions}
 
-    needs_reference = {no for no, item in items.items() if not item["answer"] or not item["solution"]}
+    # If a number occurs twice, nobody can tell which of the two questions an answer in the key belongs to.
+    needs_reference = {no for no in printed_once if not items[no]["answer"] or not items[no]["solution"]}
     references = defaultdict(list)
     for part in parts if needs_reference and material.get("has_answers") is not False else ():
         valid_pages = {p["page_no"] for p in part}
-        result = await gateway.complete_tagged(
-            "analysis", "analysis/exam_reference",
-            {
-                "exam_items": _json_block("question_numbers", [items[no]["no"] for no in items if no in needs_reference]),
-                "page_content": _json_block("pages", part),
-            },
-            parse=lambda raw: _exam_references(raw, valid_pages, needs_reference), cache=True, max_tokens=8192,
-        )
+        try:
+            result = await gateway.complete_tagged(
+                "analysis", "analysis/exam_reference",
+                {
+                    "exam_items": _json_block("question_numbers", [items[no]["no"] for no in items if no in needs_reference]),
+                    "page_content": _json_block("pages", part),
+                },
+                parse=lambda raw: _exam_references(raw, valid_pages, needs_reference), cache=True, max_tokens=8192,
+            )
+        except LLMOutputError as error:
+            logger.warning("An answer key could not be read", extra={"error_type": error.public_code})
+            complete = False
+            continue
         for ref in result:
             references[ref["no"]].append(ref)
 
-    for index, (no, item) in enumerate(items.items()):
-        parent = items.get(_exam_number(item.pop("_parent_no")))
-        item.update(paper_id=paper["id"], parent_item_id=parent["id"] if parent and parent is not item else None, ord=index)
+    for no, item in items.items():
+        item["paper_id"] = paper["id"]
         for field in ("answer", "solution"):
             originals = {ref[field] for ref in references[no] if ref[field]}
             if not item[field] and len(originals) == 1:
@@ -757,7 +887,7 @@ async def segment_exam(
                 cited = {page for ref in references[no] if ref[field] == item[field] for page in ref["pages"]}
                 known = {ref["page_no"] for ref in item["page_refs"]}
                 item["page_refs"].extend({"material_id": item["material_id"], "page_no": page} for page in sorted(cited - known))
-    return {"paper": paper, "items": list(items.values())}
+    return {"paper": paper, "items": questions, "complete": complete}
 
 
 def _item_map_grammar(item_keys: list[str], kp_keys: list[str]) -> str | None:
@@ -779,17 +909,19 @@ def _item_map_grammar(item_keys: list[str], kp_keys: list[str]) -> str | None:
     return "\n".join(rules)
 
 
-def _parse_item_maps(raw: str, item_keys: set[str], kp_keys: set[str]) -> dict[str, list[str]]:
-    result = {key: [] for key in item_keys}
-    for node in _root_nodes(raw, "map"):
+def _parse_item_maps(raw: str, strict: bool = True, *, item_keys: set[str], kp_keys: set[str]) -> dict[str, list[str]]:
+    def read(node: Node) -> tuple[str, list[str]]:
         item_key = _text(node, "item")
-        kp_values = [child.text.strip() for child in node.many("kp")]
+        kp_values = list(dict.fromkeys(child.text.strip() for child in node.many("kp")))
         if item_key not in item_keys or any(key not in kp_keys for key in kp_values):
             raise ValueError("Item mapping refers to an unknown key.")
-        if len(kp_values) > 3:
-            raise ValueError("An item can map to at most three knowledge points.")
-        result[item_key] = list(dict.fromkeys(kp_values))
-    return result
+        return item_key, kp_values[:3]
+
+    nodes = _root_nodes(raw, "map")
+    if not nodes:
+        raise ValueError("Expected one <map> for every item.")
+    mapped, _ = _read_each(nodes, read, strict=strict)
+    return {key: [] for key in item_keys} | dict(mapped)
 
 
 async def map_exam_items(
@@ -832,19 +964,20 @@ async def map_exam_items(
     kp_keys = [point["key"] for point in kp_payload]
     item_key_set, kp_key_set = set(item_keys), set(kp_keys)
 
-    def parse(raw: str) -> dict[str, list[str]]:
-        return _parse_item_maps(raw, item_key_set, kp_key_set)
+    def read(raw: str, strict: bool) -> dict[str, list[str]]:
+        return _parse_item_maps(raw, strict, item_keys=item_key_set, kp_keys=kp_key_set)
 
     grammar = _item_map_grammar(item_keys, kp_keys)
     mapping = await gateway.complete_tagged(
         "analysis",
         "analysis/item_map",
         variables,
-        parse=parse,
+        parse=_strict_once(read),
         cache=True,
         max_tokens=4096,
         local_variant=LocalTaggedVariant(
-            prompt_name="analysis/item_map", variables=variables, grammar=grammar, parse=parse, max_tokens=2048,
+            prompt_name="analysis/item_map", variables=variables, grammar=grammar, parse=_strict_once(read),
+            max_tokens=2048,
         ) if grammar else None,
     )
     kp_ids = {point["key"]: knowledge_points[index]["id"] for index, point in enumerate(kp_payload)}
@@ -854,11 +987,10 @@ async def map_exam_items(
     return {"items": mapped}
 
 
-def _parse_generated_items(raw: str, *, course_id: str, kp_ids: set[str]) -> dict:
-    items = []
-    for order, node in enumerate(_root_nodes(raw, "item")):
+def _parse_generated_items(raw: str, strict: bool = True, *, course_id: str, kp_ids: set[str]) -> dict:
+    def read(node: Node) -> dict:
         kp_id = _text(node, "kp")
-        item_type = _text(node, "type")
+        item_type = _word(_optional(node, "type"), _ITEM_TYPES, _ITEM_TYPES_MEANT, "")
         if kp_id not in kp_ids or item_type not in {"choice", "multi", "numeric"}:
             raise ValueError("Diagnostic item has an invalid target or type.")
         options = {
@@ -867,23 +999,24 @@ def _parse_generated_items(raw: str, *, course_id: str, kp_ids: set[str]) -> dic
         if item_type in {"choice", "multi"} and len(options) < 2:
             raise ValueError("Diagnostic choice item needs options.")
         stem = _text(node, "stem")
-        items.append({
+        return {
             "id": _stable_id("diagnostic-candidate", course_id, kp_id, normalize_name(stem)),
-            "no": str(order + 1),
             "type": item_type,
             "stem": stem,
             "options": options,
             "answer": _text(node, "answer"),
             "solution": _text(node, "solution"),
             "score": None,
-            "difficulty": int(_text(node, "difficulty") or "2"),
+            "difficulty": _difficulty(_optional(node, "difficulty")),
             "answer_status": "unverified",
             "page_refs": [],
             "kp_ids": [kp_id],
             "purpose": "diagnostic",
             "origin": "generated",
-        })
-    return {"items": items}
+        }
+
+    items, _ = _read_each(_root_nodes(raw, "item"), read, strict=strict)
+    return {"items": [{**item, "no": str(order)} for order, item in enumerate(items, start=1)]}
 
 
 async def generate_diagnostic_items(
@@ -907,21 +1040,34 @@ async def generate_diagnostic_items(
         "generation_count": str(count_per_kp),
     }
 
-    def parse(raw: str) -> dict:
-        return _parse_generated_items(raw, course_id=course_id, kp_ids=kp_ids)
+    def read(raw: str, strict: bool) -> dict:
+        return _parse_generated_items(raw, strict, course_id=course_id, kp_ids=kp_ids)
 
     grammar = diagnostic_generate_grammar(kp_ids, max_items=min(len(targets) * count_per_kp, 6))
     return await gateway.complete_tagged(
         "analysis",
         "analysis/diagnostic_generate",
         variables,
-        parse=parse,
+        parse=_strict_once(read),
         cache=True,
         max_tokens=8192,
         local_variant=LocalTaggedVariant(
-            "analysis/diagnostic_generate", variables, grammar, parse, max_tokens=2048,
+            "analysis/diagnostic_generate", variables, grammar, _strict_once(read), max_tokens=2048,
         ) if grammar else None,
     )
+
+
+def _shortened(text: str, limit: int = _SUMMARY_LIMIT) -> str:
+    """Keep the sentences that fit, or else the words that fit."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    ends = [end.end() for end in re.finditer(r"[。！？!?；]|\.(?=\s)", text[:limit + 1]) if end.end() <= limit]
+    if ends and ends[-1] > limit // 4:
+        return text[:ends[-1]]
+    words = text[:limit - 1]
+    space = words.rfind(" ")
+    return f"{(words[:space] if space > limit // 2 else words).rstrip('，,、 ')}…"
 
 
 def _parse_brief(raw: str) -> dict:
@@ -929,11 +1075,8 @@ def _parse_brief(raw: str) -> dict:
     if len(nodes) != 1:
         raise ValueError("Expected one course brief.")
     node = nodes[0]
-    summary = _text(node, "summary")
-    if len(summary) > 150:
-        raise ValueError("Course summary must be at most 150 characters.")
     return {
-        "summary": summary,
+        "summary": _shortened(_text(node, "summary")),
         "top_points": [child.text.strip() for child in node.many("top_point") if child.text.strip()][:10],
         "defer_points": [child.text.strip() for child in node.many("defer_point") if child.text.strip()],
     }
@@ -944,18 +1087,15 @@ async def generate_course_brief(
     *,
     course_id: str,
     course_name: str,
-    page_count: int,
-    section_count: int,
     knowledge_points: list[dict],
     exam_items: list[dict],
-    estimated_hours: float,
 ) -> dict:
     variables = {
         "course_context": _json_block("course", {"id": course_id, "name": course_name}),
         "knowledge_candidates": _json_block("knowledge_points", knowledge_points),
         "exam_items": _json_block("exam_items", exam_items),
     }
-    generated = await gateway.complete_tagged(
+    return await gateway.complete_tagged(
         "analysis",
         "analysis/course_brief",
         variables,
@@ -966,14 +1106,6 @@ async def generate_course_brief(
             "analysis/course_brief", variables, COURSE_BRIEF_GRAMMAR, _parse_brief, max_tokens=1024,
         ),
     )
-    return {
-        "page_count": page_count,
-        "section_count": section_count,
-        "knowledge_point_count": len(knowledge_points),
-        "item_count": len(exam_items),
-        "estimated_hours": estimated_hours,
-        **generated,
-    }
 
 
 async def check_summary_support(gateway: LLMGateway, point: dict, pages: list[dict]) -> bool:
@@ -982,9 +1114,10 @@ async def check_summary_support(gateway: LLMGateway, point: dict, pages: list[di
 
     def parse(raw: str) -> bool:
         nodes = _root_nodes(raw, "support")
-        if len(nodes) != 1 or nodes[0].text.strip() not in {"supported", "unsupported"}:
+        verdict = nodes[0].text.strip(" .\n\t").casefold() if len(nodes) == 1 else ""
+        if verdict not in {"supported", "unsupported"}:
             raise ValueError("Expected a source support verdict.")
-        return nodes[0].text.strip() == "supported"
+        return verdict == "supported"
 
     variables = {
         "knowledge_candidates": _json_block("point", {key: point[key] for key in ("name", "summary")}),

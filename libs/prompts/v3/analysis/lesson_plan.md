@@ -42,6 +42,7 @@ recitation or conversation prompts as the objectively graded checks.
 The application independently solves every new question and worked example before accepting it.
 Write every stem so it can be solved without seeing its answer, solution, options, or other questions;
 prefer numeric questions when the source makes that appropriate.
+If the answer of a numeric question has a unit, name the unit in the stem and give only the number as the answer.
 Because the independent verifier sees ONLY the stem text (never the textbook, passage, announcement,
 recording, or options), always quote or embed every necessary sentence, rule, condition, time, or
 value directly inside the stem itself—never refer to an unquoted "passage", "announcement", or "rule".

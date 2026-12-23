@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 
@@ -10,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.deps import ServiceContainer, get_container, require_owner
 from app.core.errors import ResourceNotFoundError
 from app.learning.review import answer_item, rate_flashcard
-from app.repositories.mixins.review import resolve_original_mistake, resolve_source_citations
+from app.repositories.mixins.review import resolve_original_mistake, resolve_question, resolve_source_citations
 
 router = APIRouter(dependencies=[Depends(require_owner)])
 Container = Annotated[ServiceContainer, Depends(get_container)]
@@ -43,20 +42,9 @@ def _public_card(container: ServiceContainer, card: dict) -> dict:
         public["kp_name"] = kp_row["name"] if kp_row else None
         public["source_citations"] = resolve_source_citations(conn, card["space_id"], card.get("kp_id"), source_ref)
         if card["kind"] == "item":
-            public.pop("back")
-            row = conn.execute(
-                "SELECT type, item_json FROM item_bank WHERE id = ? AND space_id = ?",
-                (card["item_ref"], card["space_id"]),
-            ).fetchone()
-            item = json.loads(row["item_json"]) if row else {}
-            if row:
-                item["type"] = row["type"]
-            public["item"] = {key: item.get(key) for key in ("type", "stem", "options")}
-            orig_ref = source_ref.get("original_item_ref")
-            public["is_variant"] = bool(
-                source_ref.get("is_variant")
-                or (isinstance(orig_ref, str) and orig_ref and orig_ref != card.get("item_ref"))
-            )
+            public.update(resolve_question(conn, card["space_id"], card))
+            if public["kind"] == "item":
+                public.pop("back")
             public["original_mistake"] = resolve_original_mistake(conn, card["space_id"], card)
     return public
 

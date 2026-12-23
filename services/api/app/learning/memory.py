@@ -9,8 +9,8 @@ from uuid import uuid4
 
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.llm.errors import LLMOutputError
+from app.llm.json_guard import read_tagged_json
 from app.llm.prompts import data_block
-from app.llm.tagged import parse_blocks
 from app.repositories.mixins.common import utcnow
 from app.services.repository import SQLiteRepository
 from app.services.settings_store import get_setting, put_setting
@@ -75,12 +75,7 @@ def record_trace(
 
 
 def _parse_distilled(raw: str) -> list[dict[str, Any]]:
-    nodes = [node for node in parse_blocks(raw) if node.tag == "memories"]
-    if len(nodes) != 1 or nodes[0].children:
-        raise ValueError("Expected one plain memories JSON block.")
-    parsed = json.loads(nodes[0].text)
-    if not isinstance(parsed, list):
-        raise ValueError("Memories must be a JSON array.")
+    parsed = read_tagged_json(raw, "memories", list)
     items: list[dict[str, Any]] = []
     for entry in parsed[:5]:
         if not isinstance(entry, dict):
@@ -111,12 +106,7 @@ def _parse_distilled(raw: str) -> list[dict[str, Any]]:
 
 
 def _parse_synthesis(raw: str) -> list[dict[str, Any]]:
-    nodes = [node for node in parse_blocks(raw) if node.tag == "synthesis"]
-    if len(nodes) != 1 or nodes[0].children:
-        raise ValueError("Expected one plain synthesis JSON block.")
-    parsed = json.loads(nodes[0].text)
-    if not isinstance(parsed, list):
-        raise ValueError("Synthesis must be a JSON array.")
+    parsed = read_tagged_json(raw, "synthesis", list)
     notes: list[dict[str, Any]] = []
     for entry in parsed[:5]:
         if not isinstance(entry, dict):

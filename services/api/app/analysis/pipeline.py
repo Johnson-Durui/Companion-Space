@@ -210,6 +210,6 @@ class AnalysisPipeline:
         )
 
     async def _analyze(self, job: Job, report: ReportProgress, materials: list[dict]) -> None:
-        from app.analysis.course_analysis import analyze_course
+        from app.analysis.course_reading import CourseReading
 
-        await analyze_course(self, job, report, materials)
+        await CourseReading(self, job, report, materials).run()

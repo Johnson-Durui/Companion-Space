@@ -16,9 +16,10 @@ from app.learning.mastery import (
 from app.learning.memory import record_trace
 from app.learning.practice import _add_wrong_card
 from app.llm.errors import LLMOutputError
+from app.llm.json_guard import read_tagged_json
 from app.llm.prompts import data_block
-from app.llm.tagged import parse_blocks
 from app.repositories.mixins.common import utcnow
+from app.repositories.question_bank import ANSWERABLE
 from app.services.repository import SQLiteRepository
 from app.teaching.understanding import InvalidAnswer, grade_objective
 
@@ -55,12 +56,7 @@ def _require_course(conn, space_id: str) -> None:
 
 
 def _parse_reader_answer(raw: str) -> dict[str, str]:
-    nodes = [node for node in parse_blocks(raw) if node.tag == "answer"]
-    if len(nodes) != 1 or nodes[0].children:
-        raise ValueError("Expected one plain answer JSON block.")
-    parsed = json.loads(nodes[0].text)
-    if not isinstance(parsed, dict):
-        raise ValueError("Reader answer must be a JSON object.")
+    parsed = read_tagged_json(raw, "answer")
     explanation = str(parsed.get("explanation") or "").strip()
     if not explanation:
         raise ValueError("Reader explanation cannot be empty.")
@@ -76,12 +72,7 @@ def _parse_reader_answer(raw: str) -> dict[str, str]:
 
 
 def _parse_note_suggestions(raw: str) -> list[dict[str, str]]:
-    nodes = [node for node in parse_blocks(raw) if node.tag == "suggestions"]
-    if len(nodes) != 1 or nodes[0].children:
-        raise ValueError("Expected one plain suggestions JSON block.")
-    parsed = json.loads(nodes[0].text)
-    if not isinstance(parsed, list):
-        raise ValueError("Suggestions must be a JSON array.")
+    parsed = read_tagged_json(raw, "suggestions", list)
     items: list[dict[str, str]] = []
     for entry in parsed[:3]:
         if not isinstance(entry, dict):
@@ -324,7 +315,7 @@ def answer_reader_quick_check(
         conn.execute("BEGIN IMMEDIATE")
         _require_course(conn, space_id)
         bank_row = conn.execute(
-            "SELECT * FROM item_bank WHERE id = ? AND space_id = ? AND verify_status = 'verified' AND reserved = 0",
+            f"SELECT * FROM item_bank WHERE id = ? AND space_id = ? AND {ANSWERABLE} AND reserved = 0",
             (item_id, space_id),
         ).fetchone()
         if bank_row is None:

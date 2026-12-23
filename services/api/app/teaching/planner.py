@@ -5,7 +5,8 @@ import json
 import math
 import re
 import unicodedata
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 from typing import Any
@@ -15,6 +16,8 @@ from app.analysis.item_verifier import ItemVerifier, numeric_value
 from app.analysis.retrieval import RetrievedChunk, retrieve_for_kp
 from app.learning.memory import recall_course_memories
 from app.llm.errors import LLMOutputError
+from app.llm.json_guard import read_tagged_json
+from app.llm.parallel import side_by_side
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
 from app.llm.tagged_grammar import (
@@ -24,13 +27,14 @@ from app.llm.tagged_grammar import (
     lesson_checks_grammar,
     lesson_plan_grammar,
 )
+from app.providers.errors import ProviderError
 from app.repositories.mixins.common import utcnow
 from app.services.repository import SQLiteRepository
+from app.teaching.plan_shape import LessonPlanError, dependencies, shape_plan
 from app.teaching.understanding import canonical_item_difficulty, canonical_item_type
 from app.teaching.validators import answer_leaks, build_forbidden
 
 _OBJECTIVE_TYPES = {"choice", "multi", "numeric", "short"}
-_APPROACH_KINDS = {"intuition", "example", "visual", "formal", "analogy", "contrast"}
 _TYPE_ALIASES = {
     "single_choice": "choice",
     "single-choice": "choice",
@@ -160,6 +164,65 @@ def _canonicalize_numeric(raw: object) -> str | None:
     return compact
 
 
+_DECIMAL_NUMBER = r"[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?"
+_POWER_OF_TEN = r"\s*[×x*·]\s*10\s*\^\s*[({]?\s*([+-]?\d+)\s*[)}]?|[eE]([+-]?\d+)"
+_UNIT_SYMBOL = (
+    r"(?:(?:da|[YZEPTGMkhdcmµμunpf])?(?:mol|cd|Hz|Pa|Wb|eV|Wh|rad|bar|cal|[mgsAKNJWVCFΩTHLl])"
+    r"|min|hr|h|d|atm|°[CF]?|℃|℉|[a-z]{3,}(?<!sin)(?<!cos)(?<!tan)(?<!log)(?<!exp)(?<!and)(?<!not)|[\u4e00-\u9fff]{1,6})"
+)
+_UNIT_FACTOR = rf"{_UNIT_SYMBOL}(?:\^?[({{]?-?\d[)}}]?|⁻?[¹²³⁴])?"
+_UNIT_PRODUCT = rf"{_UNIT_FACTOR}(?:(?:\s*[·*.]\s*|\s+){_UNIT_FACTOR})*"
+_UNIT = rf"{_UNIT_PRODUCT}(?:\s*/\s*(?:{_UNIT_PRODUCT}|\(\s*{_UNIT_PRODUCT}\s*\)))*"
+_QUANTITY = re.compile(
+    rf"(?:[A-Za-z]\w{{0,7}}\s*=\s*)?(?P<number>(?=[+-]?\.?\d){_DECIMAL_NUMBER})"
+    rf"(?:{_POWER_OF_TEN}|\s*/\s*(?P<below>\d+))?(?:(?P<gap>\s*)(?P<unit>{_UNIT}))?"
+)
+_LATEX_UNIT_SIGNS = {
+    r"\cdot": "·", r"\times": "×", r"\circ": "°", r"\degree": "°", r"\Omega": "Ω", r"\mu": "μ", "−": "-", "⋅": "·", "^°": "°",
+}
+# These words make a range of one value: "about 8", "8 or more", "from 8 to 9".
+_NOT_ONE_VALUE = ("左右", "以上", "以下", "多", "余", "或", "到", "至", "和", "约")
+
+
+def _number_and_unit(raw: object) -> tuple[str | None, str]:
+    """A number that can be graded, and its unit: "58 m/s" is 58 and m/s. "3x" is not a number."""
+    number = _canonicalize_numeric(raw)
+    if number is not None or not isinstance(raw, str):
+        return number, ""
+    text = re.sub(r"\\(?:text|mathrm|mathsf|rm|operatorname)\s*\{([^{}]*)\}", r"\1", raw.strip().replace("$", ""))
+    text = re.sub(r"\\[()\[\]]", "", re.sub(r"\\[,;:! ]|~", " ", text))
+    for sign, plain in _LATEX_UNIT_SIGNS.items():
+        text = text.replace(sign, plain)
+    text = re.sub(r"\^\{([^{}]*)\}", r"^\1", re.sub(r"(?<=10)([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)", lambda power: f"^{unicodedata.normalize('NFKC', power[0])}", text))
+    match = _QUANTITY.fullmatch(text.replace("−", "-").strip().rstrip("."))
+    if match is None:
+        return None, ""
+    unit = " ".join((match["unit"] or "").split())
+    if any(word in unit for word in _NOT_ONE_VALUE) or (re.match(r"[a-z]{3,}", unit) and not match["gap"]):
+        return None, ""
+    value = _canonicalize_numeric(match["number"] + (f"/{match['below']}" if match["below"] else ""))
+    power = match[2] or match[3]
+    if value is not None and power is not None:
+        if not -6 <= int(power) <= 9:
+            return None, ""  # Too long to be read or typed as a plain number.
+        value = _format_fraction(Fraction(value) * Fraction(10) ** int(power))
+        if "/" in value:
+            return None, ""
+    return value, unit
+
+
+def _name_unit(stem: object, unit: str) -> object:
+    """Whoever answers has to know the unit, so the question names it."""
+    if not isinstance(stem, str) or not stem.strip():
+        return stem
+    asked = "|".join(("单位", "多少", "几", r"\bin\s", r"[(（\[]", r"\d"))
+    if re.search(rf"(?:{asked})\s*[:：]?\s*{re.escape(unit)}(?![A-Za-z])", stem):
+        return stem
+    if re.search(r"[\u4e00-\u9fff]", stem):
+        return f"{stem.rstrip()}（单位：{unit}）"
+    return f"{stem.rstrip()} (in {unit})"
+
+
 def _normalize_options(raw: object) -> list[dict[str, str]] | None:
     if isinstance(raw, dict):
         result: list[dict[str, str]] = []
@@ -243,43 +306,24 @@ def _match_single_option(raw: object, options: list[dict[str, str]], by_key: dic
     return None
 
 
-def _format_rejected(rejected_ids: set[str], reasons: dict[str, str]) -> str:
-    parts = [
-        f"{local_id} ({reasons[local_id]})" if local_id in reasons else local_id
-        for local_id in sorted(rejected_ids)
-    ]
-    return f"Rejected items: {', '.join(parts)}."
-
-
-class LessonPlanError(ValueError):
-    """A safe, source-grounded lesson plan could not be prepared."""
-
-
 def _json_block(name: str, value: object) -> str:
     return data_block(name, json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
 
 def _parse_plan(raw: str) -> dict[str, Any]:
-    roots = [node for node in parse_blocks(raw) if node.tag == "lesson_plan"]
-    if len(roots) != 1 or roots[0].children:
-        raise ValueError("Expected one plain lesson_plan JSON block.")
-    value = json.loads(roots[0].text)
-    if not isinstance(value, dict):
-        raise ValueError("Lesson plan must be an object.")
-    return value
+    return read_tagged_json(raw, "lesson_plan")
 
 
 def _parse_items(raw: str) -> list[dict[str, Any]]:
-    roots = [node for node in parse_blocks(raw) if node.tag == "items"]
-    if len(roots) != 1 or roots[0].children:
-        raise ValueError("Expected one plain items JSON block.")
-    value = json.loads(roots[0].text)
-    if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
+    value = read_tagged_json(raw, "items", list)
+    if not all(isinstance(item, dict) for item in value):
         raise ValueError("Generated items must be a list of objects.")
     return value
 
 
 def _valid_fallback_hints(raw: object) -> dict[str, str] | None:
+    if isinstance(raw, list):
+        raw = {str(level): text for level, text in enumerate(raw, 1)}
     if not isinstance(raw, dict):
         return None
     cleaned: dict[str, str] = {}
@@ -292,16 +336,7 @@ def _valid_fallback_hints(raw: object) -> dict[str, str] | None:
 
 
 def _parse_check_scope(raw: str) -> dict[str, Any]:
-    roots = [node for node in parse_blocks(raw) if node.tag == "check_scope"]
-    if len(roots) != 1 or roots[0].children:
-        raise ValueError("Expected one plain check_scope JSON block.")
-    text = roots[0].text.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
-    value = json.loads(text)
-    if not isinstance(value, dict):
-        raise ValueError("Check scope must be an object.")
-    return value
+    return read_tagged_json(raw, "check_scope")
 
 
 def _parse_check_scope_local(raw: str, *, has_variant: bool) -> dict[str, Any]:
@@ -346,6 +381,41 @@ class _Inputs:
     bank: dict[str, dict[str, Any]]
 
 
+@dataclass(slots=True)
+class _Draft:
+    """A lesson that could be held, with what it lacks and what a second try should put right."""
+
+    plan: dict[str, Any]
+    generated: list[dict[str, Any]]
+    gaps: list[dict[str, Any]] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        for seg_idx, segment in enumerate(self.plan["segments"]):
+            asked = {max(self.plan["items"][ref]["keypoints"]) for ref in segment["checks"]}
+            self.gaps += [
+                {"seg_idx": seg_idx, "kp_idx": index, "kind": "no_check"}
+                for index in range(len(segment["keypoints"])) if index not in asked
+            ]
+            if not segment["examples"]:
+                self.gaps.append({"seg_idx": seg_idx, "kp_idx": None, "kind": "no_example"})
+        self.plan["gaps"] = self.gaps
+
+    @property
+    def lacks(self) -> tuple[int, int, int]:
+        """Parts without any question, parts without a worked example, key points without a question."""
+        segments = self.plan["segments"]
+        return (
+            sum(not segment["checks"] for segment in segments),
+            sum(not segment["examples"] for segment in segments),
+            len(self.gaps),
+        )
+
+    @property
+    def usable(self) -> bool:
+        return any(segment["checks"] for segment in self.plan["segments"])
+
+
 @dataclass(frozen=True)
 class LessonPlanner:
     repository: SQLiteRepository
@@ -356,7 +426,8 @@ class LessonPlanner:
         learning_history = await asyncio.to_thread(self._learning_history, space_id, tuple(inputs.points))
         preserved_verified: dict[str, dict[str, Any]] = {}
         failure: Exception | None = None
-        for _ in range(2):
+        drafts: list[_Draft] = []
+        for ask_again in (True, False):
             effective_inputs = (
                 _Inputs(
                     row=inputs.row,
@@ -403,38 +474,59 @@ class LessonPlanner:
                         max_tokens=max_tokens,
                     ),
                 )
-                plan, new_items = await self._validate_and_hydrate(
-                    candidate, effective_inputs, preserved_verified=preserved_verified,
+                draft = await self._validate_and_hydrate(
+                    candidate, effective_inputs, preserved_verified=preserved_verified, ask_again=ask_again,
                 )
-                reused_generated: list[dict[str, Any]] = []
-                new_bank_ids = {item["bank_id"] for item in new_items}
-                for item in plan["items"].values():
-                    bid = item.get("bank_id")
-                    if isinstance(bid, str) and bid in preserved_verified and bid not in new_bank_ids:
-                        reused_generated.append({**preserved_verified[bid], "purpose": item.get("purpose", "check")})
-                        new_bank_ids.add(bid)
-                all_generated = [*new_items, *reused_generated]
-                generated_entries = [self._generated_entry(item) for item in all_generated]
-                for item in new_items:
-                    item.pop("_variant_bank_id", None)
-                saved = await asyncio.to_thread(
-                    self.repository.save_lesson_plan,
-                    space_id,
-                    plan_item_id,
-                    plan=plan,
-                    verify_stats={
-                        "bank_items": len(plan["items"]) - len(all_generated),
-                        "generated_items": len(all_generated),
-                        "verified_examples": sum(len(segment["examples"]) for segment in plan["segments"]),
-                    },
-                    generated_items=generated_entries,
-                )
-                if saved is None:
-                    raise LessonPlanError("The lesson plan item no longer exists.")
-                return saved
             except (KeyError, TypeError, ValueError, LLMOutputError) as error:
                 failure = error
-        raise LessonPlanError(f"Lesson preparation failed after one supplement attempt: {failure}")
+                continue
+            except ProviderError:
+                if any(draft.usable for draft in drafts):
+                    break  # The service failed later. The lesson that is there already can be held.
+                raise
+            drafts.append(draft)
+            if not any(draft.lacks[:2]):
+                break
+            failure = LessonPlanError(" ".join(draft.problems) or "Give every segment verified checks and a worked example.")
+        usable = [draft for draft in drafts if draft.usable]
+        if not usable:
+            raise LessonPlanError(
+                f"Lesson preparation failed after one supplement attempt: {failure}",
+                "lesson_questions_unverified" if drafts else "lesson_prepare_failed",
+            )
+        return await self._save(space_id, plan_item_id, min(usable, key=lambda draft: draft.lacks), preserved_verified)
+
+    async def _save(
+        self, space_id: str, plan_item_id: str, draft: _Draft, preserved_verified: dict[str, dict[str, Any]],
+    ) -> dict[str, Any]:
+        plan = draft.plan
+        reused_generated: list[dict[str, Any]] = []
+        new_bank_ids = {item["bank_id"] for item in draft.generated}
+        for item in plan["items"].values():
+            bid = item.get("bank_id")
+            if isinstance(bid, str) and bid in preserved_verified and bid not in new_bank_ids:
+                reused_generated.append({**preserved_verified[bid], "purpose": item.get("purpose", "check")})
+                new_bank_ids.add(bid)
+        all_generated = [*draft.generated, *reused_generated]
+        generated_entries = [self._generated_entry(item) for item in all_generated]
+        for item in draft.generated:
+            item.pop("_variant_bank_id", None)
+        saved = await asyncio.to_thread(
+            self.repository.save_lesson_plan,
+            space_id,
+            plan_item_id,
+            plan=plan,
+            verify_stats={
+                "bank_items": len(plan["items"]) - len(all_generated),
+                "generated_items": len(all_generated),
+                "verified_examples": sum(len(segment["examples"]) for segment in plan["segments"]),
+                "gaps": len(draft.gaps),
+            },
+            generated_items=generated_entries,
+        )
+        if saved is None:
+            raise LessonPlanError("The lesson plan item no longer exists.")
+        return saved
 
     def _learning_history(self, space_id: str, point_ids: tuple[str, ...]) -> dict[str, Any]:
         with self.repository.connection() as conn:
@@ -473,8 +565,8 @@ class LessonPlanner:
         if n < 1:
             return []
         point, chunks, bank = await asyncio.to_thread(self._load_kp_inputs, space_id, kp_id)
-        failure: Exception | None = None
-        for attempt in range(2):
+        accepted: list[dict[str, Any]] = []
+        for _ in range(2):
             candidates = await self.gateway.complete_tagged(
                 "analysis",
                 "analysis/more_items",
@@ -484,20 +576,20 @@ class LessonPlanner:
                         {"material_id": chunk.material_id, "page": chunk.page_no, "content": chunk.content}
                         for chunk in chunks
                     ]),
-                    "existing_items": _json_block("verified_items", bank),
-                    "generation_count": str(n),
+                    "existing_items": _json_block("verified_items", [*bank, *accepted]),
+                    "generation_count": str(n - len(accepted)),
                 },
                 parse=_parse_items,
                 cache=False,
                 max_tokens=4096,
             )
-            try:
-                generated = await self._verify_more_items(kp_id, candidates, bank, n)
-                await asyncio.to_thread(self._persist_more_items, space_id, generated)
-                return generated
-            except (KeyError, TypeError, ValueError) as error:
-                failure = error
-        raise LessonPlanError(f"Additional item generation failed after one supplement attempt: {failure}")
+            accepted += await self._verify_more_items(kp_id, candidates, bank, n - len(accepted))
+            if len(accepted) == n:
+                break
+        if not accepted:
+            raise LessonPlanError("No additional question passed verification.", "lesson_questions_unverified")
+        await asyncio.to_thread(self._persist_more_items, space_id, accepted)
+        return accepted
 
     def _load_kp_inputs(
         self, space_id: str, kp_id: str,
@@ -509,10 +601,10 @@ class LessonPlanner:
                 (space_id, kp_id),
             ).fetchone()
         if point is None:
-            raise LessonPlanError("Knowledge point is unavailable.")
+            raise LessonPlanError("Knowledge point is unavailable.", "lesson_source_missing")
         chunks = retrieve_for_kp(self.repository, space_id=space_id, kp_id=kp_id, k=6)
         if not chunks or not any(chunk.source_ref for chunk in chunks):
-            raise LessonPlanError("Knowledge point has no source excerpt.")
+            raise LessonPlanError("Knowledge point has no source excerpt.", "lesson_source_missing")
         return (
             {
                 "id": point["id"],
@@ -543,7 +635,7 @@ class LessonPlanner:
                     (space_id, kp_id),
                 ).fetchone()
                 if point is None:
-                    raise LessonPlanError(f"Knowledge point is unavailable: {kp_id}")
+                    raise LessonPlanError(f"Knowledge point is unavailable: {kp_id}", "lesson_source_missing")
                 points[kp_id] = {
                     "id": point["id"],
                     "name": point["name"],
@@ -566,7 +658,7 @@ class LessonPlanner:
                 self.repository, space_id=space_id, kp_id=kp_id, k=6,
             )
             if not chunks[kp_id] or not any(chunk.source_ref for chunk in chunks[kp_id]):
-                raise LessonPlanError(f"Knowledge point has no source excerpt: {kp_id}")
+                raise LessonPlanError(f"Knowledge point has no source excerpt: {kp_id}", "lesson_source_missing")
         bank = {entry["bank_id"]: entry for row in rows if (entry := self._bank_item(row))}
         return _Inputs(row=row, points=points, chunks=chunks, bank=bank)
 
@@ -586,39 +678,55 @@ class LessonPlanner:
         self, kp_id: str, candidates: list[dict[str, Any]],
         existing: list[dict[str, Any]], count: int,
     ) -> list[dict[str, Any]]:
-        verifier = ItemVerifier(self.gateway)
         existing_ids = {item["bank_id"] for item in existing}
-        accepted: list[dict[str, Any]] = []
+        questions = []
         for candidate in candidates:
             item = dict(candidate)
-            if (
-                item.get("kp_id") != kp_id
-                or not item.get("type")
-                or not item.get("stem")
-                or not _has_answer(item.get("answer"))
-                or not item.get("solution")
-                or item.get("variant_of") not in {None, *existing_ids}
-            ):
+            if item.get("kp_id") != kp_id or item.get("variant_of") not in {None, *existing_ids}:
                 continue
-            if not self._canonicalize_objective(item):
-                continue
-            hints = _valid_fallback_hints(item.get("fallback_hints"))
+            if self._written_question(item) is None:
+                questions.append(item)
+        verdicts = await self._verify_all(ItemVerifier(self.gateway), questions)
+        return [
+            {**item, "bank_id": str(uuid4()), "origin": {"kind": "generated"}, "purpose": "check", "verify": verdict}
+            for item, verdict in zip(questions, verdicts, strict=True) if verdict["status"] == "verified"
+        ][:count]
+
+    @classmethod
+    def _written_question(cls, item: dict[str, Any]) -> str | None:
+        """Bring a question that a model has written into its one shape. Returns what is wrong with it."""
+        stem = item.get("stem")
+        if not item.get("type") or not isinstance(stem, str) or not stem.strip() or not _has_answer(item.get("answer")) or not item.get("solution"):
+            return "incomplete"
+        if not cls._canonicalize_objective(item):
+            return "cannot be graded deterministically"
+        return cls._fit_hints(item, item.get("fallback_hints"))
+
+    @staticmethod
+    def _fit_hints(item: dict[str, Any], *offers: object) -> str | None:
+        item["forbidden"] = build_forbidden(item)
+        problem = "needs two fallback hints"
+        for offer in offers:
+            hints = _valid_fallback_hints(offer)
             if hints is None:
                 continue
-            result = await verifier.verify(self._verification_item(item))
-            if result.get("status") != "verified":
-                continue
-            item["bank_id"] = str(uuid4())
-            item["origin"] = {"kind": "generated"}
-            item["purpose"] = "check"
-            item["verify"] = result
-            item["forbidden"] = build_forbidden(item)
             if any(answer_leaks(hints[level], item["forbidden"]) for level in ("1", "2")):
+                problem = "answer leaks through fallback hints"
                 continue
-            accepted.append(item)
-            if len(accepted) == count:
-                return accepted
-        raise LessonPlanError(f"Only {len(accepted)} of {count} additional items passed verification.")
+            item["fallback_hints"] = hints
+            return None
+        return problem
+
+    async def _verify_all(self, verifier: ItemVerifier, items: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Let an independent reader solve all questions, side by side."""
+
+        async def verify(item: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return await verifier.verify(self._verification_item(item))
+            except LLMOutputError:
+                return {"status": "unverified", "reason": "The checker gave no readable result."}
+
+        return await side_by_side(verify(item) for item in items)
 
     @staticmethod
     def _bank_item(row) -> dict[str, Any] | None:
@@ -669,242 +777,126 @@ class LessonPlanner:
         inputs: _Inputs,
         *,
         preserved_verified: dict[str, dict[str, Any]] | None = None,
-    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        plan = json.loads(json.dumps(candidate))
-        if not isinstance(plan.get("segments"), list) or not isinstance(plan.get("items"), dict):
-            raise LessonPlanError("The generated lesson plan is missing segments or items.")
-        if not isinstance(plan.get("title"), str) or not plan["title"].strip() or type(plan.get("est_minutes")) is not int:
-            raise LessonPlanError("The generated lesson plan has invalid metadata.")
-        requested = set(inputs.points)
-        objectives = plan.get("objectives", [])
-        if not isinstance(objectives, list) or any(
-            not isinstance(objective, dict) or not isinstance(objective.get("kp_id"), str)
-            for objective in objectives
-        ):
-            raise LessonPlanError("The lesson objectives must be objects with string kp_id fields.")
-        if {objective["kp_id"] for objective in objectives} != requested:
-            raise LessonPlanError("The lesson objectives do not cover exactly the requested knowledge points.")
-        if any(
-            not isinstance(segment, dict)
-            or not isinstance(segment.get("id"), str)
-            or not segment["id"].strip()
-            or not isinstance(segment.get("kp_id"), str)
-            for segment in plan["segments"]
-        ):
-            raise LessonPlanError("Every lesson segment must be an object with string id and kp_id fields.")
-        if {segment["kp_id"] for segment in plan["segments"]} != requested:
-            raise LessonPlanError("Lesson segments do not cover exactly the requested knowledge points.")
-        practice = plan.get("practice", [])
-        if not isinstance(practice, list) or any(not isinstance(ref, str) for ref in practice):
-            raise LessonPlanError("The practice field must be a list of lesson item ID strings.")
-        for segment in plan["segments"]:
-            checks = segment.get("checks")
-            if not isinstance(checks, list) or any(not isinstance(ref, str) for ref in checks):
-                raise LessonPlanError("The checks field must be a list of lesson item ID strings.")
-            backfills = segment.get("backfills", [])
-            if not isinstance(backfills, list) or any(
-                not isinstance(entry, dict)
-                or not isinstance(entry.get("kp_id"), str)
-                or not isinstance(entry.get("check"), str)
-                for entry in backfills
-            ):
-                raise LessonPlanError("Each backfills entry must have string kp_id and check fields.")
-            self._validate_approaches(segment)
-
+        ask_again: bool = False,
+    ) -> _Draft:
+        """Keep what is right in a plan. Questions that fail their check are replaced or left out."""
+        plan = shape_plan(
+            candidate, inputs.points,
+            title=str(inputs.row["title"]), minutes=int(inputs.row["est_minutes"] or 25), ask_again=ask_again,
+        )
         verifier = ItemVerifier(self.gateway)
-        new_items: list[dict[str, Any]] = []
+        rejected: dict[str, str] = {}
         hydrated: dict[str, dict[str, Any]] = {}
-        rejected_ids: set[str] = set()
-        rejected_reasons: dict[str, str] = {}
+        written: list[tuple[str, dict[str, Any]]] = []
         for local_id, definition in plan["items"].items():
-            if not isinstance(local_id, str) or not isinstance(definition, dict):
-                raise LessonPlanError("Every lesson item must have an identifier and object definition.")
-            variant = definition.get("variant_of")
-            if variant is not None and not isinstance(variant, str):
-                raise LessonPlanError(f"Item {local_id} variant_of must be a lesson item ID string or null.")
-            bank_id = definition.get("bank_id")
-            if bank_id is not None and not isinstance(bank_id, str):
-                raise LessonPlanError(f"Item {local_id} bank_id must be a string or null.")
-            if bank_id:
-                source = inputs.bank.get(bank_id)
-                if source is None:
-                    raise LessonPlanError(f"Lesson references an unavailable item: {bank_id}")
-                item = {
-                    **source,
-                    **{
-                        key: definition[key]
-                        for key in ("keypoints", "stem_spoken", "fallback_hints", "distractors")
-                        if key in definition
-                    },
-                }
-                item["forbidden"] = build_forbidden(item)
-                hints = _valid_fallback_hints(item.get("fallback_hints"))
-                if hints is None:
-                    rejected_ids.add(local_id)
-                    rejected_reasons[local_id] = "needs two fallback hints"
-                    continue
-                if any(answer_leaks(hints[level], item["forbidden"]) for level in ("1", "2")):
-                    rejected_ids.add(local_id)
-                    rejected_reasons[local_id] = "answer leaks through fallback hints"
-                    continue
-            else:
-                item = dict(definition)
-                kp_id = item.get("kp_id")
-                if not isinstance(kp_id, str) or kp_id not in requested:
-                    raise LessonPlanError(f"Generated item {local_id} has an invalid knowledge point.")
-                if not item.get("type") or not item.get("stem") or not _has_answer(item.get("answer")) or not item.get("solution"):
-                    rejected_ids.add(local_id)
-                    rejected_reasons[local_id] = "incomplete"
-                    continue
-                if not self._canonicalize_objective(item):
-                    rejected_ids.add(local_id)
-                    rejected_reasons[local_id] = "cannot be graded deterministically"
-                    continue
-                item["forbidden"] = build_forbidden(item)
-                hints = _valid_fallback_hints(item.get("fallback_hints"))
-                if hints is None:
-                    rejected_ids.add(local_id)
-                    rejected_reasons[local_id] = "needs two fallback hints"
-                    continue
-                if any(answer_leaks(hints[level], item["forbidden"]) for level in ("1", "2")):
-                    rejected_ids.add(local_id)
-                    rejected_reasons[local_id] = "answer leaks through fallback hints"
-                    continue
-                try:
-                    result = await verifier.verify(self._verification_item(item))
-                except LLMOutputError:
-                    rejected_ids.add(local_id)
-                    rejected_reasons[local_id] = "checker output invalid"
-                    continue
-                if result.get("status") != "verified":
-                    rejected_ids.add(local_id)
-                    rejected_reasons[local_id] = "unverified"
-                    continue
-                item["bank_id"] = str(uuid4())
-                item["origin"] = {"kind": "generated"}
-                item["_local_id"] = local_id
-                item["verify"] = result
-                new_items.append(item)
-            hydrated[local_id] = item
-        if rejected_ids:
-            while True:
-                dependent_ids = {local_id for local_id, item in hydrated.items() if item.get("variant_of") in rejected_ids}
-                if dependent_ids <= rejected_ids:
-                    break
-                rejected_ids.update(dependent_ids)
-            for local_id in rejected_ids:
-                discarded = hydrated.pop(local_id, None)
-                if discarded in new_items:
-                    new_items.remove(discarded)
-            for segment in plan["segments"]:
-                if isinstance(segment.get("checks"), list):
-                    segment["checks"] = [ref for ref in segment["checks"] if ref not in rejected_ids]
-                if isinstance(segment.get("backfills"), list):
-                    segment["backfills"] = [entry for entry in segment["backfills"] if not isinstance(entry, dict) or entry.get("check") not in rejected_ids]
-            if isinstance(plan.get("practice"), list):
-                plan["practice"] = [ref for ref in plan["practice"] if ref not in rejected_ids]
-        local_by_bank = {item["bank_id"]: local_id for local_id, item in hydrated.items()}
-        for item in hydrated.values():
-            if "_local_id" not in item:
-                item["variant_of"] = local_by_bank.get(item.get("variant_of"))
-        for item in new_items:
-            variant = item.get("variant_of")
-            if not variant:
-                item["variant_of"] = None
-                self._preserve_verified_item(preserved_verified, item)
+            item, problem = self._planned_question(definition, inputs)
+            if problem:
+                rejected[local_id] = problem
                 continue
-            local_id = variant if variant in hydrated else local_by_bank.get(variant)
-            base = hydrated.get(local_id)
-            if base is None or base is item or base["kp_id"] != item["kp_id"]:
-                raise LessonPlanError("A generated variant must reference another lesson item for the same knowledge point.")
-            item["variant_of"] = local_id
-            item["_variant_bank_id"] = base["bank_id"]
+            hydrated[local_id] = item
+            if not item.get("bank_id"):
+                written.append((local_id, item))
+        examples = [
+            (segment, self._planned_example(example, inputs))
+            for segment in plan["segments"] for example in segment["examples"]
+        ]
+        solved = [example for _, (example, problem) in examples if not problem and not example.get("verify")]
+        verdicts = await self._verify_all(verifier, [*(item for _, item in written), *solved])
+        new_items: list[dict[str, Any]] = []
+        for (local_id, item), verdict in zip(written, verdicts, strict=False):
+            if verdict.get("status") != "verified":
+                hydrated.pop(local_id)
+                rejected[local_id] = f"unverified: {str(verdict.get('reason') or 'no verified solution')[:160]}"
+                continue
+            item.update(bank_id=str(uuid4()), origin={"kind": "generated"}, _local_id=local_id, verify=verdict)
+            new_items.append(item)
+        for example, verdict in zip(solved, verdicts[len(written):], strict=True):
+            example["verify"] = verdict
+        problems = [f"Rejected items: {', '.join(f'{ref} ({why})' for ref, why in sorted(rejected.items()))}."] if rejected else []
+        problems += self._place_examples(plan, examples)
+        self._link_variants(hydrated, new_items)
+        for item in new_items:
             self._preserve_verified_item(preserved_verified, item)
         plan["items"] = hydrated
-
-        try:
-            await self._supplement_missing_checks(
-                plan, hydrated, new_items, inputs, verifier, preserved_verified=preserved_verified,
-            )
-        except LessonPlanError as error:
-            if rejected_ids:
-                raise LessonPlanError(f"{error} {_format_rejected(rejected_ids, rejected_reasons)}") from error
-            raise
-
-        check_refs: set[str] = set()
         for segment in plan["segments"]:
-            try:
-                self._validate_segment(segment, hydrated, inputs)
-            except LessonPlanError as error:
-                if rejected_ids:
-                    raise LessonPlanError(f"{error} {_format_rejected(rejected_ids, rejected_reasons)}") from error
-                raise
-            check_refs.update(segment["checks"])
-            verified_examples = []
-            example_failure: str | None = None
-            for example in segment["examples"]:
-                if not isinstance(example, dict):
-                    raise LessonPlanError("Every example must be a structured, solved item.")
-                bank_id = example.get("bank_id")
-                if bank_id is not None and not isinstance(bank_id, str):
-                    raise LessonPlanError("Example bank_id must be a string or null.")
-                if bank_id:
-                    source = inputs.bank.get(bank_id)
-                    if source is None:
-                        raise LessonPlanError(f"Example references an unavailable item: {bank_id}")
-                    example = source
-                else:
-                    if not example.get("type") or not example.get("stem") or not _has_answer(example.get("answer")) or not example.get("solution"):
-                        example_failure = "A generated worked example is incomplete."
-                        continue
-                    if not self._canonicalize_objective(example):
-                        example_failure = (
-                            f'A generated worked example has invalid {example.get("type")!r} answer format.'
-                        )
-                        continue
-                    result = await verifier.verify(self._verification_item(example))
-                    if result.get("status") != "verified":
-                        reason = str(result.get("reason") or "No verified solution.")[:160]
-                        stem = str(example["stem"])[:160]
-                        example_failure = (
-                            f'A generated worked example failed independent verification ({reason}). '
-                            f'Rejected stem: {stem!r}.'
-                        )
-                        continue
-                    example = {**example, "verify": result, "origin": {"kind": "generated"}}
-                if not example.get("solution"):
-                    example_failure = "Every worked example needs a verified solution."
-                    continue
-                verified_examples.append(example)
-            if len(verified_examples) < 2:
-                raise LessonPlanError(example_failure or "Each segment needs at least two worked examples.")
-            segment["examples"] = verified_examples
+            segment["checks"] = [ref for ref in segment["checks"] if ref in hydrated]
+
+        problems += await self._supplement_missing_checks(
+            plan, hydrated, new_items, inputs, verifier, preserved_verified=preserved_verified,
+        )
+
+        checks = {ref for segment in plan["segments"] for ref in segment["checks"]}
+        plan["practice"] = [ref for ref in plan["practice"] if ref in hydrated and ref not in checks]
+        for segment in plan["segments"]:
+            segment["backfills"] = [entry for entry in segment["backfills"] if entry["check"] in hydrated]
             segment["sources"] = [
                 {"material_id": chunk.material_id, "page_start": chunk.page_no, "page_end": chunk.page_no}
                 for chunk in inputs.chunks[segment["kp_id"]]
                 if chunk.source_ref
             ]
-        practice = plan.get("practice", [])
-        if any(ref not in hydrated for ref in practice):
-            raise LessonPlanError("Practice references an unavailable item.")
-        if check_refs.intersection(practice):
-            raise LessonPlanError("Checks and practice must not reuse the same item.")
-        backfill_refs = {
-            backfill["check"]
-            for segment in plan["segments"]
-            for backfill in segment.get("backfills", [])
-        }
-        if not backfill_refs.issubset(hydrated):
-            raise LessonPlanError("Backfills reference an unavailable item.")
+        backfills = {entry["check"] for segment in plan["segments"] for entry in segment["backfills"]}
         for item in new_items:
             local_id = item.pop("_local_id")
-            item["purpose"] = (
-                "practice" if local_id in practice
-                else "backfill" if local_id in backfill_refs
-                else "check"
-            )
-        plan.setdefault("wrap", {"summary_points": [], "cards": []})
-        return plan, new_items
+            item["purpose"] = "practice" if local_id in plan["practice"] else "backfill" if local_id in backfills else "check"
+        return _Draft(plan, new_items, problems=problems)
+
+    def _planned_question(self, definition: dict[str, Any], inputs: _Inputs) -> tuple[dict[str, Any], str | None]:
+        """A question of the plan, from the course's bank or written by the model, or what is wrong with it."""
+        source = inputs.bank.get(definition["bank_id"]) if definition["bank_id"] else None
+        if source is not None:
+            chosen = {key: definition[key] for key in ("keypoints", "stem_spoken", "distractors") if key in definition}
+            item = {**source, **chosen}
+            return item, self._fit_hints(item, definition.get("fallback_hints"), source.get("fallback_hints"))
+        item = {key: value for key, value in definition.items() if key != "bank_id"}
+        if item["kp_id"] is None:
+            return item, "unknown knowledge point"
+        problem = self._written_question(item)
+        if problem and definition["bank_id"]:
+            problem = f"unavailable item {definition['bank_id']}"
+        return item, problem
+
+    def _planned_example(self, example: dict[str, Any], inputs: _Inputs) -> tuple[dict[str, Any], str | None]:
+        bank_id = example.get("bank_id")
+        source = inputs.bank.get(bank_id) if isinstance(bank_id, str) else None
+        if source is not None:
+            return dict(source), None if source.get("solution") else "it has no solution"
+        for key in ("bank_id", "origin", "verify"):
+            example.pop(key, None)
+        if not example.get("type") or not example.get("stem") or not _has_answer(example.get("answer")) or not example.get("solution"):
+            return example, "it is incomplete"
+        if not self._canonicalize_objective(example):
+            return example, f"its answer does not fit the type {example.get('type')!r}"
+        return example, None
+
+    @staticmethod
+    def _place_examples(plan: dict[str, Any], examples: list[tuple[dict[str, Any], tuple[dict[str, Any], str | None]]]) -> list[str]:
+        problems = []
+        for segment in plan["segments"]:
+            segment["examples"] = []
+        for segment, (example, problem) in examples:
+            verdict = example.get("verify") or {}
+            if problem is None and verdict.get("status") != "verified":
+                problem = f"it failed independent verification: {str(verdict.get('reason') or 'no verified solution')[:160]}"
+            if problem:
+                problems.append(f"A worked example of segment {segment['id']} was left out, {problem}. Stem: {str(example.get('stem'))[:160]!r}.")
+                continue
+            if unit := example.pop("unit", None):
+                example["answer"] = f"{example['answer']} {unit}"  # Shown to the student, not graded.
+            segment["examples"].append({"origin": {"kind": "generated"}, **example})
+        return problems
+
+    @staticmethod
+    def _link_variants(hydrated: dict[str, dict[str, Any]], new_items: list[dict[str, Any]]) -> None:
+        """A variant names its base in the lesson. Without one it stands for itself."""
+        local_by_bank = {item["bank_id"]: local_id for local_id, item in hydrated.items()}
+        for item in hydrated.values():
+            variant = item.get("variant_of")
+            local_id = variant if variant in hydrated and "_local_id" in item else local_by_bank.get(variant)
+            base = hydrated.get(local_id) if local_id else None
+            item["variant_of"] = local_id if base is not None and base is not item and base["kp_id"] == item["kp_id"] else None
+        for item in new_items:
+            if item["variant_of"]:
+                item["_variant_bank_id"] = hydrated[item["variant_of"]]["bank_id"]
 
     async def _supplement_missing_checks(
         self,
@@ -915,120 +907,86 @@ class LessonPlanner:
         verifier: ItemVerifier,
         *,
         preserved_verified: dict[str, dict[str, Any]] | None = None,
-    ) -> None:
-        slots: list[dict[str, Any]] = []
-        segments: dict[str, dict[str, Any]] = {}
-        rejected_items: set[str] = set()
-        scopes: dict[str, list[dict[str, Any]]] = {}
-        for segment in plan["segments"]:
-            checks = segment.get("checks")
-            unavailable = list(dict.fromkeys(ref for ref in checks if ref not in items))
-            if unavailable or len(checks) != len(set(checks)):
-                raise LessonPlanError(
-                    f'Segment {segment["id"]} must reference distinct, available check items. '
-                    f'Received {checks!r}; unavailable IDs: {unavailable!r}.'
-                )
-            segments[segment["id"]] = segment
-            scopes[segment["id"]] = []
-            for index, keypoint in enumerate(segment["keypoints"]):
-                slot = {
-                    "slot": f'{segment["id"]}:{index}',
-                    "segment_id": segment["id"],
-                    "kp_id": segment["kp_id"],
-                    "target_index": index,
-                    "target": keypoint,
-                    "taught": segment["keypoints"][:index + 1],
-                    "later": segment["keypoints"][index + 1:],
-                }
-                scopes[segment["id"]].append(slot)
-                covered = False
-                rejected: set[str] = set()
-                for local_id in checks:
-                    item = items[local_id]
-                    if not self._covers_keypoint(item, index):
-                        continue
-                    if await self._scope_accepts(slot, item):
-                        covered = True
-                    else:
-                        rejected.add(local_id)
-                if rejected:
-                    rejected_items.update(rejected)
-                    checks[:] = [local_id for local_id in checks if local_id not in rejected]
-                if covered:
-                    continue
-                reusable = None
-                for local_id, item in items.items():
-                    if (
-                        local_id not in checks
-                        and local_id not in rejected_items
-                        and item.get("kp_id") == segment["kp_id"]
-                        and self._covers_keypoint(item, index)
-                        and await self._scope_accepts(slot, item)
-                    ):
-                        reusable = local_id
-                        break
-                if reusable is not None:
-                    checks.append(reusable)
-                    continue
-                slots.append(slot)
-        if rejected_items:
-            while True:
-                dependents = {
-                    local_id for local_id, item in items.items()
-                    if item.get("variant_of") in rejected_items
-                }
-                if dependents <= rejected_items:
-                    break
-                rejected_items.update(dependents)
-            for segment in plan["segments"]:
-                segment["checks"] = [ref for ref in segment["checks"] if ref not in rejected_items]
-            plan["practice"] = [ref for ref in plan.get("practice", []) if ref not in rejected_items]
-            for segment in plan["segments"]:
-                segment["backfills"] = [
-                    entry for entry in segment.get("backfills", [])
-                    if not isinstance(entry, dict) or entry.get("check") not in rejected_items
-                ]
-            for local_id in rejected_items:
-                rejected = items.pop(local_id, None)
-                if rejected in new_items:
-                    new_items.remove(rejected)
-        pending_slots = {slot["slot"] for slot in slots}
+    ) -> list[str]:
+        """Ask only for the questions that are missing. Returns what could not be filled."""
+        segments = {segment["id"]: segment for segment in plan["segments"]}
+        slots = [
+            {
+                "slot": f'{identifier}:{index}',
+                "segment_id": identifier,
+                "kp_id": segment["kp_id"],
+                "target_index": index,
+                "target": keypoint,
+                "taught": segment["keypoints"][:index + 1],
+                "later": segment["keypoints"][index + 1:],
+            }
+            for identifier, segment in segments.items() for index, keypoint in enumerate(segment["keypoints"])
+        ]
+
+        def covered(slot: dict[str, Any]) -> bool:
+            return any(self._covers_keypoint(items[ref], slot["target_index"]) for ref in segments[slot["segment_id"]]["checks"])
+
+        planned = [
+            (slot, ref) for slot in slots for ref in segments[slot["segment_id"]]["checks"]
+            if self._covers_keypoint(items[ref], slot["target_index"])
+        ]
+        verdicts = await side_by_side(self._scope_accepts(slot, items[ref]) for slot, ref in planned)
+        unfit = {ref for (_, ref), fits in zip(planned, verdicts, strict=True) if not fits}
+        while True:
+            # A variant asks for the same reasoning as its base, so it fails for the same reason.
+            variants = {ref for ref, item in items.items() if item.get("variant_of") in unfit}
+            if variants <= unfit:
+                break
+            unfit |= variants
+        for ref in unfit:
+            dropped = items.pop(ref)
+            if dropped in new_items:
+                new_items.remove(dropped)
+        for segment in segments.values():
+            segment["checks"] = [ref for ref in segment["checks"] if ref in items]
+
+        spare = [
+            (slot, ref) for slot in slots if not covered(slot) for ref, item in items.items()
+            if ref not in segments[slot["segment_id"]]["checks"]
+            and item.get("kp_id") == slot["kp_id"] and self._covers_keypoint(item, slot["target_index"])
+        ]
+        verdicts = await side_by_side(self._scope_accepts(slot, items[ref]) for slot, ref in spare)
+        for (slot, ref), fits in zip(spare, verdicts, strict=True):
+            if fits and not covered(slot):
+                segments[slot["segment_id"]]["checks"].append(ref)
+
+        open_slots = [slot for slot in slots if not covered(slot)]
         for identifier, segment in segments.items():
-            selectable = [items[ref] for ref in segment["checks"]]
-            for scope in scopes[identifier]:
-                if scope["slot"] not in pending_slots and not self._has_progressive_check(selectable, scope["target_index"]):
-                    slots.append(scope)
-            if not any(item.get("type") in _OBJECTIVE_TYPES for item in selectable) and not any(
-                slot["segment_id"] == identifier for slot in slots
+            if not any(items[ref].get("type") in _OBJECTIVE_TYPES for ref in segment["checks"]) and not any(
+                slot["segment_id"] == identifier for slot in open_slots
             ):
-                slots.append(scopes[identifier][0])
-        if slots:
-            await self._fill_check_slots(
-                items, new_items, inputs, verifier, slots, segments, preserved_verified=preserved_verified,
-            )
+                open_slots.append(next(slot for slot in slots if slot["segment_id"] == identifier))
+        problems = await self._fill_check_slots(
+            items, new_items, inputs, verifier, open_slots, segments, preserved_verified=preserved_verified,
+        )
 
         variant_slots = []
         for identifier, segment in segments.items():
             checks = segment["checks"]
             missing = 2 - sum(items[ref].get("variant_of") in items for ref in checks)
-            if missing <= 0:
-                continue
             bases = [
-                (ref, scope) for ref in checks for scope in scopes[identifier]
-                if items[ref].get("type") in _OBJECTIVE_TYPES
-                and self._covers_keypoint(items[ref], scope["target_index"])
+                (ref, slot) for ref in checks for slot in slots
+                if slot["segment_id"] == identifier
+                and items[ref].get("type") in _OBJECTIVE_TYPES
+                and self._covers_keypoint(items[ref], slot["target_index"])
             ]
-            if not bases:
+            if missing <= 0 or not bases:
                 continue
-            base, scope = min(bases, key=lambda entry: items[entry[0]].get("variant_of") is not None)
+            base, slot = min(bases, key=lambda entry: items[entry[0]].get("variant_of") is not None)
             variant_slots.extend({
-                **scope, "slot": f"{identifier}:variant:{ordinal + 1}", "variant_of": base,
+                **slot, "slot": f"{identifier}:variant:{ordinal + 1}", "variant_of": base,
                 "variant_stem": items[base]["stem"],
             } for ordinal in range(missing))
-        if variant_slots:
-            await self._fill_check_slots(
-                items, new_items, inputs, verifier, variant_slots, segments, preserved_verified=preserved_verified,
-            )
+        await self._fill_check_slots(
+            items, new_items, inputs, verifier, variant_slots, segments,
+            preserved_verified=preserved_verified, max_slot_attempts=2,
+        )
+        return problems
 
     async def _fill_check_slots(
         self,
@@ -1041,20 +999,20 @@ class LessonPlanner:
         *,
         preserved_verified: dict[str, dict[str, Any]] | None = None,
         max_slot_attempts: int = 3,
-    ) -> None:
-        pending_slots = list(slots)
-        slot_feedback: list[dict[str, Any]] = []
-        last_error: str | None = None
-
+    ) -> list[str]:
+        pending = list(slots)
+        feedback: list[dict[str, Any]] = []
         for _ in range(max_slot_attempts):
+            if not pending:
+                break
             variables = {
-                "check_slots": _json_block("check_slots", pending_slots),
+                "check_slots": _json_block("check_slots", pending),
                 "page_content": _json_block("sources", {
                     kp_id: [
                         {"material_id": chunk.material_id, "page": chunk.page_no, "content": chunk.content}
                         for chunk in inputs.chunks[kp_id]
                     ]
-                    for kp_id in {slot["kp_id"] for slot in pending_slots}
+                    for kp_id in {slot["kp_id"] for slot in pending}
                 }),
                 "existing_items": _json_block("lesson_items", [
                     {
@@ -1066,153 +1024,118 @@ class LessonPlanner:
                     }
                     for local_id, item in items.items()
                 ]),
-                "lesson_feedback": _json_block("slot_feedback", slot_feedback) if slot_feedback else "",
+                "lesson_feedback": _json_block("slot_feedback", feedback) if feedback else "",
             }
-            candidates = await self.gateway.complete_tagged(
-                "analysis",
-                "analysis/lesson_checks",
-                variables,
-                parse=_parse_items,
-                cache=False,
-                max_tokens=4096,
-                local_variant=LocalTaggedVariant(
+            try:
+                candidates = await self.gateway.complete_tagged(
+                    "analysis",
                     "analysis/lesson_checks",
                     variables,
-                    lesson_checks_grammar(pending_slots),
-                    _parse_items,
+                    parse=_parse_items,
+                    cache=False,
                     max_tokens=4096,
-                ),
-            )
-            by_slot = {
-                candidate.get("slot"): candidate
-                for candidate in candidates
-                if isinstance(candidate.get("slot"), str)
-            }
-            next_pending: list[dict[str, Any]] = []
-            next_feedback: list[dict[str, Any]] = []
-
-            def record_failure(slot_obj: dict[str, Any], issue: str, detail: str, rejected_stem: str = "") -> None:
-                nonlocal last_error
-                last_error = detail
-                next_pending.append(slot_obj)
-                next_feedback.append({
-                    "slot": slot_obj["slot"],
-                    "issue": issue,
-                    "detail": detail[:280],
-                    "target": str(slot_obj["target"])[:160],
-                    "rejected_stem": rejected_stem[:160],
-                })
-
-            for slot in pending_slots:
-                candidate = by_slot.get(slot["slot"])
-                if candidate is None:
-                    record_failure(slot, "missing", f'Missing generated check for {slot["slot"]}.')
+                    local_variant=LocalTaggedVariant(
+                        "analysis/lesson_checks",
+                        variables,
+                        lesson_checks_grammar(pending),
+                        _parse_items,
+                        max_tokens=4096,
+                    ),
+                )
+                offered = self._offers(pending, candidates)
+                outcomes = await side_by_side(
+                    self._fill_slot(slot, item, items, verifier) for slot, item in zip(pending, offered, strict=True)
+                )
+            except LLMOutputError as error:
+                # The model or the checker cannot answer in this form. The lesson goes on with what it has.
+                return [f"No checks for {[slot['slot'] for slot in pending]}: {error}"]
+            failed: list[tuple[dict[str, Any], dict[str, Any]]] = []
+            for slot, (item, issue, detail) in zip(pending, outcomes, strict=True):
+                if not issue and slot.get("variant_of") and self._repeats(item, items):
+                    issue, detail = "duplicate_stem", f'Generated variant for {slot["slot"]} repeats an existing question.'
+                if issue:
+                    failed.append((slot, {
+                        "slot": slot["slot"],
+                        "issue": issue,
+                        "detail": detail[:280],
+                        "target": str(slot["target"])[:160],
+                        "rejected_stem": str((item or {}).get("stem") or "")[:160],
+                    }))
                     continue
-                item = dict(candidate)
-                base_id = slot.get("variant_of")
-                if item.get("variant_of") != base_id:
-                    record_failure(
-                        slot, "variant_ref",
-                        f'Generated check for {slot["slot"]} has the wrong variant reference.',
-                        str(item.get("stem") or ""),
-                    )
-                    continue
-                index = slot["target_index"]
-                if item.get("kp_id") != slot["kp_id"] or not self._covers_keypoint(item, index):
-                    record_failure(
-                        slot, "taught_scope",
-                        f'Generated check for {slot["slot"]} exceeds taught content.',
-                        str(item.get("stem") or ""),
-                    )
-                    continue
-                stem = item.get("stem")
-                if not item.get("type") or not isinstance(stem, str) or not stem.strip() or not _has_answer(item.get("answer")) or not item.get("solution"):
-                    record_failure(
-                        slot, "incomplete",
-                        f'Generated check for {slot["slot"]} is incomplete.',
-                        str(stem or ""),
-                    )
-                    continue
-                if not self._canonicalize_objective(item) or item.get("type") not in _OBJECTIVE_TYPES:
-                    record_failure(
-                        slot, "ungradeable",
-                        f'Generated check for {slot["slot"]} cannot be graded deterministically.',
-                        stem,
-                    )
-                    continue
-                if base_id:
-                    normalized_stem = " ".join(stem.split()).casefold()
-                    if any(normalized_stem == " ".join(str(existing.get("stem")).split()).casefold() for existing in items.values()):
-                        record_failure(
-                            slot, "duplicate_stem",
-                            f'Generated variant for {slot["slot"]} repeats an existing question.',
-                            stem,
-                        )
-                        continue
-                    item["_variant_bank_id"] = items[base_id]["bank_id"]
-                hints = _valid_fallback_hints(item.get("fallback_hints"))
-                if hints is None:
-                    record_failure(
-                        slot, "missing_hints",
-                        f'Generated check for {slot["slot"]} needs two fallback hints.',
-                        stem,
-                    )
-                    continue
-                scope_ok, scope_detail = await self._check_scope(slot, item)
-                if not scope_ok:
-                    target = str(slot["target"])[:160]
-                    short_stem = str(item["stem"])[:160]
-                    msg = (
-                        f'Generated check for {slot["slot"]} failed the dependency check. '
-                        f'Target: {target!r}. Rejected stem: {short_stem!r}.'
-                    )
-                    if scope_detail:
-                        msg = f"{msg} {scope_detail}"
-                    record_failure(slot, "scope_rejected", msg, short_stem)
-                    continue
-                result = await verifier.verify(self._verification_item(item))
-                if result.get("status") != "verified":
-                    reason = str(result.get("reason") or "No verified solution.")[:160]
-                    record_failure(
-                        slot, "verification_failed",
-                        (
-                            f'Generated check for {slot["slot"]} failed independent verification ({reason}). '
-                            'Quote or state all required source facts, rules, or numbers directly inside the '
-                            'stem so it is 100% solvable from the stem alone without external text or options, '
-                            'and for choice questions ensure exactly one option clearly matches the solved answer.'
-                        ),
-                        stem,
-                    )
-                    continue
-                item["bank_id"] = str(uuid4())
-                item["origin"] = {"kind": "generated"}
-                item["verify"] = result
-                item["forbidden"] = build_forbidden(item)
-                if any(answer_leaks(hints[level], item["forbidden"]) for level in ("1", "2")):
-                    record_failure(
-                        slot, "hint_leak",
-                        f'An answer leaks through fallback hints for {slot["slot"]}.',
-                        stem,
-                    )
-                    continue
-                local_id = f'check-{slot["segment_id"]}-{index}'
+                local_id = f'check-{slot["segment_id"]}-{slot["target_index"]}'
                 suffix = 2
                 while local_id in items:
-                    local_id = f'check-{slot["segment_id"]}-{index}-{suffix}'
+                    local_id = f'check-{slot["segment_id"]}-{slot["target_index"]}-{suffix}'
                     suffix += 1
-                item["_local_id"] = local_id
                 item.pop("slot", None)
+                item.update(bank_id=str(uuid4()), origin={"kind": "generated"}, _local_id=local_id)
                 items[local_id] = item
                 new_items.append(item)
                 segments[slot["segment_id"]]["checks"].append(local_id)
                 self._preserve_verified_item(preserved_verified, item)
+            pending = [slot for slot, _ in failed]
+            feedback = [entry for _, entry in failed]
+        return [entry["detail"] for entry in feedback]
 
-            if not next_pending:
-                return
-            pending_slots = next_pending
-            slot_feedback = next_feedback
+    @staticmethod
+    def _offers(slots: list[dict[str, Any]], candidates: list[dict[str, Any]]) -> list[dict[str, Any] | None]:
+        """The question for each slot. Those without a known slot name are taken in their order."""
+        named = {slot["slot"]: None for slot in slots}
+        unnamed = []
+        for candidate in candidates:
+            name = candidate.get("slot")
+            if isinstance(name, str) and name in named:
+                named[name] = dict(candidate)
+            else:
+                unnamed.append(dict(candidate))
+        return [named[slot["slot"]] or (unnamed.pop(0) if unnamed else None) for slot in slots]
 
-        raise LessonPlanError(last_error or f'Failed to generate verified checks for {[s["slot"] for s in pending_slots]}.')
+    @staticmethod
+    def _repeats(item: dict[str, Any], items: dict[str, dict[str, Any]]) -> bool:
+        stem = " ".join(str(item.get("stem")).split()).casefold()
+        return any(stem == " ".join(str(existing.get("stem")).split()).casefold() for existing in items.values())
+
+    async def _fill_slot(
+        self, slot: dict[str, Any], item: dict[str, Any] | None, items: dict[str, dict[str, Any]], verifier: ItemVerifier,
+    ) -> tuple[dict[str, Any] | None, str, str]:
+        """Check one question for its place in the lesson. Returns the question, and an issue if it is not good."""
+        name = f'Generated check for {slot["slot"]}'
+        if item is None:
+            return None, "missing", f'Missing generated check for {slot["slot"]}.'
+        base_id = slot.get("variant_of")
+        if item.get("variant_of") != base_id:
+            return item, "variant_ref", f"{name} has the wrong variant reference."
+        if item.get("kp_id") is None:
+            item["kp_id"] = slot["kp_id"]
+        if item.get("keypoints") is None:
+            item["keypoints"] = list(range(slot["target_index"] + 1))
+        if item.get("kp_id") != slot["kp_id"] or not self._covers_keypoint(item, slot["target_index"]):
+            return item, "taught_scope", f"{name} exceeds taught content."
+        problem = self._written_question(item)
+        if problem is None and item["type"] not in _OBJECTIVE_TYPES:
+            problem = "cannot be graded deterministically"
+        if problem:
+            return item, "not_usable", f"{name}: {problem}."
+        if base_id:
+            if self._repeats(item, items):
+                return item, "duplicate_stem", f'Generated variant for {slot["slot"]} repeats an existing question.'
+            item["_variant_bank_id"] = items[base_id]["bank_id"]
+        fits, detail = await self._check_scope(slot, item)
+        if not fits:
+            return item, "scope_rejected", (
+                f'{name} failed the dependency check. Target: {str(slot["target"])[:160]!r}. {detail}'
+            )
+        verdict = await verifier.verify(self._verification_item(item))
+        if verdict.get("status") != "verified":
+            reason = str(verdict.get("reason") or "No verified solution.")[:160]
+            return item, "verification_failed", (
+                f"{name} failed independent verification ({reason}). "
+                "Quote or state all required source facts, rules, or numbers directly inside the "
+                "stem so it is 100% solvable from the stem alone without external text or options, "
+                "and for choice questions ensure exactly one option clearly matches the solved answer."
+            )
+        item["verify"] = verdict
+        return item, "", ""
 
     async def _check_scope(self, slot: dict[str, Any], item: dict[str, Any]) -> tuple[bool, str]:
         has_variant = bool(slot.get("variant_stem"))
@@ -1224,22 +1147,27 @@ class LessonPlanner:
                 if item.get(key) is not None
             }),
         }
-        scope = await self.gateway.complete_tagged(
-            "checker",
-            "analysis/lesson_check_scope",
-            variables,
-            parse=_parse_check_scope,
-            cache=False,
-            max_tokens=512,
-            local_variant=LocalTaggedVariant(
-                prompt_name="analysis/lesson_check_scope_local",
-                variables=variables,
-                grammar=lesson_check_scope_grammar(has_variant=has_variant),
-                parse=lambda raw: _parse_check_scope_local(raw, has_variant=has_variant),
-                protocol=LLAMA_CPP_NON_REASONING,
-                max_tokens=640,
-            ),
-        )
+        try:
+            scope = await self.gateway.complete_tagged(
+                "checker",
+                "analysis/lesson_check_scope",
+                variables,
+                parse=_parse_check_scope,
+                cache=False,
+                max_tokens=512,
+                local_variant=LocalTaggedVariant(
+                    prompt_name="analysis/lesson_check_scope_local",
+                    variables=variables,
+                    grammar=lesson_check_scope_grammar(has_variant=has_variant),
+                    parse=lambda raw: _parse_check_scope_local(raw, has_variant=has_variant),
+                    protocol=LLAMA_CPP_NON_REASONING,
+                    max_tokens=640,
+                ),
+            )
+        except LLMOutputError:
+            # Nobody can say whether the question comes too early, so it is asked after everything is taught.
+            item["keypoints"] = dependencies(None, len(slot["taught"]) + len(slot["later"]))
+            return True, ""
         req = scope.get("requires_target") is True
         later = scope.get("uses_later") is False
         if req and later:
@@ -1260,10 +1188,6 @@ class LessonPlanner:
         accepted, _ = await self._check_scope(slot, item)
         return accepted
 
-    @classmethod
-    def _has_progressive_check(cls, items: list[dict[str, Any]], index: int) -> bool:
-        return any(cls._covers_keypoint(item, index) for item in items)
-
     @staticmethod
     def _covers_keypoint(item: dict[str, Any], index: int) -> bool:
         dependencies = item.get("keypoints")
@@ -1275,55 +1199,6 @@ class LessonPlanner:
             and min(dependencies) >= 0
             and max(dependencies) <= index
         )
-
-    @staticmethod
-    def _validate_approaches(segment: dict[str, Any]) -> None:
-        keypoints = segment.get("keypoints")
-        if not isinstance(keypoints, list) or not 2 <= len(keypoints) <= 3 or not all(
-            isinstance(point, str) and point.strip() for point in keypoints
-        ):
-            raise LessonPlanError("Each segment needs two or three non-empty keypoints.")
-        approaches = segment.get("approaches")
-        if not isinstance(approaches, list):
-            raise LessonPlanError("Each segment needs teaching approaches.")
-        for index in range(len(keypoints)):
-            kinds = {
-                approach["kind"]
-                for approach in approaches
-                if isinstance(approach, dict)
-                and isinstance(approach.get("kind"), str)
-                and approach.get("keypoint") in ("all", index)
-                and isinstance(approach.get("outline"), str) and approach["outline"].strip()
-            }
-            if len(kinds.intersection(_APPROACH_KINDS)) < 4:
-                raise LessonPlanError("Each keypoint needs at least four distinct teaching approaches.")
-
-    @staticmethod
-    def _validate_segment(
-        segment: dict[str, Any], items: dict[str, dict[str, Any]], inputs: _Inputs,
-    ) -> None:
-        keypoints = segment["keypoints"]
-        checks = segment.get("checks")
-        required = len(keypoints) + 1
-        if len(checks) < required:
-            raise LessonPlanError(
-                f'Segment {segment["id"]} has {len(checks)} surviving checks. '
-                f'It needs at least {required} distinct verified checks.'
-            )
-        selected = [items[ref] for ref in checks]
-        for index in range(len(keypoints)):
-            if not LessonPlanner._has_progressive_check(selected, index):
-                raise LessonPlanError("Every keypoint needs a check that depends on content taught so far.")
-        if sum(item.get("variant_of") in items for item in selected) < 2:
-            raise LessonPlanError("Each segment needs at least two isomorphic variants.")
-        if not any(item.get("type") in _OBJECTIVE_TYPES for item in selected):
-            raise LessonPlanError("Each segment needs at least one objective check.")
-        question_types = inputs.points[segment["kp_id"]]["question_types"]
-        if any(kind in {"short", "explain", "steps", "essay"} for kind in question_types):
-            if not any(item.get("type") in {"explain", "steps"} and item.get("rubric") for item in selected):
-                raise LessonPlanError("This knowledge point needs at least one rubric-scored check.")
-        if not isinstance(segment.get("examples"), list) or len(segment["examples"]) < 2:
-            raise LessonPlanError("Each segment needs at least two worked examples.")
 
     @staticmethod
     def _generated_entry(item: dict[str, Any]) -> dict[str, Any]:
@@ -1427,14 +1302,19 @@ class LessonPlanner:
             return kind in {"explain", "steps"}
         answer = item.get("answer")
         if kind == "numeric":
-            canonical = _canonicalize_numeric(answer)
+            canonical, unit = _number_and_unit(answer)
             if canonical is None:
                 return False
+            unit = unit or (item["unit"].strip() if isinstance(item.get("unit"), str) else "")
+            item.pop("unit", None)
+            if unit:
+                item["unit"] = unit
+                item["stem"] = _name_unit(item.get("stem"), unit)
             if "tolerance" in item:
                 if item["tolerance"] is None:
                     item.pop("tolerance", None)
                 else:
-                    tol_canonical = _canonicalize_numeric(item["tolerance"])
+                    tol_canonical, _ = _number_and_unit(item["tolerance"])
                     if tol_canonical is None:
                         return False
                     tol_num = numeric_value(tol_canonical)

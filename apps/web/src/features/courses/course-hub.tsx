@@ -81,15 +81,12 @@ import { formatFileSize } from "./analysis-stages";
 import { CourseSettingsDialog } from "./course-settings-dialog";
 import { CourseDeckManager } from "../decks/deck-manager";
 import { resolveCoursePrimaryAction } from "./journey-helpers";
+import { mapWarning } from "./map-warnings";
 import { inferMaterial } from "./materials";
 import type { ExamItem, KnowledgePoint, Material, MaterialRole } from "./types";
 
 const roles = Object.keys(t.courses.roles) as MaterialRole[];
 type PendingFile = { file: File; role: MaterialRole; year?: number; exam_name?: string; has_answers?: boolean };
-
-function warningText(value: string) {
-  return t.courses.warnings[value as keyof typeof t.courses.warnings] ?? value;
-}
 
 export function CourseHubLayout({
   children,
@@ -1269,7 +1266,7 @@ export function CourseMapTab() {
         </p>
       ) : null}
       {map.data.warnings.map((warning) => (
-        <div className="notice" key={warning}><p>{warningText(warning)}</p></div>
+        <div className="notice" key={warning}><p>{mapWarning(warning, map.data.brief)}</p></div>
       ))}
       <div className="flex items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface-sunken/70 px-3 py-2 md:hidden">
         <div className="grid min-w-0 flex-1 gap-0.5">

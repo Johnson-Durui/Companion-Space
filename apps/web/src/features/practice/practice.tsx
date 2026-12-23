@@ -90,6 +90,7 @@ type Run = {
   score?: number;
   max_score?: number;
   items: Item[];
+  missing_items?: number;
   debrief?: Debrief[];
 };
 type SaveState = "idle" | "saving" | "saved" | "failed";
@@ -454,6 +455,11 @@ export default function Practice() {
                 </span>
                 <h1 className="text-headline font-semibold text-fg-primary">{copy.result}</h1>
                 <p className="text-ui text-fg-secondary">{viz.practiceWrongToReview}</p>
+                {run.missing_items ? (
+                  <p className="text-caption text-fg-secondary" data-testid="practice-missing-items">
+                    {copy.missingItems.replace("{count}", String(run.missing_items))}
+                  </p>
+                ) : null}
               </div>
               {kpBreakdown.length > 0 ? (
                 <div className="flex flex-wrap gap-2">

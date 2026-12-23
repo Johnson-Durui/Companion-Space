@@ -9,6 +9,7 @@ from fractions import Fraction
 from typing import Any
 
 from app.analysis.item_verifier import numeric_value
+from app.llm.json_guard import read_json
 from app.teaching.lsp_parser import LspEvent
 from app.teaching.sketch import read_sketch, sketch_lines
 from app.teaching.speech_text import clean_speech as clean_speech
@@ -22,6 +23,7 @@ _BLOCK_TYPES = {
     "title", "text", "math", "list", "table", "code", "callout", "steps", "diagram", "plot", "image", "sketch", "slide",
     "minigame",
 }
+_JSON_BLOCKS = {"plot", "image", "slide", "minigame"}
 _MINIGAME_MECHANICS = frozenset({
     "concept_match", "sequence_order", "bucket_sort", "spot_error", "speed_blitz", "playable_world",
 })
@@ -136,6 +138,27 @@ def board_words(block: Mapping[str, Any]) -> str:
     return f"{title}\n{content}"
 
 
+def _read_board_json(kind: str, data: dict[str, Any]) -> bool:
+    """Check a graph, picture, slide or game that the model wrote as JSON; what goes on is JSON the page can read."""
+    try:
+        spec = read_json(data["content"])
+    except ValueError:
+        return False
+    if kind == "slide":
+        number = spec.get("slide_no")
+        if type(number) is not int or number < 1 or not isinstance(spec.get("title"), str):
+            return False
+    if kind == "minigame" and (
+        spec.get("mechanic") not in _MINIGAME_MECHANICS
+        or not isinstance(spec.get("prompt"), str)
+        or not spec["prompt"].strip()
+        or any(key in spec for key in ("reference", "private_ref", "answers"))
+    ):
+        return False
+    data["content"] = json.dumps(spec, ensure_ascii=False)
+    return True
+
+
 def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
     """Validate against and advance a copy of the visible board for this generation."""
     data = event.data
@@ -235,25 +258,8 @@ def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
             block_id, kind = data["id"], data["type"]
             if not _BLOCK_ID.fullmatch(block_id) or block_id in blocks or kind not in _BLOCK_TYPES:
                 return False
-            if kind in {"plot", "image", "slide", "minigame"}:
-                try:
-                    spec = json.loads(data["content"])
-                except ValueError:
-                    return False
-                if not isinstance(spec, dict):
-                    return False
-                if kind == "slide":
-                    s_no = spec.get("slide_no")
-                    if type(s_no) is not int or s_no < 1 or not isinstance(spec.get("title"), str):
-                        return False
-                if kind == "minigame":
-                    if (
-                        spec.get("mechanic") not in _MINIGAME_MECHANICS
-                        or not isinstance(spec.get("prompt"), str)
-                        or not spec["prompt"].strip()
-                        or any(k in spec for k in ("reference", "private_ref", "answers"))
-                    ):
-                        return False
+            if kind in _JSON_BLOCKS and not _read_board_json(kind, data):
+                return False
             if kind == "sketch":
                 sketch = read_sketch(data["content"])
                 if sketch is None:
@@ -265,7 +271,10 @@ def validate_board(event: LspEvent, blocks: dict[str, dict[str, Any]]) -> bool:
         if op not in {"append", "update"} or target not in blocks:
             return False
         block = blocks[target]
-        if block.get("type") == "sketch":
+        kind = block.get("type")
+        if kind in _JSON_BLOCKS and (op == "append" or not _read_board_json(kind, data)):
+            return False
+        if kind == "sketch":
             # A drawing is one piece. It can be drawn again, not lengthened.
             sketch = read_sketch(data["content"]) if op == "update" else None
             if sketch is None:

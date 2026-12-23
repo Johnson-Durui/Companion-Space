@@ -12,8 +12,8 @@ from typing import Any
 from app.core.config import APP_ROOT
 from app.llm.errors import LLMOutputError
 from app.llm.gateway import LLMGateway
+from app.llm.json_guard import read_tagged_json
 from app.llm.prompts import data_block
-from app.llm.tagged import parse_blocks
 from app.providers.errors import ProviderError
 from app.teaching.game_world_kernel import (
     STYLE_PACK_IDS,
@@ -105,16 +105,7 @@ def _json_block(name: str, value: object) -> str:
 
 
 def _parse_game_world(raw: str) -> dict[str, Any]:
-    nodes = parse_blocks(raw)
-    node = next((n for n in nodes if n.tag == "game_world"), None)
-    text = (node.text if node is not None else raw or "").strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```[A-Za-z0-9_-]*\s*", "", text)
-        text = re.sub(r"\s*```$", "", text)
-    parsed = json.loads(text)
-    if not isinstance(parsed, dict):
-        raise ValueError("Generated game world must be a JSON object.")
-    return parsed
+    return read_tagged_json(raw or "", "game_world")
 
 
 def infer_archetype(

@@ -91,6 +91,7 @@ import {
   estimateRemainingMinutes,
   formatFileSize,
 } from "./analysis-stages";
+import { mapWarning } from "./map-warnings";
 import { inferMaterial } from "./materials";
 import type { AnalysisStart, Job, MaterialRole } from "./types";
 
@@ -865,7 +866,7 @@ function SetupAnalysisStep({
         <ul className="grid gap-2">
           {mapData.warnings.map((w) => (
             <li key={w} className="rounded-md border border-warn/30 bg-warn-soft px-3.5 py-2 text-ui text-warn-text">
-              {t.courses.warnings[w as keyof typeof t.courses.warnings] ?? w}
+              {mapWarning(w, mapData.brief)}
             </li>
           ))}
         </ul>

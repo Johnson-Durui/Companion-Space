@@ -20,7 +20,7 @@ import {
   type MasterySnapshot,
   type ReviewCard,
 } from "./api";
-import { ReviewCardContext, ReviewVariantBadge } from "./card-context";
+import { ReviewCardContext, ReviewQuestionNote, ReviewVariantBadge } from "./card-context";
 
 const copy = t.review;
 const viz = t.loopViz;
@@ -156,6 +156,7 @@ export function ReviewCardRunner({
           <div role="heading" aria-level={2} className="text-title font-semibold text-fg-primary [&_p]:m-0">
             <LessonText source={card.front} />
           </div>
+          <ReviewQuestionNote card={card} />
           <ReviewCardContext card={card} />
           {!outcome ? (
             revealed ? (

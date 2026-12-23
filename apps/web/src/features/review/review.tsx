@@ -32,6 +32,7 @@ import {
 import {
   formatRecordedMistakeAnswer,
   ReviewCardContext,
+  ReviewQuestionNote,
   ReviewSourceCitations,
   ReviewVariantBadge,
 } from "./card-context";
@@ -262,7 +263,7 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
                       {viz.mistakeGroupCount.replace("{count}", String(group.cards.length))}
                     </Badge>
                   </div>
-                  {group.kpId ? (
+                  {group.kpId && group.cards[0]?.kp_active !== false ? (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -300,6 +301,7 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
                         <div className="text-body font-medium text-fg-primary [&_p]:m-0">
                           <LessonText source={entry.item?.stem || entry.front} />
                         </div>
+                        <ReviewQuestionNote card={entry} />
                         <div className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-fg-secondary">
                           <span>
                             {copy.original}：{formatRecordedMistakeAnswer(entry) ?? copy.unknown}
@@ -318,7 +320,7 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
                         ) : null}
                         <ReviewSourceCitations citations={entry.source_citations} compact />
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                          {entry.item ? (
+                          {entry.question_state === "withdrawn" ? null : (
                             <Button
                               variant="secondary"
                               size="sm"
@@ -327,8 +329,8 @@ export default function Review({ embedded = false }: { embedded?: boolean } = {}
                             >
                               {viz.mistakeRedo}
                             </Button>
-                          ) : null}
-                          {entry.kp_id ? (
+                          )}
+                          {entry.kp_id && entry.kp_active !== false ? (
                             <Button
                               variant="ghost"
                               size="sm"

@@ -8,11 +8,12 @@ A drawing is built up in steps, in the order the tutor talks about them. The can
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from collections.abc import Mapping
 from typing import Any
+
+from app.llm.json_guard import read_json
 
 COLORS = ("ink", "blue", "red", "green", "orange", "gray")
 MOST_STEPS, MOST_STROKES = 6, 40
@@ -84,10 +85,8 @@ def _stroke(raw: object) -> dict[str, Any] | None:
 def read_sketch(content: str) -> dict[str, Any] | None:
     """Keep every stroke that can be drawn. Return None when nothing is left to look at."""
     try:
-        data = json.loads(re.sub(r"\A\s*```[a-z]*\s*|\s*```\s*\Z", "", content))
+        data = read_json(content)
     except (TypeError, ValueError):
-        return None
-    if not isinstance(data, Mapping):
         return None
     raw_steps = data.get("steps")
     if not isinstance(raw_steps, list):

@@ -68,6 +68,14 @@ class LessonView(BaseModel):
     slide_no: int | None = None
 
 
+class LessonGap(BaseModel):
+    """What a lesson goes without, because the questions that the model wrote for it failed their check."""
+
+    seg_idx: int
+    kp_idx: int | None = None
+    kind: Literal["no_check", "no_example"]
+
+
 class LessonPrepareStatus(BaseModel):
     status: Literal["preparing", "ready", "failed", "has_lesson", "missing"]
     course_id: str | None = None
@@ -77,6 +85,7 @@ class LessonPrepareStatus(BaseModel):
     error_code: str | None = None
     started_at: str | None = None
     outline: list[OutlinePoint] = Field(default_factory=list)
+    gaps: list[LessonGap] = Field(default_factory=list)
     teacher: Character | None = None
     deck_id: str | None = None
 
@@ -186,6 +195,11 @@ def _build_outline(container: ServiceContainer, space_id: str, saved_plan: dict 
     return outline
 
 
+def _build_gaps(saved_plan: dict | None) -> list[LessonGap]:
+    plan = saved_plan.get("plan") if saved_plan else None
+    return [LessonGap.model_validate(gap) for gap in plan.get("gaps") or []] if isinstance(plan, dict) else []
+
+
 def _build_progress(outline: list[OutlinePoint], state: dict) -> LessonProgress | None:
     total = len(outline)
     if total == 0:
@@ -278,6 +292,7 @@ def _prepare_status_sync(container: ServiceContainer, plan_item_id: str) -> Less
             est_minutes=est_minutes,
             lesson_id=lesson["id"],
             outline=_build_outline(container, space_id, saved_plan),
+            gaps=_build_gaps(saved_plan),
             teacher=_default_teacher(container, lesson.get("character_id")),
             deck_id=l_deck if isinstance(l_deck, str) else None,
         )
@@ -291,6 +306,7 @@ def _prepare_status_sync(container: ServiceContainer, plan_item_id: str) -> Less
             title=title,
             est_minutes=est_minutes,
             outline=_build_outline(container, space_id, saved_plan),
+            gaps=_build_gaps(saved_plan),
             teacher=teacher,
             deck_id=p_deck if isinstance(p_deck, str) else None,
         )

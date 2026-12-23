@@ -10,8 +10,8 @@ from typing import Any
 from app.analysis.indexing import cosine_similarity
 from app.core.errors import ResourceNotFoundError
 from app.llm.errors import LLMOutputError
+from app.llm.json_guard import read_tagged_json
 from app.llm.prompts import data_block
-from app.llm.tagged import parse_blocks
 from app.providers.errors import ProviderError
 from app.services.repository import SQLiteRepository
 
@@ -455,12 +455,7 @@ def _load_toc_index(repository: SQLiteRepository, space_id: str) -> dict[str, An
 
 
 def _parse_toc_route(raw: str) -> list[tuple[str, int]]:
-    roots = [node for node in parse_blocks(raw) if node.tag == "pages"]
-    if len(roots) != 1 or roots[0].children:
-        raise ValueError("Expected one plain pages JSON block.")
-    parsed = json.loads(roots[0].text)
-    if not isinstance(parsed, list):
-        raise ValueError("Routed pages must be a JSON array.")
+    parsed = read_tagged_json(raw, "pages", list)
     refs: list[tuple[str, int]] = []
     for entry in parsed[:5]:
         if not isinstance(entry, dict):

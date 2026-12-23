@@ -4,7 +4,6 @@ import json
 from collections import defaultdict
 from graphlib import CycleError, TopologicalSorter
 from typing import Any
-from uuid import NAMESPACE_URL, uuid5
 
 from app.analysis.course_data import CourseData, dumps
 from app.analysis.exam_stats import compute_exam_analysis, exam_statistics
@@ -23,7 +22,12 @@ from app.analysis.models import (
 )
 from app.core.errors import ResourceNotFoundError
 from app.repositories.mixins.common import _to_db, utcnow
+from app.repositories.question_bank import QuestionBank
 from app.tracks.loader import get_track
+
+
+# Marks a rule reference that came from solving the question again with the text of the rule in force.
+REVERIFIED = "reverified-current-rule"
 
 
 def _point_rows(conn, space_id: str) -> list[dict]:
@@ -123,6 +127,13 @@ def _stats(
     return results
 
 
+def refresh_stats(conn, space_id: str) -> dict[str, dict[str, Any]]:
+    """Recompute how much each point counts in the exams, from the papers the course has now."""
+    points = [point for point in _point_rows(conn, space_id) if point["status"] == "active"]
+    papers = [dict(row) for row in conn.execute("SELECT * FROM exam_papers WHERE space_id = ?", (space_id,))]
+    return _stats(conn, space_id, points, papers, _item_rows(conn, space_id))
+
+
 def _active_reserved_paper_ids(conn, space_id: str) -> set[str]:
     """Identify papers locked by an in-progress reserved-paper practice exam run."""
     runs = conn.execute(
@@ -166,6 +177,32 @@ def _is_bank_item_allowed(rule_status: str, *, version_gate_enabled: bool) -> bo
     return True
 
 
+def _use_questions(
+    questions: QuestionBank, entries: list[dict], items: list[dict], points: dict[str, dict],
+    *, version_gate_enabled: bool,
+) -> None:
+    """Put verified questions into use and decide what happens to those of the other exam items."""
+    allowed = {
+        item["id"] for item in items
+        if _is_bank_item_allowed(item.get("rule_status") or "current", version_gate_enabled=version_gate_enabled)
+    }
+    in_use = set()
+    for entry in entries:
+        exam_item_id = entry.get("exam_item_id")
+        kp_id = _redirect(entry["kp_id"], points)
+        if kp_id and entry["verify_status"] == "verified" and (exam_item_id is None or exam_item_id in allowed):
+            questions.store({**entry, "kp_id": kp_id})
+            in_use.add(exam_item_id)
+    for item in items:
+        if item["id"] not in allowed:
+            questions.withdraw(item["id"], "rule_outdated")
+        elif item["id"] not in in_use and item.get("answer_status") == "official_disputed":
+            questions.withdraw(item["id"], "answer_disputed")
+        elif item["id"] not in in_use:
+            questions.keep(item)
+    questions.reserve_papers("exam_item_id IS NOT NULL")
+
+
 def _redirect(point_id: str, records: dict[str, dict]) -> str | None:
     visited = set()
     while point_id and point_id not in visited and point_id in records:
@@ -183,14 +220,30 @@ def _union_refs(*groups: list[dict]) -> list[dict]:
     }.values())
 
 
-def _set_edges(conn, space_id: str, points: dict[str, dict]) -> None:
+def _follows(graph: dict[str, set[str]], later: str, earlier: str) -> bool:
+    pending, visited = [later], set()
+    while pending:
+        current = pending.pop()
+        if current == earlier:
+            return True
+        if current not in visited:
+            visited.add(current)
+            pending.extend(graph.get(current, ()))
+    return False
+
+
+def _set_edges(conn, space_id: str, points: dict[str, dict], *, yielding: bool = False) -> None:
+    """Store what comes before what. If `yielding`, an order from the model gives way to one the student has fixed."""
     active = {key: row for key, row in points.items() if row["status"] == "active"}
-    graph = {}
-    for key, point in active.items():
-        graph[key] = sorted({
+    graph: dict[str, set[str]] = {}
+    for key, point in sorted(active.items(), key=lambda entry: "prerequisite_ids" not in entry[1]["locked_fields"]):
+        fixed = "prerequisite_ids" in point["locked_fields"]
+        graph[key] = {
             target for pred in point["prerequisite_ids"]
             if (target := _redirect(pred, points)) and target != key
-        })
+        }
+        if yielding and not fixed:
+            graph[key] = {pred for pred in graph[key] if not _follows(graph, pred, key)}
     try:
         list(TopologicalSorter(graph).static_order())
     except CycleError:
@@ -199,7 +252,7 @@ def _set_edges(conn, space_id: str, points: dict[str, dict]) -> None:
     conn.executemany(
         "INSERT INTO kp_edges VALUES (?, ?, ?, ?)",
         [(space_id, pred, key, "owner" if "prerequisite_ids" in active[key]["locked_fields"] else "analysis")
-         for key, deps in graph.items() for pred in deps],
+         for key, deps in graph.items() for pred in sorted(deps)],
     )
 
 
@@ -422,13 +475,23 @@ class CourseResults:
             source_provenance=provenance,
         )
 
+    def known_decisions(self, space_id: str, items: list[dict]) -> dict[str, dict[str, Any]]:
+        with self.repository.connection() as conn:
+            return QuestionBank(conn, space_id).known_decisions(items)
+
+    def points_with_own_diagnostic(self, space_id: str) -> set[str]:
+        """Points that a model already wrote a diagnostic question for, which is in use or comes back with its point."""
+        with self.repository.connection() as conn:
+            return {row["kp_id"] for row in conn.execute(
+                """SELECT kp_id FROM item_bank WHERE space_id = ? AND purpose = 'diagnostic' AND origin = 'generated'
+                   AND (verify_status = 'verified' OR retired_reason = 'point_removed')""",
+                (space_id,),
+            )}
+
     def recompute_stats(self, space_id: str) -> dict[str, dict[str, Any]]:
         with self.repository.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            points = [p for p in _point_rows(conn, space_id) if p["status"] == "active"]
-            papers = [dict(row) for row in conn.execute("SELECT * FROM exam_papers WHERE space_id = ?", (space_id,))]
-            items = _item_rows(conn, space_id)
-            return _stats(conn, space_id, points, papers, items)
+            return refresh_stats(conn, space_id)
 
     def revise_point(self, space_id: str, point_id: str, input: PointUpdate) -> KnowledgePoint:
         with self.repository.connection() as conn:
@@ -461,10 +524,11 @@ class CourseResults:
                        JOIN exam_items i ON i.id = l.item_id WHERE i.space_id = ? AND l.kp_id = ?""",
                     (target["id"], space_id, point_id),
                 )
-                conn.execute(
-                    "UPDATE item_bank SET kp_id = ? WHERE space_id = ? AND kp_id = ?",
-                    (target["id"], space_id, point_id),
-                )
+                for table in ("item_bank", "review_cards"):
+                    conn.execute(
+                        f"UPDATE {table} SET kp_id = ? WHERE space_id = ? AND kp_id = ?",
+                        (target["id"], space_id, point_id),
+                    )
                 target["prerequisite_ids"] = sorted(set(target["prerequisite_ids"]) | set(point["prerequisite_ids"]))
                 target["locked_fields"] = sorted(set(target["locked_fields"]) | {"prerequisite_ids"})
                 conn.execute(
@@ -474,7 +538,6 @@ class CourseResults:
                 point.update(status="merged", merged_into=target["id"])
             elif input.deleted:
                 point["status"] = "deleted"
-                conn.execute("DELETE FROM item_bank WHERE space_id = ? AND kp_id = ?", (space_id, point_id))
             if point["status"] != "active":
                 conn.execute(
                     """DELETE FROM item_kp WHERE kp_id = ? AND item_id IN
@@ -486,13 +549,26 @@ class CourseResults:
                 (point["name"], point["importance"], dumps(point["locked_fields"]), point["status"],
                  point["merged_into"], _to_db(utcnow()), space_id, point_id),
             )
+            QuestionBank(conn, space_id).follow_points()
             _set_edges(conn, space_id, points)
             papers = [dict(row) for row in conn.execute("SELECT * FROM exam_papers WHERE space_id = ?", (space_id,))]
             _stats(conn, space_id, [p for p in points.values() if p["status"] == "active"], papers, _item_rows(conn, space_id))
         return KnowledgePoint.model_validate(point)
 
-    def prepare_points(self, space_id: str, candidates: list[dict]) -> list[dict]:
+    def prepare_points(
+        self, space_id: str, candidates: list[dict], *, unread: dict[str, set[int]] | None = None,
+    ) -> list[dict]:
+        """Bring the points of a new reading together with those of the course.
+
+        `unread` holds the pages of each file that could not be read this time. What was known from them stays.
+        """
         existing = {p["id"]: p for p in self.points(space_id)}
+
+        def stays(point: dict) -> bool:
+            return bool(point["locked_fields"]) or any(
+                ref["page_no"] in (unread or {}).get(ref["material_id"], ()) for ref in point["source_refs"]
+            )
+
         reconciled = {}
         for new in candidates:
             point_id = new["id"]
@@ -508,7 +584,7 @@ class CourseResults:
                 if old["status"] != "active":
                     reconciled[point_id] = old
                 else:
-                    reconciled[point_id] = {**old, "status": "active" if old["locked_fields"] else "archived"}
+                    reconciled[point_id] = {**old, "status": "active" if stays(old) else "archived"}
             if old["status"] == "merged" and old["merged_into"] in reconciled:
                 target = reconciled[old["merged_into"]]
                 target["source_refs"] = _union_refs(target["source_refs"], old["source_refs"])
@@ -516,8 +592,9 @@ class CourseResults:
 
     def save_analysis(
         self, space_id: str, units: list[dict], points: list[dict], papers: list[dict],
-        items: list[dict], bank: list[dict], brief: dict,
+        items: list[dict], bank: list[dict], brief: dict, *, unread_papers: set[str] | frozenset[str] = frozenset(),
     ) -> None:
+        """Store what a reading has found. Papers of the files in `unread_papers` stay as they were."""
         now = _to_db(utcnow())
         point_map = {point["id"]: point for point in points}
         active_points = [point for point in points if point["status"] == "active"]
@@ -526,7 +603,10 @@ class CourseResults:
             ctx = _course_context_from_conn(conn, space_id)
             pack = get_track(ctx["track_id"]) if ctx.get("track_id") else None
             version_gate_enabled = bool(pack and pack.modules.version_gate is not None)
-            locked_papers = _active_reserved_paper_ids(conn, space_id)
+            locked_papers = _active_reserved_paper_ids(conn, space_id) | {
+                row["id"] for row in conn.execute("SELECT id, material_id FROM exam_papers WHERE space_id = ?", (space_id,))
+                if row["material_id"] in unread_papers
+            }
 
             conn.executemany(
                 """INSERT INTO units(id, space_id, title, ord) VALUES (?, ?, ?, ?)
@@ -556,30 +636,25 @@ class CourseResults:
                      p.get("ord", 0), dumps(p["source_refs"]), dumps(p["locked_fields"]), p["status"],
                      p["merged_into"], p.get("created_at", now), now),
                 )
-            _set_edges(conn, space_id, point_map)
+            _set_edges(conn, space_id, point_map, yielding=True)
 
-            if locked_papers:
-                placeholders = ",".join("?" for _ in locked_papers)
-                locked_tuple = tuple(locked_papers)
-                conn.execute(
-                    f"""DELETE FROM item_bank WHERE space_id = ?
-                        AND (exam_item_id IS NULL OR exam_item_id NOT IN (
-                            SELECT id FROM exam_items WHERE space_id = ? AND paper_id IN ({placeholders})
-                        ))""",
-                    (space_id, space_id, *locked_tuple),
-                )
-                conn.execute(
-                    f"DELETE FROM exam_items WHERE space_id = ? AND (paper_id IS NULL OR paper_id NOT IN ({placeholders}))",
-                    (space_id, *locked_tuple),
-                )
-                conn.execute(
-                    f"DELETE FROM exam_papers WHERE space_id = ? AND id NOT IN ({placeholders})",
-                    (space_id, *locked_tuple),
-                )
-            else:
-                conn.execute("DELETE FROM item_bank WHERE space_id = ?", (space_id,))
-                conn.execute("DELETE FROM exam_items WHERE space_id = ?", (space_id,))
-                conn.execute("DELETE FROM exam_papers WHERE space_id = ?", (space_id,))
+            # A question that the student had checked against the rule in force stays checked.
+            for row in conn.execute(
+                f"""SELECT id, rule_refs_json, answer_status FROM exam_items
+                   WHERE space_id = ? AND rule_status = 'current' AND rule_refs_json LIKE '%{REVERIFIED}%'""",
+                (space_id,),
+            ):
+                for item in items:
+                    if item["id"] == row["id"]:
+                        item.update(rule_status="current", rule_refs=json.loads(row["rule_refs_json"]),
+                                    answer_status=row["answer_status"])
+
+            questions = QuestionBank(conn, space_id)
+            locked = ",".join("?" for _ in locked_papers)
+            free = f"(i.paper_id IS NULL OR i.paper_id NOT IN ({locked}))"
+            places = questions.unlink(free, *locked_papers)
+            conn.execute(f"DELETE FROM exam_items AS i WHERE space_id = ? AND {free}", (space_id, *locked_papers))
+            conn.execute(f"DELETE FROM exam_papers WHERE space_id = ? AND id NOT IN ({locked})", (space_id, *locked_papers))
 
             for p in papers:
                 if p["id"] in locked_papers:
@@ -595,10 +670,7 @@ class CourseResults:
                      p.get("paper_variant"), p.get("sitting"), p.get("set_no")),
                 )
 
-            item_rule_statuses: dict[str, str] = {}
             for item in items:
-                rule_status = item.get("rule_status") or "current"
-                item_rule_statuses[item["id"]] = rule_status
                 if item.get("paper_id") in locked_papers:
                     continue
                 conn.execute(
@@ -610,7 +682,7 @@ class CourseResults:
                     (item["id"], space_id, item.get("paper_id"), item["material_id"], item["no"], item["type"],
                      item["stem"], dumps(item["options"]), item.get("answer"), item.get("solution"), item.get("score"),
                      item.get("difficulty"), item["answer_status"], dumps(item["page_refs"]),
-                     dumps(item.get("rule_refs", [])), rule_status, now),
+                     dumps(item.get("rule_refs", [])), item.get("rule_status") or "current", now),
                 )
                 item["kp_ids"] = sorted({
                     target for kp in item["kp_ids"] if (target := _redirect(kp, point_map))
@@ -624,24 +696,13 @@ class CourseResults:
                 [(i["parent_item_id"], space_id, i["id"]) for i in items
                  if i.get("parent_item_id") and i.get("paper_id") not in locked_papers],
             )
-            for entry in bank:
-                kp_id = _redirect(entry["kp_id"], point_map)
-                if not kp_id or entry["verify_status"] != "verified":
-                    continue
-                exam_item_id = entry.get("exam_item_id")
-                rule_status = item_rule_statuses.get(exam_item_id, "current") if exam_item_id else "current"
-                if not _is_bank_item_allowed(rule_status, version_gate_enabled=version_gate_enabled):
-                    continue
-                bank_id = str(uuid5(NAMESPACE_URL, f"{space_id}:{entry['id']}"))
-                conn.execute(
-                    """INSERT OR IGNORE INTO item_bank(
-                        id, space_id, kp_id, origin, exam_item_id, purpose, type, difficulty,
-                        item_json, verify_status, reserved, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (bank_id, space_id, kp_id, entry["origin"],
-                     exam_item_id, entry["purpose"], entry["type"], entry.get("difficulty"),
-                     dumps(entry["item"]), entry["verify_status"], bool(entry.get("reserved")), now),
-                )
+            questions.relink(places)
+            _use_questions(
+                questions, bank, [item for item in items if item.get("paper_id") not in locked_papers], point_map,
+                version_gate_enabled=version_gate_enabled,
+            )
+            questions.retire_unplaced(places, "replaced")
+            questions.follow_points()
             all_papers = [dict(row) for row in conn.execute("SELECT * FROM exam_papers WHERE space_id = ?", (space_id,))]
             _stats(conn, space_id, active_points, all_papers, _item_rows(conn, space_id), context=ctx)
             conn.execute(
@@ -669,16 +730,16 @@ class CourseResults:
             point_map = {point["id"]: point for point in points}
             active_points = [point for point in points if point["status"] == "active"]
 
+            questions = QuestionBank(conn, space_id)
+            places = {}
             if paper is not None and paper["id"] not in locked_papers:
-                existing_paper = conn.execute(
-                    "SELECT id FROM exam_papers WHERE space_id = ? AND material_id = ?",
-                    (space_id, paper["material_id"]),
+                former = conn.execute(
+                    "SELECT id FROM exam_papers WHERE space_id = ? AND material_id = ? AND id != ?",
+                    (space_id, paper["material_id"], paper["id"]),
                 ).fetchone()
-                if existing_paper is not None and existing_paper["id"] != paper["id"]:
-                    conn.execute(
-                        "DELETE FROM exam_papers WHERE space_id = ? AND id = ?",
-                        (space_id, existing_paper["id"]),
-                    )
+                if former is not None:
+                    places = questions.unlink("i.paper_id = ?", former["id"])
+                    conn.execute("DELETE FROM exam_papers WHERE space_id = ? AND id = ?", (space_id, former["id"]))
                 conn.execute(
                     """INSERT INTO exam_papers(
                         id, space_id, material_id, name, year, term, full_score, reserved_for_mock,
@@ -704,10 +765,7 @@ class CourseResults:
                     ),
                 )
 
-            item_rule_statuses: dict[str, str] = {}
             for item in items:
-                rule_status = item.get("rule_status") or "current"
-                item_rule_statuses[item["id"]] = rule_status
                 if item.get("paper_id") in locked_papers:
                     continue
                 conn.execute(
@@ -736,7 +794,7 @@ class CourseResults:
                         item.get("answer"), item.get("solution"), item.get("score"),
                         item.get("difficulty"), item.get("answer_status", "unverified"),
                         dumps(item.get("page_refs", [])), dumps(item.get("rule_refs", [])),
-                        rule_status, now,
+                        item.get("rule_status") or "current", now,
                     ),
                 )
                 resolved_kps = sorted({
@@ -753,6 +811,7 @@ class CourseResults:
                 [(i["parent_item_id"], space_id, i["id"]) for i in items
                  if i.get("parent_item_id") and i.get("paper_id") not in locked_papers],
             )
+            questions.relink(places)
 
             all_papers = [dict(row) for row in conn.execute("SELECT * FROM exam_papers WHERE space_id = ?", (space_id,))]
             locked_id = sorted(locked_papers)[0] if locked_papers else None
@@ -764,47 +823,11 @@ class CourseResults:
                     (int(is_reserved), space_id, row["id"]),
                 )
                 row["reserved_for_mock"] = int(is_reserved)
-                if row["id"] not in locked_papers:
-                    conn.execute(
-                        """UPDATE item_bank SET reserved = ?
-                           WHERE space_id = ? AND exam_item_id IN (
-                               SELECT id FROM exam_items WHERE space_id = ? AND paper_id = ?
-                           )""",
-                        (int(is_reserved), space_id, space_id, row["id"]),
-                    )
 
-            for entry in bank:
-                kp_id = _redirect(entry["kp_id"], point_map)
-                if not kp_id or entry["verify_status"] != "verified":
-                    continue
-                exam_item_id = entry.get("exam_item_id")
-                rule_status = item_rule_statuses.get(exam_item_id, "current") if exam_item_id else "current"
-                if not _is_bank_item_allowed(rule_status, version_gate_enabled=version_gate_enabled):
-                    continue
-                item_paper_id = next(
-                    (it.get("paper_id") for it in items if it["id"] == exam_item_id),
-                    None,
-                )
-                if item_paper_id in locked_papers:
-                    continue
-                bank_id = str(uuid5(NAMESPACE_URL, f"{space_id}:{entry['id']}"))
-                is_reserved = item_paper_id in reserved_ids if item_paper_id else False
-                conn.execute(
-                    """INSERT INTO item_bank(
-                        id, space_id, kp_id, origin, exam_item_id, purpose, type, difficulty,
-                        item_json, verify_status, reserved, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                       ON CONFLICT(id) DO UPDATE SET
-                         kp_id = excluded.kp_id,
-                         item_json = excluded.item_json,
-                         verify_status = excluded.verify_status,
-                         reserved = excluded.reserved""",
-                    (
-                        bank_id, space_id, kp_id, entry["origin"], exam_item_id,
-                        entry["purpose"], entry["type"], entry.get("difficulty"),
-                        dumps(entry["item"]), entry["verify_status"], int(is_reserved), now,
-                    ),
-                )
-
+            _use_questions(
+                questions, bank, [item for item in items if item.get("paper_id") not in locked_papers], point_map,
+                version_gate_enabled=version_gate_enabled,
+            )
+            questions.retire_unplaced(places, "replaced")
             stats = _stats(conn, space_id, active_points, all_papers, _item_rows(conn, space_id), context=ctx)
         return {"reserved_paper_ids": sorted(reserved_ids), "stats": stats}

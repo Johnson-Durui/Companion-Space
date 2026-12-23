@@ -12,6 +12,7 @@ from uuid import uuid4
 from fsrs import Card
 
 from app.core.errors import CodedValueError, ResourceNotFoundError
+from app.llm.json_guard import read_json
 from app.llm.prompts import data_block
 from app.llm.safety import LLMEntrypoint, register_llm_entrypoint
 from app.repositories.mixins.common import utcnow
@@ -19,7 +20,6 @@ from app.services.repository import SQLiteRepository
 from app.tracks.loader import get_track, get_track_rubric, list_track_rubrics
 from app.tracks.models import TrackPack, TrackRubric
 
-_JSON_FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?\u3002\uff01\uff1f])\s+|\n+")
 
 
@@ -196,18 +196,7 @@ def insert_specialty_review_card(
 
 def parse_json_payload(raw: str) -> dict[str, Any]:
     """Extract and parse a JSON object from model output."""
-    text = (raw or "").strip()
-    fence = _JSON_FENCE_RE.search(text)
-    if fence:
-        text = fence.group(1).strip()
-    start = text.find("{")
-    end = text.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        text = text[start : end + 1]
-    parsed = json.loads(text)
-    if not isinstance(parsed, dict):
-        raise ValueError("Expected a JSON object from model output.")
-    return parsed
+    return read_json(raw or "")
 
 
 def is_cjk_char(ch: str) -> bool:

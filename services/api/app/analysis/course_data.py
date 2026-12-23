@@ -21,6 +21,7 @@ from app.analysis.models import (
 from app.core.errors import ResourceNotFoundError
 from app.models.domain import MaterialKind, StudySpace
 from app.repositories.mixins.common import _to_db, utcnow
+from app.repositories.question_bank import QuestionBank
 from app.services.material_storage import build_material_storage_key
 from app.services.repository import SQLiteRepository
 from app.tracks.loader import get_track
@@ -287,6 +288,9 @@ class CourseData:
         return True
 
     def delete_material(self, space_id: str, material_id: str) -> bool:
+        """Remove a file. What the student did with its questions stays, and so does everything other files hold."""
+        from app.analysis.results import refresh_stats
+
         material = next((row for row in self.material_rows(space_id) if row["id"] == material_id), None)
         if material is None:
             raise ResourceNotFoundError("Material not found")
@@ -294,27 +298,49 @@ class CourseData:
         with self._stage_deletion(paths):
             with self.repository.connection() as conn:
                 conn.execute("BEGIN IMMEDIATE")
+                questions = QuestionBank(conn, space_id)
+                places = questions.unlink("i.material_id = ?", material_id)
+                in_use = conn.execute("SELECT 1 FROM exam_items WHERE material_id = ?", (material_id,)).fetchone() is not None
                 changed = conn.execute(
                     "DELETE FROM materials WHERE id = ? AND space_id = ?", (material_id, space_id),
                 )
                 if changed.rowcount != 1:
                     raise ResourceNotFoundError("Material not found")
-                conn.execute("DELETE FROM item_bank WHERE space_id = ?", (space_id,))
-                conn.execute("DELETE FROM kp_exam_stats WHERE space_id = ?", (space_id,))
-                conn.execute("UPDATE study_spaces SET brief_json = NULL WHERE id = ?", (space_id,))
                 for point in conn.execute(
                     "SELECT id, source_refs_json FROM knowledge_points WHERE space_id = ?", (space_id,),
                 ).fetchall():
                     refs = json.loads(point["source_refs_json"] or "[]")
                     kept = [ref for ref in refs if ref["material_id"] != material_id]
                     if len(kept) != len(refs):
+                        in_use = True
                         conn.execute(
                             """UPDATE knowledge_points SET source_refs_json = ?,
                                status = CASE WHEN status = 'active' AND ? = 0 THEN 'archived' ELSE status END
                                WHERE space_id = ? AND id = ?""",
                             (dumps(kept), len(kept), space_id, point["id"]),
                         )
+                if in_use:
+                    questions.retire_unplaced(places, "file_deleted")
+                    questions.follow_points()
+                    refresh_stats(conn, space_id)
+                    self._outdate_brief(conn, space_id)
         return True
+
+    @staticmethod
+    def _outdate_brief(conn, space_id: str) -> None:
+        """The summary of the course stays, with counts that are right and a word that it is time to read again."""
+        row = conn.execute("SELECT brief_json FROM study_spaces WHERE id = ?", (space_id,)).fetchone()
+        brief = json.loads(row["brief_json"] or "null")
+        if brief is None:
+            return
+        points, items = (conn.execute(f"SELECT COUNT(*) FROM {table} WHERE space_id = ?", (space_id,)).fetchone()[0] for table in (
+            "(SELECT space_id FROM knowledge_points WHERE status = 'active')", "exam_items",
+        ))
+        brief.update(
+            knowledge_point_count=points, item_count=items,
+            warnings=[*(key for key in brief.get("warnings", []) if key != "materials_changed"), "materials_changed"],
+        )
+        conn.execute("UPDATE study_spaces SET brief_json = ? WHERE id = ?", (dumps(brief), space_id))
 
     def discard_unlinked_material(self, space_id: str, material_id: str) -> bool:
         """Remove a freshly staged duplicate material without touching course item_bank or stats."""

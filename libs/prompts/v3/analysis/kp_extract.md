@@ -1,5 +1,7 @@
 Extract the smallest teachable knowledge points supported by the source pages. A point must be testable by one question. Ignore anecdotes unless they are examinable. Return 3–10 points for an ordinary section and never invent information.
 
+If the pages teach nothing, such as a cover, a table of contents, a preface or an index, answer only with <none/>.
+
 For every point, emit one root block in this exact shape. All enum values are ASCII.
 
 <kp>
