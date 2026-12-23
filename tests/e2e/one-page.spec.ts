@@ -13,7 +13,19 @@ function clicker(page: Page) {
   return { click: async (target: ReturnType<Page["getByTestId"]>) => { clicks += 1; await target.click(); }, count: () => clicks, page };
 }
 
+test.afterAll(async ({ request }) => { await request.post("/__test__/models/off"); });
+
+test("without a model the page opens all the same, and the start button leads to the connection", async ({ page }) => {
+  await page.goto("/page");
+  await page.getByTestId("sample-refraction").click();
+  await expect(sheet(page).getByRole("img")).toBeVisible();
+  await expect(page.getByText(copy.connectFirst)).toBeVisible();
+  await page.getByTestId("start-page-lesson").click();
+  await expect(page.getByRole("dialog", { name: t.connectWizard.title })).toBeVisible();
+});
+
 test("from the first screen to a lesson on the page in three clicks", async ({ page }) => {
+  await page.request.post("/__test__/models/on");
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const hand = clicker(page);
@@ -57,6 +69,7 @@ test("a file with several pages asks which one, and a frame marks a part of it",
 
 test("pasted words become a page whose sentences can be marked", async ({ page }) => {
   await page.goto("/page");
+  await expect(page.getByTestId("page-drop")).toBeVisible();
   await page.evaluate(() => {
     const data = new DataTransfer();
     data.setData("text/plain", "光从水中斜射入空气时，折射角大于入射角。\n\n所以水里的东西看起来比实际的浅。");
