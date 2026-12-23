@@ -265,7 +265,10 @@ vec3 paintEye(sampler2D picture, int index, int row, vec2 q) {
   eyeball *= 1.0 - 0.3 * smoothstep(0.0, 8.0, drop) * exp(-max(0.0, q.y - edge) / (5.0 * uScale));
 
   float half_ = 0.6 * uPixel;
-  vec3 below = mix(eyeball, pick(picture, lower), smoothstep(rim - half_, rim + half_, q.y));
+  // Where the white fades into the skin without a line, above all in the inner corner, the lid
+  // brings that transition along.
+  float fade = white * min(7.0 * uScale, 0.6 * max(0.0, rim - edge)) * smoothstep(0.0, 3.0 * uScale, lift);
+  vec3 below = mix(eyeball, pick(picture, lower), smoothstep(rim - half_ - fade, rim + half_, q.y));
   // Glasses stay where they are. Where their rim runs over the lid, what lies below it takes its
   // place on the moving lid.
   float glass = curveAt(index / 2 * 5 + 4, along)[1 + index % 2];
