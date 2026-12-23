@@ -12,6 +12,7 @@ async function picture(url: string) {
 const canvas = document.createElement("canvas");
 let renderer: PortraitRenderer | null = null;
 let shown = "";
+let expression = "";
 let geometry: ReturnType<typeof compilePortrait>;
 
 async function load(tutor: string) {
@@ -22,14 +23,19 @@ async function load(tutor: string) {
   renderer = PortraitRenderer.create(canvas, geometry, landmarks.canvas, anchor);
   if (!renderer) throw new Error("WebGL2 is not available");
   shown = tutor;
+  expression = "";
 }
 
-async function shot(tutor: string, pose: Partial<PortraitPose>, view: PortraitView, width: number, height: number) {
+async function shot(tutor: string, pose: Partial<PortraitPose>, view: PortraitView, width: number, height: number, still = "") {
   if (shown !== tutor) await load(tutor);
+  if (expression !== still) {
+    renderer!.setStill(still ? await picture(`/assets/avatars/packs/tutor-${tutor}/stills/${still}.webp`) : null, geometry.stills.get(still) ?? null);
+    expression = still;
+  }
   canvas.width = width;
   canvas.height = height;
   const rest = restPose();
-  renderer!.draw({ ...rest, ...pose }, view);
+  renderer!.draw({ ...rest, still: still ? 1 : 0, ...pose }, view);
   return canvas.toDataURL("image/png");
 }
 
