@@ -7,6 +7,7 @@ import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import aclosing
+from dataclasses import dataclass
 from typing import Any
 
 from app.core.config import APP_ROOT
@@ -198,6 +199,14 @@ _EMOTIONS = CANONICAL_EMOTIONS
 _LOG = logging.getLogger(__name__)
 
 type StreamObserver = Callable[[LspEvent], Awaitable[None] | None]
+
+
+@dataclass(frozen=True, slots=True)
+class BeatGuide:
+    """What the application asks for in one beat, in place of the standard text of its move."""
+
+    instruction: str
+    choreography: str | None = None
 
 
 def _opening_cue_spec(move: str, *, saw_board: bool, recent_action: str | None) -> dict[str, str]:
@@ -483,6 +492,7 @@ class Realizer:
         board: dict,
         item: dict | None = None,
         cancel: asyncio.Event | None = None,
+        guide: BeatGuide | None = None,
     ) -> AsyncIterator[LspEvent]:
         move = decision.move
         if move is None:
@@ -525,7 +535,7 @@ class Realizer:
             else ""
         )
 
-        instruction_parts = [_INSTRUCTIONS[move], style]
+        instruction_parts = [guide.instruction if guide else _INSTRUCTIONS[move], style]
         if is_debrief:
             instruction_text = (
                 f"{_DEBRIEF_INSTRUCTIONS[move]} Use only the supplied verified item, answer, and solution. "
@@ -598,7 +608,10 @@ class Realizer:
 
         instruction_parts.append(f"Total spoken text: at most {budget} characters.")
         instruction = " ".join(instruction_parts)
-        choreo = "" if is_debrief else "\n" + _choreography_guide(move, ask_after=bool(decision.ask))
+        choreo = "" if is_debrief else "\n" + (
+            guide.choreography if guide and guide.choreography
+            else _choreography_guide(move, ask_after=bool(decision.ask))
+        )
 
         system = render_prompt(self.prompt_dir, "live/system", {})
         protected = item is not None and not is_debrief and (
