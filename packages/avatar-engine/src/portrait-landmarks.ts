@@ -21,17 +21,17 @@ export interface PortraitEye {
 }
 
 export interface PortraitMouthColors {
-  /** The dark of the open mouth. */
+  /** The dark towards the corners of the open mouth. */
   inside: string;
   tongue: string;
   teeth: string;
-  /** The drawn line around the lips. */
-  line: string;
 }
 
 export interface PortraitMouth {
   /** Middle of the closed line, corner to corner, left to right. */
   line: readonly PortraitPoint[];
+  /** Thickness of that line in the middle of the mouth. */
+  weight: number;
   /** Lowest point of the lower lip. */
   lip: PortraitPoint;
   colors: PortraitMouthColors;
@@ -160,7 +160,7 @@ function parseMouth(value: unknown, where: string, bounds: Bounds): PortraitMout
   }
   const rawColors = record(raw.colors, `${where}.colors`);
   const colors = Object.fromEntries(
-    (["inside", "tongue", "teeth", "line"] as const).map((name) => {
+    (["inside", "tongue", "teeth"] as const).map((name) => {
       const color = rawColors[name];
       if (typeof color !== "string" || !HEX.test(color)) {
         throw new PortraitLandmarkError(`${where}.colors.${name}`, "must be a colour like #7a2a30");
@@ -168,8 +168,9 @@ function parseMouth(value: unknown, where: string, bounds: Bounds): PortraitMout
       return [name, color];
     }),
   ) as unknown as PortraitMouthColors;
+  const weight = positive(raw.weight, `${where}.weight`);
   const open = raw.open === undefined ? undefined : positive(raw.open, `${where}.open`);
-  return open === undefined ? { line, lip, colors } : { line, lip, colors, open };
+  return open === undefined ? { line, weight, lip, colors } : { line, weight, lip, colors, open };
 }
 
 function parseEyes(value: unknown, where: string, bounds: Bounds): [PortraitEye, PortraitEye] {
@@ -295,11 +296,13 @@ export interface EyeGeometry {
 
 export interface MouthGeometry {
   line: Float32Array;
-  /** Left and right corner, height of the lower lip, scale of the opening. */
-  span: readonly [left: number, right: number, lip: number, open: number];
+  /** Left and right corner, height of the lower lip, thickness of the closed line. */
+  span: readonly [left: number, right: number, lip: number, weight: number];
   /** Even curve through corners and middle; the teeth follow this instead of the drawn line. */
   arch: readonly [height: number, slope: number, bend: number];
   colors: Float32Array;
+  /** How far this mouth opens, compared to one about 120 px wide. */
+  open: number;
 }
 
 export interface FaceGeometry {
@@ -447,12 +450,13 @@ export function compilePortrait(landmarks: PortraitLandmarks): PortraitGeometry 
     const height = (at(middle - half * 0.3) + at(middle) + at(middle + half * 0.3)) / 3;
     const slope = (to[1] - from[1]) / 2;
     const bend = (to[1] + from[1]) / 2 - height;
-    const { inside, tongue, teeth, line: stroke } = mouth.colors;
+    const { inside, tongue, teeth } = mouth.colors;
     return {
       line: samples,
-      span: [from[0], to[0], Math.max(8, toFace(mouth.lip)[1] - height), mouth.open ?? 1],
+      span: [from[0], to[0], Math.max(8, toFace(mouth.lip)[1] - height), mouth.weight],
       arch: [height, slope, bend],
-      colors: new Float32Array([...rgb(inside), ...rgb(tongue), ...rgb(teeth), ...rgb(stroke)]),
+      colors: new Float32Array([...rgb(inside), ...rgb(tongue), ...rgb(teeth)]),
+      open: mouth.open ?? 1,
     };
   };
 

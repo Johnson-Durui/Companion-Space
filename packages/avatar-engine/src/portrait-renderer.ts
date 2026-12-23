@@ -122,9 +122,9 @@ uniform vec4 uEyeBox[4];        // left, right, top, bottom
 uniform vec3 uIris[4];
 uniform vec3 uLook[4];          // closed, shift of the iris
 uniform bool uHasMouth[2];
-uniform vec4 uMouthSpan[2];     // left, right, height of the lower lip
+uniform vec4 uMouthSpan[2];     // left, right, height of the lower lip, weight of the closed line
 uniform vec3 uMouthArch[2];
-uniform vec3 uMouthColors[8];   // inside, tongue, teeth, line
+uniform vec3 uMouthColors[6];   // inside, tongue, teeth
 uniform vec4 uMouth[2];         // rise, drop, width, round
 uniform vec2 uMouthMore[2];     // teeth, jaw
 
@@ -270,21 +270,24 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
 
   float line = curveAt(row, 0.5 + 0.5 * t).x;
   float smoothLine = arch.x + arch.y * t + arch.z * t * t;
-  float bow = max(0.0, 1.0 - t * t);
+  float bow = max(0.0, 1.0 - t * t / 0.95);
   bow = mix(bow, sqrt(bow), shape.w);
   // Once open, the lips no longer follow every bend of the closed line.
   float parted = step(abs(t), 1.0) * smoothstep(0.0, 9.0 * uScale, shape.x + shape.y);
   float top = mix(line, smoothLine, parted * shape.w) - shape.x * bow;
   float bottom = max(top, mix(line, smoothLine, parted) + shape.y * bow);
 
-  // The lips keep their own drawing; only the edge itself follows the shape of the opening. Round
-  // lips lose the dots that mark the corners of a closed mouth.
+  // The lips keep their own drawing; only the edge itself follows the shape of the opening. The
+  // drawn line of the closed mouth parts with them, so its colour and weight stay those of the
+  // portrait. Round lips hide it, and the dots that mark its ends.
+  float gap = bottom - top;
+  float ownLine = 0.25 * span.w * smoothstep(0.0, 3.0 * span.w, gap);
   vec2 source = vec2(middle + t * halfWidth, y);
-  float dot_ = 5.0 * uScale * shape.w * smoothstep(0.7, 0.92, abs(t)) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
+  float hide = shape.w * mix(0.6 * span.w, 5.0 * uScale, smoothstep(0.6, 0.92, abs(t))) * (1.0 - smoothstep(1.1, 1.3, abs(t)));
   if (y < 0.5 * (top + bottom)) {
     float s = max(0.0, top - y);
-    float way = mix(line - top, shape.x * bow, smoothstep(0.0, 10.0 * uScale, s));
-    source.y = top - max(s, dot_ * (1.0 - smoothstep(0.0, 9.0 * uScale, s))) + way * (1.0 - smoothstep(0.0, 1.0, s / (0.72 * (line - uNose.y))));
+    float way = mix(line + ownLine - top, shape.x * bow, smoothstep(0.0, 10.0 * uScale, s));
+    source.y = top - max(s, hide * (1.0 - smoothstep(0.0, 9.0 * uScale, s))) + way * (1.0 - smoothstep(0.0, 1.0, s / (0.72 * (line - uNose.y))));
   } else {
     // The lip drops as one piece; between lip and chin its way shortens to that of the jaw.
     float s = max(0.0, y - bottom);
@@ -292,41 +295,44 @@ vec3 paintMouth(sampler2D picture, int face, int row, vec2 q) {
     float toChin = uChin.y - line;
     float way = mix(bottom - line, shape.y * bow, smoothstep(0.0, 10.0 * uScale, s));
     way = mix(way, jaw * side, smoothstep(span.z + 2.0, 0.92 * toChin, s));
-    source.y = bottom + max(s, dot_ * (1.0 - smoothstep(0.0, 9.0 * uScale, s))) - way * (1.0 - smoothstep(uChin.y - 4.0, uChin.y + 95.0 * uScale, y));
+    source.y = bottom + max(s, hide * (1.0 - smoothstep(0.0, 9.0 * uScale, s))) - way * (1.0 - smoothstep(uChin.y - 4.0, uChin.y + 95.0 * uScale, y));
   }
   vec3 skin = pick(picture, source);
-
-  float gap = bottom - top;
   if (gap < 0.05) return skin;
 
-  // The inside of the mouth.
-  int at = face * 4;
-  float depth = y - top;
-  float h = clamp(depth / gap, 0.0, 1.0);
-  vec3 inside = uMouthColors[at] * (0.78 + 0.3 * h);
-
-  float across = t / 0.8;
-  float tongueTop = bottom - gap * mix(0.52, 0.42, shape.w) * sqrt(max(0.0, 1.0 - across * across));
-  float tongue = smoothstep(-1.5 * uScale, 3.0 * uScale, y - tongueTop) * (1.0 - smoothstep(0.75, 1.0, abs(across)));
-  inside = mix(inside, uMouthColors[at + 1] * (0.86 + 0.14 * h), tongue * smoothstep(4.0, 12.0, gap));
-
+  // The inside, the way the illustrators paint it: teeth above, the tongue below in their shadow,
+  // and the dark only towards the corners.
+  int at = face * 3;
+  vec3 tongue = uMouthColors[at + 1];
+  vec3 dark = mix(uMouthColors[at], tongue, 0.15 * shape.w);
   float show = uMouthMore[face].x;
-  float teethEnd = max(0.0, 1.0 - (t / 0.84) * (t / 0.84));
-  float teethLow = min(line, smoothLine) - shape.x * bow + show * min(0.5 * gap, 8.5 * uScale) * sqrt(teethEnd);
-  float teeth = 1.0 - smoothstep(teethLow - 0.7 * uPixel - 0.35, teethLow + 0.7 * uPixel + 0.35, y);
-  teeth *= smoothstep(0.0, 0.25, teethEnd) * smoothstep(1.5, 5.0, gap) * smoothstep(0.0, 0.15, show);
-  inside = mix(inside, uMouthColors[at + 2] * (0.82 + 0.13 * smoothstep(0.0, 5.0 * uScale, depth)), teeth);
+  float tall = shape.x + shape.y;
+  float teethEnd = max(0.0, 1.0 - (t / 0.86) * (t / 0.86));
+  float teethLow = min(line, smoothLine) - shape.x * bow + show * min(0.42 * tall, 8.5 * uScale) * pow(teethEnd, 0.6);
+  float below = max(top, teethLow);
+  float across = t / mix(0.88, 0.94, shape.w);
+  float tongueTop = bottom - gap * mix(1.12, 0.62, shape.w) * sqrt(max(0.0, 1.0 - across * across));
+  float shadow = 1.0 - smoothstep(0.12, 0.52, (y - max(below, tongueTop)) / max(1.0, bottom - below));
+  vec3 inside = mix(tongue, mix(dark, tongue, 0.55), shadow);
+  inside = mix(dark, inside, smoothstep(-1.0 * uScale, 2.0 * uScale, y - tongueTop) * (1.0 - smoothstep(0.86, 1.0, abs(across))));
+
+  float half_ = 0.6 * uPixel + 0.25;
+  float teeth = (1.0 - smoothstep(teethLow - half_, teethLow + half_, y)) * smoothstep(0.0, 0.2, teethEnd) * smoothstep(0.0, 0.15, show) * smoothstep(1.5, 5.0, gap);
+  inside = mix(inside, uMouthColors[at + 2] * (0.88 + 0.12 * smoothstep(0.0, 4.0 * uScale, y - top)), teeth);
 
   float soft = 0.6 * uPixel + 0.15;
-  float cover = smoothstep(-soft, soft, y - top) * smoothstep(-soft, soft, bottom - y);
-  vec3 result = mix(skin, inside, cover);
+  vec3 result = mix(skin, inside, smoothstep(-soft, soft, y - top) * smoothstep(-soft, soft, bottom - y));
 
-  // The drawn line runs around the opening, stronger above and towards the corners.
-  float strong = smoothstep(0.5, 4.0, gap);
-  float upperLine = 1.0 - smoothstep(0.45, 1.25 + 0.5 * uPixel, abs(y - top) / uScale);
-  float lowerLine = 1.0 - smoothstep(0.25, 1.0 + 0.5 * uPixel, abs(y - bottom) / uScale);
-  float ink = max(upperLine * 0.8, lowerLine * mix(0.42, 0.85, smoothstep(0.55, 1.0, abs(t))));
-  return mix(result, uMouthColors[at + 3], ink * strong * step(abs(t), 1.0));
+  // Where the drawn line fades or is hidden, a thin one still marks the edge of the opening.
+  float aside = smoothstep(0.3, 0.9, abs(t));
+  float fade = 0.8 + 0.5 * uPixel;
+  float thin = mix(0.3, 0.12, shape.w) * span.w;
+  float above = (1.0 - smoothstep(thin, thin + fade, top - y)) * step(y, top + 0.5);
+  float under = (1.0 - smoothstep(thin, thin + fade, y - bottom)) * step(bottom - 0.5, y);
+  float ink = max(above * mix(0.3, 0.5, aside), under * mix(0.12, 0.5, aside));
+  ink = max(ink, 0.8 * shape.w * max(above, under));
+  ink = max(ink, (1.0 - smoothstep(0.2, 0.2 + fade, abs(y - teethLow))) * mix(0.15, 0.5, aside) * step(0.02, show * teethEnd) * step(y, bottom));
+  return mix(result, dark, ink * smoothstep(0.5, 4.0, gap) * step(abs(t), 1.0));
 }
 
 vec3 paintFace(sampler2D picture, int face, vec2 q) {
@@ -564,7 +570,7 @@ export class PortraitRenderer {
       });
       gl.uniform4f(this.element("uMouthSpan", index), ...mouth.span);
       gl.uniform3f(this.element("uMouthArch", index), ...mouth.arch);
-      gl.uniform3fv(this.element("uMouthColors", index * 4), mouth.colors);
+      gl.uniform3fv(this.element("uMouthColors", index * 3), mouth.colors);
     }
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.curves);
