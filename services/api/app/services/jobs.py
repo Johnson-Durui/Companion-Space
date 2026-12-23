@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+from app.llm.cache import work_on_course
 from app.repositories.mixins.common import _to_db, utcnow
 from app.services.repository import SQLiteRepository
 
@@ -193,6 +194,7 @@ class JobRunner:
             job = await asyncio.to_thread(self._claim, job_id)
             if job is None:
                 return
+            work_on_course(job.space_id)
 
             # Jobs can report progress from async model calls without holding
             # an SQLite connection while waiting for the next chunk.
