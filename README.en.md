@@ -150,14 +150,17 @@ Open [**连接 AI 服务** (*Connect AI services*)](docs/images/ai-connect-showc
 <details>
 <summary>Run with Docker Compose</summary>
 
-From the repository root:
+Run this from the repository root, then open <http://127.0.0.1:8000> in a browser on this PC:
 
 ```sh
 docker compose up --build -d
-curl http://127.0.0.1:8000/healthz
 ```
 
-By default, the container binds only to loopback `127.0.0.1:8000` with a read-only root filesystem and `no-new-privileges`, storing data in the `companion_data` volume mounted at `/data`. Containers do not inherit host CLI logins. Stop while keeping your data:
+The port is published on `127.0.0.1` only, so no other device can open it. The root filesystem is read-only, and your data is in the `companion_data` volume. A container cannot use the CLI logins of this PC, and phones cannot join a class in it.
+
+CI builds this container on Linux and goes through the sample lesson in a browser. Docker Desktop (Windows, macOS) is not checked automatically. If the page says 「请用本机浏览器打开伴学空间」 (*open Companion Space in a browser on this PC*), find the refused address in `docker compose logs` and add it to `COMPANION_LOCAL_PEERS` in `docker-compose.yml`.
+
+Stop while keeping your data:
 
 ```sh
 docker compose down
@@ -180,8 +183,7 @@ docker compose down
 On machines with a CUDA-capable NVIDIA GPU, you can run optional local sidecars (loopback `127.0.0.1` by default):
 
 - **Local Neural TTS (`127.0.0.1:8001`)**:
-  - Native Windows CUDA: `.\START-LOCAL-TTS.ps1` (`Qwen/Qwen3-TTS-12Hz-0.6B-Base` zero-shot voice cloning; supports `-CachedOnly` offline mode);
-  - Or launch a prebuilt Docker image via `.\START-NEURAL-TTS-HOST.ps1` ([`docker-compose.neural-host.yml`](docker-compose.neural-host.yml)).
+  - Native Windows CUDA: `.\START-LOCAL-TTS.ps1` (`Qwen/Qwen3-TTS-12Hz-0.6B-Base` zero-shot voice cloning; supports `-CachedOnly` offline mode).
 - **Local Real-Time Talking-Head Avatar (`127.0.0.1:8090`)**:
   - Native Windows CUDA: `.\START-LOCAL-AVATAR.ps1` (`Ditto-TalkingHead` PyTorch CUDA FP16), or connect any custom driver implementing the Apache-2.0 protocol in [`sidecars/local-gpu-avatar/README.md`](sidecars/local-gpu-avatar/README.md). If VRAM runs low or the sidecar disconnects, the frontend falls back to built-in loop packs or stills in under 1 second with zero interruption to audio or board state.
 
@@ -207,6 +209,7 @@ On machines with a CUDA-capable NVIDIA GPU, you can run optional local sidecars 
 - **Local Storage & Isolation**: Course files, FSRS progress, and encrypted credentials (`vault.json`) live locally in `storage/` (configurable via `COMPANION_DATA_DIR`), strictly partitioned per course by `space_id`. On Windows, close the app and run [`课程备份与恢复.bat`](课程备份与恢复.bat) (or cross-platform `python -m scripts.course_backup`) to archive courses without copying the credential vault.
 - **Zero Telemetry & Ephemeral Voice**: Loopback-only (`127.0.0.1:8000`) with zero telemetry. Raw `16 kHz` microphone audio stays in memory and is never written to disk.
 - **Class records are stored on your computer, and you can delete them**: What the tutor says, the board, and the questions are written to the local database, so that a class can go on after a break and be replayed later. Your answers and their marks are kept as learning records. You can delete the record of a class under **Course history** at any time; the summary, your answers, and your progress stay. Deleting a course also deletes the model replies cached for it.
+- **You Choose the Tutor's Voice**: Until you do, nothing the tutor says leaves this PC. Microsoft's online voice sounds most natural and receives every sentence to turn it into speech. A voice on this PC or captions alone send nothing. With an AI model on this PC, the local voice is the default.
 - **Your Provider Determines Data Routing**: Cloud APIs and networked CLI logins receive relevant excerpts, questions, images, or audio when you study. Review each role’s provider before importing sensitive materials, and verify critical AI explanations against your original textbook.
 
 Further reading: [Privacy & Data](docs/privacy-and-data.md) · [Security Model](docs/security-model.md) · [Teaching & Content Safety](docs/safety-policy.md) · [Report a Vulnerability Privately](SECURITY.md)

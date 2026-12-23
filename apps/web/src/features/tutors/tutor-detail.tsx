@@ -47,7 +47,7 @@ import {
 import t from "../../locales/zh-CN.json";
 import { buildAnimeLoopPromptSheet } from "../characters/video-config";
 import { TeacherPreview } from "../characters/teacher-preview";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { silenceReason, useTutorSpeech } from "../voice/use-tutor-speech";
 import { TutorShowcase } from "./tutor-showcase";
 import { tutorGreeting } from "./use-active-tutor";
 import { EDGE_VOICE_CHOICES, TUTOR_THEME_CHOICES, type TutorThemeChoice } from "./voice-catalog";
@@ -462,7 +462,7 @@ function PersonaTab({
         {speech.unavailable ? (
           <div className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
             <p role="status" data-testid="tutor-speech-status">
-              {t.speech.unavailable}
+              {silenceReason(speech.degradedReason)}
             </p>
             <button
               type="button"

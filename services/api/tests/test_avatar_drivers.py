@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import socket
 import asyncio
 import sys
 from pathlib import Path
@@ -138,6 +139,21 @@ def test_sidecar_probe_and_session_errors(client, owner_token) -> None:
     )
     assert no_driver.status_code == 400
     assert no_driver.json()["code"] == "sidecar_not_configured"
+
+
+def test_a_live_avatar_that_does_not_answer_is_said_without_raw_error_text(client, owner_token) -> None:
+    headers = {"Authorization": f"Bearer {owner_token}"}
+    with socket.create_server(("127.0.0.1", 0)) as closed:
+        address = f"http://127.0.0.1:{closed.getsockname()[1]}"
+    driver = {"id": "own", "label": "Own", "base_url": address, "allow_lan": False, "enabled": True}
+    saved = client.put("/api/v2/avatar-drivers/settings", headers=headers,
+                       json={"default_sidecar_id": "own", "local_sidecars": [driver]})
+    assert saved.status_code == 200, saved.text
+    answer = client.post("/api/v2/avatar-drivers/sidecar/sessions", headers=headers, json={
+        "character_id": "tutor-chutang", "aspect_ratio": "9:16", "fps": 25, "resolution": "384x682",
+    })
+    assert answer.status_code == 502 and answer.json()["code"] == "sidecar_unavailable"
+    assert answer.json()["message"] == "The live avatar on this PC did not answer."
 
 
 def test_sidecar_client_roundtrip_against_reference_sidecar(isolated_settings) -> None:

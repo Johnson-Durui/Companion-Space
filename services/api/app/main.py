@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import mimetypes
 import re
 from contextlib import asynccontextmanager
 from functools import lru_cache
@@ -20,6 +22,8 @@ from app.api.v2 import router as v2_router
 from app.core.config import Settings, get_settings
 from app.core.errors import ResourceNotFoundError
 from app.core.logging import configure_logging
+from app.core.browser_protection import BrowserProtection
+from app.core.local_peers import LocalPeers, local_peers
 from app.core.tracing import trace_id_middleware
 from app.llm.gateway import LLMGateway
 from app.providers.antigravity_acp import aclose_all_acp_clients
@@ -39,6 +43,7 @@ from app.services.vault import (
 )
 from app.version import APP_ID, VERSION
 
+_LOG = logging.getLogger(__name__)
 _HTTP_CODES = {400: "invalid_request", 401: "unauthorized", 403: "forbidden", 404: "not_found",
                405: "method_not_allowed", 409: "conflict", 413: "payload_too_large", 415: "unsupported_media"}
 _VAULT_ERRORS = {
@@ -52,6 +57,23 @@ _VAULT_ERRORS = {
 }
 _HASHED_ASSET = re.compile(r"^assets/.+-[A-Za-z0-9_-]{8,}\.[^/]+$")
 _PWA_ICON_ASSET = re.compile(r"^(?:icons/[^/]+\.(?:png|svg|webp)|apple-touch-icon\.png|favicon\.svg)$")
+# Names that Windows opens as a device in every folder, whatever ending follows.
+_DEVICE_NAME = re.compile(
+    r"(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9\u00b9\u00b2\u00b3]) *(?:\.|$)", re.IGNORECASE,
+)
+
+
+def _stays_below(path: str) -> bool:
+    """Judge a requested path by its text alone.
+
+    Windows signs in to a file server as soon as a path like \\\\host\\share is looked up, so a path that
+    names another computer, a drive or a device has to be refused before anything touches the disk.
+    """
+    return not (
+        path.startswith("/")
+        or any(mark in path for mark in "\\:\0")
+        or any(part == ".." or _DEVICE_NAME.match(part) for part in path.split("/"))
+    )
 
 
 def _error(status: int, code: str, message: str, *, headers=None, **extra) -> JSONResponse:
@@ -91,10 +113,12 @@ async def character_in_use(_: Request, exc: CharacterInUseError) -> JSONResponse
     return _error(409, "character_in_use", str(exc))
 
 
-async def invalid_request(_: Request, exc: ValueError) -> JSONResponse:
-    code = getattr(exc, "code", "invalid_request")
-    status = getattr(exc, "status_code", 400)
-    return _error(status, code, str(exc), **getattr(exc, "extra", {}))
+async def invalid_request(request: Request, exc: ValueError) -> JSONResponse:
+    if code := getattr(exc, "code", None):
+        return _error(getattr(exc, "status_code", 400), code, str(exc), **getattr(exc, "extra", {}))
+    # Nobody wrote this text for the reader. It may come from a library and quote paths or what the learner wrote.
+    _LOG.warning("%s %s was refused", request.method, request.url.path, exc_info=exc)
+    return _error(400, "invalid_request", "The app could not use this request.")
 
 
 class _WebRoute(APIRoute):
@@ -109,15 +133,37 @@ async def missing_resource(_: Request, exc: ResourceNotFoundError) -> JSONRespon
     return _error(404, getattr(exc, "code", "not_found"), str(exc))
 
 
+class _AvatarFiles(StaticFiles):
+    def get_path(self, scope) -> str:
+        if not _stays_below(scope["path"].partition("/static/avatars/")[2]):
+            raise HTTPException(404, "Not found")
+        return super().get_path(scope)
+
+
+def _name_file_types() -> None:
+    """Python asks the Windows registry, which any program may change. Scripts sent as text leave the page blank."""
+    for ending, kind in {
+        ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html",
+        ".json": "application/json", ".webmanifest": "application/manifest+json", ".wasm": "application/wasm",
+        ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp",
+        ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf",
+        ".wav": "audio/wav", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".webm": "video/webm", ".pdf": "application/pdf",
+    }.items():
+        mimetypes.add_type(kind, ending)
+
+
 def _serve_web(app: FastAPI, root: Path) -> None:
+    _name_file_types()
     avatars = root / "assets/avatars"
     dist = (root / "apps/web/dist").resolve()
-    app.mount("/static/avatars", StaticFiles(directory=avatars, check_dir=False), name="avatars")
+    app.mount("/static/avatars", _AvatarFiles(directory=avatars, check_dir=False), name="avatars")
 
     router = APIRouter(route_class=_WebRoute)
 
     @router.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def web(path: str):
+        if not _stays_below(path):
+            raise HTTPException(404, "Not found")
         file = (dist / path).resolve()
         if file.is_relative_to(dist) and file.is_file():
             normalized = path.lstrip("/")
@@ -190,7 +236,8 @@ def create_app(gateway_factory: GatewayFactory | None = None, *, settings: Setti
                     aclose_all_copilot_clients(current_loop_only=True),
                 )
 
-    application = FastAPI(title="Companion Space API", version=VERSION, lifespan=lifespan)
+    # No help pages: they load scripts of another host into the app. The description itself is at /openapi.json.
+    application = FastAPI(title="Companion Space API", version=VERSION, lifespan=lifespan, docs_url=None, redoc_url=None)
     if container_factory is not get_container:
         application.dependency_overrides[get_container] = container_factory
 
@@ -203,6 +250,9 @@ def create_app(gateway_factory: GatewayFactory | None = None, *, settings: Setti
         expose_headers=["X-Audio-Sample-Rate", "X-Audio-Channels"],
         allow_credentials=True,
     )
+    application.add_middleware(BrowserProtection)
+    if peers := local_peers(app_settings.local_peers):
+        application.add_middleware(LocalPeers, peers=peers)
     application.add_exception_handler(HTTPException, http_error)
     application.add_exception_handler(RequestValidationError, validation_error)
     application.add_exception_handler(ProviderError, provider_error)

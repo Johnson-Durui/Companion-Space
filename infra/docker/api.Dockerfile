@@ -1,4 +1,4 @@
-FROM node:24.14.0-bookworm-slim AS web-build
+FROM node:24.24.0-bookworm-slim AS web-build
 
 WORKDIR /src
 COPY package.json package-lock.json ./
@@ -9,12 +9,12 @@ COPY packages/board/package.json packages/board/package.json
 RUN npm ci --ignore-scripts
 COPY apps/web apps/web
 COPY packages packages
+COPY content content
 RUN npm run build --workspace web
 
-FROM python:3.14.10-slim-bookworm AS runtime
+FROM python:3.13.18-slim-bookworm AS runtime
 
-ENV APP_ENV=production \
-    APP_BASE_URL=http://127.0.0.1:8000 \
+ENV APP_BASE_URL=http://127.0.0.1:8000 \
     API_BASE_URL=http://127.0.0.1:8000 \
     COMPANION_DATA_DIR=/data \
     PYTHONPATH=/app/services/api \
@@ -22,20 +22,16 @@ ENV APP_ENV=production \
     PYTHONUNBUFFERED=1
 
 WORKDIR /app
-COPY services/api/requirements.txt /tmp/requirements.txt
-RUN python -m pip install --no-cache-dir --only-binary=:all: -r /tmp/requirements.txt \
+COPY services/api/requirements.lock /tmp/requirements.lock
+RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r /tmp/requirements.lock \
     && useradd --create-home --uid 10001 companion \
     && install -d -o companion -g companion /data
 
+# Whole folders: the app reads its content while it runs, so a list of parts would miss new ones.
 COPY services/api/app services/api/app
-COPY libs/prompts libs/prompts
-COPY libs/schemas libs/schemas
-COPY content/characters content/characters
-COPY content/sample-course content/sample-course
-COPY content/tracks content/tracks
-COPY content/speech content/speech
-COPY assets/avatars assets/avatars
-COPY assets/THIRD_PARTY_NOTICES.md assets/THIRD_PARTY_NOTICES.md
+COPY libs libs
+COPY content content
+COPY assets assets
 COPY --from=web-build /src/apps/web/dist apps/web/dist
 
 USER companion

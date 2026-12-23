@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
@@ -47,6 +48,14 @@ class PresetSupport(BaseModel):
     list_models: bool = True
 
 
+class ModelEnding(BaseModel):
+    """The vendor has announced that this model stops answering on a certain day."""
+
+    model: str
+    on: date
+    instead: str
+
+
 class ProviderPreset(BaseModel):
     id: str
     label: str
@@ -57,6 +66,7 @@ class ProviderPreset(BaseModel):
     free_tier_note: str
     models: dict[Role, str | None]
     params: dict[Role, dict[str, JsonValue]] = Field(default_factory=dict)
+    ending: list[ModelEnding] = Field(default_factory=list)
     supports: PresetSupport = Field(default_factory=PresetSupport)
     notes: str = ""
     manual_live: str | None = None
@@ -90,3 +100,18 @@ def get_preset(preset_id: str) -> ProviderPreset:
     if preset_id not in _presets():
         raise ValueError("Provider preset not found.")
     return _presets()[preset_id]
+
+
+def preset_of(adapter: str, base_url: str | None) -> ProviderPreset | None:
+    """The preset of the service behind a saved connection. An address of the learner's own has none."""
+    address = (base_url or "").rstrip("/")
+    return next((
+        preset for preset in list_presets()
+        if preset.adapter == adapter and (preset.base_url or "").rstrip("/") == address
+        and (preset.base_url or not preset.requires_base_url)
+    ), None)
+
+
+def announced_end(adapter: str, base_url: str | None, model: str) -> ModelEnding | None:
+    preset = preset_of(adapter, base_url)
+    return next((ending for ending in preset.ending if ending.model == model), None) if preset else None

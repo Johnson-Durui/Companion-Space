@@ -33,12 +33,14 @@ from app.providers.thinking import ThinkingFilter
 
 DEFAULT_TIMEOUT_SECONDS = 90.0
 DEFAULT_COPILOT_MODELS: tuple[str, ...] = (
-    "claude-sonnet-4.5",
-    "gpt-4.1",
-    "claude-sonnet-4",
-    "gpt-5-mini",
-    "gemini-2.5-pro",
-    "o4-mini",
+    "claude-sonnet-5.5",
+    "claude-opus-5.5",
+    "claude-haiku-5.5",
+    "gpt-6.2-sol",
+    "gpt-6.2-astra",
+    "gpt-6-luna",
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen",
 )
 _STREAM_BUFFER_LIMIT = 8 * 1024 * 1024
 

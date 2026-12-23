@@ -192,6 +192,11 @@ def numeric_value(value: str) -> Fraction | None:
         return None
 
 
+def _number_in(answer: str, unit: str) -> Fraction | None:
+    """The stem names the unit, so an answer may repeat it or leave it out."""
+    return numeric_value(answer.strip().removesuffix(unit))
+
+
 class ItemVerifier:
     """Independently solve and compare items without mutating their source record."""
 
@@ -241,12 +246,14 @@ class ItemVerifier:
             ) if grammar else None,
         )
 
-    async def _equivalent(self, left: str, right: str) -> bool:
+    async def _equivalent(self, left: str, right: str, unit: str = "") -> bool:
         if left.strip().casefold() == right.strip().casefold():
             return True
-        left_number, right_number = numeric_value(left), numeric_value(right)
+        left_number, right_number = _number_in(left, unit), _number_in(right, unit)
         if left_number is not None and right_number is not None:
             return left_number == right_number
+        if unit:
+            left, right = (f"{text} {unit}" if numeric_value(text) is not None else text for text in (left, right))
         variables = {
             "candidate_answer": data_block("candidate", left),
             "reference_answer": data_block("reference", right),
@@ -289,6 +296,7 @@ class ItemVerifier:
         *,
         is_choice: bool,
         is_multi: bool,
+        unit: str,
     ) -> bool:
         if is_choice:
             direct = _canonical_choice_keys(solution, options, multiple=is_multi)
@@ -296,7 +304,7 @@ class ItemVerifier:
                 return direct.casefold() == reference.casefold()
             mapped = await self._choice_key(solution, options, multiple=is_multi)
             return mapped is not None and mapped.casefold() == reference.casefold()
-        return await self._equivalent(reference, solution)
+        return await self._equivalent(reference, solution, unit)
 
     async def _verify_rubric(self, item: dict, solved: dict) -> dict:
         rubric = item.get("rubric") or []
@@ -412,6 +420,7 @@ class ItemVerifier:
         is_choice = candidate.get("type") in {"choice", "multi"}
         is_multi = candidate.get("type") == "multi"
         options = _options_map(candidate.get("options")) if is_choice else {}
+        unit = str(candidate.get("unit") or "")
 
         reference = candidate.get("answer")
         has_reference = reference is not None and (not isinstance(reference, str) or bool(reference.strip()))
@@ -423,7 +432,7 @@ class ItemVerifier:
                 agrees = normalized_ref is not None and first["answer"].casefold() == normalized_ref.casefold()
             else:
                 normalized_ref = str(reference)
-                agrees = await self._equivalent(first["answer"], normalized_ref)
+                agrees = await self._equivalent(first["answer"], normalized_ref, unit)
             if agrees:
                 solution = candidate.get("solution")
                 if solution and not await self._solution_supports(
@@ -432,6 +441,7 @@ class ItemVerifier:
                     options,
                     is_choice=is_choice,
                     is_multi=is_multi,
+                    unit=unit,
                 ):
                     return {
                         "status": "unverified",
@@ -453,7 +463,7 @@ class ItemVerifier:
             second_agrees = (
                 (normalized_ref is not None and second["answer"].casefold() == normalized_ref.casefold())
                 if is_choice
-                else await self._equivalent(second["answer"], normalized_ref or str(reference))
+                else await self._equivalent(second["answer"], normalized_ref or str(reference), unit)
             )
             if second_agrees:
                 solution = candidate.get("solution")
@@ -463,6 +473,7 @@ class ItemVerifier:
                     options,
                     is_choice=is_choice,
                     is_multi=is_multi,
+                    unit=unit,
                 ):
                     return {
                         "status": "unverified",
@@ -477,7 +488,7 @@ class ItemVerifier:
             solves_agree = (
                 second["answer"].casefold() == first["answer"].casefold()
                 if is_choice
-                else await self._equivalent(second["answer"], first["answer"])
+                else await self._equivalent(second["answer"], first["answer"], unit)
             )
             if solves_agree:
                 return {
@@ -495,7 +506,7 @@ class ItemVerifier:
         both_agree = (
             second["answer"].casefold() == first["answer"].casefold()
             if second["valid"] and is_choice
-            else (second["valid"] and await self._equivalent(first["answer"], second["answer"]))
+            else (second["valid"] and await self._equivalent(first["answer"], second["answer"], unit))
         )
         if both_agree:
             return {

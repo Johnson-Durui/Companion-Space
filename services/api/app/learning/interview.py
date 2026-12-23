@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.days import today as local_today
 from app.learning.profiles import EnrollmentSettings, LearnerProfile
+from app.llm.json_guard import read_tagged_json
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
 from app.tracks.loader import get_track
@@ -125,9 +126,9 @@ def _single_text(raw: str, tag: str) -> str:
 
 
 def parse_slots(raw: str, topic: InterviewTopic, track_id: str | None = None) -> dict[str, object]:
-    value = json.loads(_single_text(raw, "slots"))
+    value = read_tagged_json(raw, "slots")
     permitted = set(allowed_fields(topic, track_id)) | _FIELDS[topic]
-    if not isinstance(value, dict) or not set(value).issubset(permitted):
+    if not set(value).issubset(permitted):
         raise ValueError("Interview slot output contains unsupported fields.")
     return value
 

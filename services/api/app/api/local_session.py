@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from ipaddress import ip_address
 from typing import Literal
 
@@ -23,6 +24,7 @@ from app.services.mobile_access import MobilePairingError, is_private_lan_ip
 from app.services.vault import KeyStorage, OwnerTokenState, SessionRole, VaultStatus
 
 router = APIRouter()
+_LOG = logging.getLogger(__name__)
 
 
 class LocalSessionStatus(BaseModel):
@@ -94,6 +96,7 @@ def require_local_http(request: Request, container: ServiceContainer) -> None:
     host, requested_port = _request_host_port(request)
     peer = request.client
     if peer is None or peer.host == "localhost" or not is_loopback(peer.host) or not is_loopback(host):
+        _LOG.warning("Refused a request from %s to %s: not this PC.", peer.host if peer else "an unknown address", host)
         raise HTTPException(403, detail={"code": "loopback_required", "message": "A local connection is required."})
     origin = request.headers.get("origin")
     if origin is not None and not is_allowed_browser_origin(origin, request.url.scheme, host, requested_port, container.settings):

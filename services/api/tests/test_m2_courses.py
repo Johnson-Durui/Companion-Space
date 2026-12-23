@@ -45,7 +45,7 @@ def test_retry_continues_from_saved_phase_and_retains_the_same_job(isolated_sett
             calls.append(prompt_name)
             if prompt_name == "analysis/kp_faithful":
                 return options["parse"]("<support>unsupported</support>")
-            if prompt_name == "analysis/course_brief" and calls.count(prompt_name) == 1:
+            if prompt_name == "analysis/diagnostic_generate" and calls.count(prompt_name) == 1:
                 raise ProviderTimeoutError(provider="test", public_detail="Timed out")
             return await super().complete_tagged(role, prompt_name, variables, **options)
 
@@ -78,14 +78,14 @@ def test_retry_continues_from_saved_phase_and_retains_the_same_job(isolated_sett
         ).status_code == 201
         submitted = first.post(f"/api/v2/courses/{course}/analysis/start", json={}, headers=headers).json()["job"]
         failed = await_terminal(first, headers, course, "failed")
-        assert failed["stage"] == "brief"
+        assert failed["stage"] == "diag_pool"
         assert failed["error"] == "provider_timeout"
         assert failed["payload"] == {}
 
     with app_client() as resumed:
         headers = bootstrap(resumed)
         retried = resumed.post(
-            f"/api/v2/courses/{course}/analysis/retry", json={"stage": "brief"}, headers=headers,
+            f"/api/v2/courses/{course}/analysis/retry", json={"stage": "diag_pool"}, headers=headers,
         )
         assert retried.status_code == 200
         assert retried.json()["id"] == submitted["id"]
@@ -97,5 +97,6 @@ def test_retry_continues_from_saved_phase_and_retains_the_same_job(isolated_sett
 
     assert calls.count("analysis/kp_extract") == 1
     assert calls.count("analysis/kp_reduce") == 1
+    assert calls.count("analysis/diagnostic_generate") == 2
     assert calls.count("analysis/kp_faithful") == 2
-    assert calls.count("analysis/course_brief") == 2
+    assert calls.count("analysis/course_brief") == 1

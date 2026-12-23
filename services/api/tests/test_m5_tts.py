@@ -510,7 +510,7 @@ def test_resolve_tts_preserves_role_model_and_speak_accepts_short_voice_ids(clie
     assert preview.json()["kind"] == "audio"
     assert stub.calls[-1][:3] == ("gpt-4o-mini-tts", "preview", "sage")
 
-    # Explicit voice_id on a browser-overridden tutor coerces browser -> edge (does not stay browser)
+    # Naming a voice of the online engine is not the same as choosing that engine for this tutor
     async def ok_edge(text: str, voice: str, rate: float = 1, pitch: int = 0) -> bytes:
         return b"ID3-edge-bytes"
 
@@ -521,8 +521,7 @@ def test_resolve_tts_preserves_role_model_and_speak_accepts_short_voice_ids(clie
         json={"character_id": "tutor-xuechuan", "text": "edge preview", "voice_id": "zh-CN-XiaoxiaoNeural"},
     )
     assert coerced.status_code == 200
-    assert coerced.json()["kind"] == "audio"
-    assert coerced.json()["engine"] == "edge"
+    assert (coerced.json()["kind"], coerced.json()["reason_code"]) == ("unavailable", "voice_not_chosen")
 
     # Invalid voice_id values still rejected with 422
     for invalid_voice in ("a", "bad/voice"):

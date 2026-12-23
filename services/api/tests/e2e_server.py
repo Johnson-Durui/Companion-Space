@@ -3,6 +3,7 @@
 from contextlib import suppress
 import os
 from tempfile import TemporaryDirectory
+from typing import Literal
 
 import keyring
 from keyring.backends.fail import Keyring
@@ -21,6 +22,7 @@ from fakes.e2e import (
     seed_u5_loop_course,
     seed_unprepared_lesson,
 )
+from fakes.page_lesson import connect
 
 
 if __name__ == "__main__":
@@ -38,6 +40,15 @@ if __name__ == "__main__":
         application = create_app(gateway_factory=BrowserHarnessGateway, settings=settings)
         container = application.dependency_overrides[get_container]()
         fixture_seq = {"n": 0}
+
+        @application.post("/__test__/models/{state}", include_in_schema=False)
+        def _connect_models(state: Literal["on", "off"]) -> None:
+            if state == "on":
+                connect(container, "live", "analysis", "checker", "vision")
+            else:
+                for connection in container.providers.list_connections():
+                    if connection["label"] == "test":
+                        container.providers.delete_connection(connection["id"])
 
         @application.post("/__test__/disconnect-lesson/{lesson_id}", include_in_schema=False)
         async def _disconnect_lesson(lesson_id: str) -> dict[str, bool]:

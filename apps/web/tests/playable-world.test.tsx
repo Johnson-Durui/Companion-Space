@@ -795,16 +795,17 @@ describe("deterministic math & 5-archetype kernel parity (TS <-> embedded iframe
 });
 
 describe("buildSandboxHtml security & contract", () => {
-  it("generates zero-CDN self-contained HTML with __GA__, data-ga-* hooks, stylePack, and XSS escaping", () => {
+  it("loads one script, from the app itself, and keeps the world's texts out of the markup", () => {
     const spec = makeSystemBalancerSpec();
     spec.title = 'Safe </script><script>alert("xss")</script> Lab';
     const html = buildSandboxHtml(spec, { stylePack: "neon-instrument", gameId: "g_safe" });
 
     expect(html).not.toMatch(/https?:\/\//i);
-    expect(html).not.toMatch(/<script\s+src=/i);
     expect(html).not.toMatch(/<link\b/i);
-    expect(html).toContain("__GA_RUNTIME__");
-    expect(html).toContain("__GA_BOOTSTRAP__");
+    const scripts = [...new DOMParser().parseFromString(html, "text/html").querySelectorAll("script")];
+    expect(scripts.map((script) => script.getAttribute("src"))).toEqual([null, "/play/world.js"]);
+    expect(scripts[0]!.type).toBe("application/json");
+    expect(JSON.parse(scripts[0]!.textContent!).spec.title).toBe(spec.title);
     expect(html).toContain('data-ga-world="true"');
     expect(html).toContain('data-ga-preview="idle"');
     expect(html).toContain('data-ga-feedback="true"');
@@ -846,7 +847,7 @@ describe("<PlayableWorldView>, <MinigameBlock>, and <BoardBlock> integration", (
     const iframe = host.querySelector<HTMLIFrameElement>('[data-testid="playable-world-iframe"]')!;
     expect(iframe).toBeTruthy();
     expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
-    expect(iframe.getAttribute("srcdoc")).toContain("__GA_RUNTIME__");
+    expect(iframe.getAttribute("srcdoc")).toContain('data-ga-world="true"');
 
     // Spy on iframe contentWindow.postMessage
     const postSpy = vi.fn();

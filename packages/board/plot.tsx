@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { boardPlotSize, plotYDomain } from "./plot-domain";
+import { boardPlotSize, plotCurves, plotYDomain } from "./plot-domain";
 import { parsePlotSpec, type PlotParam, type PlotSpec } from "./validation";
 import styles from "./board.module.css";
 
@@ -196,7 +196,7 @@ export function PlotBlock({
     if (!spec || !host.current) return;
     let active = true;
     const currentScope = hasParams ? { ...paramValues } : undefined;
-    void import("function-plot").then((module) => {
+    void Promise.all([import("function-plot"), plotCurves(spec)]).then(([module, curves]) => {
       if (!active || !host.current) return;
       const exported: unknown = module.default;
       const candidate = typeof exported === "function" ? exported : (exported as { default?: unknown } | null)?.default;
@@ -225,7 +225,7 @@ export function PlotBlock({
         xAxis: { domain: spec.x },
         yAxis: { domain: yDomain },
         data: [
-          ...spec.fn.map((fn, idx) => ({
+          ...curves.map((fn, idx) => ({
             fn,
             graphType: "polyline" as const,
             color: resolvedPalette[idx % resolvedPalette.length],

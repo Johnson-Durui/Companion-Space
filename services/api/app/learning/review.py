@@ -8,6 +8,7 @@ from fsrs import Card, Rating, Scheduler
 from app.core.days import local_day
 from app.learning.answer_marking import grade_objective
 from app.learning.evidence import option_count, record_evidence
+from app.repositories.question_bank import ANSWERABLE
 
 RATINGS = {
     "again": Rating.Again,
@@ -37,7 +38,9 @@ def rate_flashcard(repository, card_id: str, rating: str, *, now: datetime | Non
     reviewed_at = _now(now)
     fsrs_json, due_at = _schedule(card, rating, reviewed_at)
     with repository.connection() as conn:
-        if card["kind"] != "flashcard" and not _left_open(conn, card):
+        if card["kind"] != "flashcard" and not _left_open(conn, card) and conn.execute(
+            "SELECT 1 FROM item_bank WHERE id = ?", (card["item_ref"],),
+        ).fetchone():
             return None
         conn.execute(
             "UPDATE review_cards SET fsrs_json = ?, due_at = ?, state = 'active', updated_at = ? WHERE id = ?",
@@ -88,15 +91,14 @@ def answer_item(
     with repository.connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
-            """SELECT id, kp_id, type, item_json, verify_status FROM item_bank
-               WHERE id = ? AND space_id = ? AND verify_status = 'verified'""",
+            f"SELECT id, kp_id, type, item_json FROM item_bank WHERE id = ? AND space_id = ? AND {ANSWERABLE}",
             (card["item_ref"], card["space_id"]),
         ).fetchone()
         if row is None:
             return None
         item = json.loads(row["item_json"])
         item.update(id=row["id"], kp_id=row["kp_id"], type=row["type"])
-        item.setdefault("verify", {"status": row["verify_status"]})
+        item["verify"] = {"status": "verified"}
         result = graded or grade_objective(item, answer, dont_know=dont_know)
         verdict = result["verdict"]
         rating = None if verdict == "unjudged" else "again" if verdict != "correct" else "hard" if hint_level else "good"

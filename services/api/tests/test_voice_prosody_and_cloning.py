@@ -439,13 +439,26 @@ def test_geminiflow_native_tts_streams_24k_pcm_with_anime_emotion_direction() ->
     gen_cfg_0 = body_0["generationConfig"]  # type: ignore[index]
     assert gen_cfg_0["responseModalities"] == ["AUDIO"]  # type: ignore[index]
     assert gen_cfg_0["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"] == "Puck"  # type: ignore[index]
-    prompt_0 = body_0["contents"][0]["parts"][0]["text"]  # type: ignore[index]
-    assert "anime boy" in prompt_0 and "cheerful" in prompt_0 and "太棒啦！这一步完全正确！" in prompt_0
+    # The model reads the whole text aloud, so the direction for the voice stands beside it.
+    part_0 = body_0["contents"][0]["parts"][0]  # type: ignore[index]
+    assert part_0["text"] == "太棒啦！这一步完全正确！"
+    assert "anime boy" in part_0["speech_metadata"]["style"] and "cheerful" in part_0["speech_metadata"]["style"]
 
     _, _, body_1 = captured_requests[1]
     assert body_1["generationConfig"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"] == "Leda"  # type: ignore[index]
-    prompt_1 = body_1["contents"][0]["parts"][0]["text"]  # type: ignore[index]
-    assert "anime girl" in prompt_1 and "gentle" in prompt_1
+    style_1 = body_1["contents"][0]["parts"][0]["speech_metadata"]["style"]  # type: ignore[index]
+    assert "anime girl" in style_1 and "gentle" in style_1
+
+    # An older model that was chosen takes the direction only within the text.
+    async def with_an_older_model() -> None:
+        voice = VoiceSpec(engine="gemini_tts", voice_id="gemini_Puck", model="an-older-preview-tts")
+        async for _ in service.stream("第一步，先看题目。", voice):
+            pass
+
+    asyncio.run(with_an_older_model())
+    older = captured_requests[-1][2]["contents"][0]["parts"][0]  # type: ignore[index]
+    assert set(older) == {"text"}
+    assert "anime boy" in older["text"] and older["text"].endswith("第一步，先看题目。")
 
 
 def test_resolve_tts_reuses_geminiflow_live_connection_with_zero_extra_tts_key(

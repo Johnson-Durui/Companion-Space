@@ -26,6 +26,7 @@ from app.learning.mastery import (
     initial_mastery_probability,
     update_mastery_probability,
 )
+from app.repositories.question_bank import ANSWERABLE
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,10 +43,10 @@ def option_count(item: dict[str, Any]) -> int | None:
 
 
 def stored_item(repository, space_id: str, item_id: str) -> dict[str, Any] | None:
-    """A verified question from the bank, ready to be marked."""
+    """A question from the bank whose answer can be relied on, ready to be marked."""
     with repository.connection() as conn:
         row = conn.execute(
-            "SELECT id, kp_id, type, item_json FROM item_bank WHERE id = ? AND space_id = ? AND verify_status = 'verified'",
+            f"SELECT id, kp_id, type, item_json FROM item_bank WHERE id = ? AND space_id = ? AND {ANSWERABLE}",
             (item_id, space_id),
         ).fetchone()
     if row is None:

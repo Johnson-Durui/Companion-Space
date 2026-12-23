@@ -77,7 +77,7 @@ function audioBrowser() {
   const spoken: Utterance[] = [];
   const speechSynthesis = {
     cancel() {},
-    getVoices: () => [],
+    getVoices: () => [{ name: "Huihui", voiceURI: "huihui", lang: "zh-CN", localService: true }],
     speak(utterance: Utterance) { spoken.push(utterance); utterance.onstart?.(); },
   };
   vi.stubGlobal("AudioContext", Context);

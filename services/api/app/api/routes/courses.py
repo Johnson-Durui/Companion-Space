@@ -34,6 +34,7 @@ from app.learning.replanning import refresh_plan, reschedule_course_plan
 from app.learning.sprint import (
     SprintChecklistResponse, build_sprint_checklist, is_sprint_eligible,
 )
+from app.repositories.question_bank import CARD_IS_ASKED
 from app.services.jobs import Job, latest_analysis_job
 from app.teaching.preparation import queue_upcoming_lessons
 
@@ -258,8 +259,8 @@ def course_dashboard(container: Container) -> list[CourseDashboard]:
             for row in conn.execute("SELECT space_id, params_json FROM study_plans WHERE status='active'")
         }
         reviews = {row["space_id"]: row["n"] for row in conn.execute(
-            """SELECT space_id, COUNT(*) AS n FROM review_cards
-               WHERE COALESCE(due_at, '')<=? GROUP BY space_id""",
+            f"""SELECT space_id, COUNT(*) AS n FROM review_cards
+               WHERE COALESCE(due_at, '')<=? AND {CARD_IS_ASKED} GROUP BY space_id""",
             (now,),
         )}
         projections = {row["space_id"]: dict(row) for row in conn.execute(

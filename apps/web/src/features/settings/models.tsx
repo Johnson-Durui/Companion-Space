@@ -36,7 +36,7 @@ import {
   useTransientSaved,
 } from "../../ui";
 import t from "../../locales/zh-CN.json";
-import { ConnectWizardDialog } from "./connect-wizard";
+import { ConnectWizardDialog, leftOutBy } from "./connect-wizard";
 import { DiagnosticsPanel } from "./diagnostics";
 import { LOCAL_CLI_ADAPTERS, NO_KEY_ADAPTERS } from "./local-ai-copy";
 import { CliErrorFixNotice, LocalAiDetector } from "./local-ai-detector";
@@ -393,6 +393,9 @@ function ConnectionRow({
                   {roleLabel(result.role)} · {result.ok ? t.settings.passed : t.settings.failed}
                 </strong>
                 {meta ? <small className="text-fg-secondary">{meta}</small> : null}
+                {leftOutBy([result]).map((line) => (
+                  <small key={line} className="text-fg-secondary">{line}</small>
+                ))}
               </li>
             );
           })}
@@ -703,6 +706,16 @@ export function ModelSettings() {
     save.mutate(next);
   }
 
+  /** The same work with the model that the vendor names, and the settings that belong to it. */
+  function switchModel(role: Role, model: string) {
+    const entry = assignments.data?.[role];
+    if (!entry) return;
+    const service = connections.data?.find((item) => item.id === entry.connection_id);
+    const preset = presets.data?.find((item) =>
+      item.adapter === service?.provider && (item.base_url ?? null) === (service?.base_url ?? null));
+    setRole(role, { ...entry, model, params: preset?.params?.[role] ?? {} });
+  }
+
   const runtimeCopy = t.runtimeMode;
   const readinessCaps = [
     { key: "live", label: runtimeCopy.labels.live, fixTo: null },
@@ -772,6 +785,19 @@ export function ModelSettings() {
                     {modelLabel ? <span className="block break-all text-caption font-normal text-fg-secondary">{modelLabel}</span> : null}
                     {issue && !ready ? (
                       <span className="block text-caption font-normal text-fg-secondary">{issue}</span>
+                    ) : null}
+                    {detail?.ends_on && detail.replacement && !fallback ? (
+                      <span className="block text-caption font-normal text-warn-text" data-testid={`ends-${cap.key}`}>
+                        {runtimeCopy.modelEnds.replace("{date}", detail.ends_on)}{" "}
+                        <button
+                          type="button"
+                          className="font-semibold text-accent-strong underline"
+                          disabled={save.isPending}
+                          onClick={() => switchModel(cap.key, detail.replacement!)}
+                        >
+                          {runtimeCopy.useInstead.replace("{model}", detail.replacement)}
+                        </button>
+                      </span>
                     ) : null}
                   </span>
                 </span>

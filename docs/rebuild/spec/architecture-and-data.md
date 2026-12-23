@@ -80,6 +80,8 @@ docs/archive/              旧文档归档（不再维护）
 
 通用规则：实体与关系用关系表，JSON 列只存值对象与单行运行态；所有带 `space_id` 的表外键 `ON DELETE CASCADE` 并建索引。
 
+连接规则：每次读写用一个短连接，另有一个连接从启动保持到退出（`SQLiteRepository.stay_open()` 与 `close()`）。最后一个连接关闭时 SQLite 会删除日志文件；如果日志文件反复创建和删除，下一次写入可能报 "attempt to write a readonly database"，在装有安全软件的 Windows 上尤其常见。
+
 ### 4.2 表结构
 
 ```sql
@@ -132,8 +134,8 @@ CREATE TABLE kp_exam_stats    (kp_id TEXT PRIMARY KEY, space_id TEXT NOT NULL, n
                                types_json TEXT, novel_json TEXT, weight REAL NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE item_bank        (id TEXT PRIMARY KEY, space_id TEXT NOT NULL, kp_id TEXT NOT NULL, origin TEXT NOT NULL, exam_item_id TEXT,
                                purpose TEXT NOT NULL, type TEXT NOT NULL, difficulty INTEGER, variant_of TEXT, item_json TEXT NOT NULL,
-                               verify_status TEXT NOT NULL, reserved INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
-                               -- 可判分题目的唯一身份；origin: exam|textbook|generated；purpose: diagnostic|check|practice|backfill；verify_status: verified|disputed|unverified
+                               verify_status TEXT NOT NULL, reserved INTEGER NOT NULL DEFAULT 0, retired_reason TEXT, created_at TEXT NOT NULL);
+                               -- 可判分题目的唯一身份；origin: exam|textbook|generated；purpose: diagnostic|check|practice|backfill；verify_status: verified|retired|withdrawn
 -- 入库任务：把 ingestion_jobs 中未完成的行以 kind='parse' 写入 jobs，然后 DROP TABLE ingestion_jobs（连同其索引）；同一提交删除对应模型与仓储方法。
 -- 全文检索：DROP TRIGGER IF EXISTS（旧的三个 chunks_fts 触发器）；DROP TABLE IF EXISTS chunks_fts；
 --          新建 tokenize='trigram' 的 chunks_fts 与新触发器并全量回填。

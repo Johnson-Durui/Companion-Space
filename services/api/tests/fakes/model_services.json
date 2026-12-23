@@ -1,0 +1,231 @@
+{
+  "read_on": "2026-12-23",
+  "services": {
+    "anthropic": {
+      "format": "anthropic",
+      "sources": [
+        "https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration",
+        "https://platform.claude.com/docs/en/build-with-claude/effort",
+        "https://platform.claude.com/docs/en/about-claude/model-deprecations"
+      ],
+      "accepts": [
+        "model", "messages", "system", "max_tokens", "stream", "stop_sequences",
+        "temperature", "top_p", "top_k", "thinking", "output_config"
+      ],
+      "thinking_on": [{"thinking": {"type": "adaptive"}}, {"thinking": {"type": "enabled"}}],
+      "thinking_off": [{"thinking": {"type": "disabled"}}],
+      "models": {
+        "claude-sonnet-5-6": {
+          "thinks": "always", "temperature": [1, 1], "max_output": 128000,
+          "refuses": [{"thinking": {"type": "disabled"}}, {"thinking": {"type": "enabled"}}]
+        },
+        "claude-opus-5-6": {
+          "thinks": "always", "temperature": [1, 1], "max_output": 128000,
+          "refuses": [{"thinking": {"type": "disabled"}}, {"thinking": {"type": "enabled"}}]
+        },
+        "claude-haiku-5-5": {
+          "thinks": "unless_off", "temperature": [1, 1], "max_output": 128000,
+          "refuses": [{"thinking": {"type": "enabled"}}]
+        },
+        "claude-sonnet-4-6": {
+          "thinks": "if_on", "temperature": [0, 1], "temperature_while_thinking": [1, 1],
+          "max_output": 128000
+        },
+        "claude-haiku-4-5-20251001": {
+          "thinks": "if_on", "temperature": [0, 1], "temperature_while_thinking": [1, 1],
+          "max_output": 64000, "refuses": [{"thinking": {"type": "adaptive"}}, {"output_config": "*"}]
+        }
+      }
+    },
+    "openai": {
+      "format": "openai",
+      "sources": [
+        "https://developers.openai.com/api/docs/api-reference/chat/create",
+        "https://developers.openai.com/api/docs/guides/reasoning",
+        "https://developers.openai.com/api/docs/models/gpt-6-luna",
+        "https://developers.openai.com/api/docs/deprecations"
+      ],
+      "accepts": [
+        "model", "messages", "stream", "stream_options", "max_completion_tokens", "max_tokens",
+        "temperature", "top_p", "stop", "response_format", "reasoning_effort"
+      ],
+      "thinking_off": [{"reasoning_effort": "none"}],
+      "thinking_is_hidden": true,
+      "models": {
+        "gpt-6-luna": {
+          "thinks": "unless_off", "temperature": [0, 2], "temperature_while_thinking": [1, 1],
+          "max_output": 128000, "refuses": [{"max_tokens": "*"}, {"reasoning_effort": "minimal"}]
+        },
+        "gpt-6.2-sol": {
+          "thinks": "always", "temperature": [1, 1], "max_output": 128000,
+          "refuses": [{"max_tokens": "*"}, {"reasoning_effort": "none"}]
+        },
+        "gpt-4.1-mini": {
+          "thinks": "never", "temperature": [0, 2], "max_output": 32768,
+          "refuses": [{"reasoning_effort": "*"}], "ends": "2027-01-14"
+        },
+        "text-embedding-3-small": {"task": "embedding"}
+      }
+    },
+    "gemini": {
+      "format": "gemini",
+      "sources": [
+        "https://aistudio.google.com/docs/thinking",
+        "https://ai.google.dev/gemini-api/docs/generate-content/thinking",
+        "https://aistudio.google.com/docs/troubleshooting",
+        "https://aistudio.google.com/docs/deprecations"
+      ],
+      "accepts": ["contents", "systemInstruction", "generationConfig"],
+      "thinking_on": [{"generationConfig": {"thinkingConfig": {"thinkingBudget": "*"}}}],
+      "thinking_off": [{"generationConfig": {"thinkingConfig": {"thinkingBudget": 0}}}],
+      "thinking_is_hidden": true,
+      "models": {
+        "gemini-3.6-flash": {
+          "thinks": "always", "temperature": [0, 2], "max_output": 65536,
+          "refuses": [{"generationConfig": {"thinkingConfig": {"thinkingLevel": "xhigh"}}}]
+        },
+        "gemini-3.5-flash": {"thinks": "always", "temperature": [0, 2], "max_output": 65536},
+        "gemini-2.5-flash-lite": {
+          "thinks": "if_on", "temperature": [0, 2], "max_output": 65536,
+          "refuses": [{"generationConfig": {"thinkingConfig": {"thinkingLevel": "*"}}}]
+        }
+      }
+    },
+    "moonshot": {
+      "format": "openai",
+      "sources": [
+        "https://platform.kimi.com/docs/guide/use-thinking-models",
+        "https://platform.kimi.com/docs/api/chat",
+        "https://platform.kimi.ai/docs/api/models-overview"
+      ],
+      "accepts": [
+        "model", "messages", "stream", "stream_options", "max_completion_tokens", "max_tokens",
+        "temperature", "top_p", "stop", "response_format", "reasoning_effort", "thinking"
+      ],
+      "models": {
+        "kimi-k3.1-pro": {
+          "thinks": "always", "temperature": [1, 1], "max_output": 1048576,
+          "refuses": [{"thinking": "*"}, {"reasoning_effort": "medium"}, {"reasoning_effort": "none"}]
+        },
+        "kimi-k3": {
+          "thinks": "always", "temperature": [1, 1], "max_output": 1048576,
+          "refuses": [{"thinking": "*"}, {"reasoning_effort": "medium"}, {"reasoning_effort": "none"}]
+        }
+      }
+    },
+    "deepseek": {
+      "format": "openai",
+      "sources": [
+        "https://api-docs.deepseek.com/guides/thinking_mode",
+        "https://api-docs.deepseek.com/api/create-chat-completion",
+        "https://api-docs.deepseek.com/quick_start/pricing"
+      ],
+      "accepts": [
+        "model", "messages", "stream", "stream_options", "max_tokens", "temperature", "top_p", "stop",
+        "response_format", "thinking", "reasoning_effort"
+      ],
+      "thinking_off": [{"thinking": {"type": "disabled"}}, {"reasoning_effort": "none"}],
+      "models": {
+        "deepseek-flash": {"thinks": "unless_off", "temperature": [0, 2], "max_output": 393216},
+        "deepseek-v4-pro": {"thinks": "unless_off", "temperature": [0, 2], "max_output": 393216}
+      }
+    },
+    "dashscope": {
+      "format": "openai",
+      "sources": [
+        "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+        "https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions"
+      ],
+      "accepts": [
+        "model", "messages", "stream", "stream_options", "max_completion_tokens", "max_tokens",
+        "temperature", "top_p", "stop", "response_format", "enable_thinking", "thinking_budget",
+        "reasoning_effort"
+      ],
+      "thinking_off": [{"enable_thinking": false}, {"reasoning_effort": "none"}],
+      "models": {
+        "qwen4-max": {"thinks": "unless_off", "temperature": [0, 1.99]},
+        "qwen3.8-flash": {
+          "thinks": "unless_off", "temperature": [0, 1.99], "limit_covers_thinking": false
+        }
+      }
+    },
+    "ark": {
+      "format": "openai",
+      "sources": [
+        "https://ark.volcengine.com/region:cn-beijing/docs/model-parameter-support",
+        "https://ark.volcengine.com/region:cn-beijing/docs/chat-api"
+      ],
+      "accepts": [
+        "model", "messages", "stream", "stream_options", "max_completion_tokens", "max_tokens",
+        "temperature", "top_p", "stop", "response_format", "thinking", "reasoning_effort"
+      ],
+      "thinking_off": [{"thinking": {"type": "disabled"}}],
+      "models": {
+        "doubao-seed-2-1-lite-260915": {
+          "thinks": "unless_off", "temperature": [0, 2], "limit_covers_thinking": false
+        },
+        "doubao-seed-2-1-pro-260915": {
+          "thinks": "unless_off", "temperature": [0, 2], "limit_covers_thinking": false
+        }
+      }
+    },
+    "bigmodel": {
+      "format": "openai",
+      "sources": [
+        "https://docs.bigmodel.cn/api-reference/%E6%A8%A1%E5%9E%8B-api/%E5%AF%B9%E8%AF%9D%E8%A1%A5%E5%85%A8",
+        "https://docs.bigmodel.cn/cn/guide/capabilities/thinking-mode"
+      ],
+      "accepts": [
+        "model", "messages", "stream", "stream_options", "max_tokens", "temperature", "top_p", "stop",
+        "response_format", "thinking", "reasoning_effort"
+      ],
+      "thinking_off": [{"thinking": {"type": "disabled"}}],
+      "models": {
+        "glm-4.7-flash": {
+          "thinks": "unless_off", "temperature": [0, 1], "max_output": 131072,
+          "refuses": [{"response_format": "*"}, {"stream_options": {"include_usage": true}}]
+        },
+        "glm-4.6v-flash": {
+          "thinks": "unless_off", "temperature": [0, 1], "max_output": 32768,
+          "refuses": [{"response_format": "*"}, {"stream_options": {"include_usage": true}}]
+        }
+      }
+    },
+    "siliconflow": {
+      "format": "openai",
+      "sources": ["https://docs.siliconflow.cn/docs/api/chat-completions-post"],
+      "not_in_the_reference": ["stream_options"],
+      "accepts": [
+        "model", "messages", "stream", "max_tokens", "temperature", "top_p", "top_k", "min_p", "n", "stop",
+        "frequency_penalty", "response_format", "tools", "enable_thinking", "thinking_budget",
+        "reasoning_effort"
+      ],
+      "thinking_off": [{"enable_thinking": false}],
+      "models": {
+        "deepseek-ai/DeepSeek-V4-Flash": {
+          "thinks": "unless_off", "temperature": [0, 2], "limit_covers_thinking": false
+        },
+        "Pro/deepseek-ai/DeepSeek-V4": {
+          "thinks": "unless_off", "temperature": [0, 2], "limit_covers_thinking": false
+        },
+        "BAAI/bge-m3": {"task": "embedding"},
+        "FunAudioLLM/SenseVoiceSmall": {"task": "stt"}
+      }
+    },
+    "openrouter": {
+      "format": "openai",
+      "sources": [
+        "https://openrouter.ai/docs/api-reference/parameters",
+        "https://openrouter.ai/docs/guides/best-practices/reasoning-tokens"
+      ],
+      "accepts": [
+        "model", "messages", "stream", "stream_options", "max_completion_tokens", "max_tokens",
+        "temperature", "top_p", "stop", "response_format", "reasoning"
+      ],
+      "thinking_off": [{"reasoning": {"effort": "none"}}],
+      "models": {
+        "a-vendor/a-model-that-thinks": {"thinks": "unless_off", "temperature": [0, 2]}
+      }
+    }
+  }
+}

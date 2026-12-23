@@ -52,9 +52,7 @@ test("welcome, connection roles, and diagnostics use the same local session", as
   await page.getByRole("button", { name: t.voice.preview }).click();
   const speechStatus = page.getByTestId("tutor-speech-status");
   await expect(speechStatus).toBeVisible();
-  await expect(speechStatus).toHaveText(
-    new RegExp(`^(${t.speech.browserFallback}|${t.speech.unavailable})$`),
-  );
+  await expect(speechStatus).toHaveText(t.speech.notChosen);
 
   // /settings/diagnostics redirects to /settings/ai?tab=test with embedded test chat
   await page.goto("/settings/diagnostics");

@@ -66,6 +66,7 @@ npm run generate:api
 
 - User-facing workflow or CLI changes → [`README.md`](README.md) & [`README.en.md`](README.en.md)
 - Data persistence or telemetry boundaries → [`docs/privacy-and-data.md`](docs/privacy-and-data.md)
+- Model presets, or a release → [`docs/model-services.md`](docs/model-services.md): vendor rules and shutdown dates
 - Loopback, vault, WebSocket, or Sidecar trust rules → [`docs/security-model.md`](docs/security-model.md)
 - Content & pedagogical guardrails → [`docs/safety-policy.md`](docs/safety-policy.md)
 - Media & `.tutorpack` provenance rules → [`docs/asset-licensing.md`](docs/asset-licensing.md)

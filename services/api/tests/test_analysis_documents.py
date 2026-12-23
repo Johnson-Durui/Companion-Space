@@ -12,7 +12,7 @@ from pptx.util import Inches
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from app.analysis.course_analysis import _windows
+from app.analysis.course_analysis import page_windows
 from app.analysis.documents import (
     DocumentBookmark,
     DocumentParser,
@@ -252,7 +252,7 @@ def test_shared_section_pages_cover_first_page_and_split_siblings() -> None:
     actual = []
     for section, parts in section_pages(pages, sections):
         source = [{"page_no": part.page_no, "markdown": part.markdown} for part in parts]
-        for window in _windows(source):
+        for window in page_windows(source):
             actual.extend((section.title, page["page_no"], page["markdown"]) for page in window)
     assert actual == expected
     assert sections[0].page_start == 1
@@ -271,9 +271,9 @@ def test_title_only_page_is_indexed_without_requesting_knowledge_points() -> Non
         [{"page_no": page.page_no, "markdown": page.markdown} for page in parts]
         for _, parts in section_pages(pages, sections)
     ]
-    assert list(_windows(root_pages)) == []
-    assert list(_windows(leaf_pages)) == [leaf_pages]
-    assert list(_windows(root_pages + leaf_pages)) == [root_pages + leaf_pages]
+    assert list(page_windows(root_pages)) == []
+    assert list(page_windows(leaf_pages)) == [leaf_pages]
+    assert list(page_windows(root_pages + leaf_pages)) == [root_pages + leaf_pages]
 
 
 def test_section_end_includes_text_before_heading_on_boundary_page() -> None:

@@ -283,12 +283,14 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     monkeypatch.setattr("app.voice.tts.engines.probe_local_neural_health", _sidecar_down)
     monkeypatch.setattr("app.voice.tts.engines.resolve_zipvoice_tts_dir", lambda _settings=None: None)
 
-    # 1. With local_neural stopped, Tier 2 smooth Edge is default and Tier 3 offline Sherpa is fallback
+    # 1. The voice installed on this PC speaks until an online voice is chosen. It also stands in for that one.
+    service, voice = asyncio.run(resolve_tts(container, "tutor-tangling"))
+    assert voice.engine == "local_sherpa_tts"
+    assert "edge" not in service.engines
+    client.put("/api/v2/voice/choice", headers=headers, json={"choice": "online"})
     service, voice = asyncio.run(resolve_tts(container, "tutor-tangling"))
     assert voice.engine == "edge"
-    assert "local_sherpa_tts" in service.engines
-    assert "edge" in service.engines
-    assert "local_sherpa_tts" in service.fallback_engines
+    assert service.fallback_engines == ("local_sherpa_tts",)
 
     # 1b. Saving local_sherpa_tts (auto or ref_xuechuan) in Voice Settings preserves ZipVoice ref_<slug>
     # for anime tutors while mascots stay on distinct Kokoro speakers
@@ -316,11 +318,11 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     client.put("/api/v2/voice/settings", headers=headers, json={"default": None, "characters": {}})
     monkeypatch.setattr("app.voice.tts.engines.resolve_zipvoice_tts_dir", lambda _settings=None: None)
 
-    # 2. GET /api/v2/voice/engines reports live readiness cleanly (edge active when GPU sidecar stopped)
+    # 2. GET /api/v2/voice/engines reports live readiness cleanly (Sherpa speaks while the GPU sidecar is stopped)
     engines_resp = client.get("/api/v2/voice/engines", headers=headers)
     assert engines_resp.status_code == 200
     engines_data = engines_resp.json()
-    assert engines_data["active_engine"] == "edge"
+    assert engines_data["active_engine"] == "local_sherpa_tts"
     by_name = {item["engine"]: item for item in engines_data["engines"]}
     assert by_name["local_sherpa_tts"]["ready"] is True
     assert by_name["local_neural"]["ready"] is False
@@ -348,7 +350,7 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     assert voice_gpu.model == LOCAL_NEURAL_TTS_MODEL
     assert voice_mascot_gpu.engine == "local_neural"
     assert voice_mascot_gpu.voice_id == "Vivian"
-    assert service_gpu.fallback_engines == ("edge", "local_sherpa_tts")
+    assert service_gpu.fallback_engines == ("local_sherpa_tts",)
 
     # 4. Falling back from edge -> local_sherpa_tts (offline Tier 3) records degraded_from in /api/v2/voice/speak
     monkeypatch.setattr("app.voice.tts.engines.probe_local_neural_health", _sidecar_down)
@@ -368,6 +370,7 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
 
     monkeypatch.setattr("app.voice.tts.engines.edge_engine", _failing_edge)
     monkeypatch.setattr("app.voice.tts.engines.local_sherpa_tts_engine", _ok_sherpa)
+    client.put("/api/v2/voice/choice", headers=headers, json={"choice": "online"})
 
     speak_resp = client.post(
         "/api/v2/voice/speak",

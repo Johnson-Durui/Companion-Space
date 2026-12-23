@@ -161,6 +161,9 @@ class TTSService:
         if not raw:
             raise ValueError("Speech text is required")
         spoken_text = clean_speech(raw) or raw
+        if voice.engine == "text":
+            # The learner reads captions. That is a choice and not a fault, so there is nothing to report.
+            return
         if voice.engine == "browser":
             yield SpeechChunk(
                 kind="fallback", engine=self.final_fallback, reason="Browser speech was selected.",

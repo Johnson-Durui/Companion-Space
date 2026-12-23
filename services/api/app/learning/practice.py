@@ -11,6 +11,7 @@ from app.core.days import day_span, local_day
 from app.learning.answer_marking import MARKED, OBJECTIVE_TYPES, is_empty, mark_answer, reading_of, settle
 from app.learning.evidence import option_count, record_evidence
 from app.learning.review import bring_back_card
+from app.repositories.question_bank import ANSWERABLE
 
 OBJECTIVE = OBJECTIVE_TYPES
 
@@ -157,10 +158,14 @@ def get_run(repository, run_id: str, *, reveal: bool = False) -> dict | None:
             if refs
             else []
         )
-        by_id = {row["id"]: _item(row) for row in rows}
         saved = {row["item_ref"]: dict(row) for row in conn.execute(
             "SELECT * FROM practice_answers WHERE run_id = ?", (run_id,),
         )}
+        # A question that was withdrawn is shown only where it was marked while its answer still counted.
+        by_id = {
+            row["id"]: _item(row) for row in rows
+            if row["verify_status"] != "withdrawn" or saved.get(row["id"], {}).get("verdict")
+        }
         kp_names = {
             row["id"]: row["name"]
             for row in conn.execute(
@@ -192,6 +197,7 @@ def get_run(repository, run_id: str, *, reveal: bool = False) -> dict | None:
     result = dict(run)
     result.pop("item_refs_json")
     result["items"] = items
+    result["missing_items"] = len(refs) - len(present_refs)
     if reveal:
         result["debrief"] = [
             _debrief(by_id[ref], saved.get(ref) or {}, opinions.get(ref) or {}, kp_names) for ref in present_refs
@@ -233,7 +239,7 @@ def get_debrief_item(repository, run_id: str, item_ref: str) -> dict | None:
         if run is None or run["status"] != "submitted" or item_ref not in json.loads(run["item_refs_json"]):
             return None
         row = conn.execute(
-            "SELECT * FROM item_bank WHERE id = ? AND verify_status = 'verified'", (item_ref,),
+            f"SELECT * FROM item_bank WHERE id = ? AND {ANSWERABLE}", (item_ref,),
         ).fetchone()
         answer = conn.execute(
             "SELECT * FROM practice_answers WHERE run_id = ? AND item_ref = ?", (run_id, item_ref),
@@ -341,16 +347,16 @@ async def judge_run(
 def _rows_of(conn, run) -> list:
     refs = json.loads(run["item_refs_json"] or "[]")
     return conn.execute(
-        "SELECT * FROM item_bank WHERE id IN (%s)" % ",".join("?" for _ in refs), refs,
-    ).fetchall() if refs else []
+        f"SELECT * FROM item_bank WHERE {ANSWERABLE} AND id IN (%s)" % ",".join("?" for _ in refs), refs,
+    ).fetchall()
 
 
 def _open_answers(repository, run_id: str) -> list[tuple[dict, object]]:
     with repository.connection() as conn:
         rows = conn.execute(
-            """SELECT b.*, a.answer_json FROM practice_answers a JOIN item_bank b ON b.id = a.item_ref
-               JOIN practice_runs r ON r.id = a.run_id
-               WHERE a.run_id = ? AND a.verdict = 'unjudged' AND r.status = 'submitted'""", (run_id,),
+            f"""SELECT b.*, a.answer_json FROM practice_answers a JOIN item_bank b ON b.id = a.item_ref
+                JOIN practice_runs r ON r.id = a.run_id
+                WHERE a.run_id = ? AND a.verdict = 'unjudged' AND r.status = 'submitted' AND b.{ANSWERABLE}""", (run_id,),
         ).fetchall()
     return [(_item(row), json.loads(row["answer_json"] or "null")) for row in rows]
 
@@ -370,7 +376,7 @@ def _count_opinions(repository, run_id: str, decided: list[tuple[dict, dict]], n
 
 def _points(conn, row) -> float:
     points = conn.execute("SELECT score FROM exam_items WHERE id = ?", (row["exam_item_id"],)).fetchone()
-    return float(points["score"] if points and points["score"] is not None else 1)
+    return float(points["score"] if points and points["score"] is not None else _item(row).get("points") or 1)
 
 
 def _settle_answer(conn, run, item: dict, result: dict, now: datetime) -> None:

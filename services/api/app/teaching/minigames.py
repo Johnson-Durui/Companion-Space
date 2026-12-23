@@ -24,6 +24,7 @@ from app.learning.evidence import record_evidence
 from app.learning.review import bring_back_card
 from app.llm.errors import LLMOutputError
 from app.llm.gateway import LLMGateway
+from app.llm.json_guard import read_tagged_json
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
 from app.repositories.mixins.common import utcnow
@@ -35,6 +36,7 @@ from app.repositories.mixins.minigames import (
     persist_minigame_update,
     save_minigame_session,
 )
+from app.repositories.question_bank import ANSWERABLE
 from app.supervision.rewards import award_xp
 from app.teaching.game_world_builder import build_playable_world, remix_playable_world
 from app.teaching.game_world_kernel import (
@@ -593,16 +595,7 @@ def validate_minigame_spec(
 
 
 def _parse_generated_minigame(raw: str) -> dict[str, Any]:
-    nodes = [node for node in parse_blocks(raw) if node.tag == "minigame"]
-    if len(nodes) != 1 or nodes[0].children:
-        raise ValueError("Expected exactly one plain <minigame> JSON block.")
-    text = nodes[0].text.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
-    parsed = json.loads(text)
-    if not isinstance(parsed, dict):
-        raise ValueError("Parsed <minigame> must be a JSON object.")
-    return parsed
+    return read_tagged_json(raw, "minigame")
 
 
 def _parse_verification(raw: str) -> dict[str, Any]:
@@ -627,12 +620,7 @@ def _parse_verification(raw: str) -> dict[str, Any]:
     confidence = child_text("confidence").casefold()
     if confidence not in {"high", "medium", "low"}:
         raise ValueError("Invalid confidence token.")
-    sol_raw = child_text("solution")
-    if sol_raw.startswith("```"):
-        sol_raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", sol_raw, flags=re.IGNORECASE).strip()
-    solution = json.loads(sol_raw) if valid_str == "true" else {}
-    if not isinstance(solution, dict):
-        raise ValueError("Verification <solution> must be a JSON object.")
+    solution = read_tagged_json(raw, "solution") if valid_str == "true" else {}
     return {
         "valid": valid_str == "true",
         "confidence": confidence,
@@ -1449,7 +1437,7 @@ def _schedule_fsrs_card(conn: sqlite3.Connection, *, space_id: str, kp_id: str, 
         if bring_back_card(conn, space_id, item_ref, now):
             return
         bank_exists = conn.execute(
-            "SELECT 1 FROM item_bank WHERE space_id = ? AND id = ? AND verify_status = 'verified'",
+            f"SELECT 1 FROM item_bank WHERE space_id = ? AND id = ? AND {ANSWERABLE}",
             (space_id, item_ref),
         ).fetchone()
         if bank_exists is not None:

@@ -11,7 +11,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings
-from app.llm.presets import Role
+from app.llm.presets import Role, list_presets
 from app.providers.antigravity_acp import DEFAULT_ANTIGRAVITY_MODELS, AntigravityACPProvider
 from app.providers.claude_cli import DEFAULT_CLAUDE_CLI_MODELS, probe_claude_auth_status
 from app.providers.cli_utils import (
@@ -253,7 +253,7 @@ def _model_family(model_id: str) -> str:
     lowered = model_id.lower()
     if "claude" in lowered or lowered in {"sonnet", "opus", "haiku"}:
         return "claude"
-    if "gemini" in lowered:
+    if "gemini" in lowered or lowered in {"pro", "flash", "flash-lite", "auto"}:
         return "gemini"
     if lowered.startswith(("gpt-", "o1", "o3", "o4")):
         return "openai"
@@ -269,8 +269,8 @@ def _model_family(model_id: str) -> str:
 
 
 def _pick_preferred_live_model(candidates: Sequence[str]) -> str:
-    for preferred in ("sonnet", "gemini-2.5-flash", "gemini-4-hydrogen-low", "gpt-6.2-astra", "claude-sonnet-4.5"):
-        if preferred in candidates:
+    for preset in list_presets():
+        if (preferred := preset.models.get("live")) in candidates:
             return preferred
     for item in candidates:
         low = item.lower()
@@ -280,14 +280,8 @@ def _pick_preferred_live_model(candidates: Sequence[str]) -> str:
 
 
 def _pick_preferred_analysis_model(candidates: Sequence[str], *, default: str) -> str:
-    for preferred in (
-        "gemini-4-hydrogen-medium",
-        "gemini-2.5-pro",
-        "sonnet",
-        "gpt-6.2-astra",
-        "claude-sonnet-4.5",
-    ):
-        if preferred in candidates:
+    for preset in list_presets():
+        if (preferred := preset.models.get("analysis")) in candidates:
             return preferred
     for item in candidates:
         low = item.lower()

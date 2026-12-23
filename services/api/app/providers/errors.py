@@ -39,6 +39,18 @@ class ProviderProtocolError(ProviderError):
     pass
 
 
+class ParameterRefusedError(ProviderProtocolError):
+    """The service does not take one or more optional settings of the request."""
+
+    def __init__(self, *, provider: str, settings: tuple[str, ...], upstream_status: int | None = None) -> None:
+        super().__init__(
+            provider=provider,
+            public_detail=f"The model does not accept this setting: {', '.join(settings)}.",
+            upstream_status=upstream_status,
+        )
+        self.settings = settings
+
+
 class ProviderConfigurationError(ProviderError):
     pass
 

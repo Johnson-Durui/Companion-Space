@@ -232,65 +232,110 @@ def test_truncated_knowledge_point_output_fails_instead_of_auto_closing():
         ))
 
 
-@pytest.mark.parametrize("full_score", ["nan", "inf", "0", "-1"])
-def test_exam_rejects_non_finite_or_nonpositive_score(full_score):
-    gateway = QueuedGateway(
-        f"""<paper><name>Final</name><year>2025</year><full_score>{full_score}</full_score></paper>
-        <item><no>1</no><type>numeric</type><stem>Compute.</stem><answer>1</answer>
-        <score>1</score><difficulty>1</difficulty><pages>1</pages></item>"""
+def _paper(*items: str, head: str = "<name>Final</name><year>2025</year>") -> str:
+    return f"<paper>{head}</paper>" + "".join(f"<item>{item}</item>" for item in items)
+
+
+def _read_paper(*replies: str, pages: int = 1, text: str = "exam", **material) -> dict:
+    return asyncio.run(segment_exam(
+        QueuedGateway(*replies), course_id="c", material={"id": "m", **material},
+        pages=[{"page_no": number, "markdown": f"page {number} {text}"} for number in range(1, pages + 1)],
+    ))
+
+
+@pytest.mark.parametrize(("printed", "score"), [
+    ("nan", None), ("inf", None), ("0", None), ("-1", None), ("100", 100), ("150 points", 150), ("12.5", 12.5),
+])
+def test_only_a_positive_number_becomes_a_score(printed, score):
+    item = f"<no>1</no><type>numeric</type><stem>Compute.</stem><answer>1</answer><score>{printed}</score><pages>1</pages>"
+    packet = _read_paper(_paper(item, head=f"<name>Final</name><full_score>{printed}</full_score>"))
+    assert packet["paper"]["full_score"] == packet["items"][0]["score"] == score
+
+
+@pytest.mark.parametrize(("printed", "year"), [("10000", None), ("2023 autumn", 2023), ("", 2020), ("last year", 2020)])
+def test_only_a_real_year_becomes_the_year_of_a_paper(printed, year):
+    item = "<no>1</no><type>short</type><stem>Why?</stem><pages>1</pages>"
+    material = {"year": 2020} if year == 2020 else {}
+    packet = _read_paper(_paper(item, head=f"<name>Final</name><year>{printed}</year>"), **material)
+    assert packet["paper"]["year"] == year
+
+
+@pytest.mark.parametrize(("cited", "stem", "found"), [
+    ("9", "Something else entirely.", []), ("2, 9", "Anything.", [2]), ("1-3", "Anything.", [1, 2, 3]),
+    ("9", "page 2 exam", [2]), ("", "page 3 exam", [3]),
+])
+def test_a_question_cites_only_pages_that_exist(cited, stem, found):
+    packet = _read_paper(_paper(f"<no>1</no><type>short</type><stem>{stem}</stem><pages>{cited}</pages>"), pages=3)
+    assert [ref["page_no"] for ref in packet["items"][0]["page_refs"]] == found
+
+
+def test_numbers_that_repeat_become_labels_of_their_own():
+    def item(no, stem, parent=""):
+        return f"<no>{no}</no><parent_no>{parent}</parent_no><type>short</type><stem>{stem}</stem><pages>1</pages>"
+
+    packet = _read_paper(_paper(
+        item("1", "First."), item("(1)", "First a.", "1"), item("2", "Second."), item("(1)", "Second a.", "2"),
+        item("1", "First of part two."), item("(1)", "Part two a.", "1"),
+    ))
+
+    items = {item["stem"]: item for item in packet["items"]}
+    parents = {item["id"]: item["stem"] for item in packet["items"]}
+    assert len({item["no"] for item in packet["items"]}) == len(parents) == 6
+    assert [items[stem]["no"] for stem in ("First.", "First a.", "Second.", "Second a.")] == ["1", "(1)", "2", "2(1)"]
+    assert {stem: parents.get(item["parent_item_id"]) for stem, item in items.items()} == {
+        "First.": None, "First a.": "First.", "Second.": None, "Second a.": "Second.",
+        "First of part two.": None, "Part two a.": "First of part two.",
+    }
+
+
+def test_a_long_paper_keeps_equal_numbers_apart_and_merges_what_is_read_twice():
+    def item(no, stem, page):
+        return f"<no>{no}</no><type>short</type><stem>{stem}</stem><answer>x</answer><solution>y</solution><pages>{page}</pages>"
+
+    packet = _read_paper(
+        _paper(item("1", "Explain the first law.", 1), item("2", "Explain the second law", 2)),
+        _paper(item("2", "Explain the second law of motion.", 2), item("1", "Name the planets.", 3)),
+        pages=3, text="x" * 5000,
     )
-    with pytest.raises(ValueError, match="full_score"):
-        asyncio.run(segment_exam(
-            gateway,
-            course_id="c",
-            material={"id": "m"},
-            pages=[{"page_no": 1, "markdown": "exam"}],
-        ))
+
+    assert [(item["no"], item["stem"]) for item in packet["items"]] == [
+        ("1", "Explain the first law."), ("2", "Explain the second law of motion."), ("1 (2)", "Name the planets."),
+    ]
+    assert packet["complete"]
 
 
-def test_exam_rejects_duplicate_item_numbers_and_out_of_range_pages():
-    gateway = QueuedGateway(
-        """<paper><name>Final</name><year>2025</year><full_score>2</full_score></paper>
-        <item><no>1</no><type>numeric</type><stem>First.</stem><answer>1</answer>
-        <score>1</score><difficulty>1</difficulty><pages>1</pages></item>
-        <item><no>1</no><type>numeric</type><stem>Second.</stem><answer>2</answer>
-        <score>1</score><difficulty>1</difficulty><pages>9</pages></item>"""
-    )
-    with pytest.raises(ValueError, match="unique|page range"):
-        asyncio.run(segment_exam(
-            gateway,
-            course_id="c",
-            material={"id": "m"},
-            pages=[{"page_no": 1, "markdown": "exam"}],
-        ))
+def test_a_part_of_a_long_paper_that_cannot_be_read_is_missing_and_nothing_else():
+    class HalfReader(QueuedGateway):
+        async def complete_tagged(self, role, prompt_name, variables, *, parse, **options):
+            if "page 3 " in variables["page_content"]:
+                raise LLMOutputError(public_detail="invalid")
+            return await super().complete_tagged(role, prompt_name, variables, parse=parse, **options)
+
+    gateway = HalfReader(_paper("<no>1</no><type>short</type><stem>Why?</stem><answer>x</answer><solution>y</solution><pages>1</pages>"))
+    packet = asyncio.run(segment_exam(
+        gateway, course_id="c", material={"id": "m"},
+        pages=[{"page_no": number, "markdown": f"page {number} " + "x" * 5000} for number in range(1, 4)],
+    ))
+
+    assert [item["stem"] for item in packet["items"]] == ["Why?"]
+    assert packet["complete"] is False
 
 
-def test_exam_rejects_out_of_range_pages_and_year():
-    gateway = QueuedGateway(
-        """<paper><name>Final</name><year>10000</year><full_score>1</full_score></paper>
-        <item><no>1</no><type>numeric</type><stem>First.</stem><answer>1</answer>
-        <score>1</score><difficulty>1</difficulty><pages>9</pages></item>"""
-    )
-    with pytest.raises(ValueError, match="year"):
-        asyncio.run(segment_exam(
-            gateway,
-            course_id="c",
-            material={"id": "m"},
-            pages=[{"page_no": 1, "markdown": "exam"}],
-        ))
-
-    gateway = QueuedGateway(
-        """<paper><name>Final</name><year>2025</year><full_score>1</full_score></paper>
-        <item><no>1</no><type>numeric</type><stem>First.</stem><answer>1</answer>
-        <score>1</score><difficulty>1</difficulty><pages>9</pages></item>"""
-    )
-    with pytest.raises(ValueError, match="page range"):
-        asyncio.run(segment_exam(
-            gateway,
-            course_id="c",
-            material={"id": "m"},
-            pages=[{"page_no": 1, "markdown": "exam"}],
-        ))
+@pytest.mark.parametrize(("reply", "point"), [
+    ("<kind>definition</kind><importance>high</importance><difficulty>easy</difficulty><pages>1</pages>",
+     ("concept", "core", 1, [1])),
+    ("<kind>Formula</kind><importance>Core</importance><difficulty>5</difficulty><pages>2-3</pages>",
+     ("formula", "core", 3, [2, 3])),
+    ("<importance>who knows</importance><pages>17</pages>", ("concept", "important", 2, [1, 2, 3])),
+])
+def test_a_knowledge_point_in_other_words_is_understood(reply, point):
+    gateway = QueuedGateway(f"<kp><name>Momentum</name><summary>Mass times speed.</summary>{reply}</kp>")
+    [found] = asyncio.run(extract_knowledge_points(
+        gateway, course_id="c", material={"id": "m"}, section={"id": "s", "unit_id": "u"},
+        pages=[{"page_no": number, "markdown": "source"} for number in (1, 2, 3)],
+    ))["knowledge_points"]
+    pages = [ref["page_no"] for ref in found["source_refs"]]
+    assert (found["kind"], found["importance"], found["difficulty"], pages) == point
 
 
 def _solve(answer: str, *, valid: bool = True, confidence: str = "high") -> str:

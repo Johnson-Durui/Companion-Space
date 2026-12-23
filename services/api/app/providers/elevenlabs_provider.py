@@ -14,7 +14,7 @@ from app.providers.errors import (
     ProviderTimeoutError,
     ProviderUnavailableError,
 )
-from app.providers.url_policy import validate
+from app.providers.url_policy import may_use_proxy, validate
 
 
 class ElevenLabsProviderAdapter(ProviderAdapter):
@@ -146,6 +146,7 @@ class ElevenLabsProviderAdapter(ProviderAdapter):
             timeout=self._timeout,
             transport=self._transport,
             follow_redirects=False,
+            trust_env=may_use_proxy(self._base_url),
         )
 
     def _raise_for_status(self, response: httpx.Response) -> None:

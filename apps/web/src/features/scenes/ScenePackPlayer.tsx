@@ -12,7 +12,7 @@ import {
   VolumeX,
 } from "../../ui/icons";
 import { usePrefersReducedMotion } from "../visuals";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { silenceReason, useTutorSpeech } from "../voice/use-tutor-speech";
 
 export type SceneSource =
   | "genie-4"
@@ -632,7 +632,7 @@ export function ScenePackPlayer({
             </div>
             {!onSpeakSubtitle && speech.unavailable ? (
               <p role="status" className="flex flex-wrap items-center gap-2 text-caption text-fg-tertiary">
-                <span>{t.speech.unavailable}</span>
+                <span>{silenceReason(speech.degradedReason)}</span>
                 <a href="/settings/tutor" className="font-medium text-accent-strong hover:underline">
                   {t.speech.fixVoice}
                 </a>

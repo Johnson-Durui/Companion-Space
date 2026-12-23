@@ -289,11 +289,8 @@ def test_offline_local_grammars_for_reduce_exam_brief_equiv_rubric_and_scope(
             gateway,
             course_id="c0",
             course_name="Course",
-            page_count=1,
-            section_count=1,
             knowledge_points=reduced["knowledge_points"],
             exam_items=exam["items"],
-            estimated_hours=1.0,
         )
         equiv = await verifier._equivalent("ten days", "10 days")
         covered = await verifier._rubric_covered("Covered point one.", [{"id": "p1", "text": "Point one", "required": True}], {"p1"})

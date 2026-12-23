@@ -72,7 +72,7 @@ import { PlanItemWhyPanel } from "../plan/plan-page";
 import { masteryLabel, masteryLevel } from "../plan/why-sentence";
 import { ConnectWizardDialog } from "../settings/connect-wizard";
 import { useReadiness } from "../settings/use-readiness";
-import { useTutorSpeech } from "../voice/use-tutor-speech";
+import { silenceReason, useTutorSpeech } from "../voice/use-tutor-speech";
 import {
   courseKeys,
   getAnalysis,
@@ -91,6 +91,7 @@ import {
   estimateRemainingMinutes,
   formatFileSize,
 } from "./analysis-stages";
+import { mapWarning } from "./map-warnings";
 import { inferMaterial } from "./materials";
 import type { AnalysisStart, Job, MaterialRole } from "./types";
 
@@ -865,7 +866,7 @@ function SetupAnalysisStep({
         <ul className="grid gap-2">
           {mapData.warnings.map((w) => (
             <li key={w} className="rounded-md border border-warn/30 bg-warn-soft px-3.5 py-2 text-ui text-warn-text">
-              {t.courses.warnings[w as keyof typeof t.courses.warnings] ?? w}
+              {mapWarning(w, mapData.brief)}
             </li>
           ))}
         </ul>
@@ -1216,7 +1217,7 @@ function SetupInterviewStep({
         {speech.unavailable || speech.browserFallback ? (
           <div className="flex flex-wrap items-center justify-center gap-1.5 text-center text-caption text-fg-tertiary">
             <span role="status">
-              {speech.unavailable ? t.speech.unavailable : t.speech.browserFallback}
+              {speech.unavailable ? silenceReason(speech.degradedReason) : t.speech.browserFallback}
             </span>
             <Link to="/settings/tutor" className="font-medium text-accent-strong hover:underline">
               {t.speech.fixVoice}

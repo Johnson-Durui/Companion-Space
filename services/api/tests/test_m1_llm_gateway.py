@@ -9,7 +9,7 @@ import pytest
 
 from app.llm.errors import LLMOutputError
 from app.llm.gateway import LLMGateway
-from app.llm.json_guard import loads_lenient
+from app.llm.json_guard import read_json
 from app.llm.presets import RoleAssignment, list_presets
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
@@ -20,7 +20,7 @@ from app.services import provider_registry
 from app.services.provider_registry import ProviderRegistryService
 from app.services.repository import SQLiteRepository
 from app.services.vault import VaultService
-from fakes.fake_llm import Script, ScriptedProvider
+from fakes.fake_llm import CapableProvider, Script, ScriptedProvider
 
 
 @pytest.fixture
@@ -65,10 +65,7 @@ def test_no_unconfigured_provider_is_synthesized(model_registry):
 
 
 def test_registry_probes_every_configured_role_with_actual_adapter_methods(model_registry, monkeypatch):
-    provider = ScriptedProvider(*(
-        Script((StreamChunk(text="Red.", finish_reason="stop"),))
-        for _ in range(4)
-    ))
+    provider = CapableProvider()
     setup_gateway(model_registry, monkeypatch, provider, preset="siliconflow")
     connection = model_registry.list_connections()[0]["id"]
     roles = model_registry.get_roles()
@@ -281,13 +278,12 @@ def test_tagged_blocks_keep_math_nested_fields_and_report_unfinished():
     ('{"value": 1,}', {"value": 1}),
 ])
 def test_json_guard_repairs_latex_ambiguity_and_invalid_json(raw, expected):
-    assert loads_lenient(raw) == expected
+    assert read_json(raw) == expected
 
 
-@pytest.mark.parametrize("raw", [r'{"text":"\u0009"}', r'{"text":"\f"}', '{"text":"literal\nescape"}'])
-def test_json_guard_rejects_control_characters(raw):
-    with pytest.raises(LLMOutputError, match="control"):
-        loads_lenient(raw)
+@pytest.mark.parametrize("raw", [r'{"text":"a\u0008b"}', r'{"text":"a\f"}', '{"text":"a\x0cb"}'])
+def test_json_guard_lets_no_control_character_through(raw):
+    assert read_json(raw)["text"].isprintable()
 
 
 

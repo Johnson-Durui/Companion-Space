@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from contextlib import suppress
 from typing import Annotated
 
@@ -22,9 +23,9 @@ from app.avatar.settings import (
 )
 from app.avatar.sidecar_client import bridge_sidecar_stream, probe_sidecar
 from app.core.errors import ResourceNotFoundError
-from app.providers.errors import ProviderConfigurationError
 
 router = APIRouter(prefix="/avatar-drivers")
+_LOG = logging.getLogger(__name__)
 Container = Annotated[ServiceContainer, Depends(get_container)]
 Owner = Annotated[str, Depends(require_owner)]
 
@@ -89,10 +90,11 @@ async def create_sidecar_session(
             transport_preference=chosen.transport_preference,
             sdp_offer=payload.sdp_offer,
         )
-    except (ProviderConfigurationError, ValueError, Exception) as exc:
+    except Exception as exc:
+        _LOG.warning("The live avatar did not start", exc_info=True)
         raise HTTPException(
             502,
-            detail={"code": "sidecar_unavailable", "message": str(exc)},
+            detail={"code": "sidecar_unavailable", "message": "The live avatar on this PC did not answer."},
         ) from exc
 
     ticket, _expires_at = await asyncio.to_thread(

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 from app.learning.dictation_cue import dictation_cue
+from app.repositories.question_bank import CARD_IS_ASKED
 
 
 def _card(row) -> dict:
@@ -73,6 +74,32 @@ def resolve_source_citations(conn, space_id: str, kp_id: str | None, source_ref:
         if len(citations) >= 3:
             break
     return citations
+
+
+def resolve_question(conn, space_id: str, card: dict) -> dict:
+    """What a card can show of its question, and a word when it cannot be asked the usual way.
+
+    `question_state` is `withdrawn` (with `question_reason`) or `lost`. An older version could lose the question of
+    a card; the card still holds the text and the solution, so the student recalls and compares, as with a flashcard.
+    """
+    row = conn.execute(
+        "SELECT type, item_json, verify_status, retired_reason FROM item_bank WHERE id = ? AND space_id = ?",
+        (card["item_ref"], space_id),
+    ).fetchone()
+    if row is None:
+        return {"kind": "flashcard", "is_variant": False, "question_state": "lost"}
+    item = {**json.loads(row["item_json"] or "{}"), "type": row["type"]}
+    source_ref = card.get("source_ref") or {}
+    original = source_ref.get("original_item_ref")
+    result = {
+        "item": {key: item.get(key) for key in ("type", "stem", "options")},
+        "is_variant": bool(source_ref.get("is_variant") or (
+            isinstance(original, str) and original and original != card["item_ref"] and not source_ref.get("same_question")
+        )),
+    }
+    if row["verify_status"] == "withdrawn":
+        result.update(question_state="withdrawn", question_reason=row["retired_reason"])
+    return result
 
 
 def resolve_original_mistake(conn, space_id: str, card: dict) -> dict | None:
@@ -150,8 +177,8 @@ class ReviewMixin:
                         )
                     } if targets else set()
             rows = conn.execute(
-                """SELECT * FROM review_cards
-                   WHERE space_id = ? AND COALESCE(due_at, '') <= ?
+                f"""SELECT * FROM review_cards
+                   WHERE space_id = ? AND COALESCE(due_at, '') <= ? AND {CARD_IS_ASKED}
                    ORDER BY due_at, created_at LIMIT 200""",
                 (space_id, due_at),
             ).fetchall()
@@ -183,7 +210,7 @@ class ReviewMixin:
             params.append(since)
         with self.connection() as conn:
             rows = conn.execute(
-                f"""SELECT c.*, k.name AS kp_name FROM review_cards c
+                f"""SELECT c.*, k.name AS kp_name, k.status AS kp_status FROM review_cards c
                     LEFT JOIN knowledge_points k ON k.id = c.kp_id AND k.space_id = c.space_id
                     WHERE {' AND '.join(clauses)} ORDER BY c.updated_at DESC""",
                 params,
@@ -191,22 +218,11 @@ class ReviewMixin:
             result = []
             for row in rows:
                 card = _card(row)
-                item_row = conn.execute(
-                    "SELECT type, item_json FROM item_bank WHERE id = ? AND space_id = ?",
-                    (card["item_ref"], space_id),
-                ).fetchone()
-                if item_row:
-                    raw_item = json.loads(item_row["item_json"] or "{}")
-                    raw_item["type"] = item_row["type"]
-                    card["item"] = {key: raw_item.get(key) for key in ("type", "stem", "options")}
+                card["kp_active"] = card.pop("kp_status") == "active"
+                card.update(resolve_question(conn, space_id, card))
                 card["original_mistake"] = resolve_original_mistake(conn, space_id, card)
                 card["source_citations"] = resolve_source_citations(
                     conn, space_id, card.get("kp_id"), card.get("source_ref"),
-                )
-                orig_ref = (card.get("source_ref") or {}).get("original_item_ref")
-                card["is_variant"] = bool(
-                    (card.get("source_ref") or {}).get("is_variant")
-                    or (isinstance(orig_ref, str) and orig_ref and orig_ref != card.get("item_ref"))
                 )
                 result.append(card)
         return result
