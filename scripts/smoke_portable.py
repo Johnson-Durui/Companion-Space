@@ -33,9 +33,6 @@ from urllib.request import HTTPCookieProcessor, ProxyHandler, Request, build_ope
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services" / "api"))
 
-from app.repositories.migrations import MIGRATIONS  # noqa: E402
-from app.repositories.schema_base import BASE_SCHEMA_SQL  # noqa: E402
-from app.repositories.schema_compat import ensure_legacy_schema  # noqa: E402
 from app.version import VERSION  # noqa: E402
 
 # Every connection that would leave this PC is written down; with SMOKE_NO_NETWORK it also fails.
@@ -186,53 +183,35 @@ def visit(browser: Browser, version: str) -> None:
     check(len(images) >= 19 * 2, f"has all {len(images)} pictures the tutors refer to")
 
 
-def make_v1_data(folder: Path) -> Path:
-    """Create a schema-13 (version 1.0.0) study data folder to prove upgrades when --old-data is omitted."""
-    folder.mkdir(parents=True, exist_ok=True)
-    db_path = folder / "companion.db"
-    stamp = "2026-11-01T08:00:00+00:00"
-    with contextlib.closing(sqlite3.connect(db_path)) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.executescript(BASE_SCHEMA_SQL)
-        ensure_legacy_schema(conn)
-        conn.execute("PRAGMA user_version = 1")
-        for migration in MIGRATIONS:
-            if migration.target_version <= 13:
-                migration.apply(conn)
-        conn.execute(
-            "INSERT INTO study_spaces(id, name, topic, goal, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-            ("space-v1", "Physics 1.0", "Optics", "Master refraction", stamp, stamp),
-        )
-        conn.execute(
-            """INSERT INTO knowledge_points(
-                   id, space_id, name, norm_name, kind, summary, importance, difficulty, ord, created_at, updated_at
-               ) VALUES (?, ?, ?, ?, 'concept', ?, 'core', 1, 1, ?, ?)""",
-            ("kp-v1", "space-v1", "Refraction", "refraction", "Light bends at a boundary.", stamp, stamp),
-        )
-        item_json = json.dumps({
-            "stem": "What causes refraction?",
-            "options": {"A": "change in wave speed", "B": "change in mass"},
-            "answer": "A",
-            "solution": "Light changes speed across media.",
-            "verify": {"status": "verified"},
-        })
-        conn.execute(
-            """INSERT INTO item_bank(
-                   id, space_id, kp_id, origin, purpose, type, item_json, verify_status, created_at
-               ) VALUES (?, ?, ?, 'generated', 'check', 'choice', ?, 'verified', ?)""",
-            ("item-v1", "space-v1", "kp-v1", item_json, stamp),
-        )
-        conn.execute(
-            """INSERT INTO review_cards(
-                   id, space_id, kp_id, kind, front, back, item_ref, due_at, state, created_at, updated_at
-               ) VALUES (?, ?, ?, 'item', ?, ?, ?, ?, 'active', ?, ?)""",
-            (
-                "card-v1", "space-v1", "kp-v1", "What causes refraction?",
-                "Light changes speed across media.", "item-v1", stamp, stamp, stamp,
-            ),
-        )
-        conn.commit()
-    return folder
+def make_v1_data(target: Path, app_folder: Path) -> Path:
+    """Create a schema-13 (version 1.0.0) study data folder using the bundled runtime so host Python needs only stdlib."""
+    target.mkdir(parents=True, exist_ok=True)
+    db_path = target / "companion.db"
+    runtime_py = app_folder / "app" / "runtime" / "python.exe"
+    fixture_sql = ROOT / "services" / "api" / "tests" / "fixtures" / "course-1.0.0.sql"
+    builder = (
+        "import contextlib, pathlib, sqlite3, sys; "
+        "from app.repositories.migrations import MIGRATIONS; "
+        "from app.repositories.schema_base import BASE_SCHEMA_SQL; "
+        "from app.repositories.schema_compat import ensure_legacy_schema; "
+        "db_path, sql_path = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]); "
+        "conn = sqlite3.connect(db_path); "
+        "conn.row_factory = sqlite3.Row; "
+        "conn.executescript(BASE_SCHEMA_SQL); "
+        "ensure_legacy_schema(conn); "
+        "conn.execute('PRAGMA user_version = 1'); "
+        "[m.apply(conn) for m in MIGRATIONS if m.target_version <= 13]; "
+        "conn.executescript(sql_path.read_text(encoding='utf-8')); "
+        "conn.commit(); conn.close()"
+    )
+    env = {
+        "SystemRoot": os.environ["SystemRoot"],
+        "TEMP": str(target),
+        "TMP": str(target),
+        "PYTHONPATH": str(app_folder / "app" / "services" / "api"),
+    }
+    subprocess.run([str(runtime_py), "-c", builder, str(db_path), str(fixture_sql)], env=env, check=True)
+    return target
 
 
 def check_quiet(browser: Browser, path: str) -> None:
@@ -294,7 +273,7 @@ def smoke(package: Path, work: Path, *, old_data: Path | None, motion: Path | No
             check(not browser.base.endswith(":8000"), "moves to a free port")
             visit(browser, version)
 
-    v1_source = old_data or make_v1_data(work / "v1-data")
+    v1_source = old_data or make_v1_data(work / "v1-data", folder)
     print("Study data of an earlier version")
     shutil.rmtree(data)
     shutil.copytree(v1_source, data)
