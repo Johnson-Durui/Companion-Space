@@ -232,7 +232,7 @@ class LessonRuntime:
                 """SELECT p.title FROM plan_items p
                    JOIN study_plans s ON s.id = p.plan_id AND s.space_id = p.space_id
                    WHERE s.space_id = ? AND s.status = 'active'
-                     AND p.kind = 'lesson' AND p.status = 'todo' AND p.id != ?
+                     AND p.kind IN ('lesson', 'review') AND p.status = 'todo' AND p.id != ?
                    ORDER BY p.ord, p.id LIMIT 1""",
                 (self.space_id, current_plan_item_id),
             ).fetchone()
