@@ -643,8 +643,8 @@ def test_builtin_pack_discovery_from_data_dir(client, owner_token):
     assert asset_resp.content == _MINIMAL_WEBM
 
 
-def test_layered_rig_stands_in_until_the_clips_are_installed(isolated_settings, monkeypatch, tmp_path):
-    """The download leaves the clips out; a tutor with a rig must still move, and clips win once they are there."""
+def test_living_portrait_stands_in_until_the_clips_are_installed(isolated_settings, monkeypatch, tmp_path):
+    """The download leaves the clips out; a tutor must still move, and clips win once they are there."""
     root = tmp_path / "download"
     shutil.copytree(APP_ROOT / "content" / "characters", root / "content" / "characters")
     source = APP_ROOT / "assets" / "avatars" / "packs" / "tutor-xuechuan"
@@ -660,11 +660,25 @@ def test_layered_rig_stands_in_until_the_clips_are_installed(isolated_settings, 
 
     video = tutor().video_avatar
     assert video.preferred_tier == "puppet"
-    assert video.puppet.manifest_url == "/static/avatars/packs/tutor-xuechuan/rig25d/puppet.json"
+    assert video.puppet.manifest_url == "/static/avatars/packs/tutor-xuechuan/portrait.json"
     assert not video.loop_pack.clips
+
+    (pack / "portrait.json").unlink()
+    assert tutor().video_avatar.puppet.manifest_url == "/static/avatars/packs/tutor-xuechuan/rig25d/puppet.json"
 
     shutil.copytree(source / "clips", pack / "clips")
     assert tutor().video_avatar.preferred_tier == "loop_pack"
+
+
+def test_every_illustrated_tutor_can_move_without_clips(isolated_settings):
+    """Clips are not part of the download, so no built-in tutor may be left with a picture that never moves."""
+    catalog = TutorCatalog(SQLiteRepository(isolated_settings))
+    catalog.seed()
+    packs = APP_ROOT / "assets" / "avatars" / "packs"
+    for tutor in catalog.list_characters():
+        manifest = tutor.video_avatar.puppet.manifest_url if tutor.video_avatar.puppet else None
+        expected = "puppet.json" if (packs / tutor.id / "layers").is_dir() else "portrait.json"
+        assert manifest == f"/static/avatars/packs/{tutor.id}/{expected}", tutor.id
 
 
 def test_builtin_packs_i22a_invariants():

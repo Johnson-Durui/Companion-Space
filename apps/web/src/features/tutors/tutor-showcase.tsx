@@ -43,12 +43,13 @@ interface TutorAssetTierInfo {
 function inspectTutorTier(character: Character): TutorAssetTierInfo {
   const video = character.video_avatar;
   const isBuiltin = character.pack_metadata?.source_kind === "builtin";
-  // The layered rig stands in for a tutor whose clips are not installed.
+  // Without clips a tutor moves as a living portrait, or with the older layered rig.
+  const usesPortrait = video?.preferred_tier === "puppet" && Boolean(video.puppet?.manifest_url?.includes("portrait.json"));
   const usesRig = video?.preferred_tier === "puppet" && Boolean(video.puppet?.manifest_url?.includes("rig25d"));
-  const isPuppet = video?.preferred_tier === "puppet" && !usesRig;
+  const isPuppet = video?.preferred_tier === "puppet" && !usesRig && !usesPortrait;
   const clips = (video?.loop_pack?.clips ?? {}) as Record<string, string | undefined>;
   const clipUrls = Object.values(clips).filter((u): u is string => Boolean(u));
-  const hasClips = !usesRig && clipUrls.length > 0;
+  const hasClips = !usesRig && !usesPortrait && clipUrls.length > 0;
   const canvasWidth = video?.loop_pack?.canvas?.width ?? 0;
   const isHd720 =
     !isPuppet &&
@@ -60,7 +61,9 @@ function inspectTutorTier(character: Character): TutorAssetTierInfo {
       (isBuiltin && isHd720 && BUILTIN_RIG25D_IDS.has(character.id)));
   const isSd576 = !isPuppet && hasClips && !isHd720;
   const labels = t.richUi;
-  const [shortLabel, fullLabel] = isPuppet
+  const [shortLabel, fullLabel] = usesPortrait
+    ? [labels.tutorTierShortPortrait, labels.tutorTierFullPortrait]
+    : isPuppet
     ? [labels.tutorTierShortPuppet, labels.tutorTierFullPuppet]
     : isHd720 && hasRig25d
       ? [labels.tutorTierShortHd25d, labels.tutorTierFullHd25d]

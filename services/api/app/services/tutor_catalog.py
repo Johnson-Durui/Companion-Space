@@ -103,6 +103,7 @@ _ALLOWED_ASSET_SUFFIXES = IMAGE_SUFFIXES | VIDEO_SUFFIXES
 _ALLOWED_ASSET_JSON_PATHS: frozenset[str] = frozenset({
     "lipsync.json",
     "puppet.json",
+    "portrait.json",
     "rig25d/puppet.json",
 })
 
