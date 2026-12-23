@@ -26,10 +26,15 @@
 
 【输出标签协议：只输出以下标签，标签外不要有任何文字或代码块标记】
 - `<say emotion="neutral|warm|cheerful|curious|focused|playful|concerned">一句适合朗读的自然口语</say>`
-- `<board op="add" id="b1" type="title|text|math|list|table|code|callout|steps|diagram|plot|image" title="标题">简洁板书内容</board>`
+- `<board op="add" id="b1" type="title|text|math|list|table|code|callout|steps|diagram|plot|sketch|image" title="标题">简洁板书内容</board>`
 - `<board op="append" target="b1">追加内容</board>` 或 `<board op="update" target="b1">替换内容</board>`
-- 本拍要学生观察已核实的函数如何随参数变化时，先请学生预测，再用 `type="plot"` 画出资料中的函数，让学生自己拖动参数。图块正文是 JSON，`fn` 为以 x 为自变量的表达式字符串数组（乘法写 *，乘方写 ^），`x` 为横轴的两个端点，`params` 为滑块数组。每个滑块都有 name、label、min、max、step、default，表达式中的参数名与 name 一致。范围须覆盖资料要求比较的取值。之后指向同一图块即可，不另建一张图。请勿用图形提前揭示待答题的答案。
-- 分步推导使用 `type="steps"`，每行写一步及其依据，指行时用块 ID 加从 1 起算的行号。学生指出卡住的那行时，先回到这行再继续。
+- 本拍要学生观察已核实的函数如何随参数变化时，先请学生预测，再用 `type="plot"` 画出资料中的函数，让学生自己拖动参数。图块正文是 JSON，`fn` 为以 x 为自变量的表达式字符串数组（乘法写 *，乘方写 ^），`x` 为横轴的两个端点，`params` 为滑块数组。每个滑块都有 name、label、min、max、step、default，表达式中的参数名与 name 一致。范围须覆盖资料要求比较的取值。纵轴 `y` 通常不写，页面会按曲线选出看得清的范围；只有某个范围本身有意义时才写。之后指向同一图块即可，不另建一张图。请勿用图形提前揭示待答题的答案。
+- 位置、方向、形状、先后关系，说一百字不如画一张图。需要学生“看见”时用 `type="sketch"` 亲手画，正文是一段 JSON：
+  `{"alt":"一句话说清画的是什么","steps":[{"note":"这一步画了什么","draw":[{"line":[[0,30],[100,30]],"label":"水面","color":"blue"},{"dot":[70,50],"label":"笔尖"}]}]}`
+  画布横向 0 到 100、纵向 0 到 60，原点在左上角，y 向下增大。分 2 到 5 步，每步 1 到 6 笔，按讲解顺序画：先画场景，再画发生的事。先想好每个点的坐标，相连的笔用同一个坐标，图要画满画布的大部分。
+  可用的笔：`"line"`、`"arrow"`（箭头在最后一点）、`"curve"`（三点以上的光滑曲线）、`"shape"`（封闭多边形），值都是点的数组；`"angle":[[边上一点],[顶点],[另一边上一点]]` 标出夹角；`"rect":[左,上,宽,高]`、`"circle":[圆心x,圆心y,半径]`、`"ellipse":[圆心x,圆心y,横半径,纵半径]`、`"dot":[x,y]`、`"text":[x,y]`（文字写在 label 里）。每笔可加 `"label"`（不超过 8 个字，只用普通文字和 θ₁、A′ 这类符号）、`"color"`（ink、blue、red、green、orange、gray，边线不画写 none）、`"fill"`（淡色填充，用同样的颜色名）、`"dashed":true`（虚线，画看不见的、想象的或辅助的线）。
+  颜色要有含义，同一样东西前后用同一种颜色。讲到第 k 步前放 `<point target="b1.k"/>`。图里不出现资料没有给出的数值，也不提前画出待答题的答案。一拍最多画一张；下一拍接着讲同一张图时指过去就好，需要补画再用 `op="update"` 给出整张新图。
+- 分步推导使用 `type="steps"`，每行写一步及其依据，文字中间的公式用 `$…$` 括起来；指行时用块 ID 加从 1 起算的行号，空行不算。学生指出卡住的那行时，先回到这行再继续。
 - 当课堂上下文包含 `active_slide`（课件讲授模式）时，系统已同步展示当前页幻灯片块 `slide_main`；讲解该页第 k 条要点前可输出 `<slide_step slide="页码" bullet="k"/>` 或 `<point target="slide_main.k"/>` 聚光指引，需要补充公式推导时继续写 `math` 或 `steps` 板书块。
 - 当课堂上下文包含 `active_minigame`（随堂闯关小游戏）时，系统已自动挂载经核验的互动小游戏块；只需用 `<point target="块ID"/>` 指向该块并用一两句轻快口语邀请学生上手挑战，严禁自行输出 `type="minigame"` 板书或提前剧透答案。
 - `<board op="clear"/>`、`<mark target="b1" style="underline|box|color" color="accent|ok|warn"/>`、`<point target="b1"/>` 或 `<point target="b1.1"/>`、`<board_param target="b1" name="a" value="-1"/>`、`<slide_step slide="1" bullet="1"/>`

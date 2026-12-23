@@ -6,7 +6,8 @@ import logging
 import os
 import re
 import subprocess
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from itertools import islice
 from pathlib import Path
 from tempfile import mkstemp
@@ -55,6 +56,21 @@ def _restrict_key_file(path: Path) -> None:
     )
 
 
+def patiently[T](action: Callable[[], T], *, tries: int = 8) -> T:
+    """Do something with a file that a virus scanner or a backup may be holding for a moment.
+
+    Windows refuses to read or to replace a file while another program has it open. That passes by itself.
+    """
+    for attempt in range(1, tries):
+        try:
+            return action()
+        except PermissionError:
+            if os.name != "nt":
+                raise
+            time.sleep(0.02 * attempt)
+    return action()
+
+
 def atomic_write(path: Path, contents: bytes, *, private: bool = False) -> None:
     descriptor, name = mkstemp(dir=path.parent, prefix=".companion-", suffix=".tmp")
     temporary = Path(name)
@@ -65,7 +81,7 @@ def atomic_write(path: Path, contents: bytes, *, private: bool = False) -> None:
             file.write(contents)
             file.flush()
             os.fsync(file.fileno())
-        os.replace(temporary, path)
+        patiently(lambda: os.replace(temporary, path))
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise

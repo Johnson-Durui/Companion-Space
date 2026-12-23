@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import type { components } from "@companion-space/api-client/schema";
@@ -19,6 +18,7 @@ import {
   WifiOff,
   toast,
 } from "../../ui";
+import { useCopy } from "../../ui/use-copy";
 import t from "../../locales/zh-CN.json";
 
 const copy = t.mobileAccess;
@@ -35,31 +35,6 @@ async function rotateMobilePairing(): Promise<MobileAccessStatus> {
 
 async function revokeMobileSessions(): Promise<{ revoked: number }> {
   return bodyOf(await api.POST("/api/v2/system/mobile-access/revoke-sessions"));
-}
-
-async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // fallback below
-  }
-  try {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "true");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(area);
-    return ok;
-  } catch {
-    return false;
-  }
 }
 
 export function QrMatrixSvg({ modules, label }: { modules: string[]; label: string }) {
@@ -140,7 +115,7 @@ function CopyableRow({
 
 export function MobileAccessCard() {
   const queries = useQueryClient();
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const { copied: copiedId, copy: copyValue } = useCopy();
 
   const access = useQuery({
     queryKey: mobileAccessKey,
@@ -165,14 +140,7 @@ export function MobileAccessCard() {
   });
 
   async function handleCopy(id: string, value: string) {
-    const ok = await copyToClipboard(value);
-    if (ok) {
-      setCopiedId(id);
-      toast.success(copy.copied);
-      window.setTimeout(() => {
-        setCopiedId((current) => (current === id ? null : current));
-      }, 2000);
-    }
+    if (await copyValue(value, id)) toast.success(copy.copied);
   }
 
   if (access.isPending) return <Loading />;

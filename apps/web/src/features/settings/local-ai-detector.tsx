@@ -27,6 +27,7 @@ import {
   XCircle,
   toast,
 } from "../../ui";
+import { useCopy } from "../../ui/use-copy";
 import t from "../../locales/zh-CN.json";
 import {
   ADAPTER_LOGIN_COMMANDS,
@@ -45,17 +46,7 @@ import {
 import { runtimeStatusKey } from "./use-runtime-status";
 
 function CopyCommandChip({ command }: { command: string }) {
-  const [copied, setCopied] = useState(false);
-
-  async function handleCopy() {
-    try {
-      await navigator.clipboard?.writeText(command);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
-  }
+  const { copied, copy } = useCopy();
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface-sunken px-3 py-1.5">
@@ -65,7 +56,7 @@ function CopyCommandChip({ command }: { command: string }) {
         variant="ghost"
         size="sm"
         leftIcon={copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-        onClick={() => void handleCopy()}
+        onClick={() => void copy(command)}
       >
         {copied ? localAiCopy.copied : localAiCopy.copyCommand}
       </Button>

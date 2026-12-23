@@ -17,7 +17,7 @@ from app.services.repository import SQLiteRepository
 JobKind = Literal[
     "parse", "structure", "index", "kp_extract", "kp_reduce", "exam_extract",
     "item_verify", "exam_stats", "diag_pool", "brief", "lesson_prepare",
-    "more_items", "recap", "replan", "deck_analyze", "deck_generate",
+    "more_items", "recap", "replan", "deck_analyze", "deck_generate", "page_lesson",
 ]
 JobStatus = Literal["queued", "running", "completed", "failed"]
 TERMINAL_STATUSES = {"completed", "failed"}

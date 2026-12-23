@@ -7,6 +7,7 @@ import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import aclosing
+from dataclasses import dataclass
 from typing import Any
 
 from app.core.config import APP_ROOT
@@ -24,7 +25,7 @@ from app.teaching.lsp_parser import (
     normalize_emotion,
 )
 from app.teaching.speech_text import clean_speech
-from app.teaching.validators import answer_leaks, build_forbidden, validate_board
+from app.teaching.validators import answer_leaks, board_words, build_forbidden, validate_board
 
 # How much the tutor says in one beat, in Chinese characters. A sentence that has begun is always finished.
 _BUDGET = {"slow": 90, "normal": 140, "fast": 200}
@@ -227,6 +228,17 @@ _EMOTIONS = CANONICAL_EMOTIONS
 _LOG = logging.getLogger(__name__)
 
 type StreamObserver = Callable[[LspEvent], Awaitable[None] | None]
+
+
+@dataclass(frozen=True, slots=True)
+class BeatGuide:
+    """What the application asks for in one beat, in place of the standard text of its move."""
+
+    instruction: str
+    choreography: str | None = None
+    # Checks the spoken words of the whole beat. What it refuses is generated once more, with ``if_refused`` added.
+    accepts: Callable[[str], bool] | None = None
+    if_refused: str = ""
 
 
 def _opening_cue_spec(move: str, *, saw_board: bool, recent_action: str | None) -> dict[str, str]:
@@ -512,6 +524,7 @@ class Realizer:
         board: dict,
         item: dict | None = None,
         cancel: asyncio.Event | None = None,
+        guide: BeatGuide | None = None,
     ) -> AsyncIterator[LspEvent]:
         move = decision.move
         if move is None:
@@ -554,7 +567,7 @@ class Realizer:
             else ""
         )
 
-        instruction_parts = [_INSTRUCTIONS[move], style]
+        instruction_parts = [guide.instruction if guide else _INSTRUCTIONS[move], style]
         if is_debrief:
             instruction_text = (
                 f"{_DEBRIEF_INSTRUCTIONS[move]} Use only the supplied verified item, answer, and solution. "
@@ -630,7 +643,10 @@ class Realizer:
             "End with a complete sentence."
         )
         instruction = " ".join(instruction_parts)
-        choreo = "" if is_debrief else "\n" + _choreography_guide(move, ask_after=bool(decision.ask))
+        choreo = "" if is_debrief else "\n" + (
+            guide.choreography if guide and guide.choreography
+            else _choreography_guide(move, ask_after=bool(decision.ask))
+        )
 
         system = render_prompt(self.prompt_dir, "live/system", {})
         protected = item is not None and not is_debrief and (
@@ -642,8 +658,10 @@ class Realizer:
             else None
         )
 
-        for attempt in range(2 if protected else 1):
-            retry = "\nDo not state any answer term, result, or option identifier." if attempt else ""
+        refused = "Do not state any answer term, result, or option identifier." if protected else ""
+        checked = bool(guide and guide.accepts) and not protected
+        for attempt in range(2 if protected or checked else 1):
+            retry = f"\n{refused or guide.if_refused}" if attempt else ""
             prompt = render_prompt(self.prompt_dir, "live/context", {
                 "persona_context": persona_block,
                 "learner_context": learner_block,
@@ -662,6 +680,14 @@ class Realizer:
                 auto_cue=not is_debrief,
                 recent_action=recent_action_str,
             )
+            if checked and not attempt:
+                held = [event async for event in events]
+                if not guide.accepts("".join(str(event.data.get("text", "")) for event in held if event.type == "say")):
+                    continue
+                for event in held:
+                    await self._notify_observer(event)
+                    yield event
+                return
             if not protected:
                 async with aclosing(events):
                     async for event in events:
@@ -670,12 +696,8 @@ class Realizer:
                 return
             buffered = [event async for event in events]
             forbidden = build_forbidden(item)
-            visible = "\n".join(block.get("content", "") for block in board.values())
-            text = " ".join(
-                str(event.data.get(key, ""))
-                for event in buffered
-                for key in ("text", "title", "content")
-            )
+            visible = "\n".join(map(board_words, board.values()))
+            text = " ".join(f"{event.data.get('text', '')} {board_words(event.data)}" for event in buffered)
             if text.strip() and not answer_leaks(text, forbidden, visible_text=visible):
                 for event in buffered:
                     await self._notify_observer(event)

@@ -304,15 +304,9 @@ export function BoardPanel({
   }, [effectiveFollow.autoFollow]);
 
   // Heights are measured as pages are shown. What a page begins with must not change under the reader.
-  useEffect(() => {
-    if (hideBoardStack || !activeSlideStart) return;
-    setSeenPages((seen) => {
-      if (seen.layout !== layout) return { layout, starts: new Set([activeSlideStart]) };
-      return seen.starts.has(activeSlideStart)
-        ? seen
-        : { layout, starts: new Set([...seen.starts, activeSlideStart]) };
-    });
-  }, [activeSlideStart, hideBoardStack, layout]);
+  if (!hideBoardStack && activeSlideStart && !pageStarts?.has(activeSlideStart)) {
+    setSeenPages({ layout, starts: new Set([...(pageStarts ?? []), activeSlideStart]) });
+  }
 
   // Reset scroll offset to top only when container actually scrolled, guarding programmatic scroll
   useEffect(() => {

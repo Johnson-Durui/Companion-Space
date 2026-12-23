@@ -60,6 +60,7 @@ const VALID_BOARD_TYPES = new Set<Block["type"]>([
   "steps",
   "diagram",
   "plot",
+  "sketch",
   "image",
 ]);
 

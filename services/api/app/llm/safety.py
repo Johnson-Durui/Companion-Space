@@ -111,6 +111,30 @@ _REGISTERED_ENTRYPOINTS: tuple[LLMEntrypoint, ...] = (
         purpose="Verify that a check item only depends on covered keypoints",
         safety_policy="analysis",
     ),
+    # A lesson on one page
+    LLMEntrypoint(
+        id="analysis/one_page_brief",
+        module="app.teaching.one_page",
+        method="complete_tagged",
+        prompt_name="analysis/one_page_brief",
+        purpose="Work out what to explain and what to check on the one page a learner is stuck on",
+        safety_policy="analysis",
+    ),
+    LLMEntrypoint(
+        id="analysis/page_belief",
+        module="app.teaching.one_page",
+        method="complete_tagged",
+        prompt_name="analysis/page_belief",
+        purpose="Name what a learner believed wrongly, from their own words, so that it can come back another day",
+        safety_policy="analysis",
+    ),
+    LLMEntrypoint(
+        id="one_page.transcribe_page",
+        module="app.teaching.one_page",
+        method="transcribe_page",
+        purpose="Read a photographed or scanned page, or the drawing on a page, before it is taught",
+        safety_policy="vision",
+    ),
     # Solve Studio (vision + guided tutoring)
     LLMEntrypoint(
         id="solve.transcribe_page",

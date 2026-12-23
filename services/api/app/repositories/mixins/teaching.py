@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from app.repositories.mixins.common import utcnow
 from app.teaching.evidence import record_answer
+from app.teaching.misconceptions import note_answer
 
 _TERMINAL = {"done", "abandoned"}
 _PROGRESS_COLUMNS = """
@@ -398,6 +399,7 @@ class TeachingMixin:
             )
             if observation is not None:
                 record_answer(conn, space_id, lesson_id, observation)
+                note_answer(conn, space_id, observation)
             if cards and status != "done":
                 raise ValueError("Review cards require a finished lesson")
             now = utcnow().isoformat()

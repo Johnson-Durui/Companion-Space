@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from collections import defaultdict
 from datetime import timedelta
 
@@ -10,11 +11,15 @@ from app.llm.gateway import LLMGateway
 from app.llm.prompts import data_block
 from app.llm.tagged import parse_blocks
 from app.llm.tagged_grammar import LESSON_RECAP_GRAMMAR, LocalTaggedVariant
+from app.providers.errors import ProviderError
 from app.repositories.mixins.common import utcnow
 from app.services.repository import SQLiteRepository
 from app.supervision.focus import get_lesson_focus
 from app.supervision.reports import generate_lesson_feedback_card, sync_homework_on_lesson_finish
 from app.supervision.rewards import award_lesson_rewards
+
+
+LOG = logging.getLogger(__name__)
 
 
 def _parse_recap(raw: str) -> str:
@@ -294,14 +299,19 @@ async def finish_lesson(
     ]
     facts = {"title": plan["title"], "spoken_lines": speech, "grading": grading_summary, **recap}
     recap_variables = {"course_context": data_block("class_record", json.dumps(facts, ensure_ascii=False))}
-    recap["summary"] = await gateway.complete_tagged(
-        "analysis", "analysis/lesson_recap",
-        recap_variables,
-        parse=_parse_recap, cache=True, max_tokens=800,
-        local_variant=LocalTaggedVariant(
-            "analysis/lesson_recap", recap_variables, LESSON_RECAP_GRAMMAR, _parse_recap, max_tokens=800,
-        ),
-    )
+    try:
+        recap["summary"] = await gateway.complete_tagged(
+            "analysis", "analysis/lesson_recap",
+            recap_variables,
+            parse=_parse_recap, cache=True, max_tokens=800,
+            local_variant=LocalTaggedVariant(
+                "analysis/lesson_recap", recap_variables, LESSON_RECAP_GRAMMAR, _parse_recap, max_tokens=800,
+            ),
+        )
+    except ProviderError as exc:
+        # The lesson is over either way: its answers and cards must not be lost for want of a summary.
+        LOG.warning("A lesson ends without a summary (%s)", type(exc).__name__)
+        recap["summary"] = ""
     reached = {segment["kp_id"] for segment in plan["segments"][:state.get("seg_idx", 0)]}
     plan_kp_ids = {
         str(item["kp_id"]) for item in plan.get("items", {}).values() if isinstance(item, dict) and item.get("kp_id")

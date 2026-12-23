@@ -14,6 +14,7 @@ import {
   Textarea,
   Upload,
 } from "../../ui";
+import { useCopy } from "../../ui/use-copy";
 import t from "../../locales/zh-CN.json";
 import {
   competeKeys,
@@ -47,7 +48,7 @@ export function ChallengeCodesPanel({
   const [itemIdsInput, setItemIdsInput] = useState("");
   const [nickname, setNickname] = useState("");
   const [exported, setExported] = useState<ChallengeExportResponse | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const { copied: copiedCode, copy: copyCode } = useCopy();
   const [importText, setImportText] = useState("");
   const [imported, setImported] = useState<ChallengeImportResponse | null>(null);
   const [piiError, setPiiError] = useState(false);
@@ -99,16 +100,6 @@ export function ChallengeCodesPanel({
       void queries.invalidateQueries({ queryKey: competeKeys.challenges(courseId) });
     },
   });
-
-  async function handleCopyCode(code: string) {
-    try {
-      await navigator.clipboard?.writeText(code);
-      setCopiedCode(true);
-      window.setTimeout(() => setCopiedCode(false), 2000);
-    } catch {
-      setCopiedCode(false);
-    }
-  }
 
   function handleFileImport(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -205,7 +196,7 @@ export function ChallengeCodesPanel({
                 data-testid="challenge-qr-svg"
               />
               <div className="grid gap-2">
-                <Button size="sm" variant="secondary" onClick={() => void handleCopyCode(exported.code)}>
+                <Button size="sm" variant="secondary" onClick={() => void copyCode(exported.code)}>
                   {copiedCode ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                   <span>{copiedCode ? copy.copied : copy.copyCode}</span>
                 </Button>

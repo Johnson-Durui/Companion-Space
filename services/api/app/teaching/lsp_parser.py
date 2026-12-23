@@ -12,7 +12,12 @@ _TAG = re.compile(
     rf"""<(?P<end>/)?(?P<name>{_NAME})(?=[\s/>])(?P<attrs>(?:[^<>"'“‘]|"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’)*)>"""
 )
 _ATTR = re.compile(r"""([a-z_]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|“([^”]*)”|‘([^’]*)’|([^\s>]+))""")
-_SENTENCES = re.compile(r"(?<=[。！？；…])|(?<=[.!?])\s+")
+# A closing quotation mark belongs to the sentence before it.
+_SENTENCES = re.compile(
+    r"(?<=[。！？；…])(?![。！？；…”’」』）])|(?<=[。！？；…][”’」』）])(?![”’」』）])|(?<=[.!?])\s+"
+)
+_CLAUSES = re.compile(r"(?<=[，、,])")
+_IN_ONE_BREATH = 28
 
 CANONICAL_EMOTIONS: frozenset[str] = frozenset({
     "neutral", "warm", "cheerful", "curious", "focused", "playful", "concerned",
@@ -336,11 +341,23 @@ def normalize_slide_step_data(attrs: Mapping[str, Any]) -> dict[str, Any] | None
 
 
 def split_speech(content: str) -> Iterator[str]:
-    for sentence in _SENTENCES.split(content.strip()):
-        if not sentence or not sentence.strip():
-            continue
-        parts = re.split(r"(?<=[，、,])", sentence) if len(sentence) > 28 else [sentence]
-        yield from (part.strip() for part in parts if part.strip())
+    """Sentences, and long sentences in parts that can be said in one breath. Nothing is lost between them."""
+    part = ""
+
+    def says_something() -> bool:
+        return len(part.strip()) > 3 or bool(part.strip()) and part.isascii()
+
+    for sentence in filter(None, _SENTENCES.split(content.strip())):
+        for clause in _CLAUSES.split(sentence) if len(sentence) > _IN_ONE_BREATH else [sentence]:
+            if says_something() and len(part) + len(clause) > _IN_ONE_BREATH:
+                yield part.strip()
+                part = ""
+            part += clause
+        if says_something():
+            yield part.strip()
+            part = ""
+    if part.strip():
+        yield part.strip()
 
 
 class LspParser:

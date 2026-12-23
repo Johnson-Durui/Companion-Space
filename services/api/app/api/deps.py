@@ -30,6 +30,7 @@ from app.services.settings_store import get_setting
 from app.services.tutor_catalog import TutorCatalog
 from app.services.vault import OwnerTokenState, VaultService
 from app.voice.sherpa import LocalSpeechRecognizer
+from app.teaching.page_desk import PageDesk
 from app.teaching.preparation import register_preparation_jobs
 from app.teaching.slide_decks import register_deck_jobs
 
@@ -61,6 +62,7 @@ class ServiceContainer:
     providers: ProviderRegistryService
     gateway: LLMGateway
     jobs: JobRunner
+    pages: PageDesk
     local_stt: LocalSpeechRecognizer
     mobile_access: MobileAccessService
     guest_tokens: GuestTokenManager = field(default_factory=GuestTokenManager)
@@ -77,15 +79,20 @@ class ServiceContainer:
             try:
                 await self.jobs.aclose()
             finally:
-                await self.providers.aclose()
+                try:
+                    await self.providers.aclose()
+                finally:
+                    self.repository.close()
 
     def close(self) -> None:
         self.guest_tokens.close_all()
         self.providers.close()
+        self.repository.close()
 
 
 def build_container(settings: Settings, gateway_factory: GatewayFactory = LLMGateway) -> ServiceContainer:
     repository = SQLiteRepository(settings)
+    repository.stay_open()
     vault = VaultService(settings, repository)
     providers = ProviderRegistryService(repository, vault, offline=settings.offline_mode)
     tutors = TutorCatalog(repository)
@@ -96,16 +103,18 @@ def build_container(settings: Settings, gateway_factory: GatewayFactory = LLMGat
     course_data = CourseData(repository)
     register_preparation_jobs(jobs, repository, gateway, preparing_lessons)
     register_deck_jobs(jobs, repository, gateway, course_data)
+    analysis = AnalysisPipeline(course_data, jobs, gateway)
     return ServiceContainer(
         settings=settings,
         repository=repository,
         vault=vault,
-        analysis=AnalysisPipeline(course_data, jobs, gateway),
+        analysis=analysis,
         characters=CharacterService(repository),
         tutors=tutors,
         providers=providers,
         gateway=gateway,
         jobs=jobs,
+        pages=PageDesk(course_data, gateway, jobs, tutors, settings, analysis.mutation_lock),
         local_stt=LocalSpeechRecognizer(settings.model_cache_dir, model_dir=settings.sherpa_stt_dir or None),
         mobile_access=MobileAccessService(settings),
         guest_tokens=GuestTokenManager(),
