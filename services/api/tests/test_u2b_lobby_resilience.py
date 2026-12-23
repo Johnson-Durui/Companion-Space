@@ -392,6 +392,7 @@ def test_mid_beat_voice_resume_streams_matching_generation_without_stale_preview
 
     with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 51000)) as client:
         headers = _auth_headers(container)
+        assert client.put("/api/v2/voice/choice", headers=headers, json={"choice": "online"}).is_success
         t1 = client.post(f"{room_url}/ticket", headers=headers).json()["ticket"]
         with client.websocket_connect(
             f"{room_url}/live", subprotocols=["companion-v1", f"ticket.{t1}"], headers=_origin(),

@@ -62,11 +62,13 @@ from app.voice.tts.sherpa_tts import (
 
 if TYPE_CHECKING:
     from app.api.deps import ServiceContainer
+    from app.services.provider_registry import ResolvedRole
 
 __all__ = [
     "ShortDramaTtsPreset",
     "StudioVoiceReference",
     "clear_local_neural_health_cache",
+    "describe_voice_choice",
     "edge_engine",
     "format_openai_compat_voice",
     "gemini_tts_engine",
@@ -87,6 +89,10 @@ _PROVIDER_ENGINES = {
     "elevenlabs": "elevenlabs",
     "local-neural": "local_neural",
 }
+# Two choices without an engine of their own: the best voice installed on this PC, and no voice at all.
+ON_THIS_PC = "this_pc"
+CAPTIONS = "text"
+VOICELESS_ENGINES = frozenset({"browser", ON_THIS_PC, CAPTIONS})
 _ALLOWED_COMPANION_EMOTIONS = frozenset(
     {"neutral", "warm", "cheerful", "curious", "focused", "playful", "concerned"}
 )
@@ -788,14 +794,6 @@ def _bind_character_voice_reference(
 
 async def probe_voice_engines(container: ServiceContainer, *, force: bool = False) -> dict[str, object]:
     """Return live readiness status of each voice engine for the settings UI."""
-    settings_data = await asyncio.to_thread(get_setting, container.repository, container.settings.voice_settings_key, {})
-    configured_default = settings_data.get("default", {}) if isinstance(settings_data, dict) else {}
-    saved_default_engine = (
-        str(configured_default.get("engine") or "")
-        if isinstance(configured_default, dict)
-        else ""
-    )
-
     sherpa_dir = await asyncio.to_thread(resolve_sherpa_tts_dir, container.settings)
     zipvoice_dir = await asyncio.to_thread(resolve_zipvoice_tts_dir, container.settings)
     sherpa_ready = (sherpa_dir is not None or zipvoice_dir is not None) and sherpa_runtime_available()
@@ -834,26 +832,9 @@ async def probe_voice_engines(container: ServiceContainer, *, force: bool = Fals
             pass
 
     local_neural_ready = neural_health.state == "ready"
-    if offline:
-        available = {
-            "local_neural": local_neural_ready,
-            "local_sherpa_tts": sherpa_ready,
-        }
-        active_engine = (
-            saved_default_engine if available.get(saved_default_engine)
-            else next((engine for engine, ready in available.items() if ready), "text")
-        )
-    elif saved_default_engine:
-        active_engine = saved_default_engine
-    elif local_neural_ready:
-        active_engine = "local_neural"
-    elif openai_tts_ready:
-        active_engine = "openai_compat"
-    elif elevenlabs_ready:
-        active_engine = "elevenlabs"
-    else:
-        active_engine = "edge"
-
+    service, voice = await resolve_tts(container, None)
+    active_engine = _heard_engine(service, voice)
+    leaves_this_pc = active_engine == voice.engine and await asyncio.to_thread(_online_service, container, voice) is not None
     probes = [
         {
             "engine": "local_sherpa_tts",
@@ -908,10 +889,22 @@ async def probe_voice_engines(container: ServiceContainer, *, force: bool = Fals
     ]
     if offline:
         probes = [entry for entry in probes if entry["engine"] in {"local_neural", "local_sherpa_tts"}]
-    return {"mode": "offline" if offline else "online", "active_engine": active_engine, "engines": probes}
+    return {
+        "mode": "offline" if offline else "online",
+        "active_engine": active_engine,
+        "leaves_this_pc": leaves_this_pc,
+        "engines": probes,
+    }
 
 
-async def resolve_tts(container: ServiceContainer, character_id: str | None) -> tuple[TTSService, VoiceSpec]:
+async def resolve_tts(
+    container: ServiceContainer, character_id: str | None, *, engine: str | None = None,
+) -> tuple[TTSService, VoiceSpec]:
+    """Decide who speaks for a tutor.
+
+    An online voice speaks only when the learner chose it: for this tutor, for all tutors, by assigning a speech
+    service, or with `engine` for a single request. Whatever stands in for a voice that fails is on this PC.
+    """
     repo_root = container.settings.repo_root
     offline = container.settings.offline_mode
     if character_id is None:
@@ -926,40 +919,30 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
     character = await asyncio.to_thread(container.tutors.get_character, character_id)
     if character is None:
         raise ValueError("Character was not found")
-    settings = await asyncio.to_thread(get_setting, container.repository, container.settings.voice_settings_key, {})
-    configured_default = settings.get("default", {}) if isinstance(settings, dict) else {}
-    character_settings = settings.get("characters", {}) if isinstance(settings, dict) else {}
-    override = character_settings.get(character_id, {}) if isinstance(character_settings, dict) else {}
-    has_explicit_setting = bool(
-        (isinstance(override, dict) and override)
-        or (isinstance(configured_default, dict) and configured_default)
-    )
 
     voice_data = character.voice.model_dump()
-    if isinstance(override, dict) and override:
-        voice_data.update(override)
-    elif isinstance(configured_default, dict) and configured_default:
-        if not voice_data.get("voice_id") or configured_default.get("engine") != voice_data.get("engine"):
-            voice_data.update(configured_default)
+    chosen, for_this_tutor = (
+        (standard_voice(engine), False) if engine
+        else await asyncio.to_thread(_chosen_voice, container, character_id)
+    )
+    if chosen is None or chosen.get("engine") in {ON_THIS_PC, CAPTIONS}:
+        voice_data = {"rate": voice_data.get("rate", 1), **standard_voice(str((chosen or {}).get("engine", ON_THIS_PC)))}
+    elif for_this_tutor or chosen.get("engine") != voice_data.get("engine") or not voice_data.get("voice_id"):
+        # Otherwise the tutor keeps the voice from their own pack.
+        voice_data.update(chosen)
     voice = _voice_spec(voice_data)
     if voice is None:
         raise ValueError("Character voice is incomplete")
     voice = _bind_character_voice_reference(voice, character_id=character_id, repo_root=repo_root)
 
-    edge_fallback_id = (
-        character.voice.voice_id
-        if character.voice.engine == "edge" and character.voice.voice_id
-        else (gemini_edge_fallback_alias(voice.voice_id, character_id=character_id) or DEFAULT_VOICE)
-    )
     engines: dict[str, SpeechEngine] = {}
     defaults: dict[str, VoiceSpec] = {}
-    if not offline:
-        engines["edge"] = edge_engine(container.gateway)
-        defaults["edge"] = VoiceSpec(
-            engine="edge",
-            voice_id=edge_fallback_id,
-            rate=voice.rate,
-            pitch=voice.pitch,
+    if voice.engine == CAPTIONS:
+        return TTSService(engines, final_fallback="text"), voice
+
+    def tutor_voice(name: str, voice_id: str, model: str = "") -> VoiceSpec:
+        return VoiceSpec(
+            engine=name, voice_id=voice_id, model=model, rate=voice.rate, pitch=voice.pitch,
             options={"_character_id": character_id},
         )
 
@@ -982,37 +965,25 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
             if zipvoice_dir is not None
             else None
         )
-        defaults["local_sherpa_tts"] = VoiceSpec(
-            engine="local_sherpa_tts",
-            voice_id=(
-                studio_ref.clone_voice_id
-                if studio_ref is not None
-                else resolve_sherpa_voice_name("auto", character_id=character_id)
-            ),
-            rate=voice.rate,
-            pitch=voice.pitch,
-            options={"_character_id": character_id},
+        defaults["local_sherpa_tts"] = tutor_voice(
+            "local_sherpa_tts",
+            studio_ref.clone_voice_id if studio_ref is not None
+            else resolve_sherpa_voice_name("auto", character_id=character_id),
         )
 
-    provider_default = None
-    resolved = None
-    if not offline:
-        try:
-            resolved = await asyncio.to_thread(container.providers.resolve_role, "tts")
-        except ProviderError:
-            resolved = None
-    if resolved is not None:
-        provider_default = _PROVIDER_ENGINES.get(resolved.connection.provider)
-        if provider_default is not None:
-            engines[provider_default] = provider_engine(
-                provider_default,
-                resolved.adapter,
-                base_url=resolved.connection.base_url,
-                repo_root=repo_root,
+    assigned = None
+    speech_service = None if offline else await asyncio.to_thread(_assigned_speech_service, container)
+    if speech_service is not None:
+        name, resolved = speech_service
+        if chosen is None:
+            assigned = name
+        if name in {assigned, voice.engine} or is_local_endpoint(resolved.connection.base_url):
+            engines[name] = provider_engine(
+                name, resolved.adapter, base_url=resolved.connection.base_url, repo_root=repo_root,
             )
             params = resolved.assignment.params
-            defaults[provider_default] = VoiceSpec(
-                engine=provider_default,
+            defaults[name] = VoiceSpec(
+                engine=name,
                 voice_id=str(params.get("voice_id", "alloy")),
                 model=resolved.assignment.model,
                 rate=float(params.get("rate", 1)),
@@ -1039,119 +1010,154 @@ async def resolve_tts(container: ServiceContainer, character_id: str | None) -> 
             allow_plain_match=True,
             repo_root=repo_root,
         )
-        defaults["local_neural"] = VoiceSpec(
-            engine="local_neural",
-            voice_id=(
-                studio_ref.clone_voice_id
-                if studio_ref is not None
-                else _LOCAL_NEURAL_MASCOT_SPEAKERS.get(character_id, "Vivian")
-            ),
-            model=LOCAL_NEURAL_TTS_MODEL,
-            rate=voice.rate,
-            pitch=voice.pitch,
-            options={"_character_id": character_id},
+        defaults["local_neural"] = tutor_voice(
+            "local_neural",
+            studio_ref.clone_voice_id if studio_ref is not None
+            else _LOCAL_NEURAL_MASCOT_SPEAKERS.get(character_id, "Vivian"),
+            LOCAL_NEURAL_TTS_MODEL,
         )
 
-    default_voice = _voice_spec(configured_default) if isinstance(configured_default, dict) else None
-    if default_voice is not None:
-        default_voice = _bind_character_voice_reference(
-            default_voice, character_id=character_id, repo_root=repo_root,
+    installed = tuple(name for name in ("local_neural", "local_sherpa_tts") if name in engines)
+    if offline and voice.engine not in {"local_neural", "local_sherpa_tts"}:
+        voice = defaults[installed[0]] if installed else replace(voice, engine="local_sherpa_tts")
+    elif voice.engine == ON_THIS_PC:
+        name = assigned or (installed[0] if installed else None)
+        voice = defaults[name] if name else replace(voice, engine="browser")
+
+    if voice.engine == "edge":
+        engines["edge"] = edge_engine(container.gateway)
+    elif voice.engine == "gemini_tts":
+        credentials = await asyncio.to_thread(
+            _find_gemini_tts_credentials, container, explicit_gemini_requested=True,
         )
-
-    if offline:
-        available = tuple(engine for engine in ("local_neural", "local_sherpa_tts") if engine in engines)
-        preferred = voice if voice.engine in {"local_neural", "local_sherpa_tts"} else None
-        if preferred is None:
-            preferred = defaults[available[0]] if available else replace(voice, engine="text")
-        return TTSService(
-            engines,
-            default_engine=available[0] if available else "text",
-            engine_defaults=defaults,
-            fallback_engines=available,
-            final_fallback="text",
-        ), preferred
-
-    explicit_gemini = voice.engine == "gemini_tts" or (
-        default_voice is not None and default_voice.engine == "gemini_tts"
-    )
-    gemini_creds = await asyncio.to_thread(
-        _find_gemini_tts_credentials,
-        container,
-        explicit_gemini_requested=explicit_gemini,
-    )
-    if gemini_creds is not None:
-        g_key, g_base_url, g_model = gemini_creds
-        override_url = voice.options.get("base_url") or (default_voice.options.get("base_url") if default_voice else None)
-        effective_g_url = str(override_url) if isinstance(override_url, str) and override_url.strip() else g_base_url
-        engines["gemini_tts"] = gemini_tts_engine(
-            api_key=g_key,
-            base_url=effective_g_url,
-            default_model=g_model,
-        )
-        defaults["gemini_tts"] = VoiceSpec(
-            engine="gemini_tts",
-            voice_id=resolve_gemini_voice_name("auto", character_id=character_id) or "Puck",
-            model=g_model,
-            rate=voice.rate,
-            pitch=voice.pitch,
-            options={"_character_id": character_id},
-        )
-
-    fallback_engines: list[str] = []
-    if default_voice is not None:
-        default_engine = default_voice.engine
-        existing_default = defaults.get(default_engine)
-        if not default_voice.model and existing_default is not None and existing_default.model:
-            default_voice = replace(default_voice, model=existing_default.model)
-        defaults[default_engine] = default_voice
-    elif (
-        container.settings.builtin_neural_tts_enabled
-        and not has_explicit_setting
-        and provider_default is None
-        and voice.engine == "edge"
-    ):
-        if "local_neural" in engines:
-            voice = defaults["local_neural"]
-            default_engine = "local_neural"
-            fallback_engines.extend(name for name in ("edge", "local_sherpa_tts") if name in engines)
-        else:
-            default_engine = "edge"
-            if "local_sherpa_tts" in engines:
-                fallback_engines.append("local_sherpa_tts")
-    else:
-        default_engine = provider_default or "edge"
-
-    if voice.engine != "browser":
-        if "edge" in engines and "edge" not in fallback_engines and default_engine != "edge":
-            fallback_engines.append("edge")
-        if (
-            "local_sherpa_tts" in engines
-            and "local_sherpa_tts" not in fallback_engines
-            and default_engine != "local_sherpa_tts"
-        ):
-            fallback_engines.append("local_sherpa_tts")
+        if credentials is not None:
+            key, base_url, model = credentials
+            override_url = voice.options.get("base_url")
+            engines["gemini_tts"] = gemini_tts_engine(
+                api_key=key,
+                base_url=override_url if isinstance(override_url, str) and override_url.strip() else base_url,
+                default_model=model,
+            )
+            defaults["gemini_tts"] = tutor_voice(
+                "gemini_tts", resolve_gemini_voice_name("auto", character_id=character_id) or "Puck", model,
+            )
+    elif voice.engine == "gpt_sovits":
+        base_url = voice.options.get("base_url")
+        if isinstance(base_url, str) and base_url:
+            engines["gpt_sovits"] = gpt_sovits_engine(base_url, repo_root=repo_root)
 
     if not voice.model and voice.engine in defaults and defaults[voice.engine].model:
         voice = replace(voice, model=defaults[voice.engine].model)
-
-    for candidate in (voice, default_voice):
-        if candidate is not None and candidate.engine == "gpt_sovits":
-            base_url = candidate.options.get("base_url")
-            if isinstance(base_url, str) and base_url:
-                engines["gpt_sovits"] = gpt_sovits_engine(base_url, repo_root=repo_root)
     return TTSService(
         engines,
-        default_engine=default_engine,
+        default_engine=voice.engine,
         engine_defaults=defaults,
-        fallback_engines=tuple(fallback_engines),
+        fallback_engines=tuple(name for name in installed if name != voice.engine),
+        final_fallback="text" if offline else "browser",
     ), voice
+
+
+def standard_voice(engine: str) -> dict[str, object]:
+    """The setting for "speak with this engine", before the learner picks a certain voice of it."""
+    voice_id = "" if engine in VOICELESS_ENGINES else DEFAULT_VOICE if engine == "edge" else "auto"
+    return {"engine": engine, "voice_id": voice_id}
+
+
+def _chosen_voice(container: ServiceContainer, character_id: str) -> tuple[dict[str, object] | None, bool]:
+    """What the learner saved, and whether it is for this tutor alone. None: nothing has been chosen yet."""
+    settings = get_setting(container.repository, container.settings.voice_settings_key, {})
+    if not isinstance(settings, dict):
+        return None, False
+    characters = settings.get("characters")
+    own = characters.get(character_id) if isinstance(characters, dict) else None
+    if isinstance(own, dict) and own:
+        return own, True
+    general = settings.get("default")
+    return (general if isinstance(general, dict) and general else None), False
+
+
+def _assigned_speech_service(container: ServiceContainer) -> tuple[str, ResolvedRole] | None:
+    try:
+        resolved = container.providers.resolve_role("tts")
+    except ProviderError:
+        return None
+    engine = _PROVIDER_ENGINES.get(resolved.connection.provider)
+    return (engine, resolved) if engine is not None else None
+
+
+@dataclass(frozen=True)
+class VoiceChoice:
+    """Where the tutor's words go. The page asks before the first class that speaks if `ask` is set."""
+
+    ask: bool
+    choice: str | None
+    engine: str
+    service: str | None
+
+    @property
+    def leaves_this_pc(self) -> bool:
+        return self.service is not None
+
+
+async def describe_voice_choice(container: ServiceContainer, character_id: str) -> VoiceChoice:
+    service, voice = await resolve_tts(container, character_id)
+    engine = _heard_engine(service, voice)
+    online = await asyncio.to_thread(_online_service, container, voice) if engine == voice.engine else None
+    decided = await asyncio.to_thread(_voice_is_decided, container, character_id)
+    return VoiceChoice(
+        ask=not decided and not container.settings.offline_mode and not await asyncio.to_thread(_model_is_local, container),
+        choice=None if not decided else "online" if online else "captions" if engine == CAPTIONS else "this_pc",
+        engine=engine,
+        service=online,
+    )
+
+
+def _voice_is_decided(container: ServiceContainer, character_id: str) -> bool:
+    return (
+        _chosen_voice(container, character_id)[0] is not None
+        or not container.settings.offline_mode and _assigned_speech_service(container) is not None
+    )
+
+
+def _heard_engine(service: TTSService, voice: VoiceSpec) -> str:
+    """The engine that the learner hears when nothing breaks on the way."""
+    if voice.engine in service.engines or voice.engine in VOICELESS_ENGINES:
+        return voice.engine
+    return next(iter(service.fallback_engines), service.final_fallback)
+
+
+def _online_service(container: ServiceContainer, voice: VoiceSpec) -> str | None:
+    """The name of the service on the internet that gets every sentence of the tutor."""
+    if voice.engine == "edge":
+        return "Microsoft"
+    if voice.engine == "gemini_tts":
+        credentials = _find_gemini_tts_credentials(container, explicit_gemini_requested=True)
+        base_url = voice.options.get("base_url") or (credentials[1] if credentials else None)
+        return None if isinstance(base_url, str) and is_local_endpoint(base_url) else "Google Gemini"
+    if voice.engine in {"openai_compat", "elevenlabs"}:
+        assigned = _assigned_speech_service(container)
+        if assigned is None:
+            return None
+        connection = assigned[1].connection
+        return None if is_local_endpoint(connection.base_url) else connection.label
+    return None
+
+
+def _model_is_local(container: ServiceContainer) -> bool:
+    from app.providers.factory import provider_runs_locally
+
+    try:
+        connection = container.providers.resolve_role("live").connection
+    except ProviderError:
+        return False
+    return provider_runs_locally(connection.provider, connection.base_url)
 
 
 def _voice_spec(data: dict[str, object]) -> VoiceSpec | None:
     engine = data.get("engine")
     voice_id = data.get("voice_id")
     valid_voice = isinstance(voice_id, str) and bool(voice_id)
-    if not isinstance(engine, str) or not engine or not (valid_voice or engine == "browser"):
+    if not isinstance(engine, str) or not engine or not (valid_voice or engine in VOICELESS_ENGINES):
         return None
     options = data.get("options", {})
     return VoiceSpec(

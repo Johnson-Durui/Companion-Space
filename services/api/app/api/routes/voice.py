@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.api.deps import ServiceContainer, get_container, require_owner
@@ -16,7 +16,15 @@ from app.providers.url_policy import is_local_endpoint
 from app.services.settings_store import get_setting, put_setting
 from app.voice.sherpa import ENGINE, MODEL_DOWNLOAD_BYTES, MODEL_LICENSE_URL
 from app.voice.stt import MAX_PCM_BYTES, STT_SETTING_KEY, SttEngine, VoiceTranscriber, get_stt_engine
-from app.voice.tts.engines import probe_voice_engines, resolve_tts
+from app.voice.tts.engines import (
+    CAPTIONS,
+    ON_THIS_PC,
+    VOICELESS_ENGINES,
+    describe_voice_choice,
+    probe_voice_engines,
+    resolve_tts,
+    standard_voice,
+)
 
 router = APIRouter(prefix="/voice", dependencies=[Depends(require_owner)])
 Container = Annotated[ServiceContainer, Depends(get_container)]
@@ -29,11 +37,13 @@ VoiceEngine = Literal[
     "local_sherpa_tts",
     "gpt_sovits",
     "browser",
+    "this_pc",
+    "text",
 ]
 
 
 class VoiceSetting(BaseModel):
-    engine: VoiceEngine = "edge"
+    engine: VoiceEngine
     voice_id: str = Field(default="", max_length=240)
     model: str = Field(default="", max_length=240)
     rate: float = Field(default=1, ge=0.5, le=2)
@@ -42,7 +52,7 @@ class VoiceSetting(BaseModel):
 
     @model_validator(mode="after")
     def validate_engine_options(self) -> VoiceSetting:
-        if self.engine != "browser" and not self.voice_id.strip():
+        if self.engine not in VOICELESS_ENGINES and not self.voice_id.strip():
             raise ValueError("Choose a voice for the selected engine.")
         if self.engine == "gpt_sovits":
             endpoint = self.options.get("base_url")
@@ -56,6 +66,20 @@ class VoiceSetting(BaseModel):
 class VoiceSettings(BaseModel):
     default: VoiceSetting | None = None
     characters: dict[str, VoiceSetting] = Field(default_factory=dict, max_length=100)
+
+
+class VoiceChoiceUpdate(BaseModel):
+    choice: Literal["online", "this_pc", "captions"] = Field(
+        description="online: Microsoft's voice, this_pc: a voice on this PC, captions: no voice.",
+    )
+
+
+class VoiceChoiceState(BaseModel):
+    ask: bool = Field(description="Ask the learner before the first class that speaks.")
+    choice: Literal["online", "this_pc", "captions"] | None
+    engine: str = Field(description="What the learner hears now. browser: the browser's own voice, text: captions.")
+    leaves_this_pc: bool = Field(description="Every sentence of the tutor is sent to a service on the internet.")
+    service: str | None = Field(description="The name of that service.")
 
 
 class VoiceStatus(BaseModel):
@@ -104,6 +128,10 @@ class VoiceSpeakRequest(BaseModel):
     character_id: str | None = Field(default=None, min_length=1, max_length=120)
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)] | None = None
     voice_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{2,60}$")
+    engine: VoiceEngine | None = Field(
+        default=None,
+        description="Let the learner hear a voice before choosing it. The tutor's sample line is spoken, not `text`.",
+    )
 
 
 class VoiceSpeakResult(BaseModel):
@@ -132,6 +160,15 @@ class VoiceEnginesStatus(BaseModel):
     mode: Literal["online", "offline"] = "online"
     active_engine: str
     engines: list[VoiceEngineProbe]
+
+
+_OFFLINE_ENGINES = frozenset({"local_neural", "local_sherpa_tts", ON_THIS_PC, CAPTIONS})
+
+
+def _offline_voices_only() -> HTTPException:
+    return HTTPException(
+        409, detail={"code": "offline_tts_only", "message": "Choose an installed local speech engine."},
+    )
 
 
 def load_voice_settings(container: ServiceContainer) -> VoiceSettings:
@@ -166,11 +203,8 @@ def get_voice_settings(container: Container) -> VoiceSettings:
 async def update_voice_settings(payload: VoiceSettings, container: Container) -> VoiceSettings:
     if container.settings.offline_mode:
         requested = [voice for voice in [payload.default, *payload.characters.values()] if voice is not None]
-        if any(voice.engine not in {"local_neural", "local_sherpa_tts"} for voice in requested):
-            raise HTTPException(
-                409,
-                detail={"code": "offline_tts_only", "message": "Choose an installed local speech engine."},
-            )
+        if any(voice.engine not in _OFFLINE_ENGINES for voice in requested):
+            raise _offline_voices_only()
     known = {character.id for character in container.tutors.list_characters()}
     unknown = payload.characters.keys() - known
     if unknown:
@@ -186,6 +220,26 @@ async def update_voice_settings(payload: VoiceSettings, container: Container) ->
             payload.model_dump(mode="json"),
         )
     return payload
+
+
+@router.get("/choice", response_model=VoiceChoiceState)
+async def get_voice_choice(
+    container: Container, character_id: Annotated[str | None, Query(max_length=120)] = None,
+) -> VoiceChoiceState:
+    character = await _tutor(container, character_id)
+    return VoiceChoiceState.model_validate(
+        await describe_voice_choice(container, character.id), from_attributes=True,
+    )
+
+
+@router.put("/choice", response_model=VoiceChoiceState)
+async def update_voice_choice(payload: VoiceChoiceUpdate, container: Container) -> VoiceChoiceState:
+    """Remember the answer for all tutors. A voice picked for a single tutor stays as it is."""
+    engine = {"online": "edge", "this_pc": ON_THIS_PC, "captions": CAPTIONS}[payload.choice]
+    settings = await asyncio.to_thread(load_voice_settings, container)
+    settings.default = VoiceSetting.model_validate(standard_voice(engine))
+    await update_voice_settings(settings, container)
+    return await get_voice_choice(container)
 
 
 @router.get("/stt", response_model=SttSettings)
@@ -237,13 +291,7 @@ async def get_voice_engines(container: Container, refresh: bool = False) -> Voic
     return VoiceEnginesStatus.model_validate(probed)
 
 
-async def synthesize_tutor_speech(
-    container: ServiceContainer,
-    *,
-    character_id: str | None = None,
-    text: str | None = None,
-    voice_id: str | None = None,
-) -> VoiceSpeakResult:
+async def _tutor(container: ServiceContainer, character_id: str | None):
     if character_id:
         character = await asyncio.to_thread(container.tutors.get_character, character_id)
     else:
@@ -254,21 +302,36 @@ async def synthesize_tutor_speech(
             404,
             detail={"code": "character_not_found", "message": "Teacher is unavailable."},
         )
-    spoken_text = text or _voice_copy(container.settings.repo_root)["preview_sample"].format(name=character.name)
-    configured = await asyncio.to_thread(load_voice_settings, container)
-    override = configured.characters.get(character.id)
+    return character
+
+
+async def synthesize_tutor_speech(
+    container: ServiceContainer,
+    *,
+    character_id: str | None = None,
+    text: str | None = None,
+    voice_id: str | None = None,
+    engine: str | None = None,
+) -> VoiceSpeakResult:
+    character = await _tutor(container, character_id)
     offline = container.settings.offline_mode
+    if engine is not None:
+        # Trying a voice is not choosing it. Only the app's own sample line may reach it.
+        text = None
+        if offline and engine not in _OFFLINE_ENGINES:
+            raise _offline_voices_only()
+    spoken_text = text or _voice_copy(container.settings.repo_root)["preview_sample"].format(name=character.name)
     unavailable_code = "offline_tts_unavailable" if offline else "tts_unavailable"
-    if not offline and voice_id is None and override is not None and override.engine == "browser":
-        return VoiceSpeakResult(
-            kind="unavailable", text=spoken_text, engine="browser", reason_code="browser_engine",
-        )
-    service, voice = await resolve_tts(container, character.id)
+    service, voice = await resolve_tts(container, character.id, engine=engine)
     if voice_id and not offline:
-        target_engine = "edge" if voice.engine == "browser" else voice.engine
+        target_engine = voice.engine
         lowered_vid = voice_id.strip().lower()
         if lowered_vid.startswith(("zh-", "en-", "anime-")):
             target_engine = "edge"
+            if target_engine not in service.engines:
+                return VoiceSpeakResult(
+                    kind="unavailable", text=spoken_text, engine=voice.engine, reason_code="voice_not_chosen",
+                )
         elif (
             lowered_vid.startswith(("zf_", "zm_", "kokoro_", "sherpa_"))
             and "local_sherpa_tts" in service.engines
@@ -288,14 +351,18 @@ async def synthesize_tutor_speech(
             pitch=voice.pitch,
             options=voice.options,
         )
-    if not offline and voice.engine == "browser":
+    if voice.engine == CAPTIONS:
+        return VoiceSpeakResult(kind="unavailable", text=spoken_text, engine=CAPTIONS, reason_code="captions_only")
+    if voice.engine == "browser":
+        undecided = (await describe_voice_choice(container, character.id)).ask and engine is None
         return VoiceSpeakResult(
-            kind="unavailable", text=spoken_text, engine="browser", reason_code="browser_engine",
+            kind="unavailable", text=spoken_text, engine="browser",
+            reason_code="voice_not_chosen" if undecided else "browser_engine",
         )
 
     audio = bytearray()
     requested_engine = voice.engine
-    engine = voice.engine
+    heard = voice.engine
     degraded_from: str | None = None
     word_timings: list[dict[str, object]] = []
     audio_format: Literal["pcm_s16le", "mp3"] | None = None
@@ -304,7 +371,7 @@ async def synthesize_tutor_speech(
     try:
         async with aclosing(service.stream(spoken_text, voice)) as chunks:
             async for chunk in chunks:
-                engine = chunk.engine
+                heard = chunk.engine
                 if chunk.kind == "fallback":
                     warning = chunk.reason
                     if degraded_from is None and requested_engine != "browser":
@@ -331,7 +398,7 @@ async def synthesize_tutor_speech(
                     return VoiceSpeakResult(
                         kind="unavailable",
                         text=spoken_text,
-                        engine=engine,
+                        engine=heard,
                         reason_code=unavailable_code if offline else "tts_too_large",
                         degraded_from=degraded_from,
                     )
@@ -339,7 +406,7 @@ async def synthesize_tutor_speech(
         return VoiceSpeakResult(
             kind="unavailable",
             text=spoken_text,
-            engine=engine,
+            engine=heard,
             reason_code=unavailable_code,
             degraded_from=degraded_from or requested_engine,
         )
@@ -347,7 +414,7 @@ async def synthesize_tutor_speech(
         return VoiceSpeakResult(
             kind="unavailable",
             text=spoken_text,
-            engine=engine,
+            engine=heard,
             warning=warning,
             reason_code=unavailable_code if offline else "tts_empty",
             degraded_from=degraded_from,
@@ -355,7 +422,7 @@ async def synthesize_tutor_speech(
     return VoiceSpeakResult(
         kind="audio",
         text=spoken_text,
-        engine=engine,
+        engine=heard,
         format=audio_format,
         sample_rate_hz=sample_rate,
         audio_b64=base64.b64encode(audio).decode("ascii"),
@@ -377,6 +444,7 @@ async def speak_text(payload: VoiceSpeakRequest, request: Request, container: Co
         character_id=payload.character_id,
         text=payload.text,
         voice_id=payload.voice_id,
+        engine=payload.engine,
     ))
     disconnect = asyncio.create_task(disconnected())
     try:

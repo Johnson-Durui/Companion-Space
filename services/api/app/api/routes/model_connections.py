@@ -286,7 +286,7 @@ async def get_runtime_status(container: Container, refresh: bool = False) -> Run
         state=("configured" if engine == "edge" else "ready") if active and active["ready"] else "missing",
         label=str(engine),
         model=active.get("model") if active else None,
-        local=engine in {"local_neural", "local_sherpa_tts", "text"},
+        local=not status["leaves_this_pc"],
     )
     return RuntimeStatus(mode="offline" if container.settings.offline_mode else "online", capabilities=caps)
 
