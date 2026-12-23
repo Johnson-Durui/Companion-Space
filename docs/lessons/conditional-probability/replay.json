@@ -1,0 +1,2157 @@
+{
+ "schema_version": 1,
+ "kind": "page_lesson",
+ "title": "99% 准的检测，阳性怎么才 16.7%？",
+ "subtitle": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+ "course": "7.1 条件概率",
+ "tutor": "tutor-shenyan",
+ "student": {
+  "name": "阿哲",
+  "who": "高三，代公式算得快，不太会用自己的话说公式在讲什么",
+  "believes": "检测有 99% 准，意思就是它说我有病，我就有 99% 的可能有病。那个 16.7% 应该是题目硬凑的，现实里不会这样。",
+  "misunderstanding": "把 P(阳性|患病) 当成了 P(患病|阳性)，并且认为人群的患病率与这一次的结果无关。"
+ },
+ "page": {
+  "title": "7.1 条件概率",
+  "text": "7.1 条件概率\n一、定义\n设 A、B 是两个随机事件，且 P(B) > 0。在事件 B 发生的条件下，事件 A 发生的条件概率为\nP(A | B) = P(AB) ÷ P(B)\n求条件概率，就是把考虑的范围缩小到 B，再看其中 A 占多少。一般来说，P(A | B) 与 P(B | A) 并不相等。\n二、例题\n某种疾病在人群中的患病率为 1%。有一种检测方法：患病的人接受检测，99% 呈阳性；没有患病的人接受检测，也有 5% 呈阳性。现从人群中随机抽取一人做检测，结果为阳性。这个人患病的概率是多少？\n解 设想人群中恰有 10 000 人，按题目给出的比例，各类人数如下表。\n检测为阳性 检测为阴性 合计\n患病 99 1 100\n没有患病 495 9 405 9 900\n合计 594 9 406 10 000\n已知结果为阳性，范围就缩小到 594 人，其中患病的有 99 人，所以\nP(患病 | 阳性) = 99 ÷ 594 = 1 ÷ 6 ≈ 16.7%\n检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。\n三、小结\n“患病的人有 99% 呈阳性”说的是 P(阳性 | 患病)，“阳性的人有多大可能患病”问的是 P(患病 | 阳性)。两句话的条件不同，分母也不同。\n想一想 如果对这个人独立地再检测一次，结果仍为阳性，他患病的概率会变大还是变小？",
+  "passages": [
+   {
+    "number": 1,
+    "text": "7.1 条件概率\n一、定义\n设 A、B 是两个随机事件，且 P(B) > 0。在事件 B 发生的条件下，事件 A 发生的条件概率为",
+    "bbox": [
+     0.1093,
+     0.1172,
+     0.8897,
+     0.2354
+    ],
+    "figure": false
+   },
+   {
+    "number": 2,
+    "text": "P(A | B) = P(AB) ÷ P(B)",
+    "bbox": [
+     0.3659,
+     0.2526,
+     0.6319,
+     0.2712
+    ],
+    "figure": false
+   },
+   {
+    "number": 3,
+    "text": "求条件概率，就是把考虑的范围缩小到 B，再看其中 A 占多少。一般来说，P(A | B) 与 P(B | A) 并不相等。\n二、例题",
+    "bbox": [
+     0.1092,
+     0.2868,
+     0.8878,
+     0.3708
+    ],
+    "figure": false
+   },
+   {
+    "number": 4,
+    "text": "某种疾病在人群中的患病率为 1%。有一种检测方法：患病的人接受检测，99% 呈阳性；没有患病的人接受检测，也有 5% 呈阳性。现从人群中随机抽取一人做检测，结果为阳性。这个人患病的概率是多少？",
+    "bbox": [
+     0.1093,
+     0.3855,
+     0.89,
+     0.4489
+    ],
+    "figure": false
+   },
+   {
+    "number": 5,
+    "text": "解 设想人群中恰有 10 000 人，按题目给出的比例，各类人数如下表。",
+    "bbox": [
+     0.1498,
+     0.4628,
+     0.7743,
+     0.478
+    ],
+    "figure": false
+   },
+   {
+    "number": 6,
+    "text": "检测为阳性 检测为阴性 合计",
+    "bbox": [
+     0.3604,
+     0.4983,
+     0.8345,
+     0.511
+    ],
+    "figure": false
+   },
+   {
+    "number": 7,
+    "text": "患病 99 1 100\n没有患病 495 9 405 9 900\n合计 594 9 406 10 000",
+    "bbox": [
+     0.165,
+     0.5268,
+     0.8429,
+     0.5944
+    ],
+    "figure": false
+   },
+   {
+    "number": 8,
+    "text": "已知结果为阳性，范围就缩小到 594 人，其中患病的有 99 人，所以",
+    "bbox": [
+     0.1511,
+     0.6125,
+     0.754,
+     0.6276
+    ],
+    "figure": false
+   },
+   {
+    "number": 9,
+    "text": "P(患病 | 阳性) = 99 ÷ 594 = 1 ÷ 6 ≈ 16.7%",
+    "bbox": [
+     0.2679,
+     0.643,
+     0.731,
+     0.6619
+    ],
+    "figure": false
+   },
+   {
+    "number": 10,
+    "text": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。",
+    "bbox": [
+     0.1094,
+     0.6785,
+     0.8901,
+     0.7182
+    ],
+    "figure": false
+   },
+   {
+    "number": 11,
+    "text": "三、小结\n“患病的人有 99% 呈阳性”说的是 P(阳性 | 患病)，“阳性的人有多大可能患病”问的是 P(患病 | 阳性)。两句话的条件不同，分母也不同。",
+    "bbox": [
+     0.1093,
+     0.7415,
+     0.879,
+     0.8149
+    ],
+    "figure": false
+   },
+   {
+    "number": 12,
+    "text": "想一想 如果对这个人独立地再检测一次，结果仍为阳性，他患病的概率会变大还是变小？",
+    "bbox": [
+     0.1351,
+     0.8515,
+     0.8681,
+     0.8895
+    ],
+    "figure": false
+   }
+  ],
+  "marked": [
+   10
+  ],
+  "picture": "page.jpg",
+  "question": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？"
+ },
+ "events": [
+  {
+   "seq": 1,
+   "gen": 1,
+   "type": "beat.start",
+   "data": {
+    "move": "OPEN",
+    "ask_after": true,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 2,
+   "gen": 1,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "slide_main",
+    "type": "slide",
+    "title": "7.1 条件概率",
+    "content": "{\"deck_id\": \"e499d24b-ec98-4b15-8f93-c843502b24bc\", \"deck_title\": \"7.1 条件概率\", \"slide_no\": 1, \"total_slides\": 1, \"title\": \"7.1 条件概率\", \"subtitle\": \"\", \"layout_kind\": \"visual\", \"bullets\": [{\"level\": 0, \"text\": \"7.1 条件概率\\n一、定义\\n设 A、B 是两个随机事件，且 P(B) > 0。在事件 B 发生的条件下，事件 A 发生的条件概率为\", \"bbox\": [0.1093, 0.1172, 0.8897, 0.2354]}, {\"level\": 0, \"text\": \"P(A | B) = P(AB) ÷ P(B)\", \"bbox\": [0.3659, 0.2526, 0.6319, 0.2712]}, {\"level\": 0, \"text\": \"求条件概率，就是把考虑的范围缩小到 B，再看其中 A 占多少。一般来说，P(A | B) 与 P(B | A) 并不相等。\\n二、例题\", \"bbox\": [0.1092, 0.2868, 0.8878, 0.3708]}, {\"level\": 0, \"text\": \"某种疾病在人群中的患病率为 1%。有一种检测方法：患病的人接受检测，99% 呈阳性；没有患病的人接受检测，也有 5% 呈阳性。现从人群中随机抽取一人做检测，结果为阳性。这个人患病的概率是多少？\", \"bbox\": [0.1093, 0.3855, 0.89, 0.4489]}, {\"level\": 0, \"text\": \"解 设想人群中恰有 10 000 人，按题目给出的比例，各类人数如下表。\", \"bbox\": [0.1498, 0.4628, 0.7743, 0.478]}, {\"level\": 0, \"text\": \"检测为阳性 检测为阴性 合计\", \"bbox\": [0.3604, 0.4983, 0.8345, 0.511]}, {\"level\": 0, \"text\": \"患病 99 1 100\\n没有患病 495 9 405 9 900\\n合计 594 9 406 10 000\", \"bbox\": [0.165, 0.5268, 0.8429, 0.5944]}, {\"level\": 0, \"text\": \"已知结果为阳性，范围就缩小到 594 人，其中患病的有 99 人，所以\", \"bbox\": [0.1511, 0.6125, 0.754, 0.6276]}, {\"level\": 0, \"text\": \"P(患病 | 阳性) = 99 ÷ 594 = 1 ÷ 6 ≈ 16.7%\", \"bbox\": [0.2679, 0.643, 0.731, 0.6619]}, {\"level\": 0, \"text\": \"检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。\", \"bbox\": [0.1094, 0.6785, 0.8901, 0.7182]}, {\"level\": 0, \"text\": \"三、小结\\n“患病的人有 99% 呈阳性”说的是 P(阳性 | 患病)，“阳性的人有多大可能患病”问的是 P(患病 | 阳性)。两句话的条件不同，分母也不同。\", \"bbox\": [0.1093, 0.7415, 0.879, 0.8149]}, {\"level\": 0, \"text\": \"想一想 如果对这个人独立地再检测一次，结果仍为阳性，他患病的概率会变大还是变小？\", \"bbox\": [0.1351, 0.8515, 0.8681, 0.8895]}], \"tables\": [], \"takeaways\": [], \"misconceptions\": [], \"material_id\": \"36d8f587-d99c-43ee-9446-ae419994cbad\", \"page_no\": 1, \"has_image\": true, \"active_bullet\": 10}"
+   }
+  },
+  {
+   "seq": 3,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "wave",
+    "oneshot": "greet",
+    "action": "greet",
+    "pose": "greeting"
+   }
+  },
+  {
+   "seq": 4,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "来啦，数你都会算，那咱们直奔别扭的地方。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 5,
+   "gen": 1,
+   "type": "point",
+   "data": {
+    "target": "slide_main.10"
+   }
+  },
+  {
+   "seq": 6,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "你卡在这一句，检测明明挺准，阳性的人却多半没病。",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 7,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 8,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "凭直觉猜，这个百分之九十九，是在患病的人里数出来的，",
+    "emotion": "curious",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 9,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "playful",
+    "gesture": "hint",
+    "oneshot": "hint",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 10,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "还是在阳性的人里数出来的？",
+    "emotion": "curious",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 11,
+   "gen": 1,
+   "type": "ask",
+   "data": {
+    "kind": "open",
+    "purpose": "predict"
+   }
+  },
+  {
+   "seq": 12,
+   "gen": 1,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 13,
+   "gen": 1,
+   "type": "state",
+   "data": {
+    "stage": "opening",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 14,
+   "gen": 1,
+   "type": "student",
+   "data": {
+    "to": "predict",
+    "thinks": "题目写的是患病的人99%阳性，可这跟阳性的人99%有病不就是一句话吗，准就是准。",
+    "belief": "holds",
+    "text": "题目写的是患病的人里吧……不过这俩不是一个意思吗？99%准，那它说我有病，我就99%有病啊"
+   }
+  },
+  {
+   "seq": 15,
+   "gen": 2,
+   "type": "beat.start",
+   "data": {
+    "move": "TAKE_UP",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 16,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 17,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "“它说我有病，我就百分之99有病”，差就差在这一句，",
+    "emotion": "focused",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 18,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 19,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "这俩真不是一个意思。",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 20,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 21,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "百分之99像你说的，是在患病的人里数的；",
+    "emotion": "warm",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 22,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "point_list",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 23,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "你拿到阳性，要数的是阳性的人里有多少真患病。",
+    "emotion": "warm",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 24,
+   "gen": 2,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 25,
+   "gen": 2,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 26,
+   "gen": 3,
+   "type": "beat.start",
+   "data": {
+    "move": "EXPLAIN",
+    "ask_after": false,
+    "approach": "visual",
+    "item_id": null
+   }
+  },
+  {
+   "seq": 27,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "board",
+    "emotion": "focused",
+    "gesture": "write",
+    "oneshot": "board_point",
+    "action": "board_point",
+    "pose": "board_guiding"
+   }
+  },
+  {
+   "seq": 28,
+   "gen": 3,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b1",
+    "type": "sketch",
+    "title": "阳性的人从哪儿来（示意，窄条已放宽）",
+    "content": "{\"alt\": \"一万人的大长方形，左边窄条是患病的100人，右边宽块是没患病的9900人；两边呈阳性的部分搬出来，拼成阳性594人，其中红色99人患病，橙色495人是误报\", \"steps\": [{\"note\": \"一万人分成患病和没患病两块\", \"draw\": [{\"rect\": [4.0, 10.0, 54.0, 46.0], \"color\": \"ink\"}, {\"line\": [[6.0, 10.0], [6.0, 56.0]], \"color\": \"ink\"}, {\"text\": [10.0, 5.0], \"label\": \"患病 100\", \"color\": \"red\"}, {\"text\": [36.0, 28.0], \"label\": \"没患病 9900\", \"color\": \"ink\"}]}, {\"note\": \"患病的100人里，99人呈阳性\", \"draw\": [{\"rect\": [4.0, 10.5, 2.0, 45.5], \"color\": \"red\", \"fill\": \"red\"}, {\"text\": [13.0, 18.0], \"label\": \"99 人\", \"color\": \"red\"}]}, {\"note\": \"没患病的9900人里，5%误报，有495人\", \"draw\": [{\"rect\": [6.0, 47.2, 52.0, 8.8], \"color\": \"orange\", \"fill\": \"orange\"}, {\"text\": [32.0, 51.6], \"label\": \"误报 495\", \"color\": \"ink\"}]}, {\"note\": \"把两块阳性搬到一起，拼成594人\", \"draw\": [{\"arrow\": [[60.0, 32.0], [69.0, 32.0]], \"color\": \"gray\"}, {\"rect\": [72.0, 20.0, 4.0, 23.0], \"color\": \"red\", \"fill\": \"red\"}, {\"rect\": [76.0, 20.0, 20.0, 23.0], \"color\": \"orange\", \"fill\": \"orange\"}, {\"text\": [84.0, 14.0], \"label\": \"阳性 594\", \"color\": \"ink\"}, {\"text\": [74.0, 48.0], \"label\": \"99 人\", \"color\": \"red\"}, {\"text\": [86.0, 32.0], \"label\": \"495 人\", \"color\": \"ink\"}]}]}"
+   }
+  },
+  {
+   "seq": 29,
+   "gen": 3,
+   "type": "point",
+   "data": {
+    "target": "b1.3"
+   }
+  },
+  {
+   "seq": 30,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "检测是准，可没患病的人太多了，百分之五误报，",
+    "emotion": "focused",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 31,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "point_list",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 32,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "就有四百九十五人。",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 33,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "board",
+    "emotion": "focused",
+    "gesture": "point_board",
+    "oneshot": "board_point",
+    "action": "board_point",
+    "pose": "board_guiding"
+   }
+  },
+  {
+   "seq": 34,
+   "gen": 3,
+   "type": "point",
+   "data": {
+    "target": "b1.4"
+   }
+  },
+  {
+   "seq": 35,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "阳性的全拼到一起，真患病的九十九人，只占左边红的一窄条。",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 36,
+   "gen": 3,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 37,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "think",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 38,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "“它说我有病”，可它对橙色这四百九十五个没病的人，",
+    "emotion": "curious",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 39,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "board",
+    "emotion": "focused",
+    "gesture": "glance_board",
+    "oneshot": "board_glance",
+    "pose": "board_guiding"
+   }
+  },
+  {
+   "seq": 40,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "也这么说了。",
+    "emotion": "curious",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 41,
+   "gen": 3,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b2",
+    "type": "steps",
+    "title": "范围缩小到阳性",
+    "content": "阳性共 $99+495=594$ 人（前提：患病率 1%，随机抽取一人）\n$P(\\text{患病}\\mid\\text{阳性})=\\dfrac{99}{594}=\\dfrac{1}{6}\\approx 16.7\\%$，分母是全部阳性的人"
+   }
+  },
+  {
+   "seq": 42,
+   "gen": 3,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 10
+   }
+  },
+  {
+   "seq": 43,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 44,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "回到你划的“不到两成”：按这题百分之一的患病率，",
+    "emotion": "warm",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 45,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 46,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "就是五百九十四里的九十九，六分之一。",
+    "emotion": "warm",
+    "seg": 7
+   }
+  },
+  {
+   "seq": 47,
+   "gen": 3,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 48,
+   "gen": 3,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 49,
+   "gen": 3,
+   "type": "student",
+   "data": {
+    "to": "listen",
+    "thinks": "橙色那495个没病的也被说有病，那“它说的话99%是对的”好像站不住了，可1%的患病率是别人的事，凭什么算到我这次头上。",
+    "belief": "wavers",
+    "text": "哦，那495个也被说有病了……可1%是整个人群的事，我就测我自己这一次，跟它有啥关系啊？"
+   }
+  },
+  {
+   "seq": 50,
+   "gen": 4,
+   "type": "beat.start",
+   "data": {
+    "move": "ANSWER_QUESTION",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 51,
+   "gen": 4,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b3",
+    "type": "steps",
+    "title": "1% 是你检测前的起点",
+    "content": "检测前：$P(\\text{患病})=1\\%$，依据：你是从人群中随机抽取的一人\n检测后：已知阳性，范围缩小到 594 人，$P(\\text{患病}\\mid\\text{阳性})=\\dfrac{99}{594}=\\dfrac{1}{6}\\approx 16.7\\%$\n适用条件：随机抽取；若因有症状才去检测，起点不再是 1%（本页未讲）"
+   }
+  },
+  {
+   "seq": 52,
+   "gen": 4,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 4
+   }
+  },
+  {
+   "seq": 53,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 54,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "有关系，这百分之一，就是你测之前的起点。",
+    "emotion": "focused",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 55,
+   "gen": 4,
+   "type": "point",
+   "data": {
+    "target": "b1.1"
+   }
+  },
+  {
+   "seq": 56,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "“我就测我自己这一次”，对，可你是随机抽来的，",
+    "emotion": "warm",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 57,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "playful",
+    "gesture": "hint",
+    "oneshot": "hint",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 58,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "事先不知道落在哪一块。",
+    "emotion": "warm",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 59,
+   "gen": 4,
+   "type": "point",
+   "data": {
+    "target": "b3.1"
+   }
+  },
+  {
+   "seq": 60,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "没测时，你患病的可能是百分之一。",
+    "emotion": "focused",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 61,
+   "gen": 4,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 62,
+   "gen": 4,
+   "type": "point",
+   "data": {
+    "target": "b3.2"
+   }
+  },
+  {
+   "seq": 63,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "测出阳性，范围缩到五百九十四人，才升到六分之一。",
+    "emotion": "focused",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 64,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "thinking",
+    "emotion": "curious",
+    "gesture": "think",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 65,
+   "gen": 4,
+   "type": "point",
+   "data": {
+    "target": "b3.3"
+   }
+  },
+  {
+   "seq": 66,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "要是因为有症状才去测，起点就不是百分之一了。",
+    "emotion": "neutral",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 67,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 68,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "这页没讲，具体换成多少我说不准。",
+    "emotion": "warm",
+    "seg": 7
+   }
+  },
+  {
+   "seq": 69,
+   "gen": 4,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 70,
+   "gen": 4,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 71,
+   "gen": 4,
+   "type": "student",
+   "data": {
+    "to": "listen",
+    "thinks": "原来没测的时候我自己就是那1%，阳性只是把它抬到六分之一，99%说的是病人那边，跟我想问的不是一回事。",
+    "belief": "gone",
+    "text": "哦，那1%其实也算我头上……那要是这病本来就很多人得，测出阳性是不是就靠谱多了？"
+   }
+  },
+  {
+   "seq": 72,
+   "gen": 5,
+   "type": "beat.start",
+   "data": {
+    "move": "ANSWER_QUESTION",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 73,
+   "gen": 5,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b4",
+    "type": "steps",
+    "title": "要是得病的人更多（本页未讲）",
+    "content": "前提：检测不变，患病者仍有 $99\\%$ 呈阳性，没患病者仍有 $5\\%$ 误报；人还是随机抽取\n总人数不变，患病的多了，没患病的就少了：红色真阳性变多，橙色误报变少\n所以 $P(\\text{患病}\\mid\\text{阳性})$ 变大，依据：分母是全部阳性，其中红色占的比例变大"
+   }
+  },
+  {
+   "seq": 74,
+   "gen": 5,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 75,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "“靠谱多了”，方向是对的，前提是检测本身没变。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 76,
+   "gen": 5,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 77,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "这超出了这一页，不过道理还在这张图上。",
+    "emotion": "neutral",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 78,
+   "gen": 5,
+   "type": "point",
+   "data": {
+    "target": "b1.4"
+   }
+  },
+  {
+   "seq": 79,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "得病的人多了，红色变宽；",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 80,
+   "gen": 5,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 81,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "没病的人少了，橙色误报就变少。",
+    "emotion": "focused",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 82,
+   "gen": 5,
+   "type": "point",
+   "data": {
+    "target": "b4.3"
+   }
+  },
+  {
+   "seq": 83,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "阳性里红色占得更大，真患病的可能就更高。",
+    "emotion": "focused",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 84,
+   "gen": 5,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "neutral",
+    "gesture": "think",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 85,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "高多少得看患病率，这页只给了百分之一，我说不准。",
+    "emotion": "neutral",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 86,
+   "gen": 5,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 87,
+   "gen": 5,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 88,
+   "gen": 5,
+   "type": "student",
+   "data": {
+    "to": "listen",
+    "thinks": "得病的人多了红的就宽、橙的就少，难怪同一个检测，阳性靠不靠谱还得看患病率，不是光看那个99%。",
+    "belief": "gone",
+    "text": ""
+   }
+  },
+  {
+   "seq": 89,
+   "gen": 6,
+   "type": "beat.start",
+   "data": {
+    "move": "CHECK",
+    "ask_after": true,
+    "approach": null,
+    "item_id": "q1"
+   }
+  },
+  {
+   "seq": 90,
+   "gen": 6,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 91,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "同样的事，咱们换到安检行李上试一次。",
+    "emotion": "focused",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 92,
+   "gen": 6,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 93,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "这道题你自己来，想好了就选一个答案。",
+    "emotion": "curious",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 94,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "一批行李中，5件有违禁品，200件没有。",
+    "emotion": "neutral",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 95,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "安检机对有违禁品的全部报警，对没有违禁品的也有百分之10会误报。",
+    "emotion": "neutral",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 96,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "随机拿一件报了警的行李，它真有违禁品的概率是多少？",
+    "emotion": "neutral",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 97,
+   "gen": 6,
+   "type": "ask",
+   "data": {
+    "kind": "item",
+    "purpose": "check",
+    "item_id": "q1",
+    "widget": {
+     "type": "choice",
+     "stem": "一批行李中，5 件有违禁品，200 件没有。安检机对有违禁品的全部报警，对没有违禁品的也有 10% 会误报。随机拿一件报了警的行李，它真有违禁品的概率是多少？",
+     "options": [
+      {
+       "key": "A",
+       "text": "$9/10$"
+      },
+      {
+       "key": "B",
+       "text": "$1$"
+      },
+      {
+       "key": "C",
+       "text": "$1/5$"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "seq": 98,
+   "gen": 6,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 99,
+   "gen": 6,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 1,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 100,
+   "gen": 6,
+   "type": "student",
+   "data": {
+    "to": "check",
+    "thinks": "报警的不光是那5件，200件没有的也误报了20件，一共25件在响，真有的只占5件，跟刚才橙色那块是一回事。",
+    "belief": "gone",
+    "text": "C. $1/5$",
+    "chose": [
+     "C"
+    ]
+   }
+  },
+  {
+   "seq": 101,
+   "gen": 7,
+   "type": "judge",
+   "data": {
+    "item_id": "q1",
+    "verdict": "correct"
+   }
+  },
+  {
+   "seq": 102,
+   "gen": 7,
+   "type": "beat.start",
+   "data": {
+    "move": "PROBE",
+    "ask_after": true,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 103,
+   "gen": 7,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 104,
+   "gen": 7,
+   "type": "say",
+   "data": {
+    "text": "五分之一，这一步你拿对了。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 105,
+   "gen": 7,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 106,
+   "gen": 7,
+   "type": "say",
+   "data": {
+    "text": "那你跟我讲讲，为什么一定是这个数，不会是别的？",
+    "emotion": "curious",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 107,
+   "gen": 7,
+   "type": "ask",
+   "data": {
+    "kind": "open",
+    "purpose": "probe"
+   }
+  },
+  {
+   "seq": 108,
+   "gen": 7,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 109,
+   "gen": 7,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 1,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 110,
+   "gen": 7,
+   "type": "student",
+   "data": {
+    "to": "probe",
+    "thinks": "得在响了的那些里头数，没东西的也误报了20件，所以分母是25，不是光看那5件全报警。",
+    "belief": "gone",
+    "text": "响的不光那5件，200件没有的也误响20件，一共25件。我拿的是响了的，里头真有的就5件，5÷25呗"
+   }
+  },
+  {
+   "seq": 111,
+   "gen": 8,
+   "type": "beat.start",
+   "data": {
+    "move": "CHECK",
+    "ask_after": true,
+    "approach": null,
+    "item_id": "q2"
+   }
+  },
+  {
+   "seq": 112,
+   "gen": 8,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 113,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "成立，就是你说的，“我拿的是响了的，里头真有的就5件”。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 114,
+   "gen": 8,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 115,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "同样的事，咱们换到书架上再试一次，这道你自己来。",
+    "emotion": "curious",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 116,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "书架上有40本漫画，其中36本是彩色的，整个书架上彩色的书一共有120本。",
+    "emotion": "neutral",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 117,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "随机抽到一本彩色的书，它是漫画的概率是多少？",
+    "emotion": "neutral",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 118,
+   "gen": 8,
+   "type": "ask",
+   "data": {
+    "kind": "item",
+    "purpose": "check",
+    "item_id": "q2",
+    "widget": {
+     "type": "choice",
+     "stem": "书架上有 40 本漫画，其中 36 本是彩色的；整个书架上彩色的书一共有 120 本。随机抽到一本彩色的书，它是漫画的概率是多少？",
+     "options": [
+      {
+       "key": "A",
+       "text": "$3/10$"
+      },
+      {
+       "key": "B",
+       "text": "$9/10$"
+      },
+      {
+       "key": "C",
+       "text": "$1/3$"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "seq": 119,
+   "gen": 8,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 120,
+   "gen": 8,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 1,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 121,
+   "gen": 8,
+   "type": "student",
+   "data": {
+    "to": "check",
+    "thinks": "抽到的是彩色的书，就得在120本彩色里数，漫画占36本，36÷40那个是漫画里彩色的比例，不是问这个。",
+    "belief": "gone",
+    "text": "A. $3/10$",
+    "chose": [
+     "A"
+    ]
+   }
+  },
+  {
+   "seq": 122,
+   "gen": 9,
+   "type": "judge",
+   "data": {
+    "item_id": "q2",
+    "verdict": "correct"
+   }
+  },
+  {
+   "seq": 123,
+   "gen": 9,
+   "type": "beat.start",
+   "data": {
+    "move": "FEEDBACK_CORRECT",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 124,
+   "gen": 9,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "cheerful",
+    "gesture": "praise",
+    "oneshot": "praise",
+    "action": "praise_thumbs_up",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 125,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "十分之三，站得住，抽到的是彩色书，分母就是那一百二十本。",
+    "emotion": "cheerful",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 126,
+   "gen": 9,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b5",
+    "type": "steps",
+    "title": "同样 99 人，分母不同（患病率 1%，随机抽取）",
+    "content": "$P(\\text{阳性}\\mid\\text{患病})=\\dfrac{99}{100}$，分母是 100 个患病的人\n$P(\\text{患病}\\mid\\text{阳性})=\\dfrac{99}{594}$，分母是 594 个阳性的人，所以上一行推不出这一行"
+   }
+  },
+  {
+   "seq": 127,
+   "gen": 9,
+   "type": "point",
+   "data": {
+    "target": "b5.1"
+   }
+  },
+  {
+   "seq": 128,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "你开头说检测“挺准”，那是九十九人除以一百个患病的。",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 129,
+   "gen": 9,
+   "type": "point",
+   "data": {
+    "target": "b5.2"
+   }
+  },
+  {
+   "seq": 130,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "换成问阳性的人，还是这九十九人，却得除以五百九十四，",
+    "emotion": "warm",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 131,
+   "gen": 9,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 132,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "百分之九十九就搬不过来了。",
+    "emotion": "warm",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 133,
+   "gen": 9,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 134,
+   "gen": 9,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 2,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 135,
+   "gen": 10,
+   "type": "beat.start",
+   "data": {
+    "move": "STUDENT_SUMMARY",
+    "ask_after": true,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 136,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 137,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "你开头带来的那个疑问，现在换你来讲。",
+    "emotion": "focused",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 138,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 139,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "条件不变，患病率百分之一，人是随机抽来的。",
+    "emotion": "neutral",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 140,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "encourage",
+    "oneshot": "encourage",
+    "action": "gentle_encourage",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 141,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "有个同学跟你说：“检测这么准，查出阳性就基本等于有病。”",
+    "emotion": "playful",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 142,
+   "gen": 10,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 143,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 144,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "你用自己的话，一两句讲给他听，为什么阳性了，还多半没病？",
+    "emotion": "curious",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 145,
+   "gen": 10,
+   "type": "ask",
+   "data": {
+    "kind": "summary",
+    "purpose": "summary"
+   }
+  },
+  {
+   "seq": 146,
+   "gen": 10,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 147,
+   "gen": 10,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 2,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 148,
+   "gen": 10,
+   "type": "student",
+   "data": {
+    "to": "summary",
+    "thinks": "99%是在患病的人里数的，拿到阳性得在594个阳性里数，没病的人太多，误报的比真患病的多得多。",
+    "belief": "gone",
+    "text": "没病的人太多了，5%误报就有495个，真有病的阳性才99个。你查出阳性，多半是那495个里的"
+   }
+  },
+  {
+   "seq": 149,
+   "gen": 11,
+   "type": "beat.start",
+   "data": {
+    "move": "WRAP",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 150,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 151,
+   "gen": 11,
+   "type": "point",
+   "data": {
+    "target": "b1.4"
+   }
+  },
+  {
+   "seq": 152,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "“没病的人太多了”，根子就在这儿，误报四百九十五个，",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 153,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 154,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "真患病的才九十九个。",
+    "emotion": "warm",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 155,
+   "gen": 11,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b6",
+    "type": "callout",
+    "title": "这一页留一句",
+    "content": "594 个阳性里只有 99 个真患病，占 1/6（患病率 1%，随机抽取）"
+   }
+  },
+  {
+   "seq": 156,
+   "gen": 11,
+   "type": "point",
+   "data": {
+    "target": "b6"
+   }
+  },
+  {
+   "seq": 157,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "再钉死一点，阳性里真患病的占六分之一，",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 158,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "point_list",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 159,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "前提是患病率百分之一，人是随机抽的。",
+    "emotion": "focused",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 160,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 161,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "这一页还有一道题，明天等你来做。",
+    "emotion": "neutral",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 162,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "encourage",
+    "oneshot": "encourage",
+    "action": "gentle_encourage",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 163,
+   "gen": 11,
+   "type": "say",
+   "data": {
+    "text": "今天就到这儿，再见。",
+    "emotion": "warm",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 164,
+   "gen": 11,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "farewell",
+    "oneshot": "farewell",
+    "action": "farewell",
+    "pose": "idle_companion"
+   }
+  },
+  {
+   "seq": 165,
+   "gen": 11,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 166,
+   "gen": 11,
+   "type": "state",
+   "data": {
+    "stage": "wrap",
+    "seg_idx": 1,
+    "kp_cursor": 0,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 167,
+   "gen": 11,
+   "type": "state",
+   "data": {
+    "stage": "done",
+    "seg_idx": 1,
+    "kp_cursor": 0,
+    "style_id": "direct",
+    "paused": false,
+    "deck_id": "e499d24b-ec98-4b15-8f93-c843502b24bc",
+    "slide_no": 1
+   }
+  }
+ ],
+ "knew": {
+  "1": {
+   "asked": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+   "marked": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。"
+  },
+  "3": {
+   "asked": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+   "marked": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。",
+   "probably_missing": "“检测挺准”说的是患病者里有多少人呈阳性，而“阳性了有没有病”要看全部阳性者由哪些人组成，中间缺的是 594 个阳性里有 495 个来自没患病人群的这幅画面。",
+   "often_believed": [
+    "检测这么准，查出阳性就基本等于有病。",
+    "患病的人有 99% 呈阳性，那阳性的人也有 99% 患病。",
+    "误报才 5%，所以阳性的人里也只有 5% 是没病的。"
+   ]
+  },
+  "4": {
+   "asked": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+   "marked": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。",
+   "probably_missing": "“检测挺准”说的是患病者里有多少人呈阳性，而“阳性了有没有病”要看全部阳性者由哪些人组成，中间缺的是 594 个阳性里有 495 个来自没患病人群的这幅画面。",
+   "often_believed": [
+    "检测这么准，查出阳性就基本等于有病。",
+    "患病的人有 99% 呈阳性，那阳性的人也有 99% 患病。",
+    "误报才 5%，所以阳性的人里也只有 5% 是没病的。"
+   ],
+   "said": "哦，那495个也被说有病了……可1%是整个人群的事，我就测我自己这一次，跟它有啥关系啊？"
+  },
+  "5": {
+   "asked": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+   "marked": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。",
+   "probably_missing": "“检测挺准”说的是患病者里有多少人呈阳性，而“阳性了有没有病”要看全部阳性者由哪些人组成，中间缺的是 594 个阳性里有 495 个来自没患病人群的这幅画面。",
+   "often_believed": [
+    "检测这么准，查出阳性就基本等于有病。",
+    "患病的人有 99% 呈阳性，那阳性的人也有 99% 患病。",
+    "误报才 5%，所以阳性的人里也只有 5% 是没病的。"
+   ],
+   "said": "哦，那1%其实也算我头上……那要是这病本来就很多人得，测出阳性是不是就靠谱多了？"
+  },
+  "6": {
+   "asked": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+   "marked": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。",
+   "probably_missing": "“检测挺准”说的是患病者里有多少人呈阳性，而“阳性了有没有病”要看全部阳性者由哪些人组成，中间缺的是 594 个阳性里有 495 个来自没患病人群的这幅画面。",
+   "often_believed": [
+    "检测这么准，查出阳性就基本等于有病。",
+    "患病的人有 99% 呈阳性，那阳性的人也有 99% 患病。",
+    "误报才 5%，所以阳性的人里也只有 5% 是没病的。"
+   ]
+  },
+  "7": {
+   "asked": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+   "marked": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。",
+   "probably_missing": "“检测挺准”说的是患病者里有多少人呈阳性，而“阳性了有没有病”要看全部阳性者由哪些人组成，中间缺的是 594 个阳性里有 495 个来自没患病人群的这幅画面。",
+   "often_believed": [
+    "检测这么准，查出阳性就基本等于有病。",
+    "患病的人有 99% 呈阳性，那阳性的人也有 99% 患病。",
+    "误报才 5%，所以阳性的人里也只有 5% 是没病的。"
+   ],
+   "answers": {
+    "一批行李中，5 件有违禁品，200 件没有。安检机对有违禁品的全部报警，对没有违禁品的也有 10% 会误报。随机拿一件报了警的行李，它真有违禁品的概率是多少？": "correct"
+   }
+  },
+  "8": {
+   "asked": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+   "marked": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。",
+   "probably_missing": "“检测挺准”说的是患病者里有多少人呈阳性，而“阳性了有没有病”要看全部阳性者由哪些人组成，中间缺的是 594 个阳性里有 495 个来自没患病人群的这幅画面。",
+   "often_believed": [
+    "检测这么准，查出阳性就基本等于有病。",
+    "患病的人有 99% 呈阳性，那阳性的人也有 99% 患病。",
+    "误报才 5%，所以阳性的人里也只有 5% 是没病的。"
+   ],
+   "said": "响的不光那5件，200件没有的也误响20件，一共25件。我拿的是响了的，里头真有的就5件，5÷25呗",
+   "answers": {
+    "一批行李中，5 件有违禁品，200 件没有。安检机对有违禁品的全部报警，对没有违禁品的也有 10% 会误报。随机拿一件报了警的行李，它真有违禁品的概率是多少？": "correct"
+   }
+  },
+  "9": {
+   "asked": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+   "marked": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。",
+   "probably_missing": "“检测挺准”说的是患病者里有多少人呈阳性，而“阳性了有没有病”要看全部阳性者由哪些人组成，中间缺的是 594 个阳性里有 495 个来自没患病人群的这幅画面。",
+   "often_believed": [
+    "检测这么准，查出阳性就基本等于有病。",
+    "患病的人有 99% 呈阳性，那阳性的人也有 99% 患病。",
+    "误报才 5%，所以阳性的人里也只有 5% 是没病的。"
+   ],
+   "answers": {
+    "一批行李中，5 件有违禁品，200 件没有。安检机对有违禁品的全部报警，对没有违禁品的也有 10% 会误报。随机拿一件报了警的行李，它真有违禁品的概率是多少？": "correct",
+    "书架上有 40 本漫画，其中 36 本是彩色的；整个书架上彩色的书一共有 120 本。随机抽到一本彩色的书，它是漫画的概率是多少？": "correct"
+   }
+  },
+  "10": {
+   "asked": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+   "marked": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。",
+   "probably_missing": "“检测挺准”说的是患病者里有多少人呈阳性，而“阳性了有没有病”要看全部阳性者由哪些人组成，中间缺的是 594 个阳性里有 495 个来自没患病人群的这幅画面。",
+   "often_believed": [
+    "检测这么准，查出阳性就基本等于有病。",
+    "患病的人有 99% 呈阳性，那阳性的人也有 99% 患病。",
+    "误报才 5%，所以阳性的人里也只有 5% 是没病的。"
+   ],
+   "answers": {
+    "一批行李中，5 件有违禁品，200 件没有。安检机对有违禁品的全部报警，对没有违禁品的也有 10% 会误报。随机拿一件报了警的行李，它真有违禁品的概率是多少？": "correct",
+    "书架上有 40 本漫画，其中 36 本是彩色的；整个书架上彩色的书一共有 120 本。随机抽到一本彩色的书，它是漫画的概率是多少？": "correct"
+   }
+  },
+  "11": {
+   "asked": "例题的数我都会算，可还是觉得不对劲：检测不是挺准的吗，怎么阳性了还多半没病？",
+   "marked": "检测对患病者的准确率高达 99%，阳性者真正患病的可能却不到两成。原因在于没有患病的人很多，其中 5% 的误报就有 495 人，比真正的患病者多得多。",
+   "probably_missing": "“检测挺准”说的是患病者里有多少人呈阳性，而“阳性了有没有病”要看全部阳性者由哪些人组成，中间缺的是 594 个阳性里有 495 个来自没患病人群的这幅画面。",
+   "said": "没病的人太多了，5%误报就有495个，真有病的阳性才99个。你查出阳性，多半是那495个里的",
+   "answers": {
+    "一批行李中，5 件有违禁品，200 件没有。安检机对有违禁品的全部报警，对没有违禁品的也有 10% 会误报。随机拿一件报了警的行李，它真有违禁品的概率是多少？": "correct",
+    "书架上有 40 本漫画，其中 36 本是彩色的；整个书架上彩色的书一共有 120 本。随机抽到一本彩色的书，它是漫画的概率是多少？": "correct"
+   }
+  }
+ },
+ "questions": [
+  {
+   "id": "q1",
+   "stem": "一批行李中，5 件有违禁品，200 件没有。安检机对有违禁品的全部报警，对没有违禁品的也有 10% 会误报。随机拿一件报了警的行李，它真有违禁品的概率是多少？",
+   "options": [
+    {
+     "key": "A",
+     "text": "$9/10$"
+    },
+    {
+     "key": "B",
+     "text": "$1$"
+    },
+    {
+     "key": "C",
+     "text": "$1/5$"
+    }
+   ],
+   "answer": "C",
+   "solution": "有违禁品的 5 件全部报警；没有违禁品的误报 $200 \\times 10\\% = 20$ 件。报警的一共 $5 + 20 = 25$ 件，其中真有违禁品的 5 件，所以概率是 $5/25 = 1/5$。"
+  },
+  {
+   "id": "q2",
+   "stem": "书架上有 40 本漫画，其中 36 本是彩色的；整个书架上彩色的书一共有 120 本。随机抽到一本彩色的书，它是漫画的概率是多少？",
+   "options": [
+    {
+     "key": "A",
+     "text": "$3/10$"
+    },
+    {
+     "key": "B",
+     "text": "$9/10$"
+    },
+    {
+     "key": "C",
+     "text": "$1/3$"
+    }
+   ],
+   "answer": "A",
+   "solution": "已知抽到的是彩色书，范围就是 120 本彩色书，其中漫画有 36 本，所以概率是 $36/120 = 3/10$。"
+  }
+ ],
+ "branches": {},
+ "choice_answers": {},
+ "recap": {
+  "summary": "这节课讲的是“检测挺准，阳性的人为什么却多半没病”。关键在于分母不同：百分之九十九是在患病的人里数的，而拿到阳性后要问的，是阳性的人里有多少真患病。在患病率百分之一、没病的人有百分之五误报、人是随机抽来的条件下，真患病的阳性有99人，误报有495人，合起来594人，所以阳性里真患病的约占六分之一。课上也提到，如果是因为有症状才去测，起点就不是百分之一了，具体换成多少这一页没有给出。\n\n练习做了两道，都答对了：报警的行李里真有违禁品的概率是五分之一；抽到一本彩色书，它是漫画的概率是十分之三。最后你还试着用自己的话解释开头的疑问，说到了“没病的人太多了”，老师接着补上了“六分之一”和它的前提。\n\n这一页还有一道题没做，留到明天。之后可以再练练把这个解释说完整，连同患病率百分之一、随机抽取这两个前提一起讲出来。\n\n需要回看的一步：算概率之前，先认清是在哪一群人里数，也就是分母为什么从100个患病的人换成了594个阳性的人。",
+  "believed": "以为检测99%准，查出阳性就有99%的可能真有病",
+  "own_words": "没病的人太多了，5%误报就有495个，真有病的阳性才99个。你查出阳性，多半是那495个里的"
+ },
+ "model": "claude-opus-5-6",
+ "recorded_at": "2026-12-23",
+ "made": {
+  "command": "python evals/page_lesson.py record conditional-probability",
+  "commit": "17d734a",
+  "student": "The student is a second conversation with the same model. It sees the page and the lesson, never the plan or the answers.",
+  "picture_read": true,
+  "calls": {
+   "analysis": 3,
+   "live": 17,
+   "checker": 7,
+   "student": 8
+  },
+  "minutes": 4.9
+ },
+ "tomorrow": [
+  {
+   "kind": "item",
+   "front": "1000 段录音里有 10 段录到了猫头鹰。软件把这 10 段中的 9 段标为“有”，也把其余 990 段中的 10% 误标为“有”。随机抽一段标为“有”的录音，它真录到猫头鹰的概率是多少？用最简分数表示。",
+   "back": "真录到猫头鹰并被标为“有”的是 9 段；误标的是 $990 \\times 10\\% = 99$ 段。标为“有”的一共 $9 + 99 = 108$ 段，所以概率是 $9/108 = 1/12$。",
+   "due_at": "2026-12-23T20:00:00+00:00"
+  }
+ ],
+ "noted": [
+  "以为检测99%准，查出阳性就有99%的可能真有病"
+ ]
+}

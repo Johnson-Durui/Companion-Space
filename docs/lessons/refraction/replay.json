@@ -1,0 +1,2050 @@
+{
+ "schema_version": 1,
+ "kind": "page_lesson",
+ "title": "水里的铅笔，怎么像断了？",
+ "subtitle": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。",
+ "course": "第五节 光的折射",
+ "tutor": "tutor-luzhixing",
+ "student": {
+  "name": "小满",
+  "who": "高二，光学刚学到折射，会背折射定律，没有自己画过光路图",
+  "believes": "看东西是眼睛的视线射出去，碰到东西就看见了。视线斜着扎进水里会被水折弯，弯过的视线碰到铅笔，所以铅笔看着就弯了。",
+  "misunderstanding": "以为光（视线）从眼睛出发射向铅笔，没有想到是铅笔反射的光进入眼睛、而眼睛按直线倒推。"
+ },
+ "page": {
+  "title": "第五节 光的折射",
+  "text": "第五节 光的折射\n把一支铅笔斜插进盛水的杯子，从斜上方看过去，铅笔在水面处好像折断了：水下的一截向上翘起，笔尖也比实际的位置浅。抽出来再看，铅笔仍是直的。\n一、折射定律\n光从一种介质斜射入另一种介质时，传播方向会改变，这叫作光的折射。过入射点垂直于界面的直线叫法线，入射光线、折射光线与法线的夹角分别叫入射角、折射角。\n折射光线与入射光线、法线在同一平面内，并且与入射光线分居法线两侧。入射角θ1 与折射角 θ2 满足\nn1 sin θ1 = n2 sin θ2\n式中 n1、n2 是两种介质的折射率，空气约为 1.00，水约为 1.33。由此可知：光从空气斜射入水中，折射角小于入射角，光线向法线靠拢；光从水中斜射入空气，折射角大于入射角，光线偏离法线。垂直射向界面的光，方向不变。\n二、铅笔为什么看起来折断了\n空气 水 A A′ O θ1 θ2 法线 眼睛\n图 1 笔尖在 A 处，看上去却在 A′ 处\n笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。\n想一想 渔夫用鱼叉叉鱼，应当瞄准看到的鱼，还是瞄准它的下方？",
+  "passages": [
+   {
+    "number": 1,
+    "text": "第五节 光的折射",
+    "bbox": [
+     0.1092,
+     0.1173,
+     0.3256,
+     0.1406
+    ],
+    "figure": false
+   },
+   {
+    "number": 2,
+    "text": "把一支铅笔斜插进盛水的杯子，从斜上方看过去，铅笔在水面处好像折断了：水下的一截向上翘起，笔尖也比实际的位置浅。抽出来再看，铅笔仍是直的。",
+    "bbox": [
+     0.1104,
+     0.1627,
+     0.8898,
+     0.2033
+    ],
+    "figure": false
+   },
+   {
+    "number": 3,
+    "text": "一、折射定律",
+    "bbox": [
+     0.1094,
+     0.2256,
+     0.2415,
+     0.2405
+    ],
+    "figure": false
+   },
+   {
+    "number": 4,
+    "text": "光从一种介质斜射入另一种介质时，传播方向会改变，这叫作光的折射。过入射点垂直于界面的直线叫法线，入射光线、折射光线与法线的夹角分别叫入射角、折射角。",
+    "bbox": [
+     0.1094,
+     0.2552,
+     0.8896,
+     0.2949
+    ],
+    "figure": false
+   },
+   {
+    "number": 5,
+    "text": "折射光线与入射光线、法线在同一平面内，并且与入射光线分居法线两侧。入射角θ1 与折射角 θ2 满足",
+    "bbox": [
+     0.1093,
+     0.3072,
+     0.8882,
+     0.3489
+    ],
+    "figure": false
+   },
+   {
+    "number": 6,
+    "text": "n1 sin θ1 = n2 sin θ2",
+    "bbox": [
+     0.3981,
+     0.3675,
+     0.6008,
+     0.3849
+    ],
+    "figure": false
+   },
+   {
+    "number": 7,
+    "text": "式中 n1、n2 是两种介质的折射率，空气约为 1.00，水约为 1.33。由此可知：光从空气斜射入水中，折射角小于入射角，光线向法线靠拢；光从水中斜射入空气，折射角大于入射角，光线偏离法线。垂直射向界面的光，方向不变。",
+    "bbox": [
+     0.1094,
+     0.4007,
+     0.8901,
+     0.4699
+    ],
+    "figure": false
+   },
+   {
+    "number": 8,
+    "text": "二、铅笔为什么看起来折断了",
+    "bbox": [
+     0.1095,
+     0.4921,
+     0.3957,
+     0.5072
+    ],
+    "figure": false
+   },
+   {
+    "number": 9,
+    "text": "空气 水 A A′ O θ1 θ2 法线 眼睛",
+    "bbox": [
+     0.3312,
+     0.5322,
+     0.6679,
+     0.738
+    ],
+    "figure": true
+   },
+   {
+    "number": 10,
+    "text": "图 1 笔尖在 A 处，看上去却在 A′ 处",
+    "bbox": [
+     0.369,
+     0.7494,
+     0.6314,
+     0.7614
+    ],
+    "figure": false
+   },
+   {
+    "number": 11,
+    "text": "笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。",
+    "bbox": [
+     0.1092,
+     0.7762,
+     0.8897,
+     0.8423
+    ],
+    "figure": false
+   },
+   {
+    "number": 12,
+    "text": "想一想 渔夫用鱼叉叉鱼，应当瞄准看到的鱼，还是瞄准它的下方？",
+    "bbox": [
+     0.1351,
+     0.8759,
+     0.7327,
+     0.8912
+    ],
+    "figure": false
+   }
+  ],
+  "marked": [
+   11
+  ],
+  "picture": "page.jpg",
+  "question": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。"
+ },
+ "events": [
+  {
+   "seq": 1,
+   "gen": 1,
+   "type": "beat.start",
+   "data": {
+    "move": "OPEN",
+    "ask_after": true,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 2,
+   "gen": 1,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "slide_main",
+    "type": "slide",
+    "title": "第五节 光的折射",
+    "content": "{\"deck_id\": \"a87bd328-4dbf-485c-a924-d8e98486ac8b\", \"deck_title\": \"第五节 光的折射\", \"slide_no\": 1, \"total_slides\": 1, \"title\": \"第五节 光的折射\", \"subtitle\": \"\", \"layout_kind\": \"visual\", \"bullets\": [{\"level\": 0, \"text\": \"第五节 光的折射\", \"bbox\": [0.1092, 0.1173, 0.3256, 0.1406]}, {\"level\": 0, \"text\": \"把一支铅笔斜插进盛水的杯子，从斜上方看过去，铅笔在水面处好像折断了：水下的一截向上翘起，笔尖也比实际的位置浅。抽出来再看，铅笔仍是直的。\", \"bbox\": [0.1104, 0.1627, 0.8898, 0.2033]}, {\"level\": 0, \"text\": \"一、折射定律\", \"bbox\": [0.1094, 0.2256, 0.2415, 0.2405]}, {\"level\": 0, \"text\": \"光从一种介质斜射入另一种介质时，传播方向会改变，这叫作光的折射。过入射点垂直于界面的直线叫法线，入射光线、折射光线与法线的夹角分别叫入射角、折射角。\", \"bbox\": [0.1094, 0.2552, 0.8896, 0.2949]}, {\"level\": 0, \"text\": \"折射光线与入射光线、法线在同一平面内，并且与入射光线分居法线两侧。入射角θ1 与折射角 θ2 满足\", \"bbox\": [0.1093, 0.3072, 0.8882, 0.3489]}, {\"level\": 0, \"text\": \"n1 sin θ1 = n2 sin θ2\", \"bbox\": [0.3981, 0.3675, 0.6008, 0.3849]}, {\"level\": 0, \"text\": \"式中 n1、n2 是两种介质的折射率，空气约为 1.00，水约为 1.33。由此可知：光从空气斜射入水中，折射角小于入射角，光线向法线靠拢；光从水中斜射入空气，折射角大于入射角，光线偏离法线。垂直射向界面的光，方向不变。\", \"bbox\": [0.1094, 0.4007, 0.8901, 0.4699]}, {\"level\": 0, \"text\": \"二、铅笔为什么看起来折断了\", \"bbox\": [0.1095, 0.4921, 0.3957, 0.5072]}, {\"level\": 0, \"text\": \"图：空气 水 A A′ O θ1 θ2 法线 眼睛\", \"bbox\": [0.3312, 0.5322, 0.6679, 0.738]}, {\"level\": 0, \"text\": \"图 1 笔尖在 A 处，看上去却在 A′ 处\", \"bbox\": [0.369, 0.7494, 0.6314, 0.7614]}, {\"level\": 0, \"text\": \"笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。\", \"bbox\": [0.1092, 0.7762, 0.8897, 0.8423]}, {\"level\": 0, \"text\": \"想一想 渔夫用鱼叉叉鱼，应当瞄准看到的鱼，还是瞄准它的下方？\", \"bbox\": [0.1351, 0.8759, 0.7327, 0.8912]}], \"tables\": [], \"takeaways\": [], \"misconceptions\": [], \"material_id\": \"cf900cf8-d572-47c5-bdb1-9d0d1a94bcae\", \"page_no\": 1, \"has_image\": true, \"active_bullet\": 11}"
+   }
+  },
+  {
+   "seq": 3,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "wave",
+    "oneshot": "greet",
+    "action": "greet",
+    "pose": "greeting"
+   }
+  },
+  {
+   "seq": 4,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "来啦，今天咱们也较个真，一小步一小步来。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 5,
+   "gen": 1,
+   "type": "point",
+   "data": {
+    "target": "slide_main.11"
+   }
+  },
+  {
+   "seq": 6,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "你卡在这一段，铅笔明明是直的，进了水，",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 7,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "encourage",
+    "oneshot": "encourage",
+    "action": "gentle_encourage",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 8,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "看着怎么就在水面处断开了。",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 9,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 10,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "想象你从斜上方盯着水里的笔尖，伸手直直朝它戳过去，",
+    "emotion": "curious",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 11,
+   "gen": 1,
+   "type": "cue",
+   "data": {
+    "look": "thinking",
+    "emotion": "curious",
+    "gesture": "think",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 12,
+   "gen": 1,
+   "type": "say",
+   "data": {
+    "text": "你猜是正好碰到，还是会戳偏？",
+    "emotion": "curious",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 13,
+   "gen": 1,
+   "type": "ask",
+   "data": {
+    "kind": "open",
+    "purpose": "predict"
+   }
+  },
+  {
+   "seq": 14,
+   "gen": 1,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 15,
+   "gen": 1,
+   "type": "state",
+   "data": {
+    "stage": "opening",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 16,
+   "gen": 1,
+   "type": "student",
+   "data": {
+    "to": "predict",
+    "thinks": "我的视线扎进水里会被折弯，手却是直直伸过去的，两条路不一样，应该碰不到笔尖。",
+    "belief": "holds",
+    "text": "会戳偏吧，我视线进水就被折弯了，手又不会跟着拐弯"
+   }
+  },
+  {
+   "seq": 17,
+   "gen": 2,
+   "type": "beat.start",
+   "data": {
+    "move": "TAKE_UP",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 18,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 19,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "“我视线进水就被折弯了”，会戳偏是对的，",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 20,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 21,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "可这半句的方向反了。",
+    "emotion": "warm",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 22,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 23,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "不是视线从眼睛伸进水里，是笔尖反射的光从水里出来，",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 24,
+   "gen": 2,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "point_list",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 25,
+   "gen": 2,
+   "type": "say",
+   "data": {
+    "text": "在水面拐了弯，才进到你眼睛。",
+    "emotion": "focused",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 26,
+   "gen": 2,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 27,
+   "gen": 2,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 28,
+   "gen": 3,
+   "type": "beat.start",
+   "data": {
+    "move": "EXPLAIN",
+    "ask_after": false,
+    "approach": "visual",
+    "item_id": null
+   }
+  },
+  {
+   "seq": 29,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "board",
+    "emotion": "focused",
+    "gesture": "write",
+    "oneshot": "board_point",
+    "action": "board_point",
+    "pose": "board_guiding"
+   }
+  },
+  {
+   "seq": 30,
+   "gen": 3,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b1",
+    "type": "sketch",
+    "title": "笔尖在 A，看上去在 A′",
+    "content": "{\"alt\": \"铅笔斜插水中，笔尖A的光斜射到水面O点，偏离法线后进入眼睛；眼睛沿直线倒推，觉得笔尖在较浅的A′\", \"steps\": [{\"note\": \"铅笔是直的，笔尖真正在 A\", \"draw\": [{\"rect\": [0.0, 26.0, 100.0, 34.0], \"label\": \"水\", \"color\": \"none\", \"fill\": \"blue\"}, {\"line\": [[0.0, 26.0], [100.0, 26.0]], \"label\": \"水面\", \"color\": \"blue\"}, {\"line\": [[8.0, 8.0], [36.0, 52.0]], \"label\": \"铅笔\", \"color\": \"orange\"}, {\"dot\": [36.0, 52.0], \"label\": \"A\", \"color\": \"orange\"}, {\"dot\": [81.0, 8.0], \"label\": \"眼睛\", \"color\": \"ink\"}, {\"text\": [92.0, 20.0], \"label\": \"空气\", \"color\": \"ink\"}]}, {\"note\": \"光从 A 斜射出水面，在 O 点偏离法线，θ₂ 大于 θ₁\", \"draw\": [{\"line\": [[56.0, 6.0], [56.0, 46.0]], \"label\": \"法线\", \"color\": \"gray\", \"dashed\": true}, {\"arrow\": [[36.0, 52.0], [56.0, 26.0]], \"color\": \"red\"}, {\"arrow\": [[56.0, 26.0], [81.0, 8.0]], \"color\": \"red\"}, {\"dot\": [56.0, 26.0], \"label\": \"O\", \"color\": \"red\"}, {\"angle\": [[36.0, 52.0], [56.0, 26.0], [56.0, 46.0]], \"label\": \"θ₁\", \"color\": \"green\"}, {\"angle\": [[81.0, 8.0], [56.0, 26.0], [56.0, 6.0]], \"label\": \"θ₂\", \"color\": \"green\"}]}, {\"note\": \"眼睛沿直线倒推，觉得笔尖在 A′，水下一截像翘了起来\", \"draw\": [{\"line\": [[56.0, 26.0], [36.0, 40.4]], \"color\": \"gray\", \"dashed\": true}, {\"dot\": [36.0, 40.4], \"label\": \"A′\", \"color\": \"gray\"}, {\"line\": [[19.5, 26.0], [36.0, 40.4]], \"color\": \"gray\", \"dashed\": true}]}]}"
+   }
+  },
+  {
+   "seq": 31,
+   "gen": 3,
+   "type": "point",
+   "data": {
+    "target": "b1.2"
+   }
+  },
+  {
+   "seq": 32,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "你说“视线进水”，图上箭头正相反，光从笔尖A出发，",
+    "emotion": "focused",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 33,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "point_list",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 34,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "到O点才拐弯。",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 35,
+   "gen": 3,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 7
+   }
+  },
+  {
+   "seq": 36,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 37,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "它从水里斜射进空气，折射角比入射角大，所以偏离法线。",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 38,
+   "gen": 3,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 11
+   }
+  },
+  {
+   "seq": 39,
+   "gen": 3,
+   "type": "point",
+   "data": {
+    "target": "b1.3"
+   }
+  },
+  {
+   "seq": 40,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "眼睛觉不出这个弯，顺虚线倒推到A撇，水下每点都看浅了，",
+    "emotion": "curious",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 41,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "board",
+    "emotion": "focused",
+    "gesture": "glance_board",
+    "oneshot": "board_glance",
+    "pose": "board_guiding"
+   }
+  },
+  {
+   "seq": 42,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "铅笔就像断在水面。",
+    "emotion": "curious",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 43,
+   "gen": 3,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 44,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 45,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "抽出来，光一路都在空气里，不用穿过水面，也就不拐弯，",
+    "emotion": "warm",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 46,
+   "gen": 3,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 47,
+   "gen": 3,
+   "type": "say",
+   "data": {
+    "text": "看着又直了。",
+    "emotion": "warm",
+    "seg": 7
+   }
+  },
+  {
+   "seq": 48,
+   "gen": 3,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 49,
+   "gen": 3,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 50,
+   "gen": 3,
+   "type": "student",
+   "data": {
+    "to": "listen",
+    "thinks": "图上箭头是从笔尖往眼睛走的，跟我想的反过来了，可我盯东西时明明觉得是目光投过去的，有点拧不过来。",
+    "belief": "wavers",
+    "text": "可我盯着笔尖看的时候，明明感觉是目光投过去的啊，眼睛就光等着光进来吗？"
+   }
+  },
+  {
+   "seq": 51,
+   "gen": 4,
+   "type": "beat.start",
+   "data": {
+    "move": "ANSWER_QUESTION",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 52,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 53,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "“等着光进来”，这半句成立，看见靠的就是光进眼睛。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 54,
+   "gen": 4,
+   "type": "slide_step",
+   "data": {
+    "slide": 1,
+    "bullet": 11
+   }
+  },
+  {
+   "seq": 55,
+   "gen": 4,
+   "type": "point",
+   "data": {
+    "target": "b1.2"
+   }
+  },
+  {
+   "seq": 56,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "你看这儿，笔尖反射的光，折射后进入眼睛。",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 57,
+   "gen": 4,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b2",
+    "type": "steps",
+    "title": "眼睛是收光，还是射光？",
+    "content": "看见笔尖：笔尖反射的光进入眼睛（依据：本页第二部分）\n“目光投过去”：眼珠转动、对准笔尖，改变的是收哪边的光（页外常识）\n反例检验：假设眼睛能射出光，全黑的屋里也该看得见笔；实际看不见，假设不成立（页外常识，笔自己不发光）"
+   }
+  },
+  {
+   "seq": 58,
+   "gen": 4,
+   "type": "point",
+   "data": {
+    "target": "b2.2"
+   }
+  },
+  {
+   "seq": 59,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 60,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "“目光投过去”，是眼珠转过去对准笔尖，没有东西射出来。",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 61,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "thinking",
+    "emotion": "curious",
+    "gesture": "think",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 62,
+   "gen": 4,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 63,
+   "gen": 4,
+   "type": "point",
+   "data": {
+    "target": "b2.3"
+   }
+  },
+  {
+   "seq": 64,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "这条页上没写，真能射出光，全黑屋里也该看得见，",
+    "emotion": "curious",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 65,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "board",
+    "emotion": "focused",
+    "gesture": "glance_board",
+    "oneshot": "board_glance",
+    "pose": "board_guiding"
+   }
+  },
+  {
+   "seq": 66,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "其实看不见。",
+    "emotion": "curious",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 67,
+   "gen": 4,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "shrug",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 68,
+   "gen": 4,
+   "type": "say",
+   "data": {
+    "text": "至于为啥感觉像投出去，我说不准。",
+    "emotion": "warm",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 69,
+   "gen": 4,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 70,
+   "gen": 4,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 71,
+   "gen": 4,
+   "type": "student",
+   "data": {
+    "to": "listen",
+    "thinks": "也是，关了灯我瞪再大眼也看不见笔，要是目光能射出去就不该这样；那就是笔尖的光出水时拐了弯进我眼睛，我顺着直线往回找才找偏了。",
+    "belief": "gone",
+    "text": ""
+   }
+  },
+  {
+   "seq": 72,
+   "gen": 5,
+   "type": "beat.start",
+   "data": {
+    "move": "CHECK",
+    "ask_after": true,
+    "approach": null,
+    "item_id": "q1"
+   }
+  },
+  {
+   "seq": 73,
+   "gen": 5,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 74,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "同样一件事，咱们现在换到水池里试一试。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 75,
+   "gen": 5,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 76,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "这回我不插话，你自己推，看看你会选哪个。",
+    "emotion": "curious",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 77,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "水池装满水，池底固定着一块瓷砖，你站在池边斜着看它。",
+    "emotion": "neutral",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 78,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "你和瓷砖都不动，把水全部放干。",
+    "emotion": "neutral",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 79,
+   "gen": 5,
+   "type": "say",
+   "data": {
+    "text": "这时看到的瓷砖位置比刚才深了、浅了，还是没变？",
+    "emotion": "neutral",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 80,
+   "gen": 5,
+   "type": "ask",
+   "data": {
+    "kind": "item",
+    "purpose": "check",
+    "item_id": "q1",
+    "widget": {
+     "type": "choice",
+     "stem": "水池装满水，池底固定着一块瓷砖，你站在池边斜着看它。你和瓷砖都不动，把水全部放干。这时看到的瓷砖位置比刚才深了、浅了，还是没变？",
+     "options": [
+      {
+       "key": "A",
+       "text": "没变"
+      },
+      {
+       "key": "B",
+       "text": "深了"
+      },
+      {
+       "key": "C",
+       "text": "浅了"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "seq": 81,
+   "gen": 5,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 82,
+   "gen": 5,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 1,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 83,
+   "gen": 5,
+   "type": "student",
+   "data": {
+    "to": "check",
+    "thinks": "有水的时候瓷砖的光出水面拐了弯，我顺直线倒推就看浅了；水放干光不拐弯，看到的就是真位置，应该比刚才深。",
+    "belief": "gone",
+    "text": "B. 深了",
+    "chose": [
+     "B"
+    ]
+   }
+  },
+  {
+   "seq": 84,
+   "gen": 6,
+   "type": "judge",
+   "data": {
+    "item_id": "q1",
+    "verdict": "correct"
+   }
+  },
+  {
+   "seq": 85,
+   "gen": 6,
+   "type": "beat.start",
+   "data": {
+    "move": "PROBE",
+    "ask_after": true,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 86,
+   "gen": 6,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 87,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "“深了”，这个判断是对的。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 88,
+   "gen": 6,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 89,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "你没动，瓷砖也没动，那为什么看到的位置一定会变深，",
+    "emotion": "curious",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 90,
+   "gen": 6,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "encourage",
+    "oneshot": "encourage",
+    "action": "gentle_encourage",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 91,
+   "gen": 6,
+   "type": "say",
+   "data": {
+    "text": "而不是留在原处？",
+    "emotion": "curious",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 92,
+   "gen": 6,
+   "type": "ask",
+   "data": {
+    "kind": "open",
+    "purpose": "probe"
+   }
+  },
+  {
+   "seq": 93,
+   "gen": 6,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 94,
+   "gen": 6,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 1,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 95,
+   "gen": 6,
+   "type": "student",
+   "data": {
+    "to": "probe",
+    "thinks": "有水时瓷砖的光出水面拐了弯，我顺直线倒推就找浅了；没水光直着来，倒推回去就是它真正的位置，所以显得深了。",
+    "belief": "gone",
+    "text": "刚才瓷砖的光出水时拐了弯，我顺直线倒推就看浅了。水没了光直着进眼睛，看到的就是真位置，当然更深"
+   }
+  },
+  {
+   "seq": 96,
+   "gen": 7,
+   "type": "beat.start",
+   "data": {
+    "move": "CHECK",
+    "ask_after": true,
+    "approach": null,
+    "item_id": "q2"
+   }
+  },
+  {
+   "seq": 97,
+   "gen": 7,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 98,
+   "gen": 7,
+   "type": "say",
+   "data": {
+    "text": "“水没了光直着进眼睛，看到的就是真位置”，这句站得住。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 99,
+   "gen": 7,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 100,
+   "gen": 7,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 101,
+   "gen": 7,
+   "type": "say",
+   "data": {
+    "text": "同样的事，咱们换到玻璃上再试一回，你来推。",
+    "emotion": "curious",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 102,
+   "gen": 7,
+   "type": "say",
+   "data": {
+    "text": "一束光从水中斜射入玻璃。",
+    "emotion": "neutral",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 103,
+   "gen": 7,
+   "type": "say",
+   "data": {
+    "text": "水的折射率是1.33，玻璃是1.50，界面两侧的折射率与光线和法线夹角正弦的乘积相等。",
+    "emotion": "neutral",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 104,
+   "gen": 7,
+   "type": "say",
+   "data": {
+    "text": "进入玻璃后，这个夹角变大、变小，还是不变？",
+    "emotion": "neutral",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 105,
+   "gen": 7,
+   "type": "ask",
+   "data": {
+    "kind": "item",
+    "purpose": "check",
+    "item_id": "q2",
+    "widget": {
+     "type": "choice",
+     "stem": "一束光从水中斜射入玻璃。水的折射率是$1.33$，玻璃是$1.50$，界面两侧的折射率与光线和法线夹角正弦的乘积相等。进入玻璃后，这个夹角变大、变小，还是不变？",
+     "options": [
+      {
+       "key": "A",
+       "text": "变大"
+      },
+      {
+       "key": "B",
+       "text": "不变"
+      },
+      {
+       "key": "C",
+       "text": "变小"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "seq": 106,
+   "gen": 7,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 107,
+   "gen": 7,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 1,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 108,
+   "gen": 7,
+   "type": "student",
+   "data": {
+    "to": "check",
+    "thinks": "两边乘积相等，玻璃的折射率大，那正弦就得小，夹角也就小了，跟光从空气进水往法线靠是一回事。",
+    "belief": "gone",
+    "text": "C. 变小",
+    "chose": [
+     "C"
+    ]
+   }
+  },
+  {
+   "seq": 109,
+   "gen": 8,
+   "type": "judge",
+   "data": {
+    "item_id": "q2",
+    "verdict": "correct"
+   }
+  },
+  {
+   "seq": 110,
+   "gen": 8,
+   "type": "beat.start",
+   "data": {
+    "move": "FEEDBACK_CORRECT",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 111,
+   "gen": 8,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "cheerful",
+    "gesture": "praise",
+    "oneshot": "praise",
+    "action": "praise_thumbs_up",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 112,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "“变小”，判断对了，光斜着进玻璃，是向法线靠拢的。",
+    "emotion": "cheerful",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 113,
+   "gen": 8,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b3",
+    "type": "steps",
+    "title": "夹角变大还是变小，看折射率",
+    "content": "水斜射入玻璃：$1.33\\sin\\theta_1 = 1.50\\sin\\theta_2$，玻璃折射率更大，所以 $\\theta_2 < \\theta_1$\n水斜射入空气：$1.33\\sin\\theta_1 = 1.00\\sin\\theta_2$，空气折射率更小，所以 $\\theta_2 > \\theta_1$，偏离法线"
+   }
+  },
+  {
+   "seq": 114,
+   "gen": 8,
+   "type": "point",
+   "data": {
+    "target": "b3.1"
+   }
+  },
+  {
+   "seq": 115,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "依据在这儿，两侧乘积相等，玻璃的折射率更大，",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 116,
+   "gen": 8,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "cheerful",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 117,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "夹角的正弦就得更小。",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 118,
+   "gen": 8,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 119,
+   "gen": 8,
+   "type": "point",
+   "data": {
+    "target": "b3.2"
+   }
+  },
+  {
+   "seq": 120,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "铅笔那次是斜射进空气，空气折射率比水小，夹角就必须更大，",
+    "emotion": "warm",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 121,
+   "gen": 8,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "cheerful",
+    "gesture": "encourage",
+    "oneshot": "encourage",
+    "action": "gentle_encourage",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 122,
+   "gen": 8,
+   "type": "say",
+   "data": {
+    "text": "光才偏离了法线。",
+    "emotion": "warm",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 123,
+   "gen": 8,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 124,
+   "gen": 8,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 2,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 125,
+   "gen": 9,
+   "type": "beat.start",
+   "data": {
+    "move": "STUDENT_SUMMARY",
+    "ask_after": true,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 126,
+   "gen": 9,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 127,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "好，咱们回到你一开始问的那支铅笔。",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 128,
+   "gen": 9,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b4",
+    "type": "callout",
+    "title": "同学的说法",
+    "content": "“东西没有动也没有变形，我看到它在哪儿，它就该真的在哪儿。”"
+   }
+  },
+  {
+   "seq": 129,
+   "gen": 9,
+   "type": "point",
+   "data": {
+    "target": "b4"
+   }
+  },
+  {
+   "seq": 130,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "有个同学说：“东西没动也没变形，我看到它在哪儿，",
+    "emotion": "focused",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 131,
+   "gen": 9,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "encourage",
+    "oneshot": "encourage",
+    "action": "gentle_encourage",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 132,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "它就该真的在哪儿。”",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 133,
+   "gen": 9,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 134,
+   "gen": 9,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 135,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "你用自己的话，给他讲一两句，记得带上理由。",
+    "emotion": "curious",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 136,
+   "gen": 9,
+   "type": "cue",
+   "data": {
+    "look": "thinking",
+    "emotion": "curious",
+    "gesture": "think",
+    "action": "think_chin",
+    "pose": "thinking"
+   }
+  },
+  {
+   "seq": 137,
+   "gen": 9,
+   "type": "say",
+   "data": {
+    "text": "铅笔明明是直的，为什么插进水里像断了，抽出来又好了？",
+    "emotion": "curious",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 138,
+   "gen": 9,
+   "type": "ask",
+   "data": {
+    "kind": "summary",
+    "purpose": "summary"
+   }
+  },
+  {
+   "seq": 139,
+   "gen": 9,
+   "type": "beat.end",
+   "data": {
+    "ask": true
+   }
+  },
+  {
+   "seq": 140,
+   "gen": 9,
+   "type": "state",
+   "data": {
+    "stage": "teaching",
+    "seg_idx": 0,
+    "kp_cursor": 2,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 141,
+   "gen": 9,
+   "type": "student",
+   "data": {
+    "to": "summary",
+    "thinks": "是笔尖的光出水面拐了弯才进我眼睛，我顺直线倒推就看浅了，不是我目光射进去被折弯。",
+    "belief": "gone",
+    "text": "看到的是眼睛倒推的位置，不一定真。水下的光出水面拐了弯，就看浅了，像断了；抽出来光不拐弯，就直了"
+   }
+  },
+  {
+   "seq": 142,
+   "gen": 10,
+   "type": "beat.start",
+   "data": {
+    "move": "WRAP",
+    "ask_after": false,
+    "approach": null,
+    "item_id": null
+   }
+  },
+  {
+   "seq": 143,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "nod",
+    "oneshot": "ack",
+    "action": "empathy_nod",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 144,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "“眼睛倒推的位置，不一定真”，这句站得住，",
+    "emotion": "warm",
+    "seg": 1
+   }
+  },
+  {
+   "seq": 145,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "explain",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 146,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "看浅的原因你也说对了。",
+    "emotion": "warm",
+    "seg": 2
+   }
+  },
+  {
+   "seq": 147,
+   "gen": 10,
+   "type": "board",
+   "data": {
+    "op": "add",
+    "id": "b5",
+    "type": "callout",
+    "title": "这一页留一句",
+    "content": "笔一直是直的：水下的光斜射入空气时偏离法线（空气折射率比水小），眼睛却按直线倒推，就把水下部分看浅了。"
+   }
+  },
+  {
+   "seq": 148,
+   "gen": 10,
+   "type": "point",
+   "data": {
+    "target": "b5"
+   }
+  },
+  {
+   "seq": 149,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "要补的是条件，光得斜着出水面才拐弯，空气折射率比水小，",
+    "emotion": "focused",
+    "seg": 3
+   }
+  },
+  {
+   "seq": 150,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "focused",
+    "gesture": "point_list",
+    "pose": "lecturing"
+   }
+  },
+  {
+   "seq": 151,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "所以是偏离法线。",
+    "emotion": "focused",
+    "seg": 4
+   }
+  },
+  {
+   "seq": 152,
+   "gen": 10,
+   "type": "pause",
+   "data": {
+    "ms": 350
+   }
+  },
+  {
+   "seq": 153,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "curious",
+    "gesture": "check_in",
+    "pose": "listening_empathy"
+   }
+  },
+  {
+   "seq": 154,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "这一页还有一道题，明天等你来推。",
+    "emotion": "curious",
+    "seg": 5
+   }
+  },
+  {
+   "seq": 155,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "encourage",
+    "oneshot": "encourage",
+    "action": "gentle_encourage",
+    "pose": "feedback_reaction"
+   }
+  },
+  {
+   "seq": 156,
+   "gen": 10,
+   "type": "say",
+   "data": {
+    "text": "今天这一小步走得挺踏实，咱们明天见。",
+    "emotion": "warm",
+    "seg": 6
+   }
+  },
+  {
+   "seq": 157,
+   "gen": 10,
+   "type": "cue",
+   "data": {
+    "look": "student",
+    "emotion": "warm",
+    "gesture": "farewell",
+    "oneshot": "farewell",
+    "action": "farewell",
+    "pose": "idle_companion"
+   }
+  },
+  {
+   "seq": 158,
+   "gen": 10,
+   "type": "beat.end",
+   "data": {
+    "ask": false
+   }
+  },
+  {
+   "seq": 159,
+   "gen": 10,
+   "type": "state",
+   "data": {
+    "stage": "wrap",
+    "seg_idx": 1,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  },
+  {
+   "seq": 160,
+   "gen": 10,
+   "type": "state",
+   "data": {
+    "stage": "done",
+    "seg_idx": 1,
+    "kp_cursor": 0,
+    "style_id": "rigorous",
+    "paused": false,
+    "deck_id": "a87bd328-4dbf-485c-a924-d8e98486ac8b",
+    "slide_no": 1
+   }
+  }
+ ],
+ "knew": {
+  "1": {
+   "asked": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。",
+   "marked": "笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。"
+  },
+  "2": {
+   "asked": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。",
+   "marked": "笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。",
+   "said": "会戳偏吧，我视线进水就被折弯了，手又不会跟着拐弯"
+  },
+  "3": {
+   "asked": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。",
+   "marked": "笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。"
+  },
+  "4": {
+   "asked": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。",
+   "marked": "笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。",
+   "said": "可我盯着笔尖看的时候，明明感觉是目光投过去的啊，眼睛就光等着光进来吗？"
+  },
+  "5": {
+   "asked": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。",
+   "marked": "笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。",
+   "probably_missing": "缺的是这一步：眼睛看到的位置，是顺着进入眼睛的那段光线直直倒推出来的，不一定是物体真正所在的位置。",
+   "often_believed": [
+    "东西没有动也没有变形，我看到它在哪儿，它就该真的在哪儿。",
+    "光在水里是一路弯着走的，所以铅笔看着也弯了。",
+    "光只要是从水里出来，就一定会偏离法线。"
+   ]
+  },
+  "6": {
+   "asked": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。",
+   "marked": "笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。",
+   "probably_missing": "缺的是这一步：眼睛看到的位置，是顺着进入眼睛的那段光线直直倒推出来的，不一定是物体真正所在的位置。",
+   "often_believed": [
+    "东西没有动也没有变形，我看到它在哪儿，它就该真的在哪儿。",
+    "光在水里是一路弯着走的，所以铅笔看着也弯了。",
+    "光只要是从水里出来，就一定会偏离法线。"
+   ],
+   "answers": {
+    "水池装满水，池底固定着一块瓷砖，你站在池边斜着看它。你和瓷砖都不动，把水全部放干。这时看到的瓷砖位置比刚才深了、浅了，还是没变？": "correct"
+   }
+  },
+  "7": {},
+  "8": {
+   "asked": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。",
+   "marked": "笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。",
+   "probably_missing": "缺的是这一步：眼睛看到的位置，是顺着进入眼睛的那段光线直直倒推出来的，不一定是物体真正所在的位置。",
+   "often_believed": [
+    "东西没有动也没有变形，我看到它在哪儿，它就该真的在哪儿。",
+    "光在水里是一路弯着走的，所以铅笔看着也弯了。",
+    "光只要是从水里出来，就一定会偏离法线。"
+   ],
+   "answers": {
+    "水池装满水，池底固定着一块瓷砖，你站在池边斜着看它。你和瓷砖都不动，把水全部放干。这时看到的瓷砖位置比刚才深了、浅了，还是没变？": "correct",
+    "一束光从水中斜射入玻璃。水的折射率是$1.33$，玻璃是$1.50$，界面两侧的折射率与光线和法线夹角正弦的乘积相等。进入玻璃后，这个夹角变大、变小，还是不变？": "correct"
+   }
+  },
+  "9": {
+   "asked": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。",
+   "marked": "笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。",
+   "probably_missing": "缺的是这一步：眼睛看到的位置，是顺着进入眼睛的那段光线直直倒推出来的，不一定是物体真正所在的位置。",
+   "often_believed": [
+    "东西没有动也没有变形，我看到它在哪儿，它就该真的在哪儿。",
+    "光在水里是一路弯着走的，所以铅笔看着也弯了。",
+    "光只要是从水里出来，就一定会偏离法线。"
+   ],
+   "answers": {
+    "水池装满水，池底固定着一块瓷砖，你站在池边斜着看它。你和瓷砖都不动，把水全部放干。这时看到的瓷砖位置比刚才深了、浅了，还是没变？": "correct",
+    "一束光从水中斜射入玻璃。水的折射率是$1.33$，玻璃是$1.50$，界面两侧的折射率与光线和法线夹角正弦的乘积相等。进入玻璃后，这个夹角变大、变小，还是不变？": "correct"
+   }
+  },
+  "10": {
+   "asked": "铅笔明明是直的，插进水里怎么就像断了？抽出来又好了。",
+   "marked": "笔尖反射的光从水中射到水面，折射后进入眼睛。眼睛觉察不到光在水面拐过弯，总把它当作沿直线射来的，于是顺着它倒推回去，觉得笔尖在 A′。水下的每一点都被看得浅了一些，整支铅笔就像在水面处断开了。",
+   "probably_missing": "缺的是这一步：眼睛看到的位置，是顺着进入眼睛的那段光线直直倒推出来的，不一定是物体真正所在的位置。",
+   "said": "看到的是眼睛倒推的位置，不一定真。水下的光出水面拐了弯，就看浅了，像断了；抽出来光不拐弯，就直了",
+   "answers": {
+    "水池装满水，池底固定着一块瓷砖，你站在池边斜着看它。你和瓷砖都不动，把水全部放干。这时看到的瓷砖位置比刚才深了、浅了，还是没变？": "correct",
+    "一束光从水中斜射入玻璃。水的折射率是$1.33$，玻璃是$1.50$，界面两侧的折射率与光线和法线夹角正弦的乘积相等。进入玻璃后，这个夹角变大、变小，还是不变？": "correct"
+   }
+  }
+ },
+ "questions": [
+  {
+   "id": "q2",
+   "stem": "一束光从水中斜射入玻璃。水的折射率是$1.33$，玻璃是$1.50$，界面两侧的折射率与光线和法线夹角正弦的乘积相等。进入玻璃后，这个夹角变大、变小，还是不变？",
+   "options": [
+    {
+     "key": "A",
+     "text": "变大"
+    },
+    {
+     "key": "B",
+     "text": "不变"
+    },
+    {
+     "key": "C",
+     "text": "变小"
+    }
+   ],
+   "answer": "C",
+   "solution": "由$1.33\\sin\\theta_1 = 1.50\\sin\\theta_2$可知，玻璃的折射率较大，要让乘积相等，$\\sin\\theta_2$就必须小于$\\sin\\theta_1$，所以进入玻璃后夹角变小，光线向法线靠拢。"
+  },
+  {
+   "id": "q1",
+   "stem": "水池装满水，池底固定着一块瓷砖，你站在池边斜着看它。你和瓷砖都不动，把水全部放干。这时看到的瓷砖位置比刚才深了、浅了，还是没变？",
+   "options": [
+    {
+     "key": "A",
+     "text": "没变"
+    },
+    {
+     "key": "B",
+     "text": "深了"
+    },
+    {
+     "key": "C",
+     "text": "浅了"
+    }
+   ],
+   "answer": "B",
+   "solution": "有水时，瓷砖的光斜着出水面会拐弯，眼睛按直线倒推，看到的位置比实际浅。水放干后，光直接沿直线到达眼睛，看到的就是实际位置，所以瓷砖看上去比刚才深了。"
+  }
+ ],
+ "branches": {},
+ "choice_answers": {},
+ "recap": {
+  "summary": "这节课讲的是水里的铅笔为什么看着像断了。笔尖反射的光从水里斜射进空气,在水面拐弯,折射角比入射角大,偏离法线,然后才进到眼睛。眼睛觉不出这个弯,顺着直线倒推,就把水下每一点都看浅了,铅笔像断在水面。抽出来后,光一路都在空气里,不用穿过水面,看着又直了。课上还纠正了“视线进水被折弯”的方向:是光从笔尖出来进到眼睛,不是视线伸进水里。\n\n练习有两道,都判断正确。一道是人和瓷砖都不动,把水池的水放干,看到的瓷砖位置会变深。另一道是光从水(折射率1.33)斜射入玻璃(1.50),光线与法线的夹角变小,依据是界面两侧的折射率与夹角正弦的乘积相等。\n\n最后你用自己的话解释铅笔现象,说出了“眼睛倒推的位置,不一定真”,看浅的原因也说对了,但条件没有说全。这一页还有一道题,留到明天来推。\n\n需要回看的是光出水面拐弯这一步:光要斜着从水里射进空气才会拐弯,又因为空气折射率比水小,所以偏离法线。",
+  "believed": "以为看东西是目光从眼睛投向物体，进水时被折弯",
+  "own_words": "看到的是眼睛倒推的位置，不一定真。水下的光出水面拐了弯，就看浅了，像断了；抽出来光不拐弯，就直了"
+ },
+ "model": "claude-opus-5-6",
+ "recorded_at": "2026-12-23",
+ "made": {
+  "command": "python evals/page_lesson.py record refraction",
+  "commit": "17d734a",
+  "student": "The student is a second conversation with the same model. It sees the page and the lesson, never the plan or the answers.",
+  "picture_read": true,
+  "calls": {
+   "vision": 1,
+   "live": 12,
+   "analysis": 3,
+   "checker": 6,
+   "student": 7
+  },
+  "minutes": 3.9
+ },
+ "tomorrow": [
+  {
+   "kind": "item",
+   "front": "潜水员在平静的水下斜着向上看，岸边树枝上停着一只鸟。光从空气斜射入水中时，会向法线靠拢。他看到的鸟比实际位置高、低，还是一样高？",
+   "back": "鸟的光射入水中后向法线靠拢，水中的光线变得更陡。潜水员的眼睛沿这段更陡的光线直直倒推回空气中，落点在鸟的上方，所以他看到的鸟比实际位置高。",
+   "due_at": "2026-12-23T20:00:00+00:00"
+  }
+ ],
+ "noted": [
+  "以为看东西是目光从眼睛投向物体，进水时被折弯"
+ ]
+}

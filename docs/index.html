@@ -1,30 +1,115 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="theme-color" content="#fffdf8" />
-  <link rel="icon" type="image/svg+xml" href="./demo/assets/star.svg" />
-  <meta http-equiv="refresh" content="0; url=./demo/" />
-  <title>伴学空间 · 一杯水里的物理课</title>
-  <meta name="description" content="和老师从一杯水讲起，动手调节摆锤的阻尼，完成控温实验。也可以体验 40 分钟的机器人启蒙课。" />
-  <meta property="og:image" content="https://johnson-durui.github.io/Companion-Space/images/hero-demo.webp" />
-  <style>
-    body { margin:0; min-height:100svh; display:grid; place-items:center; font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif; color:#193b44; background:linear-gradient(120deg,#fff8eb,#f8fcfa); }
-    main { max-width:32rem; padding:32px; text-align:center; }
-    h1 { font:600 clamp(25px,4vw,40px)/1.45 "Noto Serif SC","Songti SC",SimSun,serif; }
-    p { margin:0 0 28px; color:#495f64; }
-    a { display:inline-flex; align-items:center; padding:10px 21px; border-radius:10px; background:#146b6a; color:white; font-weight:600; text-decoration:none; }
-    a:hover { background:#0e5554; }
-    a:focus-visible { outline:3px solid #975c20; outline-offset:4px; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fffdf8">
+<title>哪一页看不懂？交给老师 · 伴学空间</title>
+<meta name="description" content="三堂录下来的课：学生带来一页课本和一句没想通的话，老师边画边问，直到学生自己讲得出来。每堂只录一次，一个字没改。">
+<meta property="og:title" content="哪一页看不懂？交给老师 · 伴学空间">
+<meta property="og:description" content="把你看不懂的那一页，交给一位会画图、会追问、会记得你哪里没懂的老师。">
+<meta property="og:image" content="https://johnson-durui.github.io/Companion-Space/images/hero-2.0.webp">
+<link rel="icon" type="image/svg+xml" href="demo/assets/star.svg">
+<link rel="stylesheet" href="lesson/lesson.css">
+<link rel="preload" href="lessons/refraction/replay.json" as="fetch" crossorigin>
+<link rel="modulepreload" href="lesson/sketch-draw.js">
+<script type="module" src="lesson/lesson.js"></script>
 </head>
 <body>
-  <main>
-    <img src="./demo/assets/star.svg" width="40" height="40" alt="伴学空间">
-    <h1>一杯水里的物理课</h1>
-    <p>水温没变，热量还在流动吗？</p>
-    <a href="./demo/">进入互动课堂</a>
-  </main>
+<a class="skip" href="#stage">跳到课堂</a>
+<header class="bar">
+  <a class="brand" href="./"><img src="demo/assets/star.svg" width="24" height="24" alt=""><b>伴学空间</b></a>
+  <nav aria-label="更多">
+    <a href="demo/">示范课</a>
+    <a href="film/">短片</a>
+    <a href="https://github.com/Johnson-Durui/Companion-Space">GitHub</a>
+    <a class="get" href="https://github.com/Johnson-Durui/Companion-Space/releases/latest">下载</a>
+  </nav>
+</header>
+
+<main>
+  <div class="intro">
+    <h1>哪一页看不懂？交给老师。</h1>
+    <p>下面是三堂录下来的课。学生带来一页课本和一句没想通的话，老师边画边问，直到学生自己讲得出来。每堂只录一次，一个字没改。</p>
+  </div>
+
+  <div class="pick" role="tablist" aria-label="三堂课">
+    <button type="button" role="tab" id="tab-refraction" data-lesson="refraction" aria-controls="stage" aria-selected="true">
+      <img src="lesson/tutors/luzhixing-cheerful.webp" width="560" height="996" alt="">
+      <span><strong>水里的铅笔，怎么像断了？</strong><small>物理，高二。陆知行老师</small></span>
+    </button>
+    <button type="button" role="tab" id="tab-conditional-probability" data-lesson="conditional-probability" aria-controls="stage" aria-selected="false" tabindex="-1">
+      <img src="lesson/tutors/shenyan-cheerful.webp" width="560" height="996" alt="">
+      <span><strong>99% 准的检测，阳性怎么才 16.7%？</strong><small>数学，高三。沈砚老师</small></span>
+    </button>
+    <button type="button" role="tab" id="tab-carving-the-boat" data-lesson="carving-the-boat" aria-controls="stage" aria-selected="false" tabindex="-1">
+      <img src="lesson/tutors/qingheng-cheerful.webp" width="560" height="996" alt="">
+      <span><strong>“是吾剑之所从坠”，“是”错在哪儿？</strong><small>语文，初三。青衡老师</small></span>
+    </button>
+  </div>
+
+  <section id="stage" class="stage" role="tabpanel" aria-labelledby="tab-refraction" data-state="loading">
+    <div class="belief">
+      <p><span class="belief-who" id="belief-who">学生带来的误会，老师事先不知道</span><b id="belief-text">&nbsp;</b></p>
+      <ol class="meter" id="meter" aria-label="这个误会现在怎样了">
+        <li data-is="holds">还信着</li><li data-is="wavers">动摇了</li><li data-is="gone">放下了</li>
+      </ol>
+    </div>
+
+    <div class="board" id="board-area">
+      <div class="board-head"><span id="board-title"></span><span class="leaves" id="leaves"></span></div>
+      <div class="board-body" id="board"></div>
+    </div>
+
+    <figure class="tutor" id="tutor">
+      <img id="tutor-picture" src="lesson/tutors/luzhixing-cheerful.webp" width="560" height="996" alt="陆知行老师">
+      <figcaption id="tutor-name">陆知行老师</figcaption>
+      <button type="button" class="begin" id="begin"><i aria-hidden="true"></i><span>开始上课<small id="begin-time">约 4 分钟</small></span></button>
+      <aside class="knows" id="knows" hidden aria-label="老师此刻知道什么"></aside>
+    </figure>
+
+    <div class="words" id="words"><p class="noscript">正在打开这堂课。</p></div>
+
+    <div class="controls">
+      <button type="button" class="play" id="play"><i aria-hidden="true"></i><span>开始上课</span></button>
+      <button type="button" class="step" id="back" aria-label="上一句">‹</button>
+      <button type="button" class="step" id="next" aria-label="下一句">›</button>
+      <div class="track" id="track" role="group" aria-label="这堂课的每一步"></div>
+      <button type="button" class="soft" id="speed" aria-label="播放速度" title="播放速度">1×</button>
+      <button type="button" class="soft" id="ask-knows" aria-expanded="false" aria-controls="knows">老师<span>此刻</span>知道什么</button>
+    </div>
+  </section>
+
+  <details class="whole" id="whole">
+    <summary>读全文</summary>
+    <div id="transcript"></div>
+  </details>
+
+  <section class="how" id="how" aria-labelledby="how-title">
+    <h2 id="how-title">这三堂课是怎么录的</h2>
+    <div class="how-text">
+      <p>老师用的是模型 claude-opus-5-6，学生也由它扮演，两边是分开的对话。我们先交给学生一个常见的误会；它只看得到课本那一页和课上说的话，看不到教案和答案。老师不知道有这个误会。</p>
+      <p>2026 年 12 月 23 日录，每堂一次，录到什么就放什么。你看到的字、图和选择题都来自当时的课，这里只是按朗读的快慢重放。</p>
+      <p>录完以后，另开一段对话请同一个模型逐句挑错。它的结论在下面，不满意的地方也照样写着。它毕竟是同一个模型，不能代替一位真正的老师。文中的“第几条”是原始记录里的序号。</p>
+    </div>
+    <div class="reading" id="reading"></div>
+  </section>
+
+  <section class="try" id="try" aria-labelledby="try-title">
+    <h2 id="try-title">讲你自己的那一页</h2>
+    <p>拍一张照片，或者放进一份 PDF、PPT、Word，标出看不懂的那一句，老师就从那里讲起。你原来怎么想的、后来怎么说的，都记在你自己的电脑里。</p>
+    <p>伴学空间装在你的电脑上，免费，开源。讲课要连一个 AI 模型：已经登录的订阅、本机模型，或者一个 API Key。</p>
+    <p class="try-links">
+      <a class="button" href="https://github.com/Johnson-Durui/Companion-Space/releases/latest">下载 Windows 版</a>
+      <a href="https://github.com/Johnson-Durui/Companion-Space#readme">macOS、Linux 和说明</a>
+      <a href="demo/">先玩一堂不用模型的示范课</a>
+    </p>
+  </section>
+</main>
+
+<footer>
+  <p>伴学空间 · Apache-2.0 · <a href="https://github.com/Johnson-Durui/Companion-Space/blob/main/README.en.md" lang="en">English</a> · <a href="https://github.com/Johnson-Durui/Companion-Space/tree/main/docs/lessons">三堂课的原始记录</a></p>
+</footer>
+<noscript><style>.stage,.whole{display:none}</style></noscript>
 </body>
 </html>
