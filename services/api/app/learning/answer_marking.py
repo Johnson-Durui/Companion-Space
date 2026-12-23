@@ -789,6 +789,8 @@ def reading_of(item: Mapping[str, Any], value: object) -> dict[str, Any]:
         if problem.reason == "empty":
             return {"status": "empty"}
         return {"status": "unreadable", "reason": problem.reason, "expected": problem.expected}
+    except (KeyError, TypeError, ValueError):
+        return {"status": "ok"}  # the stored question is broken, not the answer
     return {"status": "ok"}
 
 
@@ -877,7 +879,7 @@ def mark_answer(item: Mapping[str, Any], value: object, *, dont_know: bool = Fal
         }
     except (KeyError, TypeError, ValueError):
         _LOG.warning("A stored question could not be marked", extra={"item_id": item.get("id")}, exc_info=True)
-        return {"judged_by": "exact", "value": value, "verdict": "unjudged"}
+        return {"judged_by": "exact", "value": value, "verdict": "unjudged", "note": "question_broken"}
 
 
 def _parse_check(raw: str) -> dict[str, str]:
@@ -915,7 +917,7 @@ async def settle(
     """Ask the model about an answer that the rules left open. If it cannot help, nothing is decided."""
     settled = dict(result)
     unchecked = settled.get("note") == "unit_unchecked"
-    if settled.get("verdict") != "unjudged" and not unchecked:
+    if settled.get("note") == "question_broken" or (settled.get("verdict") != "unjudged" and not unchecked):
         return settled
     try:
         opinion = await asyncio.wait_for(ask_about(gateway, item, settled.get("value")), patience)

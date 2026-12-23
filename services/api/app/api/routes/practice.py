@@ -9,7 +9,16 @@ from pydantic import BaseModel, ConfigDict
 
 from app.api.deps import ServiceContainer, get_container, require_owner
 from app.core.errors import ResourceNotFoundError
-from app.learning.practice import get_debrief_item, get_run, preview_run, save_answer, start_run, submit_run
+from app.learning.practice import (
+    answer_reading,
+    get_debrief_item,
+    get_run,
+    judge_run,
+    preview_run,
+    save_answer,
+    start_run,
+    submit_run,
+)
 from app.services.settings_store import get_setting
 from app.teaching.director import Decision
 from app.teaching.realizer import Realizer
@@ -23,6 +32,11 @@ class PracticeAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
     item_id: str
     answer: str | list[str] | float | None = None
+
+
+class PracticeStart(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    restart: bool = False
 
 
 class DebriefRequest(BaseModel):
@@ -39,8 +53,8 @@ def get_practice_preview(item_id: str, container: Container) -> dict:
 
 
 @router.post("/plan-items/{item_id}/practice")
-def start_practice(item_id: str, container: Container) -> dict:
-    result = start_run(container.repository, item_id)
+def start_practice(item_id: str, container: Container, payload: PracticeStart | None = None) -> dict:
+    result = start_run(container.repository, item_id, restart=payload is not None and payload.restart)
     if result is None:
         raise ResourceNotFoundError("Practice is unavailable", code="practice_unavailable")
     return result
@@ -63,15 +77,15 @@ def put_practice_answer(run_id: str, payload: PracticeAnswer, container: Contain
             status_code=409,
             detail={"code": "practice_answer_closed", "message": "Practice has ended or the item is unavailable"},
         )
-    return {"saved": True}
+    return {"saved": True, "reading": answer_reading(container.repository, run_id, payload.item_id, payload.answer)}
 
 
 @router.post("/practice/{run_id}/submit")
-def finish_practice(run_id: str, container: Container) -> dict:
-    result = submit_run(container.repository, run_id)
-    if result is None:
+async def finish_practice(run_id: str, container: Container) -> dict:
+    """Hand in and mark. Called again for a finished practice, it only looks at what is still open."""
+    if await asyncio.to_thread(submit_run, container.repository, run_id) is None:
         raise ResourceNotFoundError("Practice not found", code="practice_not_found")
-    return result
+    return await judge_run(container.repository, container.gateway, run_id)
 
 
 @router.post("/practice/{run_id}/debrief/{item_id}")
