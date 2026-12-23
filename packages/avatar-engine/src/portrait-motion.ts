@@ -135,7 +135,7 @@ export class PortraitMotion {
   private levelVowel: Vowel = "aa";
   private levelVowelUntil = 0;
   private voicedSince = -10;
-  private silentSince = 0;
+  private silentSince = -10;
   private phraseEnded = true;
   private readonly lips = { rise: 0, drop: 0, width: 1, round: 0, teeth: 0 };
 
@@ -183,6 +183,15 @@ export class PortraitMotion {
     else {
       this.lookAt(0, 0, this.between(1.4, 3));
       this.settle();
+    }
+  }
+
+  /** Look at the board now, and back after the given seconds unless it is being explained anyway. */
+  glance(target: { x: number; y: number }, seconds: number): void {
+    if (this.board && this.boardUntil === Infinity) this.lookAtBoard();
+    else {
+      this.board = null;
+      this.setBoard(target, seconds);
     }
   }
 
@@ -262,8 +271,20 @@ export class PortraitMotion {
     return low + (high - low) * this.random();
   }
 
-  private get speaking(): boolean {
+  /** The voice is heard, or fell silent only a moment ago. */
+  get speaking(): boolean {
     return this.time - this.silentSince < 0.12 || this.voicedSince > this.silentSince;
+  }
+
+  /** Something quick is going on that needs every frame: a word, a blink, a glance or a nod. */
+  get quick(): boolean {
+    const { time } = this;
+    return (
+      this.speaking ||
+      time - this.blinkStart < BLINK_CLOSING + BLINK_CLOSED + BLINK_OPENING ||
+      time - this.jumpStart < 0.05 ||
+      Math.abs(this.beat.speed) > 6
+    );
   }
 
   /** Follow the phrases of the voice: the head moves on in the pauses, not in the middle of a word. */
