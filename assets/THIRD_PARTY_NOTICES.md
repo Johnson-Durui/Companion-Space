@@ -36,9 +36,18 @@ by their respective license terms. Keep this notice with redistributed copies.
 ## Local Offline Neural TTS (`sherpa-onnx` ZipVoice & Kokoro)
 
 - Optional runtime models (downloaded locally to the user's cache directory, never bundled with release archives):
-  - **ZipVoice Distill INT8 (`sherpa-onnx-zipvoice-distill-int8-zh-en-emilia`)**: Upstream [k2-fsa/ZipVoice](https://github.com/k2-fsa/ZipVoice) & [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), Apache License 2.0. Used for runtime zero-shot inference conditioning only; bundled MiniMax H3 voice references are never used for training or fine-tuning.
+  - **ZipVoice Distill INT8 (`sherpa-onnx-zipvoice-distill-int8-zh-en-emilia`)**: Upstream [k2-fsa/ZipVoice](https://github.com/k2-fsa/ZipVoice) & [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), Apache License 2.0. Used for runtime zero-shot inference conditioning only, with a voice sample; no sample is used for training or fine-tuning.
   - **Vocos 24 kHz ONNX Vocoder (`vocos_24khz.onnx`)**: Upstream [charactr/vocos-mel-24khz](https://huggingface.co/charactr/vocos-mel-24khz), MIT License.
   - **Kokoro v1.1-zh INT8 (`kokoro-int8-multi-lang-v1_1`)**: Upstream [hexgrad/Kokoro-82M-v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh), Apache License 2.0.
+
+## edge-tts
+
+- Dependency, installed from PyPI and not changed: `edge-tts` 7.3.1, [rany2/edge-tts](https://github.com/rany2/edge-tts), GNU Lesser General Public License v3. The portable download holds the package as published.
+- It speaks with the voices of Microsoft Edge: the sentences that a tutor says are sent to Microsoft. The app asks before the first of them.
+
+## Spoken lines of the robotics lesson
+
+- `docs/demo/assets/audio/*.mp3` (98 files, added on 2026-12-04) are synthetic speech. Which voice made them was not written down, so no license is claimed for them here.
 
 ## Browser voice activity detection
 
@@ -131,16 +140,11 @@ SOFTWARE.
 - Provenance: **AI-generated** from the eleven original Companion Space anchor portraits (OpenAI Images 2.6 for tutors 01–08; Gemini Nano Banana 3 for all three Flagship V2 tutors: `tutor-luzhixing`, `tutor-yuwanci`, and `tutor-jimingge`) using **Google Flow Omni 1.2 Flash** (720p Frames Loop & viseme calibration clips).
 - License & Restrictions: **NOT Apache-2.0**. Governed by **Google AI Terms**; marked `allow_redistribution: false` (disclose AI-generated; D19-free) in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Excluded automatically when building Apache-2.0 static-portrait portable releases with `scripts/build-portable.ps1 -ExcludeVideoClips`.
 
-## Four Anime Tutor 576p Video Loop Packs & Twelve Voice References (MiniMax H3-Base, Regional Restrictions Apply)
+## Media made with MiniMax H3 (taken out in 2.0)
 
-- Files (`assets/avatars/packs/tutor-{guqingyan,tangling,lumian,sufeiyu}/clips/*.webm`, and 12 normalized 24 kHz dry voice reference WAVs under `assets/avatars/voices/*-ref-24k.wav`):
-  - Silent VP9 `.webm` motion clips (`576×1024`, 24 fps, single keyframe; plus optional `intro_voice` VP9+Opus clips) and 12 normalized 24 kHz dry voice reference WAVs (`assets/avatars/voices/`).
-- Provenance: **AI-generated** locally by the project owner from the original anchor portraits using locally hosted **MiniMax H3-Base** (`H3-Base-FL2VA`) open weights.
-- License & Restrictions: **NOT Apache-2.0**. Governed by the **MiniMax H3 Community License Agreement (2026-08-02)** (`https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE`):
-  - **Regional restriction (Section V.4)**: Excluded territories include the European Union, United Kingdom, South Korea, and United States; outputs may not be used, copied, modified, distributed, or displayed outside permitted territories.
-  - **No model training (Section V.3)**: Outputs (including all 12 voice reference WAVs) must **not** be used to train, fine-tune, or improve any other AI or speech model.
-  - **Machine-generated disclosure (Exhibit A §12)**: Public distribution must clearly identify the media as AI/machine-generated.
-  - **Redistribution flag**: Marked `allow_redistribution: false` in pack manifests and [Avatar asset licenses](avatars/LICENSES.md). Release packaging supports `-ExcludeVideoClips` (`scripts/build-portable.ps1`) to omit all restricted video clips and voice references cleanly while running built-in tutors on Apache-2.0 portraits, stills, and layered puppets (plus optional local clip packs auto-discovered from `<data_dir>/avatar_packs/<tutor-id>/`).
+- Until 1.0.0 this repository held 108 motion clips and 4 mouth pictures of 顾清晏, 唐零, 鹿眠 and 苏绯羽, and 12 voice samples, all made with **MiniMax H3-Base**. Section V.4 of the [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) does not let such results be used, passed on or displayed in the European Union, the United Kingdom, South Korea and the United States, so a public repository is no place for them.
+- The four tutors move from their portraits now. The code still finds such files when somebody has made their own and put them at the same paths or under `<data_dir>/avatar_packs/<tutor-id>/`; git ignores them there.
+- Section V.3 of the same license forbids using the results to train or improve another model. That holds for whoever keeps copies from an earlier version.
 
 ## Gemini Nano Banana 3 Expression Stills & Flagship V2 Tutor Artwork (2026-12-09)
 
@@ -169,6 +173,15 @@ The bundled variable fonts below are distributed as font assets under SIL Open F
   - Version: `5.3.1` (source package: `@fontsource-variable/noto-sans-sc@5.3.1`)
   - Copyright: Google Inc.
   - License: SIL Open Font License 1.1 ([assets/fonts/LICENSES/noto-sans-sc-OFL-1.1.txt](fonts/LICENSES/noto-sans-sc-OFL-1.1.txt))
+
+- **Noto Serif SC**, weight 600, cut down to the characters of the three recorded lessons (`docs/lesson/serif.woff2`)
+  - Version: 2.02
+  - Copyright: © 2017-2023 Adobe (http://www.adobe.com/). Noto is a trademark of Google Inc.
+  - License: SIL Open Font License 1.1 ([assets/fonts/LICENSES/noto-serif-sc-OFL-1.1.txt](fonts/LICENSES/noto-serif-sc-OFL-1.1.txt))
+
+## The three sample pages
+
+- `content/pages/` (a page on refraction, one on conditional probability, one on an old Chinese story) and the pictures of them under `docs/lessons/` were written and set for this project and are given away under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The story 刻舟求剑 itself is from the third century BC.
 
 ## Distribution Rules
 

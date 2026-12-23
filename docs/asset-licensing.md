@@ -1,46 +1,30 @@
-# Asset Licensing
+# Licences of pictures, clips, voices and fonts
 
-Code in this repository is Apache-2.0. Character models, textures, motion files, voices, and other media assets are not automatically covered by that code license unless their own license terms explicitly allow it.
+The code is Apache-2.0. Pictures, clips, voices, fonts and pages have their own terms, and the code licence does not
+cover them. Three lists say what each file is:
 
-## Required Manifest For Redistributable Assets
+- [assets/avatars/LICENSES.md](../assets/avatars/LICENSES.md): one row for every picture and clip of the tutors, with the
+  generator that made it and whether it may be passed on. A test compares the table with the files.
+- [assets/THIRD_PARTY_NOTICES.md](../assets/THIRD_PARTY_NOTICES.md): fonts, music, libraries, models, sample pages.
+- [NOTICE](../NOTICE): the short version that travels with every copy.
 
-Every bundled asset pack should ship a manifest with:
+## What comes with the app
 
-- asset name
-- source URL or origin
-- author / licensor
-- license name and version
-- redistribution allowed: `yes` or `no`
-- modification allowed: `yes` or `no`
-- attribution required: `yes` or `no`
-- usage restrictions
+- **Portraits, expressions and puppets** of the 19 tutors are original AI-generated pictures under Apache-2.0.
+- **297 motion clips** of eleven tutors were made with Google Flow. The table marks them `allow_redistribution: false`:
+  they lie in the repository, and no download carries them. Without them the tutors move straight from their portraits.
+- **Nothing made with MiniMax H3** is here any more. Its licence does not let the results be shown or passed on in the EU,
+  the United Kingdom, South Korea and the United States.
+- **Three voice samples** (纪明歌, 陆知行, 虞晚瓷) were spoken by voices of Microsoft Edge, for the optional voice cloning on
+  your own graphics card. They are marked `allow_redistribution: false` too and are not in the downloads.
 
-## Built-In Pure-Video Anime Tutor Packs (`1.0.0-rc.2+`)
+## When you add your own tutor
 
-- The six built-in tutors (`xuechuan`, `shenyan`, `lanyue`, `chutang`, `qingheng`, `lanyin`) ship with original 9:16 anime anchor portraits (`assets/avatars/portraits/*.webp`), complete 8/8 silent VP9 `.webm` loop packs (`assets/avatars/packs/`), and normalized 24 kHz dry voice-clone reference WAVs (`assets/avatars/voices/`).
-- Every built-in asset file is owner-created and registered under Apache-2.0 in `assets/avatars/LICENSES.md` and `assets/THIRD_PARTY_NOTICES.md`.
-- Historical 3D VRM models (`Seed-san.vrm`, `Sendagaya-Shino.vrm`, `Sakurada-Fumiriya.vrm`, `VRM1_Constraint_Twist_Sample.vrm`, and prototype VRM bodies) and legacy v0.x portraits (`mira`, `kite`, `cael`, `lyra`, `nova`, `echo`) were retired and removed from the public repository tree.
-- Do not export or redistribute third-party `.tutorpack` archives, portraits, or voice references whose terms forbid redistribution.
-- Do not strip attribution or usage restrictions from imported assets.
+A `.tutorpack` names its author, its terms, and whether it may be passed on (`license` in its `manifest.json`). What you
+import stays in your data folder. Please do not import pictures or voices of real people who have not agreed.
 
-## Suggested Manifest Template
+## When you send a change
 
-```yaml
-asset_name: Example Character Pack
-origin: https://example.com/example-pack
-author: Example Studio
-license: CC BY 4.0
-redistribution_allowed: yes
-modification_allowed: yes
-attribution_required: yes
-usage_restrictions:
-  - no impersonation
-  - no resale as standalone asset
-notes: Includes one base model and two textures.
-```
-
-## Repository Policy
-
-- Do not merge assets with unclear provenance.
-- Prefer placeholder or self-created assets until licensing is verified.
-- Keep license manifests close to the asset directory or linked from release docs.
+- Say for every new file where it comes from and add its row to the table, or the tests fail.
+- No Live2D, Mixamo or VRMA files, no voices of real people, no pages of textbooks under copyright.
+- Fonts under OFL 1.1 are welcome, with their licence text in `assets/fonts/LICENSES/`.

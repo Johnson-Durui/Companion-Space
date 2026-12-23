@@ -1,6 +1,9 @@
 import json
 import re
+import subprocess
 from pathlib import Path
+
+import pytest
 
 _ASSET_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".webm", ".mp4", ".wav"}
 _REGION_RESTRICTED_GENERATORS = ("minimax h3",)
@@ -70,3 +73,18 @@ def test_active_avatar_assets_exclude_retired_vrm_and_have_license_entries() -> 
                 f"Puppet pack {pack_dir.name} exceeds 2 MB budget ({total_bytes:,} bytes)"
             )
 
+
+def test_nothing_made_with_a_generator_that_excludes_countries_is_tracked() -> None:
+    """The MiniMax H3 license excludes the EU, the UK, South Korea and the USA, so its results stay out of the repository."""
+    root = Path(__file__).resolve().parents[3]
+    if not (root / ".git").exists():
+        pytest.skip("not a git checkout")
+    tracked = subprocess.run(["git", "ls-files", "assets/avatars"], cwd=root, capture_output=True, text=True, check=True).stdout
+    without = {"tutor-guqingyan", "tutor-lumian", "tutor-sufeiyu", "tutor-tangling"}
+    for path in tracked.splitlines():
+        pack = path.split("/")[3] if path.startswith("assets/avatars/packs/") else ""
+        assert not (pack in without and ("/clips/" in path or path.endswith("mouth_atlas.webp"))), path
+        if path.endswith("-ref-24k.wav"):
+            assert Path(path).name.removesuffix("-ref-24k.wav") in {"jimingge", "luzhixing", "yuwanci"}, path
+    rows = _parse_license_rows((root / "assets/avatars/LICENSES.md").read_text(encoding="utf-8"))
+    assert not [name for name, (generator, *_) in rows.items() if "minimax" in generator.lower()]

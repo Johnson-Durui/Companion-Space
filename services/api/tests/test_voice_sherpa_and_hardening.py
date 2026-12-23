@@ -285,15 +285,15 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     monkeypatch.setattr("app.voice.tts.engines.resolve_zipvoice_tts_dir", lambda _settings=None: None)
 
     # 1. The voice installed on this PC speaks until an online voice is chosen. It also stands in for that one.
-    service, voice = asyncio.run(resolve_tts(container, "tutor-tangling"))
+    service, voice = asyncio.run(resolve_tts(container, "tutor-yuwanci"))
     assert voice.engine == "local_sherpa_tts"
     assert "edge" not in service.engines
     client.put("/api/v2/voice/choice", headers=headers, json={"choice": "online"})
-    service, voice = asyncio.run(resolve_tts(container, "tutor-tangling"))
+    service, voice = asyncio.run(resolve_tts(container, "tutor-yuwanci"))
     assert voice.engine == "edge"
     assert service.fallback_engines == ("local_sherpa_tts",)
 
-    # 1b. Saving local_sherpa_tts (auto or ref_xuechuan) in Voice Settings preserves ZipVoice ref_<slug>
+    # 1b. Saving local_sherpa_tts (auto or ref_luzhixing) in Voice Settings preserves ZipVoice ref_<slug>
     # for anime tutors while mascots stay on distinct Kokoro speakers
     zv_stub = tmp_path / "zipvoice-stub"
     zv_stub.mkdir(parents=True, exist_ok=True)
@@ -304,16 +304,16 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
         json={
             "default": {"engine": "local_sherpa_tts", "voice_id": "auto", "rate": 1.0, "pitch": 0, "options": {}},
             "characters": {
-                "tutor-xuechuan": {"engine": "local_sherpa_tts", "voice_id": "ref_xuechuan", "rate": 1.0, "pitch": 0, "options": {}},
+                "tutor-luzhixing": {"engine": "local_sherpa_tts", "voice_id": "ref_luzhixing", "rate": 1.0, "pitch": 0, "options": {}},
             },
         },
     )
     assert saved_auto.status_code == 200
-    _, saved_tangling = asyncio.run(resolve_tts(container, "tutor-tangling"))
-    _, saved_xuechuan = asyncio.run(resolve_tts(container, "tutor-xuechuan"))
+    _, saved_yuwanci = asyncio.run(resolve_tts(container, "tutor-yuwanci"))
+    _, saved_luzhixing = asyncio.run(resolve_tts(container, "tutor-luzhixing"))
     _, saved_panda = asyncio.run(resolve_tts(container, "tutor-panda"))
-    assert saved_tangling.engine == "local_sherpa_tts" and saved_tangling.voice_id == "ref_tangling"
-    assert saved_xuechuan.engine == "local_sherpa_tts" and saved_xuechuan.voice_id == "ref_xuechuan"
+    assert saved_yuwanci.engine == "local_sherpa_tts" and saved_yuwanci.voice_id == "ref_yuwanci"
+    assert saved_luzhixing.engine == "local_sherpa_tts" and saved_luzhixing.voice_id == "ref_luzhixing"
     assert saved_panda.engine == "local_sherpa_tts" and saved_panda.voice_id == "zf_007"
     # Reset voice settings back to clean defaults for subsequent checks
     client.put("/api/v2/voice/settings", headers=headers, json={"default": None, "characters": {}})
@@ -344,10 +344,10 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     neural = next(engine for engine in engines_gpu_resp.json()["engines"] if engine["engine"] == "local_neural")
     assert neural["model"] == "actual-configured-model"
     assert neural["device"] == "cuda"
-    service_gpu, voice_gpu = asyncio.run(resolve_tts(container, "tutor-xuechuan"))
+    service_gpu, voice_gpu = asyncio.run(resolve_tts(container, "tutor-luzhixing"))
     _, voice_mascot_gpu = asyncio.run(resolve_tts(container, "tutor-panda"))
     assert voice_gpu.engine == "local_neural"
-    assert voice_gpu.voice_id == "ref_xuechuan"
+    assert voice_gpu.voice_id == "ref_luzhixing"
     assert voice_gpu.model == LOCAL_NEURAL_TTS_MODEL
     assert voice_mascot_gpu.engine == "local_neural"
     assert voice_mascot_gpu.voice_id == "Vivian"
@@ -376,7 +376,7 @@ def test_smart_engine_preference_degraded_from_and_engines_probe(
     speak_resp = client.post(
         "/api/v2/voice/speak",
         headers=headers,
-        json={"character_id": "tutor-tangling", "text": "你好，开始上课。"},
+        json={"character_id": "tutor-yuwanci", "text": "你好，开始上课。"},
     )
     assert speak_resp.status_code == 200
     body = speak_resp.json()
@@ -418,9 +418,9 @@ def test_local_neural_provider_engine_forwards_studio_ref_and_emits_word_timings
     service = TTSService({"local_neural": engine}, default_engine="local_neural")
     spec = VoiceSpec(
         engine="local_neural",
-        voice_id="ref_tangling",
+        voice_id="ref_yuwanci",
         model=LOCAL_NEURAL_TTS_MODEL,
-        options={"_character_id": "tutor-tangling"},
+        options={"_character_id": "tutor-yuwanci"},
     )
 
     async def run():
@@ -428,8 +428,8 @@ def test_local_neural_provider_engine_forwards_studio_ref_and_emits_word_timings
 
     chunks = asyncio.run(run())
     assert len(captured) == 1
-    assert captured[0]["voice"] == "ref_tangling"
-    assert str(captured[0]["ref_audio_path"]).endswith("tangling-ref-24k.wav")
+    assert captured[0]["voice"] == "ref_yuwanci"
+    assert str(captured[0]["ref_audio_path"]).endswith("yuwanci-ref-24k.wav")
     assert captured[0]["prompt_text"]
 
     audio = b"".join(c.data or b"" for c in chunks if c.kind == "audio")
@@ -467,7 +467,7 @@ def test_services_tts_accepts_chelsie_ethan_cherry_and_studio_ref_tokens() -> No
     finally:
         sys.modules.pop(spec.name, None)
 
-    for alias in ("Chelsie", "Ethan", "Cherry", "ref_xuechuan", "tutor-tangling"):
+    for alias in ("Chelsie", "Ethan", "Cherry", "ref_luzhixing", "tutor-yuwanci"):
         req = tts_app.SpeechRequest(
             model=tts_app.MODEL_ID,
             input="你好，一起看这道题。",
@@ -492,13 +492,13 @@ def test_services_tts_accepts_chelsie_ethan_cherry_and_studio_ref_tokens() -> No
             tts_app.SpeechRequest(
                 model=tts_app.MODEL_ID,
                 input="别急，我们慢慢推演。",
-                voice="ref_xuechuan",
+                voice="ref_luzhixing",
             )
         )
     )
     assert len(pcm) == 8
     assert len(clone_calls) == 1
-    assert str(clone_calls[0]["ref_audio"]).endswith("xuechuan-ref-24k.wav")
+    assert str(clone_calls[0]["ref_audio"]).endswith("luzhixing-ref-24k.wav")
     assert clone_calls[0]["ref_text"]
 
     # CustomVoice checkpoints expose generate_voice_clone() that raises ValueError -> must fall back cleanly
@@ -520,7 +520,7 @@ def test_services_tts_accepts_chelsie_ethan_cherry_and_studio_ref_tokens() -> No
             tts_app.SpeechRequest(
                 model=tts_app.MODEL_ID,
                 input="别急，我们慢慢推演。",
-                voice="ref_xuechuan",
+                voice="ref_luzhixing",
                 ref_audio_path="C:/Windows/win.ini",
             )
         )

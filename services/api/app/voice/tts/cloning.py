@@ -104,10 +104,11 @@ def list_studio_voice_references(repo_root: Path = APP_ROOT) -> list[StudioVoice
     voices_dir = (repo_root / "assets" / "avatars" / "voices").resolve()
     manifest = voices_dir / "voices_manifest.json"
     mtime = manifest.stat().st_mtime_ns if manifest.is_file() else 0
-    entries = list(_load_manifest(str(manifest), mtime))
+    # Only what is there: most samples may not be passed on and lie only on the PC of whoever made them.
+    entries = [entry for entry in _load_manifest(str(manifest), mtime) if (repo_root / entry.ref_audio_24k).is_file()]
     known_slugs = {entry.slug.lower() for entry in entries}
 
-    # Auto-discover additional MiniMax H3 `<slug>-ref-24k.wav` files dropped in `assets/avatars/voices/`
+    # Samples that somebody has put beside them, as `<slug>-ref-24k.wav`
     if voices_dir.is_dir():
         for wav_file in sorted(voices_dir.glob("*-ref-24k.wav")):
             slug = wav_file.name.removesuffix("-ref-24k.wav").strip()

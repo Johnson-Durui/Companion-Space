@@ -80,3 +80,16 @@ docs/rebuild/review/
 assets-src/
 # Machine-local narration derived from a restricted studio voice reference.
 content/sample-course/probability-basics/narration/
+# Made with MiniMax H3: may not be passed on. Your own copies work when they lie here.
+assets/avatars/packs/tutor-guqingyan/clips/
+assets/avatars/packs/tutor-guqingyan/mouth_atlas.webp
+assets/avatars/packs/tutor-lumian/clips/
+assets/avatars/packs/tutor-lumian/mouth_atlas.webp
+assets/avatars/packs/tutor-sufeiyu/clips/
+assets/avatars/packs/tutor-sufeiyu/mouth_atlas.webp
+assets/avatars/packs/tutor-tangling/clips/
+assets/avatars/packs/tutor-tangling/mouth_atlas.webp
+assets/avatars/voices/*-ref-24k.wav
+!assets/avatars/voices/jimingge-ref-24k.wav
+!assets/avatars/voices/luzhixing-ref-24k.wav
+!assets/avatars/voices/yuwanci-ref-24k.wav

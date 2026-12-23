@@ -1140,8 +1140,8 @@ class SidecarTests(unittest.TestCase):
 
         fake = FakeBaseModel()
         runtime = Runtime(loader=lambda: fake)
-        req1 = SpeechRequest(model=MODEL_ID, input="欢迎来学习！", voice="ref_tangling")
-        req2 = SpeechRequest(model=MODEL_ID, input="接下来看第一题。", voice="ref_tangling")
+        req1 = SpeechRequest(model=MODEL_ID, input="欢迎来学习！", voice="ref_yuwanci")
+        req2 = SpeechRequest(model=MODEL_ID, input="接下来看第一题。", voice="ref_yuwanci")
         req_mascot = SpeechRequest(model=MODEL_ID, input="一起加油！", voice="Vivian")
 
         pcm1 = asyncio.run(runtime.synthesize(req1))
@@ -1153,7 +1153,7 @@ class SidecarTests(unittest.TestCase):
         self.assertEqual(len(pcm_mascot), 8)
         # Tangling prompt encoded ONCE and reused on req2; Vivian encoded once via studio ref fallback
         self.assertEqual(len(fake.prompt_calls), 2)
-        self.assertTrue(str(fake.prompt_calls[0]["ref_audio"]).endswith("tangling-ref-24k.wav"))
+        self.assertTrue(str(fake.prompt_calls[0]["ref_audio"]).endswith("yuwanci-ref-24k.wav"))
         self.assertFalse(fake.prompt_calls[0]["x_vector_only_mode"])
         self.assertEqual(len(fake.clone_calls), 3)
         self.assertIs(fake.clone_calls[0]["voice_clone_prompt"], fake.clone_calls[1]["voice_clone_prompt"])
@@ -1170,11 +1170,11 @@ class SidecarTests(unittest.TestCase):
         with patch.dict(os.environ, {"TTS_WARMUP_VOICES": "none"}, clear=False):
             self.assertEqual(_select_warmup_refs(), [])
 
-        with patch.dict(os.environ, {"TTS_WARMUP_VOICES": "xuechuan,tangling"}, clear=False):
+        with patch.dict(os.environ, {"TTS_WARMUP_VOICES": "luzhixing,yuwanci"}, clear=False):
             refs = _select_warmup_refs()
         self.assertEqual(len(refs), 2)
-        self.assertTrue(refs[0][0].endswith("xuechuan-ref-24k.wav"))
-        self.assertTrue(refs[1][0].endswith("tangling-ref-24k.wav"))
+        self.assertTrue(refs[0][0].endswith("luzhixing-ref-24k.wav"))
+        self.assertTrue(refs[1][0].endswith("yuwanci-ref-24k.wav"))
 
         class WarmupBaseModel:
             tts_model_type = "base"
@@ -1193,7 +1193,7 @@ class SidecarTests(unittest.TestCase):
 
         cache: OrderedDict[tuple[str, str], object] = OrderedDict()
         model = WarmupBaseModel()
-        with patch.dict(os.environ, {"TTS_WARMUP_VOICES": "xuechuan,tangling"}, clear=False):
+        with patch.dict(os.environ, {"TTS_WARMUP_VOICES": "luzhixing,yuwanci"}, clear=False):
             _warmup_worker_model(model, cache)
 
         self.assertEqual(len(cache), 2)

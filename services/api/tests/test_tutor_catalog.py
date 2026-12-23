@@ -703,9 +703,13 @@ def test_builtin_packs_i22a_invariants():
         max_clip_bytes = hd_max_clip_bytes if is_hd else sd_max_clip_bytes
         max_total_bytes = hd_max_total_bytes if is_hd else sd_max_total_bytes
         total_clip_bytes = 0
+        # Clips made with MiniMax H3 may not be passed on. They are named, but they do not come with the app.
+        carried = "minimax" not in json.dumps(manifest.get("media") or {}).lower()
         for slot, rel in (manifest.get("clips") or {}).items():
             assert slot in valid_clips, f"Unknown clip slot {slot} in {pack_dir.name}"
             clip_path = pack_dir / rel
+            if not carried and not clip_path.is_file():
+                continue
             assert clip_path.is_file(), f"Missing clip {rel} in {pack_dir.name}"
             size = clip_path.stat().st_size
             assert size <= max_clip_bytes, f"{pack_dir.name}/{rel} exceeds {max_clip_bytes} bytes ({size})"
@@ -842,6 +846,10 @@ def test_builtin_anime_tutors_expose_and_serve_lipsync_rig_and_atlas(client, own
         assert len(rig["clips"]) == 27
         assert rig["mouth"]["width"] >= 80 and rig["mouth"]["height"] >= 56
         atlas_url = f"/static/avatars/packs/{char_id}/{rig['atlasUrl']}"
+        if not (APP_ROOT / "assets/avatars/packs" / char_id / rig["atlasUrl"]).is_file():
+            assert char_id in {"tutor-guqingyan", "tutor-lumian", "tutor-sufeiyu", "tutor-tangling"}
+            assert by_id[char_id]["video_avatar"]["preferred_tier"] == "puppet"
+            continue
         atlas_res = client.get(atlas_url)
         assert atlas_res.status_code == 200, atlas_url
         assert atlas_res.headers["content-type"].startswith("image/webp")

@@ -179,7 +179,7 @@ def test_edge_synthesize_passes_rate_pitch_volume_and_resolves_anime_aliases(mon
 
 def test_studio_voice_references_and_minimax_h3_wav_discovery(tmp_path: Path) -> None:
     refs = list_studio_voice_references(APP_ROOT)
-    assert len(refs) in {6, 12, 15}
+    assert {"jimingge", "luzhixing", "yuwanci"} <= {ref.slug for ref in refs}
 
     for ref in refs:
         wav_path = ref.audio_path(APP_ROOT)
@@ -239,7 +239,7 @@ def test_gpt_sovits_auto_binds_studio_reference_and_expressive_options() -> None
             stream=_WavStream(),
         )
 
-    expected_ref = resolve_studio_voice_reference("tutor-xuechuan", allow_plain_match=True)
+    expected_ref = resolve_studio_voice_reference("tutor-luzhixing", allow_plain_match=True)
     assert expected_ref is not None
 
     async def run() -> list:
@@ -250,7 +250,7 @@ def test_gpt_sovits_auto_binds_studio_reference_and_expressive_options() -> None
         )
         spec = VoiceSpec(
             engine="gpt_sovits",
-            voice_id="xuechuan",
+            voice_id="luzhixing",
             rate=1.05,
             options={"top_k": 15, "top_p": 0.9, "temperature": 0.85, "fragment_interval": 0.25},
         )
@@ -301,14 +301,14 @@ def test_openai_compat_zero_shot_reference_cloning_and_voice_qualification() -> 
         transport=httpx.MockTransport(handler),
     )
     engine = provider_engine("openai_compat", adapter, base_url=zero_shot_preset.base_url, repo_root=APP_ROOT)
-    expected_ref = resolve_studio_voice_reference("lanyue", allow_plain_match=True)
+    expected_ref = resolve_studio_voice_reference("yuwanci", allow_plain_match=True)
     assert expected_ref is not None
 
     async def synthesize_clone() -> list:
         service = TTSService({"openai_compat": engine}, default_engine="openai_compat")
         voice = VoiceSpec(
             engine="openai_compat",
-            voice_id="ref_lanyue",
+            voice_id="ref_yuwanci",
             model=zero_shot_preset.model,
             rate=1.0,
         )
@@ -573,15 +573,15 @@ def test_resolve_tts_auto_binds_distinct_studio_references_per_character(client,
     assert saved.status_code == 200
 
     async def inspect_characters() -> tuple[VoiceSpec, VoiceSpec]:
-        _, spec_a = await resolve_tts(container, "tutor-xuechuan")
-        _, spec_b = await resolve_tts(container, "tutor-chutang")
+        _, spec_a = await resolve_tts(container, "tutor-luzhixing")
+        _, spec_b = await resolve_tts(container, "tutor-jimingge")
         return spec_a, spec_b
 
-    xuechuan_spec, chutang_spec = asyncio.run(inspect_characters())
-    assert xuechuan_spec.options["ref_audio_path"] != chutang_spec.options["ref_audio_path"]
-    assert str(xuechuan_spec.options["ref_audio_path"]).endswith("xuechuan-ref-24k.wav")
-    assert str(chutang_spec.options["ref_audio_path"]).endswith("chutang-ref-24k.wav")
-    assert xuechuan_spec.options["prompt_text"] != chutang_spec.options["prompt_text"]
+    luzhixing_spec, jimingge_spec = asyncio.run(inspect_characters())
+    assert luzhixing_spec.options["ref_audio_path"] != jimingge_spec.options["ref_audio_path"]
+    assert str(luzhixing_spec.options["ref_audio_path"]).endswith("luzhixing-ref-24k.wav")
+    assert str(jimingge_spec.options["ref_audio_path"]).endswith("jimingge-ref-24k.wav")
+    assert luzhixing_spec.options["prompt_text"] != jimingge_spec.options["prompt_text"]
 
     zero_shot_preset = next(
         p for p in list_short_drama_tts_presets()
@@ -612,7 +612,7 @@ def test_resolve_tts_auto_binds_distinct_studio_references_per_character(client,
     )
     assert saved_cloud.status_code == 200
 
-    cloud_xuechuan, cloud_chutang = asyncio.run(inspect_characters())
-    assert cloud_xuechuan.voice_id == "ref_xuechuan"
-    assert cloud_chutang.voice_id == "ref_chutang"
-    assert cloud_xuechuan.model == zero_shot_preset.model
+    cloud_luzhixing, cloud_jimingge = asyncio.run(inspect_characters())
+    assert cloud_luzhixing.voice_id == "ref_luzhixing"
+    assert cloud_jimingge.voice_id == "ref_jimingge"
+    assert cloud_luzhixing.model == zero_shot_preset.model
