@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.analysis.results import CourseResults
 from app.api.deps import ServiceContainer, get_container, require_owner
+from app.core.days import today as local_today
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.learning.interview import (
     InterviewAnswer, TOPICS, allowed_fields, extract_slots, map_teacher_hints, merge_answer,
@@ -71,7 +72,7 @@ class PlacementSummary(BaseModel):
 
 class PlanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    today: date = Field(default_factory=date.today)
+    today: date = Field(default_factory=local_today)
     reason: Literal["setup", "diagnostic", "schedule_changed", "manual"] = "manual"
     single_lesson: bool = False
 

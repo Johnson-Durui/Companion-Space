@@ -24,6 +24,7 @@ from app.analysis.representative_lessons import (
 from app.analysis.results import CourseResults
 from app.api.deps import ServiceContainer, get_container, require_owner
 from app.api.job_events import job_progress_response
+from app.core.days import today as local_today
 from app.core.errors import ResourceNotFoundError
 from app.learning.journey import CourseJourney, load_course_journeys
 from app.learning.profiles import (
@@ -177,7 +178,7 @@ def course_journey(course_id: str, container: Container) -> CourseJourney:
 
 @router.get("/courses/dashboard")
 def course_dashboard(container: Container) -> list[CourseDashboard]:
-    today = date.today()
+    today = local_today()
     now = datetime.now(timezone.utc).isoformat()
     with container.repository.connection() as conn:
         space_rows = [dict(row) for row in conn.execute(
@@ -389,7 +390,7 @@ async def reschedule_course(
     payload: RescheduleRequest,
     container: Container,
 ) -> RescheduleResponse:
-    ref_day = payload.today or date.today()
+    ref_day = payload.today or local_today()
     outcome = await reschedule_course_plan(
         container.repository,
         container.gateway,

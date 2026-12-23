@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import ServiceContainer, get_container, require_owner
+from app.core.days import day_start
 from app.core.errors import ResourceNotFoundError
 from app.learning.review import answer_item, rate_flashcard
 from app.repositories.mixins.review import resolve_original_mistake, resolve_source_citations
@@ -104,5 +105,5 @@ def get_mistakes(
     if container.repository.get_course_enrollment(course_id) is None:
         raise ResourceNotFoundError("Course not found")
     return {"cards": container.repository.mistake_cards(
-        course_id, kp_id=kp_id, since=since.isoformat() if since else None, archived=archived,
+        course_id, kp_id=kp_id, since=day_start(since) if since else None, archived=archived,
     )}

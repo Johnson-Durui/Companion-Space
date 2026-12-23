@@ -4,10 +4,10 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import date
 from time import time_ns
 
 from app.analysis.retrieval import retrieve_for_kp, retrieve_with_structure
+from app.core.days import today as local_today
 from app.core.errors import CodedValueError
 from app.learning.memory import build_compact_memory_summary
 from app.learning.replanning import rebuild_course_plan
@@ -742,7 +742,7 @@ class LessonRuntime:
             await asyncio.to_thread(consume_pending_praise, self.repository, delivered_praise_ids)
         if status == "done":
             replanned = await rebuild_course_plan(
-                self.repository, self.gateway, self.space_id, today=date.today(), reason="lesson_finished",
+                self.repository, self.gateway, self.space_id, today=local_today(), reason="lesson_finished",
             )
             if replanned is not None:
                 if self.jobs is None:

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.core.days import day_span
+from app.core.days import today as local_today
 from app.learning.profiles import EnrollmentSettings, effective_target_date
 
 SPRINT_WINDOW_DAYS = 30
@@ -62,7 +64,7 @@ def is_sprint_eligible(exam_date: date | None, today: date | None = None) -> boo
     """Return True when an exam date falls within the 30-day sprint window."""
     if exam_date is None:
         return False
-    ref_day = today or date.today()
+    ref_day = today or local_today()
     days_left = (exam_date - ref_day).days
     return 0 <= days_left <= SPRINT_WINDOW_DAYS
 
@@ -71,7 +73,7 @@ def is_final_review_window(exam_date: date | None, today: date | None = None) ->
     """Return True during the final 3 days before exam when new lessons stop."""
     if exam_date is None:
         return False
-    ref_day = today or date.today()
+    ref_day = today or local_today()
     days_left = (exam_date - ref_day).days
     return 0 <= days_left <= FINAL_REVIEW_ONLY_DAYS
 
@@ -96,7 +98,7 @@ def build_sprint_checklist(
     today: date | None = None,
 ) -> SprintChecklistResponse:
     """Build the deterministic G0.5 4-step sprint checklist from durable course state."""
-    ref_day = today or date.today()
+    ref_day = today or local_today()
     settings = _normalize_enrollment(enrollment)
     target_date, target_name, is_school_target = effective_target_date(settings, ref_day)
     days_left = (target_date - ref_day).days if target_date is not None else None
@@ -104,10 +106,8 @@ def build_sprint_checklist(
     final_review_only = is_final_review_window(target_date, ref_day)
     exam_eve = days_left is not None and 0 <= days_left <= 1
 
-    due_cutoff = datetime(ref_day.year, ref_day.month, ref_day.day, 23, 59, 59, tzinfo=timezone.utc).isoformat()
-    day_prefix = ref_day.isoformat()
-
-    due_cards = repository.due_review_cards(space_id, due_at=due_cutoff, limit=200)
+    day_begins, day_ends = day_span(ref_day)
+    due_cards = repository.due_review_cards(space_id, due_at=day_ends, limit=200)
     mistake_cards = repository.mistake_cards(space_id, archived=False)
     due_count = len(due_cards)
     mistake_count = len(mistake_cards)
@@ -136,9 +136,9 @@ def build_sprint_checklist(
         today_recited_count = int(
             conn.execute(
                 """SELECT COUNT(*) AS n FROM review_cards
-                   WHERE space_id = ? AND substr(updated_at, 1, 10) = ?
+                   WHERE space_id = ? AND updated_at >= ? AND updated_at < ?
                      AND updated_at > created_at""",
-                (space_id, day_prefix),
+                (space_id, day_begins, day_ends),
             ).fetchone()["n"]
         )
         next_plan_lesson = conn.execute(

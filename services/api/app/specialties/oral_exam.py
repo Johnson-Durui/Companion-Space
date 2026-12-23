@@ -9,6 +9,7 @@ import json
 from typing import Any
 from uuid import uuid4
 
+from app.core.days import today as local_today
 from app.core.errors import CodedValueError, ResourceNotFoundError
 from app.llm.errors import LLMOutputError
 from app.llm.gateway import LLMGateway
@@ -49,7 +50,7 @@ def _quantize(value: float, *, min_val: float, max_val: float, step: float) -> f
 
 
 def _current_season_label(pack: TrackPack, *, today: date | None = None) -> str:
-    ref = today or date.today()
+    ref = today or local_today()
     recency = pack.modules.recency
     rule: RecencyRuleParams | None = None
     if isinstance(recency, RecencyBySubjectParams):

@@ -97,3 +97,99 @@ def test_a_wrong_answer_in_a_practice_brings_the_old_card_back_at_once(course):
         practice._add_wrong_card(conn, course_id, item, later)
         cards = [tuple(row) for row in conn.execute("SELECT id, state, due_at FROM review_cards WHERE item_ref = 'one'")]
     assert cards == [("card-one", "active", later.isoformat())]
+
+
+CHINA = timezone(timedelta(hours=8))
+
+
+@pytest.fixture
+def in_china(monkeypatch):
+    from app.core import days
+
+    monkeypatch.setattr(days, "ZONE", CHINA)
+    return days
+
+
+def _at(day: int, hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 11, day, hour, minute, tzinfo=CHINA).astimezone(timezone.utc)
+
+
+def test_a_day_begins_at_the_students_midnight(in_china):
+    assert in_china.local_day(_at(17, 0, 5)).isoformat() == "2026-11-17"
+    assert in_china.local_day(_at(17, 23, 59).isoformat()).isoformat() == "2026-11-17"
+    assert in_china.local_day(datetime(2026, 11, 16, 16, 0)).isoformat() == "2026-11-17"  # stored without a zone: UTC
+    assert in_china.day_span(in_china.local_day(_at(17, 12))) == ("2026-11-16T16:00:00+00:00", "2026-11-17T16:00:00+00:00")
+
+
+def test_five_to_eight_and_five_past_eight_are_the_same_morning(course, in_china):
+    repository, _ = course
+    answer_item(repository, "card-one", "B", now=_at(17, 7, 55))
+    answer_item(repository, "card-two", "B", now=_at(17, 8, 5))
+    assert _mastery(repository)["clean_days"] == 1
+    answer_item(repository, "card-one", "B", now=_at(18, 0, 5))  # after midnight, though still the same day in UTC
+    assert _mastery(repository)["clean_days"] == 2
+
+
+def _study(repository, course_id, moment):
+    with repository.connection() as conn:
+        conn.execute(
+            """INSERT INTO evidence(id,space_id,kp_id,item_ref,source,verdict,hint_level,item_type,judged_by,via,retry,p_before,p_after,detail_json,created_at)
+               VALUES (?,?,'kp',?,'practice','correct',0,'choice','exact','control',0,0.5,0.6,'{}',?)""",
+            (moment.isoformat(), course_id, moment.isoformat(), moment.isoformat()),
+        )
+
+
+def test_four_days_in_a_row_are_a_streak_of_four(course, in_china, client, owner_token):
+    repository, course_id = course
+    today = in_china.today()
+    for days_ago, hour in ((3, 20), (2, 7), (1, 20), (0, 0)):
+        day = today - timedelta(days=days_ago)
+        _study(repository, course_id, datetime(day.year, day.month, day.day, hour, 1, tzinfo=CHINA).astimezone(timezone.utc))
+    headers = {"Authorization": f"Bearer {owner_token}"}
+    week = client.get("/api/v2/learner/week-summary", headers=headers).json()
+    assert week["streak_days"] == 4
+    assert [day["active"] for day in week["days"]] == [False, False, False, True, True, True, True]
+    trend = client.get(f"/api/v2/courses/{course_id}/progress", headers=headers).json()["trend"]
+    assert [entry["day"] for entry in trend] == [(today - timedelta(days=ago)).isoformat() for ago in (3, 2, 1, 0)]
+
+
+def test_the_reward_streak_follows_the_same_days(course, in_china):
+    from app.supervision.rewards import award_xp, record_valid_study_session
+
+    repository, _ = course
+    streaks = [
+        record_valid_study_session(repository, completed_lesson=True, now=moment)["daily_streak"]
+        for moment in (_at(17, 20), _at(18, 7), _at(18, 21), _at(19, 1))
+    ]
+    assert streaks == [1, 2, 2, 3]
+    capped = [award_xp(repository, source="review_card", now=_at(20, hour))["awarded_xp"] for hour in (1, 9)]
+    assert all(capped)
+
+
+def test_what_is_due_this_evening_is_due_today(course, in_china):
+    from app.learning.sprint import build_sprint_checklist
+
+    repository, course_id = course
+    with repository.connection() as conn:
+        conn.execute("UPDATE review_cards SET due_at = ? WHERE id = 'card-one'", (_at(17, 23).isoformat(),))
+        conn.execute("UPDATE review_cards SET due_at = ? WHERE id = 'card-two'", (_at(18, 6).isoformat(),))
+    checklist = build_sprint_checklist(
+        repository, course_id, {"goal_type": "exam", "exam_date": "2026-11-30"}, today=in_china.local_day(_at(17, 12)),
+    )
+    assert (checklist.items[0].kind, checklist.items[0].count) == ("due_review", 1)
+
+
+
+def test_a_practice_that_was_opened_and_left_is_no_day_of_study(course, client, owner_token):
+    repository, course_id = course
+    with repository.connection() as conn:
+        now = datetime.now(timezone.utc)
+        conn.execute("INSERT INTO study_plans(id,space_id,version,status,created_at) VALUES ('p',?,1,'active',?)", (course_id, now.isoformat()))
+        conn.execute(
+            """INSERT INTO plan_items(id,plan_id,space_id,ord,kind,title,kp_ids_json,est_minutes)
+               VALUES ('work','p',?,1,'practice','','["kp"]',10)""", (course_id,),
+        )
+    practice.start_run(repository, "work", now=now - timedelta(minutes=15))
+    headers = {"Authorization": f"Bearer {owner_token}"}
+    week = client.get("/api/v2/learner/week-summary", headers=headers).json()
+    assert (week["total_minutes"], week["streak_days"]) == (0, 0)

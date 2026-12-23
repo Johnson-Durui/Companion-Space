@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
+from app.core.days import day_span, local_day
 from app.learning.mastery import (
     INITIAL_PRIORS,
     MAX_PROBABILITY,
@@ -77,10 +78,10 @@ def record_evidence(
     question whose solution was on the screen earlier the same day.
     """
     current, before = mastery_before(conn, space_id, kp_id)
-    day = now.date().isoformat()
+    day = local_day(now).isoformat()
     retry = retry or conn.execute(
-        "SELECT 1 FROM evidence WHERE space_id = ? AND item_ref = ? AND substr(created_at, 1, 10) = ? LIMIT 1",
-        (space_id, item_ref, day),
+        "SELECT 1 FROM evidence WHERE space_id = ? AND item_ref = ? AND created_at >= ? AND created_at < ? LIMIT 1",
+        (space_id, item_ref, *day_span(local_day(now))),
     ).fetchone() is not None
     after = update_mastery_probability(
         before, Evidence(source, verdict, hint_level, item_type, judged_by, n_options, retry),
@@ -100,7 +101,7 @@ def record_evidence(
         after, evidence_count=count, taught=taught or bool(current and current["taught_at"]),
         clean_correct_count=clean_count, clean_days=clean_days, objective_clean=proven,
     )
-    stamp = now.isoformat()
+    stamp = now.astimezone(timezone.utc).isoformat()
     conn.execute(
         """INSERT INTO evidence(id, space_id, kp_id, lesson_id, item_ref, source, verdict, hint_level, item_type,
            n_options, judged_by, via, retry, p_before, p_after, detail_json, created_at)

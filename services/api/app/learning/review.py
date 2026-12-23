@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from fsrs import Card, Rating, Scheduler
 
+from app.core.days import local_day
 from app.learning.answer_marking import grade_objective
 from app.learning.evidence import option_count, record_evidence
 
@@ -97,13 +98,13 @@ def answer_item(
             detail={"answer": result.get("value"), "gap": result.get("gap", "")},
         )
         # Known on two days: the question leaves the mistake book. The schedule keeps it and asks again after a long gap.
-        known_days = conn.execute(
-            """SELECT COUNT(DISTINCT substr(created_at, 1, 10)) FROM evidence
+        known_days = {local_day(row["created_at"]) for row in conn.execute(
+            """SELECT created_at FROM evidence
                WHERE space_id = ? AND item_ref = ? AND source = 'review'
                  AND verdict = 'correct' AND hint_level = 0 AND retry = 0""",
             (card["space_id"], card["item_ref"]),
-        ).fetchone()[0]
-        state = "archived" if verdict == "correct" and known_days >= 2 else "active"
+        )}
+        state = "archived" if verdict == "correct" and len(known_days) >= 2 else "active"
         conn.execute(
             """UPDATE review_cards SET fsrs_json = ?, due_at = ?, state = ?, updated_at = ? WHERE id = ?""",
             (fsrs_json, due_at, state, reviewed_at.isoformat(), card_id),
